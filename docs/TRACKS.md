@@ -112,7 +112,7 @@ No AudioWorklet (the app's custom scheme isn't a secure context): schedule nodes
   in audio mode write `float sound(long n)` (or `#define USE_RENDER` + `void render(float *out, long frames)`).
   Parse clang errors (`main.c:LINE:COL: error: ...`) into `line` for the editor.
 - `c.run` also takes `includes: ['tracks/<id>/sim']`: extra header folders inside web/ (e.g. a mock Arduino.h).
-- `mcu.size {code, target: 'avr' | 'm7' | 'm4'}` -> `{ok, errors, size, asm}`: compiles C for a real chip (avr-gcc for the
+- `mcu.size {code, target: 'avr' | 'm7' | 'm4', lang: 'c' | 'cpp'}` -> `{ok, errors, size, asm}`: compiles C for a real chip (avr-gcc for the
   ATmega328P of an Arduino Uno; arm-none-eabi-gcc for Cortex-M7 (Teensy 4, Daisy) or Cortex-M4F (the SP-1)) and returns
   the section sizes and the start of the disassembly: real flash/RAM numbers and real assembly of the learner's code.
 - `arduino.cores`, `arduino.boards` (JSON of what's plugged in), `arduino.build {code, fqbn: 'arduino:avr:uno', upload: false,

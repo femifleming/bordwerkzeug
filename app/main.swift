@@ -274,12 +274,13 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
 
     case "mcu.size":      // {code, target: "avr" (ATmega328P, an Uno) | "m7" (Cortex-M7: Teensy 4, Daisy) | "m4" (Cortex-M4F: the SP-1)}
         let target = a["target"] as? String ?? "avr"
+        let cpp = (a["lang"] as? String) == "cpp"                 // C++ (Teensy, Daisy) as well as C
         let d = tempDir(); defer { try? fm.removeItem(at: d) }
-        let src = d.appendingPathComponent("main.c")
+        let src = d.appendingPathComponent(cpp ? "main.cpp" : "main.c")
         try? (a["code"] as? String ?? "").write(to: src, atomically: true, encoding: .utf8)
         if target == "avr" {
             guard let g = avrgcc else { return ["ok": false, "errors": "avr-gcc isn't installed (brew install avr-gcc)"] }
-            let c = run(g, ["-mmcu=atmega328p", "-Os", "-DF_CPU=16000000UL", "-o", "main.elf", "main.c"], cwd: d, seconds: 30)
+            let c = run(g, ["-mmcu=atmega328p", "-Os", "-DF_CPU=16000000UL"] + (cpp ? ["-x", "c++", "-fno-exceptions", "-fno-rtti"] : []) + ["-o", "main.elf", src.lastPathComponent], cwd: d, seconds: 30)
             if c.status != 0 { return ["ok": false, "stage": "compile", "errors": text(c.err)] }
             let sz = run(g.replacingOccurrences(of: "avr-gcc", with: "avr-size"), ["-A", "main.elf"], cwd: d)
             let dis = run(g.replacingOccurrences(of: "avr-gcc", with: "avr-objdump"), ["-d", "--no-show-raw-insn", "main.elf"], cwd: d)
@@ -287,7 +288,7 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
         }
         guard let g = armgcc else { return ["ok": false, "errors": "arm-none-eabi-gcc isn't installed (brew install --cask gcc-arm-embedded)"] }
         let cpu = target == "m4" ? ["-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16"] : ["-mcpu=cortex-m7", "-mfpu=fpv5-d16"]
-        let c = run(g, cpu + ["-mthumb", "-mfloat-abi=hard", "-Os", "-ffunction-sections", "-c", "-o", "main.o", "main.c"], cwd: d, seconds: 30)
+        let c = run(g, cpu + ["-mthumb", "-mfloat-abi=hard", "-Os", "-ffunction-sections"] + (cpp ? ["-x", "c++", "-fno-exceptions", "-fno-rtti"] : []) + ["-c", "-o", "main.o", src.lastPathComponent], cwd: d, seconds: 30)
         if c.status != 0 { return ["ok": false, "stage": "compile", "errors": text(c.err)] }
         let sz = run(g.replacingOccurrences(of: "arm-none-eabi-gcc", with: "arm-none-eabi-size"), ["-A", "main.o"], cwd: d)
         let dis = run(g.replacingOccurrences(of: "arm-none-eabi-gcc", with: "arm-none-eabi-objdump"), ["-d", "--no-show-raw-insn", "main.o"], cwd: d)
