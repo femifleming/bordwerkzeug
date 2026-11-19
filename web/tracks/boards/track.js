@@ -615,7 +615,7 @@ int main(void)
 
 // ------------------------------------------------------------------ the track
 export default {
-  id: 'boards', name: 'boards', tagline: 'little computers: ATmega, ESP32, Teensy, Daisy', glyph: 'μC', color: '#3f7a46', ink: '#eaf5e4', order: 10.5, hp: 8,
+  id: 'boards', name: 'boards', tagline: 'ATmega, ESP32, Teensy, Daisy', glyph: 'μC', color: '#3f7a46', ink: '#eaf5e4', order: 10.5, hp: 8,
   lang: 'arduino',
   languages: LANGS,
   css: 'tracks/boards/style.css',

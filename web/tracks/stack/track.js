@@ -65,7 +65,7 @@ const forthRules = [
 ];
 
 export default {
-  id: 'stack', name: 'stack', tagline: 'Forth, and pebble: a music language grown from it', glyph: '[ ]', color: '#8fc7a0', ink: '#0f1f14', order: 3, hp: 8,
+  id: 'stack', name: 'stack', tagline: 'Forth, and pebble: a music language', glyph: '[ ]', color: '#8fc7a0', ink: '#0f1f14', order: 3, hp: 8,
   lang: 'forth',
   css: 'tracks/stack/style.css',
   about: `<p>Forth is a language with almost no grammar. You write <b>words</b> separated by spaces.

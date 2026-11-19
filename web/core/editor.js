@@ -129,8 +129,9 @@ export function balance(text, lang) {
       i = k; continue;
     }
     if (lang === 'ps' && ch === '%') { while (i < text.length && text[i] !== '\n') i++; continue; }
-    if ((lang === 'js' || lang === 'c') && text.startsWith('/*', i)) { const e = text.indexOf('*/', i + 2); for (let k = i; k < (e < 0 ? text.length : e + 2); k++) if (text[k] === '\n') line++; i = e < 0 ? text.length : e + 2; continue; }
-    if ((ch === '"' || ch === "'" || ch === '`') && (lang === 'js' || lang === 'c')) {
+    const cish = o.comment === '//';                              // JavaScript, C, C++ and the languages built on them
+    if (cish && text.startsWith('/*', i)) { const e = text.indexOf('*/', i + 2); for (let k = i; k < (e < 0 ? text.length : e + 2); k++) if (text[k] === '\n') line++; i = e < 0 ? text.length : e + 2; continue; }
+    if ((ch === '"' || ch === "'" || ch === '`') && cish) {
       let k = i + 1;
       while (k < text.length && text[k] !== ch && !(text[k] === '\n' && ch !== '`')) { if (text[k] === '\\') k++; k++; }
       if (text[k] !== ch) return [line, `this ${ch} isn't closed on its line`];

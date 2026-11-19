@@ -65,11 +65,11 @@ header nav a:hover { color: var(--text); }
 .screw.tl { left: 6px; top: 6px; } .screw.tr { right: 6px; top: 6px; } .screw.bl { left: 6px; bottom: 6px; } .screw.br { right: 6px; bottom: 6px; }
 .mod-head { text-decoration: none; text-align: center; }
 .mod-name { font: 500 17px var(--sans); letter-spacing: 0.04em; text-transform: lowercase; }
-.mod-tag { font: 10.5px/1.3 var(--mono); opacity: .75; margin-top: 4px; height: 5.2em; overflow: hidden; }
+.mod-tag { font: 10px/1.3 var(--mono); opacity: .75; margin-top: 4px; height: 6.5em; overflow: hidden; }
 .mod-glyph { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; font: 26px var(--mono);
   background: radial-gradient(circle at 40% 35%, rgba(255,255,255,.35), rgba(0,0,0,.25)); box-shadow: 0 3px 6px rgba(0,0,0,.35), inset 0 0 0 2px rgba(0,0,0,.25); }
 .leds { display: grid; grid-template-columns: repeat(2, 14px); gap: 8px 12px; margin-top: 4px; }
-.led { width: 14px; height: 14px; border-radius: 50%; background: #2a2622; box-shadow: inset 0 1px 2px rgba(0,0,0,.6), 0 0 0 1.5px rgba(0,0,0,.25); display: block; }
+.led { width: 14px; height: 14px; border-radius: 50%; background: #2a2622; box-shadow: inset 0 1px 2px rgba(0,0,0,.6), 0 0 0 1.5px rgba(0,0,0,.25), 0 0 0 2.5px rgba(255,255,255,.1); display: block; }
 .led.half { background: #8a6a2a; }
 .led.lit { background: #ffd36e; box-shadow: 0 0 10px 2px rgba(255,200,90,.7), inset 0 -1px 2px rgba(0,0,0,.2); }
 .led:hover { outline: 2px solid rgba(0,0,0,.35); outline-offset: 2px; }
