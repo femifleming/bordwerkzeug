@@ -237,7 +237,9 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
             return ["ok": r.status == 0, "stdout": b64(r.out), "stderr": text(r.err)]
         }
         let png = d.appendingPathComponent("page.png")
-        let r = run(gs, ["-q", "-dBATCH", "-dNOPAUSE", "-dSAFER", "-sDEVICE=png16m", "-r72", "-o", png.path, src.path], cwd: d, seconds: 15)
+        var gsArgs = ["-q", "-dBATCH", "-dNOPAUSE", "-dSAFER", "-sDEVICE=png16m", "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4"]
+        gsArgs += ["-r\((a["dpi"] as? Int) ?? 72)", "-o", png.path, src.path]
+        let r = run(gs, gsArgs, cwd: d, seconds: 15)
         var res: [String: Any] = ["ok": r.status == 0, "stdout": text(r.out), "stderr": text(r.err)]
         if let p = try? Data(contentsOf: png) { res["png"] = b64(p) }
         return res
@@ -458,6 +460,9 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         cfg.setURLSchemeHandler(pages, forURLScheme: "wirewood")
         cfg.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "api")
         cfg.mediaTypesRequiringUserActionForPlayback = []
+        if shot != nil || selftest {     // test runs never touch your progress
+            cfg.userContentController.addUserScript(WKUserScript(source: "window.WIREWOOD_TEST = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         cfg.preferences.setValue(true, forKey: "developerExtrasEnabled")   // right-click > Inspect Element: see how any page is made
         web = WKWebView(frame: .zero, configuration: cfg)
         web.navigationDelegate = self

@@ -171,7 +171,7 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
     // the editor
     const hasCode = s.code !== undefined || (s.keep && ed);
     const own = bench && bench.ownsEditor;
-    const bare = own && bench.noRun;                 // the bench is everything (a typing drill): no editor column
+    const bare = !!(own && bench.noRun);                 // the bench is everything (a typing drill): no editor column
     codeCol.style.display = (hasCode || own) && !bare ? '' : 'none';
     layout.classList.toggle('no-code', !(hasCode || own) || bare);
     layout.classList.toggle('no-bench', !bench);

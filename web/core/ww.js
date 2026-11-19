@@ -133,11 +133,13 @@ const blank = () => ({ done: {}, sparks: 0, days: [], made: 0, puzzles: {} });
 export const progress = {
   data: blank(),
   async load() {
+    if (globalThis.WIREWOOD_TEST) return;                 // tests start from nothing
     const r = await api('progress.load');
-    if (r.ok && r.progress) this.data = Object.assign(blank(), r.progress);
+    if (r.ok) { if (r.progress) this.data = Object.assign(blank(), r.progress); }     // the app's own file is the truth
     else { try { const s = localStorage.getItem('wirewood'); if (s) this.data = Object.assign(blank(), JSON.parse(s)); } catch (e) {} }
   },
   save() {
+    if (globalThis.WIREWOOD_TEST) return;                 // screenshots and the self-test leave your progress alone
     try { localStorage.setItem('wirewood', JSON.stringify(this.data)); } catch (e) {}
     api('progress.save', { progress: this.data });
   },

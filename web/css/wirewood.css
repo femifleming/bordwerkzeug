@@ -120,7 +120,7 @@ header nav a:hover { color: var(--text); }
 .say table { border-collapse: collapse; font-size: 13.5px; margin: .6em 0; } .say td, .say th { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
 .say img, .say svg { max-width: 100%; }
 .task { background: rgba(242,196,106,.08); border: 1px solid rgba(242,196,106,.35); border-radius: 10px; padding: 10px 12px; margin: 12px 0; }
-.task b { color: var(--lamp); font: 11px var(--mono); text-transform: uppercase; letter-spacing: .1em; display: block; }
+.task > b { color: var(--lamp); font: 11px var(--mono); text-transform: uppercase; letter-spacing: .1em; display: block; }
 .hints .hint, .hints .notyet { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--bg3); font-size: 14px; }
 .hints .notyet { border-left: 3px solid var(--bad); }
 .helpers { display: flex; gap: 8px; margin: 10px 0; }

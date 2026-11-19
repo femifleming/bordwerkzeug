@@ -11,4 +11,6 @@ assert.equal(balance('int main(void) { return 0; } /* ( */', 'c'), null);
 assert.equal(balance('( a comment ) #18 DEO [ x ]', 'tal'), null);
 assert.equal(balance(': sq ( n -- n ) dup * ;', 'forth'), null, 'forth is not checked');
 assert.equal(balance('% (\n0 0 moveto (text) show', 'ps'), null);
+assert.equal(balance('(%stdout) (w) file', 'ps'), null, 'a % inside a PostScript string is not a comment');
+assert.equal(balance('(a (nested) string) show', 'ps'), null);
 console.log('editor: all good');

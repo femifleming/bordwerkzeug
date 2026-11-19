@@ -122,6 +122,12 @@ export function balance(text, lang) {
     const ch = text[i];
     if (ch === '\n') { line++; i++; continue; }
     if (cm && text.startsWith(cm, i) && lang !== 'ps') { while (i < text.length && text[i] !== '\n') i++; continue; }
+    if (lang === 'ps' && ch === '(') {                       // a PostScript string: (text), nesting, \ escapes; a % inside is just a %
+      let depth = 1, k = i + 1;
+      while (k < text.length && depth) { if (text[k] === '\\') k++; else if (text[k] === '(') depth++; else if (text[k] === ')') depth--; else if (text[k] === '\n') line++; k++; }
+      if (depth) return [line, 'this ( string is never closed'];
+      i = k; continue;
+    }
     if (lang === 'ps' && ch === '%') { while (i < text.length && text[i] !== '\n') i++; continue; }
     if ((lang === 'js' || lang === 'c') && text.startsWith('/*', i)) { const e = text.indexOf('*/', i + 2); for (let k = i; k < (e < 0 ? text.length : e + 2); k++) if (text[k] === '\n') line++; i = e < 0 ? text.length : e + 2; continue; }
     if ((ch === '"' || ch === "'" || ch === '`') && (lang === 'js' || lang === 'c')) {

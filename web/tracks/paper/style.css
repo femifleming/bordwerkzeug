@@ -1,0 +1,18 @@
+/* paper: a sheet under the lamp */
+.paper-bench { display: flex; flex-direction: column; gap: 8px; }
+.paper-head { display: flex; justify-content: space-between; align-items: center; }
+.paper-tools { display: flex; gap: 10px; align-items: center; text-transform: none; letter-spacing: 0; }
+.paper-tools .btn.on { color: #2a2620; background: #f3ecdc; border-color: #f3ecdc; }
+.paper-where { font: 12px var(--mono); color: #f3ecdc; min-width: 9ch; text-align: right; }
+.paper-sheet { position: relative; width: 100%; margin: 0 auto; background: #fff; border-radius: 3px; overflow: hidden;
+  box-shadow: 0 1px 0 #fff3, 0 14px 34px rgba(0,0,0,.55); cursor: crosshair; }
+.paper-img { position: absolute; inset: 0; width: 100%; height: 100%; display: none; image-rendering: auto; }
+.paper-grid { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.paper-blank { position: absolute; inset: 0; display: grid; place-items: center; color: #b3a98f; font: 13px var(--mono); }
+.paper-stack { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-height: 32px; }
+.paper-cell { font: 13px var(--mono); padding: 4px 9px; border-radius: 6px; background: #2b2722; border: 1px solid #4a4237; color: #f3ecdc; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.paper-cell.top { background: #f3ecdc; color: #2a2620; border-color: #fff; }
+.paper-none { font: 12px var(--mono); color: var(--faint); white-space: pre-wrap; }
+.paper-wave { width: 100%; height: 80px; display: block; background: #0b0a09; border: 1px solid var(--line); border-radius: 8px; }
+.paper-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+.say .paper-axes { display: block; margin: .6em auto; max-width: 260px; }
