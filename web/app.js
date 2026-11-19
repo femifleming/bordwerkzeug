@@ -79,7 +79,7 @@ function wordIndexAt(text, ch) { const sp = wordSpans(text); for (let i = 0; i <
 
 /* ---------------- state ---------------- */
 const DEF = {
-  v: 1, xp: 0, days: {}, l0: {}, streak: 0, lastDay: null, units: {}, cards: {}, stories: {}, sounds: {}, micOffUntil: 0, started: null,
+  v: 2, xp: 0, days: {}, l0: {}, streak: 0, lastDay: null, units: {}, cards: {}, stories: {}, sounds: {}, micOffUntil: 0, started: null,   // v2: see migrateVoices()
   settings: { ui: 'auto', rate: 0.95, goal: 60, voiceA: '', voiceB: '', mic: true, unlockAll: false, autoplay: true, theme: 'auto', sfx: true },
 };
 let S = (() => {
@@ -91,14 +91,16 @@ let S = (() => {
   return s;
 })();
 let saveT;
-function save() {
-  clearTimeout(saveT);
-  saveT = setTimeout(() => {
-    const j = JSON.stringify(S);
-    if (NATIVE) window.webkit.messageHandlers.tv.postMessage({ cmd: 'save', data: j });
-    else try { localStorage.setItem('tongval', j); } catch (e) { }
-  }, 250);
+function saveNow() {
+  clearTimeout(saveT); saveT = null;
+  const j = JSON.stringify(S);
+  if (NATIVE) window.webkit.messageHandlers.tv.postMessage({ cmd: 'save', data: j });
+  else try { localStorage.setItem('tongval', j); } catch (e) { }
+  return j;
 }
+function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 250); }
+// a save that is still waiting must not be lost when the window closes (the Mac app also asks for TVN.flush() on quit)
+window.addEventListener('pagehide', () => { if (saveT) saveNow(); });
 function applyTheme() { const t = S.settings.theme; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; }
 
 function addXP(n) {
@@ -120,11 +122,13 @@ const ck = (type, it) => type === 'w' ? 'w:' + it.nl + '|' + it.en : 's:' + it.n
 const INDEX = {}; // key -> {type, item, unit}
 const PROPER = new Set();
 for (const u of COURSE) {
-  for (const w of u.words || []) INDEX[ck('w', w)] = { type: 'w', item: w, unit: u };
-  for (const s of u.sentences || []) {
-    INDEX[ck('s', s)] = { type: 's', item: s, unit: u };
-    s.nl.split(/\s+/).slice(1).forEach(t => { const c = t.replace(/[.,!?;:]/g, ''); if (/^[A-Z]/.test(c)) PROPER.add(c); });
-  }
+  // COURSE is sorted, so a word that returns in a later lesson stays filed under the lesson that taught it first
+  for (const w of u.words || []) INDEX[ck('w', w)] = INDEX[ck('w', w)] || { type: 'w', item: w, unit: u };
+  const mid = t => t.split(/\s+/).forEach((x, i, a) => { const c = x.replace(/[.,!?;:]/g, ''); if (i && !/[.!?:…]$/.test(a[i - 1]) && /^[A-Z]/.test(c)) PROPER.add(c); });
+  for (const s of u.sentences || []) { INDEX[ck('s', s)] = INDEX[ck('s', s)] || { type: 's', item: s, unit: u }; mid(s.nl); (s.alt || []).forEach(mid); }
+  // names and places keep their capital on a tile even when the sentence starts with them
+  for (const l of u.dialog || []) mid(l.nl);
+  for (const w of u.words || []) w.nl.split(/\s+/).forEach(t => { if (/^[A-Z]/.test(t)) PROPER.add(t.replace(/[.,!?;:]/g, '')); });
 }
 
 /* ---------------- Spreekbuis: words heard in your own music ---------------- */
@@ -274,11 +278,11 @@ const Speech = (() => {
       const r = webRec = new SR(); r.lang = 'nl-NL'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
       let last = '';
       r.onresult = e => { last = [...e.results].map(x => x[0].transcript).join(' '); TVN.heard(id, last, false); };
-      r.onerror = e => { if (e.error === 'not-allowed') TVN.listenErr(id, 'Microfoon niet toegestaan in deze browser.'); };
+      r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') TVN.listenErr(id, 'web-denied'); else if (e.error === 'audio-capture') TVN.listenErr(id, 'no-mic'); else if (e.error === 'network') TVN.listenErr(id, 'unavailable'); };
       r.onend = () => TVN.heard(id, last, true);
       r.onaudiostart = () => TVN.listening(id);
-      try { r.start(); } catch (e) { TVN.listenErr(id, 'Spraakherkenning kon niet starten.'); }
-    } else TVN.listenErr(id, 'Spraakherkenning is niet beschikbaar in deze browser.');
+      try { r.start(); } catch (e) { TVN.listenErr(id, 'mic-start'); }
+    } else TVN.listenErr(id, 'web-none');
     return p;
   }
   function stopListen() { if (NATIVE) post({ cmd: 'stopListen' }); else if (webRec) try { webRec.stop(); } catch (e) { } }
@@ -292,13 +296,29 @@ const Speech = (() => {
       o.text = text; o.onPartial && o.onPartial(text);
       if (fin) { delete cbs[id]; Scope.set('idle'); o.res(text); }
     },
-    listenErr(id, msg) { const o = cbs[id]; if (!o) return; delete cbs[id]; Scope.set('idle'); o.onError && o.onError(msg); o.res(null); },
+    listenErr(id, code) { const o = cbs[id]; if (!o) return; delete cbs[id]; Scope.set('idle'); o.onError && o.onError(listenMsg(code), code); o.res(null); },
     level(v) { Scope.level(v * 1.0); },
     voices(list) { voices = list; onVoices(); },
+    flush() { return saveNow(); },                                   // native: on quit
+    exported(ok, path) { toast(ok ? L(`Voortgang bewaard: ${path}`, `Progress saved: ${path}`) : L('Bewaren is niet gelukt.', 'Could not save the file.')); },
+    src(id, src, rms) { window.TVT && TVT.src && TVT.src(id, src, rms); },   // test mode: which voice spoke
   };
   return { speak, stop, listen, stopListen, canListen, voices: () => voices, onVoices: f => { onVoices = f; } };
 })();
 const say = (t, o) => Speech.speak(t, o);
+// why listening failed (codes from the Mac app or the browser), in the language the app is showing
+function listenMsg(code) {
+  const M = {
+    'speech-denied': ['Spraakherkenning staat uit. Sta Tongval toe in Systeeminstellingen → Privacy en beveiliging → Spraakherkenning (en Microfoon).', 'Speech recognition is off. Allow Tongval in System Settings → Privacy & Security → Speech Recognition (and Microphone).'],
+    'mic-denied': ['Geen toegang tot de microfoon. Sta Tongval toe in Systeeminstellingen → Privacy en beveiliging → Microfoon.', 'No microphone access. Allow Tongval in System Settings → Privacy & Security → Microphone.'],
+    'no-mic': ['Geen microfoon gevonden. Sluit er een aan, of typ je antwoord.', 'No microphone found. Connect one, or type your answer instead.'],
+    'unavailable': ['Nederlandse spraakherkenning is nu niet beschikbaar (controleer je internetverbinding).', 'Dutch speech recognition is not available right now (check your internet connection).'],
+    'mic-start': ['De microfoon kon niet starten.', 'The microphone could not start.'],
+    'web-denied': ['Microfoon niet toegestaan in deze browser.', 'The microphone is not allowed in this browser.'],
+    'web-none': ['Spraakherkenning is niet beschikbaar in deze browser.', 'Speech recognition is not available in this browser.'],
+  }[code];
+  return M ? L(M[0], M[1]) : String(code || '');
+}
 
 /* ---------------- voice quality: Apple premium > enhanced > Piper neural > compact ---------------- */
 const VOICE_STEPS = () => L('Systeeminstellingen → Toegankelijkheid → Gesproken materiaal → Systeemstem → <b>Beheer stemmen…</b> → Nederlands → download <b>Xander (verbeterd)</b>, <b>Claire (premium)</b> en/of <b>Ellen (verbeterd)</b>. Tongval ziet de nieuwe stem zodra je terugkomt in de app.',
@@ -330,8 +350,11 @@ document.addEventListener('click', e => {
 /* ---------------- shell: nav, header, toast ---------------- */
 const main = $('#main');
 let route = { v: 'home' };
+let endSession = null;   // set while a practice round is on screen: unhooks its keyboard handler
 function go(v, arg) {
-  Speech.stop(); route = { v, arg };
+  if (endSession) endSession();   // leaving a round through the sidebar must not leave its Enter/space keys alive
+  Speech.stop(); Speech.stopListen(); route = { v, arg };
+  document.querySelectorAll('.gloss').forEach(g => g.remove());   // a story word's translation bubble must not travel to the next page
   $$('nav a').forEach(a => a.classList.toggle('on', a.dataset.go === v || ((v === 'unit' || v === 'lesson0') && a.dataset.go === 'course') || (v === 'story' && a.dataset.go === 'stories') || (v === 'sound' && a.dataset.go === 'lab')));
   main.scrollTop = 0;
   (VIEWS[v] || VIEWS.home)(arg);
@@ -346,6 +369,8 @@ function header() {
   $('#goalText').textContent = `${L('vandaag', 'today')} ${t} / ${g} XP`;
   $$('[data-nl]').forEach(el => { el.innerHTML = uiEN() && el.dataset.en ? `${esc(el.dataset.en)}${el.dataset.sub !== undefined ? ` <small class="nlsub">${esc(el.dataset.nl)}</small>` : ''}` : esc(el.dataset.nl); });
   const d = dueKeys().length; $('#duePill').textContent = d ? d : '';
+  if (NATIVE && header.en !== uiEN()) { header.en = uiEN(); window.webkit.messageHandlers.tv.postMessage({ cmd: 'lang', en: header.en }); }
+  document.documentElement.lang = uiEN() ? 'en' : 'nl';
 }
 let toastT;
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
@@ -450,12 +475,14 @@ VIEWS.unit = id => {
   });
 };
 
+// what a grammar-table cell says: the Dutch only — {English notes} are shown but never spoken (same rule in tools/extract-strings.js)
+const cellSay = c => { const t = String(c).replace(/\{[^}]*\}/g, ' ').replace(/[()]/g, '').replace(/\s+/g, ' ').trim(); return /[\p{L}\p{N}]/u.test(t) ? t : ''; };
 VIEWS.grammar = u => {
   const g = u.grammar || { title: '', body: [] };
   main.innerHTML = `<div class="page gram">
     <div class="kicker"><a href="#" id="back">← ${L('les', 'lesson')} ${u.n}</a> · ${L('Grammatica', 'Grammar')}</div><div class="h1">${esc(g.title)}</div>
     <div class="card mt">${(g.body || []).map(p => `<p>${md(p)}</p>`).join('')}
-    ${g.table ? `<table class="gtable">${g.table.map(r => `<tr>${r.map(c => `<td class="say" data-say="${esc(String(c).replace(/[()]/g, ''))}">${md(c)}</td>`).join('')}</tr>`).join('')}</table><div class="muted mt2" style="font-size:13px">${L('Klik op een cel om het te horen.', 'Click a cell to hear it.')}</div>` : ''}
+    ${g.table ? `<table class="gtable">${g.table.map(r => `<tr>${r.map(c => { const t = cellSay(c); return `<td${t ? ` class="say" data-say="${esc(t)}"` : ''}>${md(c).replace(/\{([^}]*)\}/g, '<span class="gen">$1</span>')}</td>`; }).join('')}</tr>`).join('')}</table><div class="muted mt2" style="font-size:13px">${L('Klik op een Nederlandse cel om hem te horen.', 'Click a Dutch cell to hear it.')}</div>` : ''}
     </div>
     <div class="mt"><div class="kicker">${L('Voorbeelden', 'Examples')}</div>${u.sentences.slice(0, 5).map(s => `<div class="wl">${playBtn(s.nl)}<span class="nl">${esc(s.nl)}</span><span class="en">${esc(s.en)}</span></div>`).join('')}</div>
     <div class="row mt"><button class="btn primary" id="gotit">${L('Begrepen ✓', 'Got it ✓')}</button></div></div>`;
@@ -511,12 +538,18 @@ function runSession(title, steps, opts = {}) {
     else if (cur && cur.onKey && !(document.activeElement && document.activeElement.tagName === 'INPUT')) cur.onKey(e);
   };
   document.addEventListener('keydown', key);
-  const cleanup = () => { document.removeEventListener('keydown', key); Speech.stop(); Speech.stopListen(); };
+  const cleanup = () => { document.removeEventListener('keydown', key); Speech.stop(); Speech.stopListen(); if (endSession === cleanup) endSession = null; };
+  if (endSession) endSession();
+  endSession = cleanup;
   function progress() { $('.s-bar i').style.width = (done / total * 100) + '%'; $('.s-count').textContent = `${done}/${total}`; }
   function next() {
     progress();
     if (!queue.length) return finish();
     cur = queue.shift();
+    start();
+  }
+  function start() {   // draw the current step (also used to redraw it, e.g. when speaking turns into typing)
+    Speech.stopListen();
     foot.className = 's-foot'; fb.innerHTML = ''; btn.textContent = L('Controleer', 'Check'); btn.disabled = true; mode = 'check';
     body.innerHTML = ''; $('.s-body').scrollTop = 0;
     const ctx = {
@@ -525,6 +558,7 @@ function runSession(title, steps, opts = {}) {
       info(label = L('Verder', 'Continue')) { st._info = true; mode = 'next'; btn.textContent = label; btn.disabled = false; btn.focus(); },
       resolve: r => show(r),
       skip(msg) { done++; fb.innerHTML = msg || ''; next(); },
+      redo() { start(); },
       dropKind(kind) { const before = queue.length; queue = queue.filter(s => s.ex !== kind); done += before - queue.length; },
     };
     const st = cur; st.onKey = null; st._info = false; window.__cur = st;
@@ -701,9 +735,9 @@ const EX = {
     const go_ = async () => {
       if (mic.classList.contains('live')) { Speech.stopListen(); return; }
       mic.classList.add('live'); heard.textContent = L('ik luister…', 'listening…');
-      const text = await Speech.listen({ onPartial: t => heard.textContent = t || '…', onError: msg => heard.textContent = msg });
+      const text = await Speech.listen({ onPartial: t => heard.textContent = t || '…', onError: msg => heard.textContent = msg + ' ' + L('Je kunt spreken overslaan (hieronder).', 'You can skip speaking (below).') });
       mic.classList.remove('live');
-      if (text == null) return;
+      if (text == null || !mic.isConnected) return;   // error, or this step is already gone (skipped while listening)
       if (!text.trim()) { heard.textContent = L('Ik hoorde niets. Probeer het nog eens.', 'I didn’t hear anything. Try again.'); return; }
       tries++;
       const tt = toks(c.nl);
@@ -776,13 +810,14 @@ EX.roleLine = (st, ctx) => {
     ctx.body.innerHTML = `<div class="kicker">${L('Luister', 'Listen')}</div><div class="dlg">${hist}<div class="line A now"><span class="who A">A</span><div class="bubble"><div class="nl">${spansHtml(l.nl)}</div><div class="en">${esc(l.en)}</div></div>${playBtn(l.nl, { voice: 'A' })}</div></div>`;
     say(l.nl, { voice: 'A' }); ctx.info(); return () => ({ ok: null });
   }
-  // your line (B)
-  const mic = Speech.canListen();
+  // your line (B): spoken when the microphone is on, typed otherwise
+  const mic = Speech.canListen() && !st.typed;
   ctx.body.innerHTML = `<div class="kicker">${L('Jouw beurt — zeg het in het Nederlands', 'Your turn — say it in Dutch')}</div><div class="dlg">${hist}</div>
     <div class="prompt">${esc(l.en)}</div>
     <div class="row"><button class="btn small" id="hint">Hint</button><span class="nl" id="hintTxt" style="visibility:hidden">${esc(l.nl)}</span></div>
-    ${mic ? `<div class="row" style="justify-content:center;flex-direction:column;gap:10px"><button class="mic">${ICON.mic}</button><div class="heard">${L('druk op de microfoon (of spatie)', 'press the microphone (or space)')}</div></div>`
-      : `<input class="tin" autocomplete="off" spellcheck="false" placeholder="${L('typ je antwoord…', 'type your answer…')}">`}`;
+    ${mic ? `<div class="row" style="justify-content:center;flex-direction:column;gap:10px"><button class="mic">${ICON.mic}</button><div class="heard">${L('druk op de microfoon (of spatie)', 'press the microphone (or space)')}</div></div>
+      <div style="text-align:center"><button class="skiplink" id="typeNow">${L('Typ deze zin', 'Type this line instead')}</button> · <button class="skiplink" id="typeHour">${L('Ik kan nu niet praten — typ een uur lang', 'I can’t talk right now — type for an hour')}</button></div>`
+      : `<input class="tin" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${L('typ je antwoord…', 'type your answer…')}">${accentBar()}`}`;
   let hinted = false;
   $('#hint', ctx.body).onclick = () => { hinted = true; $('#hintTxt', ctx.body).style.visibility = 'visible'; say(l.nl, { voice: 'B' }); };
   const judge = text => {
@@ -794,16 +829,19 @@ EX.roleLine = (st, ctx) => {
     const go_ = async () => {
       if (micB.classList.contains('live')) { Speech.stopListen(); return; }
       micB.classList.add('live'); heard.textContent = L('ik luister…', 'listening…');
-      const text = await Speech.listen({ onPartial: t => heard.textContent = t || '…', onError: m => heard.textContent = m });
-      micB.classList.remove('live'); if (text == null || !text.trim()) { if (text != null) heard.textContent = L('Ik hoorde niets.', 'I didn’t hear anything.'); return; }
+      const text = await Speech.listen({ onPartial: t => heard.textContent = t || '…', onError: m => heard.textContent = m + ' ' + L('Je kunt de zin ook typen (hieronder).', 'You can type the line instead (below).') });
+      micB.classList.remove('live'); if (!micB.isConnected) return;   // switched to typing while listening
+      if (text == null || !text.trim()) { if (text != null) heard.textContent = L('Ik hoorde niets. Probeer het nog eens, of typ de zin.', 'I didn’t hear anything. Try again, or type the line.'); return; }
       tries++; const j = judge(text);
       if (j.ok || tries >= 3) ctx.resolve({ ok: j.ok, noRetry: true, html: `${Math.round(j.sc * 100)}% — <span class="nl">${esc(l.nl)}</span>${hinted ? L(' (met hint)', ' (with hint)') : ''}`, say: j.ok ? null : l.nl });
       else heard.textContent = `“${text}” — ${Math.round(j.sc * 100)}%. ${L('Nog een keer?', 'Once more?')}`;
     };
     micB.onclick = go_; ctx.step.onKey = e => { if (e.key === ' ') { e.preventDefault(); go_(); } };
+    $('#typeNow', ctx.body).onclick = () => { st.typed = true; ctx.redo(); };
+    $('#typeHour', ctx.body).onclick = () => { S.micOffUntil = Date.now() + 3600e3; save(); ctx.redo(); };
     return;
   }
-  const inp = $('.tin', ctx.body); inp.focus(); inp.oninput = () => ctx.ready(!!inp.value.trim());
+  const inp = $('.tin', ctx.body); inp.focus(); bindAccents(ctx.body, inp); inp.oninput = () => ctx.ready(!!inp.value.trim());
   return () => { const j = judge(inp.value); return { ok: j.ok, noRetry: true, html: `<span class="nl">${esc(l.nl)}</span>`, say: l.nl }; };
 };
 
@@ -984,21 +1022,26 @@ VIEWS.settings = () => {
     <div class="card mt" id="engine"><div class="kicker">${L('Stem-engine', 'Voice engine')}</div>${(() => { const c = bestCache(), a = bestApple();
       const cur = S.settings.voiceA ? vs.find(v => v.id === S.settings.voiceA) : (c || a);
       const name = v => !v ? L('geen Nederlandse stem', 'no Dutch voice') : v.kind === 'cache' ? `<b>${esc(v.engineTitle)}</b> · ${esc(v.name)} · ${v.count} ${L('clips', 'clips')} · 24 kHz` : `<b>Apple ${esc(v.name)}</b> (${v.q >= 3 ? 'premium' : v.q >= 2 ? L('verbeterd', 'enhanced') : 'compact'})`;
-      return `<div>${L('Nu', 'Now')}: ${name(cur)}</div><div class="muted mt2">${cur && cur.kind === 'cache' ? L(`Vooraf ingesproken lokaal neuraal model (tools/render-voice.sh). Reserve voor tekst buiten de cache: Apple ${esc(a ? a.name : '—')}.`, `Pre-rendered local neural model (tools/render-voice.sh). Fallback for text outside the cache: Apple ${esc(a ? a.name : '—')}.`) : L('Apple-spraaksynthese (AVSpeechSynthesizer). Draai tools/render-voice.sh voor een neurale stem.', 'Apple speech synthesis (AVSpeechSynthesizer). Run tools/render-voice.sh for a neural voice.')}</div>`; })()}</div>
+      return `<div>${L('Nu', 'Now')}: ${name(cur)}</div><div class="muted mt2">${cur && cur.kind === 'cache' ? L(`Vooraf ingesproken lokaal neuraal model (tools/render-voice.sh). Reserve voor tekst buiten de cache: Apple ${esc(a ? a.name : '—')}.`, `Pre-rendered local neural model (tools/render-voice.sh). Fallback for text outside the cache: Apple ${esc(a ? a.name : '—')}.`) : piperOn() ? L('Apple-spraaksynthese (AVSpeechSynthesizer), omdat je deze stem zelf hebt gekozen. Zet Stem A op automatisch voor de neurale stem.', 'Apple speech synthesis (AVSpeechSynthesizer), because you picked this voice yourself. Set Voice A to automatic for the neural voice.') : L('Apple-spraaksynthese (AVSpeechSynthesizer). Draai tools/render-voice.sh voor een neurale stem.', 'Apple speech synthesis (AVSpeechSynthesizer). Run tools/render-voice.sh for a neural voice.')}</div>`; })()}
+      ${(() => { // one-time note after the 1.1 change of what the pickers mean (see migrateVoices)
+        const was = S.voiceWas; if (!was) return '';
+        const names = ['voiceA', 'voiceB'].map(k => vs.find(v => v.id === was[k])).filter(Boolean).map(v => esc(v.name)).join(' + '); if (!names) return '';
+        return `<div class="mt2" id="vwas" style="border-top:2px solid var(--line);padding-top:10px">${L(`Je had eerder ${names} gekozen. Sinds de neurale stem er is, sprak die toch de hele cursus; daarom staat de keuze nu op automatisch en hoor je wat je al hoorde. Een stem die je hieronder kiest, wordt vanaf nu echt overal gebruikt.`, `You had picked ${names} earlier. Since the neural voice arrived it spoke the whole course anyway, so the choice is now set to automatic and you hear what you have been hearing. From now on, a voice you pick below really is used everywhere.`)}
+          <div class="row mt2"><button class="btn small" id="vwasUse">${L(`Gebruik toch ${names}`, `Use ${names} after all`)}</button><button class="btn small" id="vwasOk">${L('Begrepen', 'Got it')}</button></div></div>`; })()}</div>
     <div class="set">
       ${lab('Taal van de app', 'App language')}<div><select id="ui">${uiOpts.map(([v, t]) => `<option value="${v}" ${v === S.settings.ui ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       ${lab('Stem A (hoofdstem)', 'Voice A (main voice)')}<div class="row"><select id="vA">${opt(S.settings.voiceA)}</select><button class="btn small" data-say="Hallo! Zullen we Nederlands oefenen?">test</button></div>
       ${lab('Stem B (gesprekspartner)', 'Voice B (conversation partner)')}<div class="row"><select id="vB">${opt(S.settings.voiceB)}</select><button class="btn small" data-say="Hoi! Ik ben de tweede stem." data-voice="B">test</button></div>
       ${lab('Spreektempo', 'Speech speed')}<div class="row"><input type="range" id="rate" min="0.6" max="1.3" step="0.05" value="${S.settings.rate}"><span id="rateV" class="muted">${S.settings.rate}×</span></div>
       ${lab('Dagdoel (XP)', 'Daily goal (XP)')}<div><select id="goal">${[30, 60, 100, 150, 250].map(g => `<option ${g === S.settings.goal ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
-      ${lab('Spreekoefeningen', 'Speaking exercises')}<div class="row"><input type="checkbox" id="mic" ${S.settings.mic ? 'checked' : ''}><span class="muted">${NATIVE || window.SpeechRecognition || window.webkitSpeechRecognition ? L('microfoon + Nederlandse spraakherkenning', 'microphone + Dutch speech recognition') : L('niet beschikbaar in deze browser', 'not available in this browser')}</span></div>
+      ${lab('Spreekoefeningen', 'Speaking exercises')}<div><div class="row"><input type="checkbox" id="mic" ${S.settings.mic ? 'checked' : ''}><span class="muted">${NATIVE || window.SpeechRecognition || window.webkitSpeechRecognition ? L('microfoon + Nederlandse spraakherkenning', 'microphone + Dutch speech recognition') : L('niet beschikbaar in deze browser', 'not available in this browser')}</span>${NATIVE || window.SpeechRecognition || window.webkitSpeechRecognition ? `<button class="btn small" id="micTest">test</button>` : ''}</div><div class="muted mt2" id="micOut" style="font-size:13px"></div></div>
       ${lab('Antwoord automatisch voorlezen', 'Read answers aloud automatically')}<div><input type="checkbox" id="auto" ${S.settings.autoplay ? 'checked' : ''}></div>
       ${lab('Geluidjes', 'Sound effects')}<div><input type="checkbox" id="sfx" ${S.settings.sfx ? 'checked' : ''}></div>
       ${lab('Thema', 'Theme')}<div><select id="theme">${['auto', 'light', 'dark'].map(t => `<option ${t === S.settings.theme ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       ${lab('Alle lessen open', 'Unlock all lessons')}<div class="row"><input type="checkbox" id="ul" ${S.settings.unlockAll ? 'checked' : ''}><span class="muted">${L('voor als je al wat Nederlands kent', 'for if you already know some Dutch')}</span></div>
       ${lab('Voortgang', 'Progress')}<div class="row"><button class="btn small" id="exp">${L('Exporteer', 'Export')}</button><label class="btn small" style="font-weight:600">${L('Importeer', 'Import')}<input type="file" id="imp" accept=".json" hidden></label><button class="btn small" id="rst">${L('Alles wissen', 'Erase everything')}</button></div>
     </div>
-    <div class="muted mt" style="font-size:13px">${NATIVE ? L('Je voortgang staat in ~/Library/Application Support/Tongval/ (met een dagelijkse back-up).', 'Your progress is saved in ~/Library/Application Support/Tongval/ (with a daily backup).') : L('Je voortgang staat in deze browser (localStorage). Gebruik Tongval.app voor een vaste plek.', 'Your progress is stored in this browser (localStorage). Use Tongval.app for a permanent home.')} · ${L('gestart op', 'started on')} ${new Date(S.started * 86400000).toLocaleDateString(L('nl-NL', 'en-GB'))}</div></div>`;
+    <div class="muted mt" style="font-size:13px">${NATIVE ? L('Je voortgang staat in ~/Library/Application Support/Tongval/ (met een dagelijkse back-up).', 'Your progress is saved in ~/Library/Application Support/Tongval/ (with a daily backup).') : L('Je voortgang staat in deze browser (localStorage). Gebruik Tongval.app voor een vaste plek.', 'Your progress is stored in this browser (localStorage). Use Tongval.app for a permanent home.')} · ${L('gestart op', 'started on')} ${new Date(S.started * 86400000).toLocaleDateString(L('nl-NL', 'en-GB'), { timeZone: 'UTC' })}</div></div>`;   // day numbers are local days stored as UTC midnights
   $('#ui').onchange = e => { S.settings.ui = e.target.value; save(); header(); VIEWS.settings(); };
   const set = (k, v) => { S.settings[k] = v; save(); header(); };
   $('#vA').onchange = e => set('voiceA', e.target.value);
@@ -1007,17 +1050,48 @@ VIEWS.settings = () => {
   $('#rate').onchange = () => say('Dit is mijn tempo.');
   $('#goal').onchange = e => set('goal', +e.target.value);
   $('#mic').onchange = e => { set('mic', e.target.checked); S.micOffUntil = 0; };
+  // microphone test: say anything in Dutch and read back what was understood (this is also where macOS asks for permission)
+  const mt = $('#micTest'); if (mt) mt.onclick = async () => {
+    const out = $('#micOut'); if (mt.dataset.live) { Speech.stopListen(); return; }
+    mt.dataset.live = '1'; mt.textContent = 'stop'; out.textContent = L('Zeg iets, bijvoorbeeld: “Goedemorgen, hoe gaat het?”', 'Say something, for example: “Goedemorgen, hoe gaat het?”');
+    let err = false;
+    const text = await Speech.listen({ onPartial: t => { if (out.isConnected) out.textContent = t || '…'; }, onError: m => { err = true; if (out.isConnected) out.textContent = m; } });
+    if (!mt.isConnected) return;
+    delete mt.dataset.live; mt.textContent = 'test';
+    if (!err) out.textContent = text && text.trim() ? L(`Verstaan: “${text}” — de microfoon en de spraakherkenning werken.`, `Understood: “${text}” — microphone and speech recognition work.`) : L('Ik hoorde niets. Controleer de microfoon (Systeeminstellingen → Geluid → Invoer).', 'I didn’t hear anything. Check the microphone (System Settings → Sound → Input).');
+  };
   $('#auto').onchange = e => set('autoplay', e.target.checked);
   $('#sfx').onchange = e => set('sfx', e.target.checked);
   $('#theme').onchange = e => { set('theme', e.target.value); applyTheme(); };
   $('#ul').onchange = e => set('unlockAll', e.target.checked);
   const ov = $('#openv'); if (ov) ov.onclick = () => window.webkit.messageHandlers.tv.postMessage({ cmd: 'openVoices' });
-  $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' })); a.download = `tongval-${new Date().toISOString().slice(0, 10)}.json`; a.click(); };
-  $('#imp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.cards) throw 0; S = Object.assign(JSON.parse(JSON.stringify(DEF)), d); S.settings = Object.assign({}, DEF.settings, d.settings); save(); toast(L('Voortgang geïmporteerd.', 'Progress imported.')); go('home'); } catch (x) { toast(L('Dat bestand ken ik niet.', 'I don’t recognise that file.')); } }); };
+  if ($('#vwasOk')) {
+    $('#vwasOk').onclick = () => { delete S.voiceWas; save(); VIEWS.settings(); };
+    $('#vwasUse').onclick = () => { for (const k of ['voiceA', 'voiceB']) if (S.voiceWas[k] && vs.some(v => v.id === S.voiceWas[k])) S.settings[k] = S.voiceWas[k]; delete S.voiceWas; save(); VIEWS.settings(); };
+  }
+  $('#exp').onclick = () => {
+    const d = new Date(), name = `tongval-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;   // local date
+    if (NATIVE) { window.webkit.messageHandlers.tv.postMessage({ cmd: 'export', data: JSON.stringify(S, null, 1), name }); return; }   // a WKWebView cannot download a blob link
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' })); a.download = name; a.click(); };
+  $('#imp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.cards) throw 0; S = Object.assign(JSON.parse(JSON.stringify(DEF)), d); S.settings = Object.assign({}, DEF.settings, d.settings); migrateVoices(); save(); toast(L('Voortgang geïmporteerd.', 'Progress imported.')); go('home'); } catch (x) { toast(L('Dat bestand ken ik niet.', 'I don’t recognise that file.')); } }); };
   $('#rst').onclick = () => { if (confirm(L('Alle voortgang wissen? Dit kan niet ongedaan worden.', 'Erase all progress? This cannot be undone.'))) { const keep = S.settings; S = JSON.parse(JSON.stringify(DEF)); S.settings = keep; S.started = today(); save(); go('home'); } };
 };
+// State v2 (app 1.1): an Apple voice picked in Instellingen now really speaks everything. Until then the neural cache
+// spoke the course whatever was picked, so a pick made under the old rule keeps what you have been hearing — the
+// pickers go back to automatic — and Instellingen says so once (S.voiceWas), with a button to use the picked voices after all.
+function migrateVoices() {
+  if ((S.v || 1) >= 2) return;
+  if (!NATIVE) { S.v = 2; return; }
+  if (!Speech.voices().length) return;   // not known yet: runs again when the voice list arrives
+  if (piperOn()) {
+    const was = {};
+    for (const k of ['voiceA', 'voiceB']) if (S.settings[k] && !S.settings[k].startsWith('cache:')) { was[k] = S.settings[k]; S.settings[k] = ''; }
+    if (Object.keys(was).length) S.voiceWas = was;
+  }
+  S.v = 2; save();
+}
 let lastVoices = '';
-Speech.onVoices(() => { const k = JSON.stringify(Speech.voices()); if (k === lastVoices) return; lastVoices = k; if (route.v === 'settings' || route.v === 'home') VIEWS[route.v](); });
+Speech.onVoices(() => { migrateVoices(); const k = JSON.stringify(Speech.voices()); if (k === lastVoices) return; lastVoices = k; if (route.v === 'settings' || route.v === 'home') VIEWS[route.v](); });
 
 /* ---------------- boot ---------------- */
 window.go = go; window.currentUnit = currentUnit;

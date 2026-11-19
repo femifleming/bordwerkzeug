@@ -208,7 +208,7 @@ window.COURSE.push({
       "Past: **werd / werden**. Perfect: **is / zijn + participle** (no geworden!): De molen **is** in 1740 **gebouwd**.",
       "Who did it? Use **door**: door ingenieurs. And the **impersonal passive** with er describes an activity: Er wordt gedanst = There's dancing going on.",
     ],
-    table: [["now", "De dijk wordt gebouwd."], ["past", "De dijk werd gebouwd."], ["perfect", "De dijk is gebouwd."], ["agent", "... door ingenieurs gebouwd."], ["impersonal", "Er wordt gedanst."]],
+    table: [["{now}", "De dijk wordt gebouwd."], ["{past}", "De dijk werd gebouwd."], ["{perfect}", "De dijk is gebouwd."], ["{agent}", "... door ingenieurs gebouwd."], ["{impersonal}", "Er wordt gedanst."]],
   },
   dialog: [
     { s: "A", nl: "Wat is dat grote gebouw bij het water?", en: "What's that big building by the water?" },
@@ -264,7 +264,7 @@ window.COURSE.push({
       "**3. with numbers/amounts** (of them): Hoeveel synths heb je? Ik heb **er** drie. You can't leave it out!",
       "**4. + preposition** (unit 27): Ik kan er niets **mee**. **5. impersonal passive** (unit 28): Er wordt gepraat.",
     ],
-    table: [["existential", "Er is een nieuwe app."], ["place", "Ik woon er al jaren."], ["quantity", "Ik heb er twee."], ["prepositional", "Ik denk er vaak aan."], ["passive", "Er wordt gedanst."]],
+    table: [["{existential}", "Er is een nieuwe app."], ["{place}", "Ik woon er al jaren."], ["{quantity}", "Ik heb er twee."], ["{prepositional}", "Ik denk er vaak aan."], ["{passive}", "Er wordt gedanst."]],
   },
   dialog: [
     { s: "A", nl: "Heb je mijn bericht gezien?", en: "Did you see my message?" },
@@ -490,7 +490,7 @@ window.COURSE.push({
       "Soften it with **even**, **maar**, **eens**: Kijk even. Kom maar binnen. Polite with strangers: Wilt u ...? Kunt u ...?",
       "**Trap:** Je moet niet komen = you must NOT come. 'You don't have to' is **niet hoeven te**: Je **hoeft** niet **te** komen. Short answer: Dat hoeft niet.",
     ],
-    table: [["Kom binnen!", "Come in!"], ["Kom maar binnen.", "Do come in (friendly)."], ["Wilt u binnenkomen?", "Would you come in? (formal)"], ["Je moet niet komen.", "You mustn't come."], ["Je hoeft niet te komen.", "You don't have to come."]],
+    table: [["Kom binnen!", "{Come in!}"], ["Kom maar binnen.", "{Do come in (friendly).}"], ["Wilt u binnenkomen?", "{Would you come in? (formal)}"], ["Je moet niet komen.", "{You mustn't come.}"], ["Je hoeft niet te komen.", "{You don't have to come.}"]],
   },
   dialog: [
     { s: "A", nl: "Welkom in de studio. Ik vertel je even de regels.", en: "Welcome to the studio. Let me quickly tell you the rules." },
@@ -548,7 +548,7 @@ window.COURSE.push({
       "Separable verbs put **te in the middle**: mee **te** nemen, op **te** nemen, bij **te** komen.",
       "**No te** after modals and a few others: kunnen, willen, moeten, mogen, zullen, gaan, laten, blijven: Ik wil dansen.",
     ],
-    table: [["proberen", "Ik probeer te slapen."], ["om ... te", "Ik spaar om een synth te kopen."], ["separable", "Vergeet niet het op te nemen."], ["modal (no te)", "Ik kan het opnemen."]],
+    table: [["proberen", "Ik probeer te slapen."], ["om ... te", "Ik spaar om een synth te kopen."], ["{separable}", "Vergeet niet het op te nemen."], ["{modal (no te)}", "Ik kan het opnemen."]],
   },
   dialog: [
     { s: "A", nl: "Hoe was het feest gisteren?", en: "How was the party yesterday?" },

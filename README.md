@@ -1,0 +1,97 @@
+# Tongval
+
+A Mac app that teaches Dutch from zero to B1, speaks every word, sentence and conversation aloud with a
+neural Dutch voice, and listens when you say it back. Personal project — it lives on this Mac only (local git,
+no remote).
+
+    ./build.sh        # builds and installs /Applications/Tongval.app (a running Tongval is quit and reopened)
+    tests/run.sh      # the whole test suite, on a throw-away profile
+
+## What is in it
+
+| Part | What it does |
+|---|---|
+| **Vandaag** (Today) | greeting, next lesson, cards due for review, week chart, word of the day, a new story when one unlocks |
+| **Cursus** (Course) | Lesson 0 + 36 lessons in six blocks (Klank A0 · Ritme A1 · Groove A1–A2 · Modulatie A2 · Feedback A2–B1 · Resonantie B1). The map is a Mondrian painting: every finished lesson gets its colour. Lessons unlock one after another (or all at once in Settings). |
+| **Lesson 0** | Sounds and spelling for absolute beginners: vowels, diphthongs, consonants + stress. Sound cards read slowly, a rule card, an ear test on minimal pairs, a few words to spell. |
+| **A lesson** | A · Woorden: 14–18 new words (intro card, match the pairs, hear/read/type). B · Grammatica: explanation + a table whose Dutch cells speak when clicked. C · Zinnen: build each sentence on a step sequencer (the steps light up as it is read), dictation, listening, saying it aloud. D · Gesprek: listen to a two-voice conversation with the spoken word highlighted, then play speaker B yourself. |
+| **Herhalen** (Review) | spaced repetition (SM-2-like: 1, 3, 8, 21, 57… days; a miss comes back tomorrow). Extra practice on the weakest cards when nothing is due. |
+| **Klanklab** (Sound lab) | 17 sounds English speakers find hard: how to make it, words, minimal pairs, a 10-round ear test, repeat-after-me. |
+| **Verhalen** (Stories) | 14 graded stories that unlock with the lessons. Tap a word for its translation, or have the story read aloud with karaoke highlighting. |
+| **Woordenboek** | every word of the open lessons, searchable in Dutch or English, with memory strength and ♪ play counts |
+| **Instellingen** | app language (automatic: English until block 1 is done, then Dutch · English · Nederlands), voice A / voice B, speed, daily goal, speaking exercises on/off + microphone test, auto-read, sound effects, theme, unlock all, export / import / erase progress |
+| Sidebar | day streak, XP, daily goal bar, oscilloscope that moves while the app speaks (yellow) or listens (orange) |
+| **Spreekbuis** link | words you played in your music with the Spreekbuis plug-in show a ♪ count and give listening XP (1 per 5 plays, at most 30 a day). Read at launch from `~/Library/Application Support/Spreekbuis/plays.json`. |
+
+Speaking is always optional. Every speaking exercise has a way out: "skip speaking for an hour" in the sentence
+rounds, "type this line instead" in the conversation, and a switch in Settings.
+
+## Voice
+
+The course is pre-rendered with **Voxtral TTS** (`nl_female`, and `nl_male` for speaker B) into
+`~/Library/Application Support/Tongval/voice/<engine>-<voice>/<sha1>.m4a` with word timings beside each clip.
+Playback order for a string: the chosen (or best) cached voice → any other cached voice (Piper `pim` / `nathalie`)
+→ the best installed Apple Dutch voice. An Apple voice picked by name in Settings is used as picked. (Until app 1.1
+the neural cache spoke the course whatever was picked. A profile from before that keeps what it was hearing: its
+pickers are set back to automatic once, and Settings shows a note with a button to use the picked voices after all.)
+
+    tools/render-voice.sh voxtral nl_female            # render what is missing (run after adding content)
+    tools/render-voice.sh voxtral nl_male
+    tools/render-voice.sh piper nl_NL-pim-medium       # Piper is also the length reference, render it first
+    tools/render-voice.sh --verify voxtral nl_female   # re-measure existing clips, redo any that ramble or are cut short
+
+Voxtral occasionally rambles on one-syllable input ("het" → ten seconds of invented speech). The renderer measures
+every take against the Piper clip of the same string, retries, and when no take is acceptable leaves the string to
+the next voice (listed in `_skipped.json` in the voice folder) instead of caching a bad clip. Details, the engine
+comparison and install lines: [VOICES.md](VOICES.md).
+
+## Microphone and speech recognition
+
+Speaking exercises use Apple's Dutch recogniser (`SFSpeechRecognizer`, nl-NL; on this Mac it can also run on
+device, which the app uses when there is no internet). macOS asks for **Microphone** and **Speech Recognition**
+permission the first time; Instellingen → Spreekoefeningen → *test* is the quickest place to trigger and check it.
+`build.sh` signs the app with the Apple Development identity in the keychain so the permission survives rebuilds.
+When listening fails the app says why (permission refused, no microphone, recogniser unavailable) in the app's
+language and offers typing or skipping.
+
+## Where things live
+
+    web/                 the course: index.html, style.css, app.js (engine + all views)
+    web/data/            units_1–3.js (36 lessons), lesson0.js, sounds.js, stories.js — format in SCHEMA.md
+    mac/main.swift       native shell: WKWebView, voice cache player, Apple voice fallback, recogniser, progress file
+    tools/               render-voice.sh, render_cache.py, extract-strings.js (+ the engines' venvs, not in git)
+    tests/               run.sh, data.test.js, lib.js, e2e-*.js, persist.check.js
+    build.sh             build + sign + install
+
+Progress: `~/Library/Application Support/Tongval/progress.json`, saved after every change and once more on quit,
+with one backup per day in `backups/`. Export / import in Settings writes and reads the same JSON.
+
+## Adding content
+
+Follow `web/data/SCHEMA.md` (English notes inside grammar tables go in `{braces}`: shown, never spoken), then
+
+    node tests/data.test.js                      # structure + what is missing from the voice cache
+    tools/render-voice.sh piper nl_NL-pim-medium && tools/render-voice.sh voxtral nl_female && tools/render-voice.sh voxtral nl_male
+    ./build.sh
+
+New interface text goes through `L(nl, en)` in `app.js`.
+
+## Tests
+
+`tests/run.sh` builds the app and runs it invisibly and muted on a temporary profile (`TONGVAL_HOME`), driving
+the real page through the same clicks and keys a learner uses. The microphone is scripted, so no permission
+prompt appears. Screenshots and logs go to `tests/out/`.
+
+| Run | Checks |
+|---|---|
+| `data` | data files against the schema; every speakable string is in the render list; every string has a clip + timings in every cached voice, none rambling or cut short |
+| `course` | engine functions; empty-profile home; Lesson 0; locking; all 36 lessons × words / grammar / sentences / conversation, with right, wrong and keyboard answers; microphone errors and the typing fallback; review scheduling; sound lab; stories; dictionary; every setting; export / import / erase; which voice really played each string and for how long |
+| `second` | relaunch: progress restored, daily backup, Spreekbuis ♪ counts and capped XP counted once, a change made just before quitting is saved |
+| `voices` | fallback chain on real files: Voxtral → Piper → Apple; empty cache; an unreadable clip; a 1.0 profile with Apple voices picked |
+| `scope` | oscilloscope and goal bar animate |
+| `profile` | (manual) opens a copy of your real profile with the fresh build and reports what you would see; nothing is written back |
+| `speech` | (manual) Apple's recogniser on the app's own clips, scored like a speaking exercise — needs the Speech Recognition permission |
+
+## Requests
+
+The sentences this app was built from are in [REQUESTS.md](REQUESTS.md).

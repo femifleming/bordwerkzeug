@@ -20,6 +20,8 @@ Each data file is plain JS loaded by <script> (no modules). Units push onto wind
     title: 'Present tense',
     body: [ 'Paragraph strings. **bold** allowed. Explain clearly for an English speaker.' ],
     table: [ ['ik', 'werk'], ['jij', 'werkt'] ],   // optional, first row is NOT a header
+    // cells are Dutch and are spoken when clicked. English inside a cell goes in {braces}: it is shown (grey)
+    // but never spoken: ['ik mag', '{I may}'], ['gewerkt {(k in kofschip)}']. A cell that is all braces is not clickable.
   },
   dialog: [                          // 6–10 lines, two speakers A and B (two different TTS voices)
     { s: 'A', nl: 'Hoe laat sta jij op?', en: 'What time do you get up?' },

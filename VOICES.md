@@ -40,23 +40,53 @@ strongest untested candidate if the budget grows), Kokoro / F5-TTS / Orpheus (no
 
 ## 2. Apple voices on this Mac (fallback only)
 
-Only the **compact** voices are installed: Xander (nl-NL, `com.apple.voice.compact.nl-NL.Xander`) and Ellen (nl-BE). They are the old,
+*Update 2026-11-19: Xander (Enhanced), Claire (Enhanced) and Ellen (Enhanced) are installed now, so the fallback for text
+outside the cache is Xander (Enhanced) and the one-time "old compact voice" notice no longer shows. What follows is
+the state on 2026-11-15.*
+
+Only the **compact** voices were installed: Xander (nl-NL, `com.apple.voice.compact.nl-NL.Xander`) and Ellen (nl-BE). They are the old,
 robotic sound and are now only used for text that is not in the neural cache (free typing, a few UI sentences). To make even the fallback
 good, download once: **System Settings → Accessibility → Spoken Content → System Voice → Manage Voices… → Dutch → Xander (Enhanced),
 Claire (Premium), Ellen (Enhanced)**. Tongval re-scans voices every time it regains focus.
 
 ## 3. How Tongval plays it
 
-* `tools/render-voice.sh` extracts every Dutch string from `web/data/*.js` (words, sentences, dialog lines, grammar cells, story lines,
-  sound-lab words/pairs, lesson 0, every single-word tile) and renders it to
+* `tools/render-voice.sh` extracts every Dutch string from `web/data/*.js` (words, sentences, dialog lines, the Dutch part of grammar
+  cells, story lines, sound-lab words/pairs, lesson 0, lesson titles, the greetings on Vandaag, every single-word tile) and renders it to
   `~/Library/Application Support/Tongval/voice/<engine>-<voice>/<sha1>.m4a` (AAC 64 kbps mono) + `<sha1>.json` (text, duration, word
   start times — phoneme-aligned for Piper, proportional for the others). Key = sha1(text trimmed, whitespace collapsed, lower-cased).
 * `mac/main.swift` picks, for "automatisch": best cached engine (`engineRank`: voxtral 40 > chatterbox 30 > xtts 20 > piper 10, nl-NL before
   nl-BE, female preset first) → if the text is not in that voice's cache, any other cached voice → Apple premium > enhanced > compact.
+  An Apple voice picked by name in Instellingen is used as picked (it is not overruled by the cache).
   Speaker B uses the engine's second voice (`nl_male`), or the first voice pitched up +300 cents if only one is rendered.
   Clips play through AVAudioEngine with the speed slider (no pitch change). Instellingen → "Stem-engine" names the active engine, voice,
   clip count and fallback; Stem A / Stem B pickers list every voice with a *test* button.
-* Re-run `tools/render-voice.sh` after adding course content (it only renders what is missing).
+* Re-run `tools/render-voice.sh` after adding course content (it only renders what is missing). Render Piper first: its clips are
+  the length reference for the others (next section). `node tests/data.test.js` lists anything that is missing or suspicious.
+
+## 3b. Length check — why some takes are thrown away (2026-11-19)
+
+Voxtral is a speech language model, and on very short input it sometimes does not stop: the first full render contained
+"het" as 10 s of invented speech, "a" as 40 s and "Goedenavond!" repeated for 18 s (nl_male), and "de" 3 s, "ze" 5 s, "handen" 9 s
+(nl_female) — 24 such clips in nl_female and 80 in nl_male, mostly one-syllable words, i.e. exactly the tiles of the sentence
+builder. Nobody had listened to all 5900 clips, and a plausible file size hid it.
+
+`tools/render_cache.py` now measures every take of every engine except Piper against the Piper clip of the same string
+(deterministic VITS, never rambles; Voxtral normally runs at 0.7× Piper's length):
+
+* accepted: between 0.3× the Piper length and 1.6× + 0.25 s;
+* otherwise the string is tried again, up to 8 takes (temperatures 0.6 0.6 0.4 0.8 0.3 0.6 0.5 0.7, with and without a full stop);
+  generation is cut off one second past the limit, so a rambling take can no longer run to 4096 tokens and exhaust memory;
+* if nothing is acceptable, the shortest take up to 2.2× + 0.4 s is used;
+* if even that fails the string gets **no clip** and is listed in `<voice>/_skipped.json`; Tongval then speaks it with the next
+  voice in the chain. A plain render does not retry those; `--verify` does.
+
+`tools/render-voice.sh --verify voxtral nl_female` re-measures the clips that are already there and redoes the failures.
+Result on 2026-11-19: nl_female complete (2654 of 2654 speakable strings); nl_male 2652, with `wat ...` and `'s` left to
+nl_female — speaker B never says those; every dialogue line is in nl_male.
+
+This is a length check, not a listening test: it catches rambling and cut-off clips, not a mispronounced word of the right
+length. Your ears are still the only judge of that.
 
 ## 4. Commands
 
@@ -67,6 +97,7 @@ Claire (Premium), Ellen (Enhanced)**. Tongval re-scans voices every time it rega
     tools/render-voice.sh --lessons voxtral nl_female  # units + lesson 0 only (stories later)
     tools/render-voice.sh piper nl_NL-pim-medium       # fast baseline, ~4 min
     tools/render-voice.sh --text "Goedemorgen, ik heet Sanne." voxtral nl_female   # one string
+    tools/render-voice.sh --verify voxtral nl_male     # re-measure existing clips, redo any that ramble or are cut short
     tools/render-voice.sh --list
 
     # one WAV straight from Voxtral (for Spreekbuis or anything else)
@@ -107,3 +138,13 @@ The chain runs unattended (`tools/render.log`); Tongval picks up new clips live 
 the stories are still rendering. Cache so far: voxtral-nl_female 2410 clips, voxtral-nl_male 29 clips, plus Piper pim/nathalie 2927 each.
 Verified: `TONGVAL_SAY=goedemorgen /Applications/Tongval.app/Contents/MacOS/Tongval` logs "cache voxtral-nl_female" for A and
 "cache voxtral-nl_male" for B. Re-run the chain any time: `tools/render-voice.sh voxtral nl_female && tools/render-voice.sh --dialog voxtral nl_male`.
+
+## Render log 2026-11-19 (completeness pass)
+
+* Added to the render list: the 36 lesson titles, the Lesson 0 title and the four greetings ("Goedemorgen!" …) — they were
+  spoken by the Apple fallback before — and the Dutch-only text of grammar cells that carry an English note.
+* nl_male now has the whole course (it had only the lesson strings; stories and the sound lab fell back to nl_female when
+  nl_male was chosen as voice A): 556 clips, 14.9 min.
+* Length check: 19 nl_female and 71 nl_male clips re-rendered, 2 nl_male strings left to nl_female (see 3b).
+* Cache now: voxtral-nl_female 54.6 min of speech, voxtral-nl_male 60.7 min, piper pim 75.8 min, piper nathalie 69.8 min for
+  the 2654 strings the app can speak (2522 voice A, 135 voice B) — checked by `node tests/data.test.js`.

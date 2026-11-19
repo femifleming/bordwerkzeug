@@ -12,6 +12,8 @@
 #   tools/render-voice.sh --lessons voxtral        # only lesson words/sentences/dialogs (units + lesson 0), stories later
 #   tools/render-voice.sh --dialog voxtral nl_male  # only dialog lines (all speaker B ever says) — a few minutes
 #   tools/render-voice.sh --text "Goedemorgen" voxtral nl_female     # render one string (test)
+#   tools/render-voice.sh --verify voxtral nl_male  # also re-measure the clips that exist and redo the ones that ramble
+#                                                    # or are cut short (see the length check in render_cache.py)
 # Engines live in their own venvs under tools/ (see VOICES.md for how each was installed).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -23,7 +25,8 @@ if [ "${1:-}" = "--list" ]; then
   echo "piper:      $(ls tools/piper-voices/*.onnx 2>/dev/null | xargs -n1 basename | sed 's/\.onnx$//' | tr '\n' ' ')  (venv)"
   exit 0
 fi
-STR=$(mktemp); SUBSET=""
+STR=$(mktemp); SUBSET=""; VERIFY=()
+if [ "${1:-}" = "--verify" ]; then VERIFY=(--verify); shift; fi
 if [ "${1:-}" = "--lessons" ]; then SUBSET=lessons; shift; elif [ "${1:-}" = "--dialog" ]; then SUBSET=dialog; shift; fi
 if [ "${1:-}" = "--text" ]; then printf '%s\n' "$2" > "$STR"; shift 2
 else osascript -l JavaScript tools/extract-strings.js web/data $SUBSET > "$STR"; fi
@@ -40,6 +43,6 @@ FOLDER="$ENGINE-$(echo "$VOICE" | tr ' /' '__')"
 echo "$(wc -l < "$STR" | tr -d ' ') strings -> $CACHE/$FOLDER"
 export HF_HOME="$PWD/tools/hf"
 VARG=("--voice" "$VOICE"); [ "$VOICE" = default ] && VARG=()
-"$PY" -I tools/render_cache.py --engine "$ENGINE" "${VARG[@]}" "$STR" "$CACHE/$FOLDER"
+"$PY" -I tools/render_cache.py --engine "$ENGINE" ${VARG[@]+"${VARG[@]}"} ${VERIFY[@]+"${VERIFY[@]}"} "$STR" "$CACHE/$FOLDER"
 rm -f "$STR"
 echo "cache: $(du -sh "$CACHE/$FOLDER" | cut -f1) — refocus Tongval to pick it up (Instellingen → Stem)."

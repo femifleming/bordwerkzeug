@@ -222,7 +222,7 @@
       '**Alstublieft / alsjeblieft** do double duty: *please* when asking, and *here you are* when handing something over. You will hear the barista say it back to you.',
     ],
     table: [
-      ['ik mag', 'I may'], ['jij mag', 'you may'], ['hij mag', 'he may'], ['wij mogen', 'we may'],
+      ['ik mag', '{I may}'], ['jij mag', '{you may}'], ['hij mag', '{he may}'], ['wij mogen', '{we may}'],
     ],
   },
   dialog: [
@@ -283,7 +283,7 @@
       '**Dit is / dat is** is used for everything you introduce, even de-words or plurals: *Dit is mijn studio. Dat zijn mijn kabels.*',
     ],
     table: [
-      ['', 'this', 'that'], ['de-word / plural', 'deze', 'die'], ['het-word', 'dit', 'dat'],
+      ['', '{this}', '{that}'], ['{de-word / plural}', 'deze', 'die'], ['{het-word}', 'dit', 'dat'],
     ],
   },
   dialog: [
@@ -346,7 +346,7 @@
     table: [
       ['de lijn', 'de rode lijn', 'een rode lijn'],
       ['het vierkant', 'het rode vierkant', 'een rood vierkant'],
-      ['de lijnen (pl.)', 'de rode lijnen', 'rode lijnen'],
+      ['de lijnen {(pl.)}', 'de rode lijnen', 'rode lijnen'],
     ],
   },
   dialog: [
@@ -532,7 +532,7 @@
     ],
     table: [
       ['ik', 'mijn'], ['jij', 'jouw / je'], ['u', 'uw'], ['hij', 'zijn'], ['zij', 'haar'],
-      ['wij', 'ons (het) / onze (de, pl.)'], ['jullie', 'jullie'], ['zij (pl.)', 'hun'],
+      ['wij', 'ons {(het)} / onze {(de, pl.)}'], ['jullie', 'jullie'], ['zij {(pl.)}', 'hun'],
     ],
   },
   dialog: [
@@ -591,8 +591,8 @@
       'Common prepositions: **in, op** (on), **naast** (next to), **tegenover** (opposite), **achter** (behind), **voor** (in front of), **tussen** (between), **bij** (at, near).',
     ],
     table: [
-      ['in', 'in'], ['op', 'on'], ['naast', 'next to'], ['tegenover', 'opposite'], ['achter', 'behind'],
-      ['voor', 'in front of'], ['tussen', 'between'], ['bij', 'at / near'],
+      ['in', '{in}'], ['op', '{on}'], ['naast', '{next to}'], ['tegenover', '{opposite}'], ['achter', '{behind}'],
+      ['voor', '{in front of}'], ['tussen', '{between}'], ['bij', '{at / near}'],
     ],
   },
   dialog: [
