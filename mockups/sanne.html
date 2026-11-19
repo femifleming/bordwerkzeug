@@ -1,0 +1,123 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{margin:0;width:1400px;height:860px;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;overflow:hidden}
+.wrap{display:grid;grid-template-columns:560px 1fr;height:100%}
+.stage{position:relative;display:grid;place-items:center}
+.right{padding:48px 56px;display:flex;flex-direction:column;gap:22px}
+.kick{font:12px "SF Mono",Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;opacity:.6}
+h1{font-size:44px;margin:0;letter-spacing:-.03em;line-height:1}
+.bubble{font-size:30px;font-weight:600;letter-spacing:-.02em;padding:18px 24px;border-radius:14px;max-width:640px}
+.bubble small{display:block;font-size:16px;font-weight:400;opacity:.65;margin-top:6px}
+.vis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.vis div{border-radius:10px;padding:10px 8px 12px;text-align:center}
+.vis b{display:block;font-size:22px;margin-top:4px}
+.vis span{font-size:12px;opacity:.7}
+.vis .on{outline:4px solid #ff6a00}
+.word{font-size:64px;font-weight:700;letter-spacing:-.04em}
+.word u{text-decoration:none;background:#f4c20d;color:#111;padding:0 4px;border-radius:4px}
+</style></head><body><div class="wrap"><div class="stage" id="stage"></div><div class="right" id="right"></div></div>
+<script>
+const OPT=new URLSearchParams(location.search).get('o')||'D';
+// ---------- shared geometry (viewBox 400x480) ----------
+const G={
+ hairBack:'M95 230 C80 120 140 70 200 70 C262 70 322 118 306 232 C306 268 300 300 296 318 L266 318 C276 280 280 250 278 214 L122 214 C120 250 124 282 134 318 L104 318 C98 296 94 266 95 230Z',
+ head:'M120 200 C120 128 160 102 200 102 C242 102 280 128 280 200 C280 262 248 318 200 318 C152 318 120 262 120 200Z',
+ fringe:'M116 196 C112 120 160 84 204 86 C252 88 290 124 284 198 C262 170 252 150 246 134 C228 160 190 172 150 168 C140 178 128 188 116 196Z',
+ neck:'M176 306 L176 344 L224 344 L224 306Z',
+ coat:'M60 480 C64 404 110 360 176 340 L200 372 L224 340 C290 360 336 404 340 480Z',
+ collarL:'M176 340 L150 352 L178 398 L200 372Z', collarR:'M224 340 L250 352 L222 398 L200 372Z',
+ browL:'M150 184 Q166 176 182 182', browR:'M218 182 Q234 176 250 184',
+ nose:'M200 214 Q194 240 204 246',
+ earL:'M122 206 C106 204 108 236 124 236', earR:'M278 206 C294 204 292 236 276 236',
+};
+const EYES=[[166,206],[234,206]];
+// mouths centred at 200,272: [outer path, inner path]
+const M={
+ rest:['M178 270 Q200 280 222 270 Q200 286 178 270Z',null],
+ aa:['M178 262 Q200 254 222 262 Q226 290 200 300 Q174 290 178 262Z','M184 266 Q200 262 216 266 Q216 286 200 292 Q184 286 184 266Z'],
+ ie:['M168 268 Q200 260 232 268 Q200 284 168 268Z','M176 269 Q200 265 224 269 Q200 278 176 269Z'],
+ oe:['M188 270 C188 256 212 256 212 270 C212 286 188 286 188 270Z','M194 270 C194 262 206 262 206 270 C206 279 194 279 194 270Z'],
+ uu:['M190 270 C190 258 210 258 210 270 C210 283 190 283 190 270Z','M197 270 C197 266 203 266 203 270 C203 274 197 274 197 270Z'],
+ eu:['M186 270 C186 258 214 258 214 270 C214 284 186 284 186 270Z','M193 270 C193 264 207 264 207 270 C207 277 193 277 193 270Z'],
+};
+const VIS=[['aa','maan','open wide'],['ie','niet','spread, smile'],['oe','boek','round, small'],['uu','muur','round & push forward'],['eu','neus','round, mid']];
+const ACTIVE='uu';
+const pal={D:{bg:'#a9c7e8',skin:'#f3cfb0',hair:'#d8a650',hairD:'#b9862f',coat:'#f4c20d',coatD:'#d9a800',ink:'#2a1d14',lip:'#c9575a',inner:'#5a1f22'}};
+function svgFace(mouth,o){
+ const p=pal.D; const st=o.stroke;
+ const f=(d,fill,extra='')=>st?`<path d="${d}" fill="#0b0b0b" stroke="${o.line}" stroke-width="${o.w}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`:`<path d="${d}" fill="${fill}" ${extra}/>`;
+ const l=(d,c,w)=>`<path d="${d}" fill="none" stroke="${st?o.line:c}" stroke-width="${st?o.w:w}" stroke-linecap="round"/>`;
+ const [mo,mi]=M[mouth];
+ return `${f(G.hairBack,p.hairD)}${f(G.neck,'#e7b996')}${f(G.coat,p.coat)}${f(G.collarL,p.coatD)}${f(G.collarR,p.coatD)}
+ ${f(G.earL,p.skin)}${f(G.earR,p.skin)}${f(G.head,p.skin)}${f(G.fringe,p.hair)}
+ ${l(G.browL,'#8a6326',5)}${l(G.browR,'#8a6326',5)}
+ ${EYES.map(([x,y])=>st?`<ellipse cx="${x}" cy="${y}" rx="7" ry="9" fill="none" stroke="${o.line}" stroke-width="${o.w}"/>`:`<ellipse cx="${x}" cy="${y}" rx="7" ry="9" fill="${p.ink}"/><circle cx="${x+2}" cy="${y-3}" r="2.4" fill="#fff"/>`).join('')}
+ ${st?'':`<ellipse cx="150" cy="240" rx="14" ry="8" fill="#f2a9a0" opacity=".55"/><ellipse cx="250" cy="240" rx="14" ry="8" fill="#f2a9a0" opacity=".55"/>`}
+ ${l(G.nose,'#c98f6e',4)}
+ ${f(mo,p.lip)}${mi?f(mi,p.inner):''}
+ ${!st&&mouth==='aa'?'<path d="M186 266 Q200 263 214 266 L213 271 Q200 268 187 271Z" fill="#fff"/>':''}
+ ${!st&&mouth==='ie'?'<path d="M178 269 Q200 266 222 269 L221 272 Q200 270 179 272Z" fill="#fff"/>':''}`;
+}
+const bg={
+ D:`<rect width="400" height="480" fill="#1b2433"/><circle cx="330" cy="70" r="22" fill="#f3e6b8" opacity=".85"/>
+   ${[[0,300,70,'#b5523b'],[70,280,60,'#6b7f6a'],[130,310,70,'#3c3a52'],[200,270,64,'#9c6b4a'],[264,300,70,'#c98a5c'],[334,285,66,'#5d6f8a']].map(([x,y,w,c])=>`<path d="M${x} ${y} L${x} 200 L${x+w/2} ${200-w*0.45} L${x+w} 200 L${x+w} ${y+180}Z" fill="${c}" opacity=".55"/><rect x="${x+w*0.3}" y="225" width="${w*0.4}" height="26" fill="#ffc96b" opacity=".9"/>`).join('')}
+   <rect y="380" width="400" height="100" fill="#121a26"/>
+   ${Array.from({length:40},(_,i)=>`<line x1="${(i*37)%400}" y1="${(i*53)%300}" x2="${(i*37)%400-8}" y2="${(i*53)%300+26}" stroke="#9fb6d6" stroke-width="2" opacity=".45"/>`).join('')}`,
+};
+const svg=(inner,w=520,h=624)=>`<svg viewBox="0 0 400 480" width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+function visRow(render,sty){return `<div class="vis">${VIS.map(([k,w,d])=>`<div class="${k===ACTIVE?'on':''}" style="${sty}">${render(k)}<b>${k}</b><span>${w} · ${d}</span></div>`).join('')}</div>`}
+const crop=inner=>`<svg viewBox="150 230 100 80" width="100%" height="90">${inner}</svg>`;
+const right=(t,sub,c)=>`<div class="kick">${t}</div><h1>${sub}</h1>
+ <div class="bubble" style="${c.b}">Hoi! Kijk naar mijn mond. Zeg maar: <i>muur</i>.<small>Hi! Watch my mouth. Say: muur (wall).</small></div>
+ <div class="word" style="color:${c.t}">m<u>uu</u>r <span style="font:24px Menlo;color:${c.m}">/myːr/</span></div>
+ <div class="kick">mondstanden — mouth shapes</div>${c.vis}
+ <div style="font-size:16px;opacity:.75;max-width:640px">${c.note}</div>`;
+const S=document.getElementById('stage'),R=document.getElementById('right');
+if(OPT==='D'){ // warm flat illustration
+ document.body.style.background='#141413';document.body.style.color='#f1ede4';S.style.background='#1b2433';
+ S.innerHTML=svg(bg.D+svgFace(ACTIVE,{}));
+ R.innerHTML=right('Optie D · warm illustratie','Sanne, in de regen',{b:'background:#1d1c1a;border:2px solid #3a3833',t:'#f1ede4',m:'#9b968c',
+  vis:visRow(k=>crop(`<rect x="150" y="230" width="100" height="80" fill="#f3cfb0"/>`+svgFace(k,{})),'background:#1d1c1a;border:2px solid #3a3833'),
+  note:'Flat vector illustration: bob haircut, yellow raincoat, Amsterdam gables with lit windows and rain behind her, at night. Her mouth morphs between shapes in sync with the voice; the active one lights up in the guide.'});
+}
+if(OPT==='A'){ // De Stijl
+ document.body.style.background='#141413';document.body.style.color='#f1ede4';
+ const face=k=>{const [mo,mi]=M[k];return `<rect x="0" y="0" width="400" height="480" fill="#1d1c1a"/>
+  <rect x="0" y="0" width="130" height="300" fill="#d7261e"/><rect x="300" y="330" width="100" height="150" fill="#1d4e9e"/><rect x="300" y="0" width="100" height="120" fill="#f4c20d"/>
+  <rect x="96" y="72" width="208" height="250" fill="#111"/><rect x="128" y="132" width="144" height="190" fill="#e9e4d8"/><rect x="128" y="132" width="144" height="36" fill="#111"/>
+  <rect x="154" y="194" width="18" height="18" fill="#111"/><rect x="228" y="194" width="18" height="18" fill="#111"/>
+  <rect x="196" y="214" width="8" height="34" fill="#d7261e"/>
+  ${k==='aa'?'<rect x="178" y="262" width="44" height="38" fill="#d7261e"/><rect x="186" y="270" width="28" height="22" fill="#111"/>':k==='ie'?'<rect x="166" y="266" width="68" height="14" fill="#d7261e"/><rect x="174" y="270" width="52" height="6" fill="#111"/>':k==='oe'?'<circle cx="200" cy="274" r="15" fill="#d7261e"/><circle cx="200" cy="274" r="7" fill="#111"/>':k==='uu'?'<circle cx="200" cy="274" r="11" fill="#1d4e9e"/><circle cx="200" cy="274" r="4" fill="#111"/>':'<rect x="184" y="262" width="32" height="26" rx="13" fill="#d7261e"/><rect x="193" y="269" width="14" height="12" rx="6" fill="#111"/>'}
+  <rect x="150" y="322" width="100" height="40" fill="#111"/><rect x="40" y="362" width="320" height="118" fill="#f4c20d"/>
+  <g stroke="#000" stroke-width="10"><line x1="130" y1="0" x2="130" y2="300"/><line x1="0" y1="300" x2="130" y2="300"/><line x1="300" y1="0" x2="300" y2="480"/><line x1="300" y1="120" x2="400" y2="120"/><line x1="300" y1="330" x2="400" y2="330"/><line x1="0" y1="362" x2="400" y2="362"/></g>`};
+ S.innerHTML=svg(face(ACTIVE));S.style.borderRight='8px solid #000';S.style.background='#1d1c1a';
+ R.innerHTML=right('Optie A · De Stijl','Sanne als compositie',{b:'background:#1d1c1a;border:4px solid #000;box-shadow:inset 0 0 0 2px #3a3833',t:'#f1ede4',m:'#9b968c',
+  vis:visRow(k=>crop(face(k)),'background:#1d1c1a;border:4px solid #000;box-shadow:inset 0 0 0 2px #3a3833'),
+  note:'Built from the same blocks as your Mondrian course map: a black bob, square eyes, and a mouth that is a rectangle when open and a circle when rounded. For uu it turns blue — the colour for "push your lips forward".'});
+}
+if(OPT==='B'){ // OLED pixel
+ document.body.style.background='#000';document.body.style.color='#fff';
+ const W=96,H=115;
+ const pix=k=>{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const img=new Image();return new Promise(r=>{img.onload=()=>{x.drawImage(img,0,0,W,H);const d=x.getImageData(0,0,W,H).data;let s='';
+   for(let y=0;y<H;y++)for(let i=0;i<W;i++){const j=(y*W+i)*4;const L=(d[j]*.3+d[j+1]*.59+d[j+2]*.11);const a=d[j+3];
+     const v=a<40?0:L<60?0:L<120?0.35:L<190?0.7:1; if(v) s+=`<rect x="${i}" y="${y}" width="1" height="1" fill="#fff" opacity="${v}"/>`;}
+   
+   r(`<svg viewBox="0 0 ${W} ${H}" width="${W*5}" height="${H*5}" shape-rendering="crispEdges" style="image-rendering:pixelated">${s}</svg>`)};
+   img.src='data:image/svg+xml,'+encodeURIComponent(svg(`<rect width="400" height="480" fill="#000"/>`+svgFace(k,{}),400,480))})};
+ Promise.all([ACTIVE,...VIS.map(v=>v[0])].map(pix)).then(([big,...sm])=>{
+  S.innerHTML=`<div style="border:2px solid #333;padding:18px;background:#000">${big}</div>`;
+  R.innerHTML=right('Optie B · OLED pixel','Sanne op 96×115 pixels',{b:'background:#000;border:2px solid #fff;font-family:Menlo,monospace;font-size:24px',t:'#fff',m:'#999',
+   vis:`<div class="vis">${VIS.map(([k,w,d],i)=>`<div class="${k===ACTIVE?'on':''}" style="border:2px solid #444;background:#000"><div style="height:96px;overflow:hidden;display:grid;place-items:center">${sm[i].replace(/viewBox="[^"]*" width="\d+" height="\d+"/,'viewBox="34 56 28 22" width="100%" height="96"')}</div><b>${k}</b><span>${w} · ${d}</span></div>`).join('')}</div>`,
+   note:'Grey-level pixels like the OLED in Spraakmaker and EX-GF. Same character, rasterised; the mouth frames swap like sprite animation. Could also run in the Spraakmaker display.'});
+ });
+}
+if(OPT==='C'){ // oscilloscope line
+ document.body.style.background='#0b0b0b';document.body.style.color='#eee';
+ const face=(k,w=3)=>`<rect width="400" height="480" fill="#0b0b0b"/><g filter="url(#gl)">${svgFace(k,{stroke:true,line:'#ff8a2a',w})}</g>
+  <defs><filter id="gl"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+ S.innerHTML=`<div style="border:3px solid #222;border-radius:12px;background:#0b0b0b;padding:10px;background-image:linear-gradient(#1a1a1a 1px,transparent 1px),linear-gradient(90deg,#1a1a1a 1px,transparent 1px);background-size:52px 52px">${svg(face(ACTIVE))}</div>`;
+ R.innerHTML=right('Optie C · oscilloscoop','Sanne als vectorlijn',{b:'background:#151515;border:2px solid #ff8a2a;color:#ffd3ad',t:'#ffd3ad',m:'#888',
+  vis:visRow(k=>crop(face(k,4)),'background:#0b0b0b;border:2px solid #333'),
+  note:'Drawn as one glowing beam, like the scope in the Tongval sidebar (or an XY-mode oscilloscope you could actually drive with audio). The mouth wobbles with the voice amplitude.'});
+}
+</script></body></html>

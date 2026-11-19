@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tongval</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside class="side">
+  <div class="brand"><span class="glyph">v</span><div><b>tongval</b><small data-nl="Nederlands leren" data-en="learn Dutch"></small></div></div>
+  <nav>
+    <a data-go="home"><i>01</i><span data-nl="Vandaag" data-en="Today" data-sub></span></a>
+    <a data-go="course"><i>02</i><span data-nl="Cursus" data-en="Course" data-sub></span></a>
+    <a data-go="review"><i>03</i><span data-nl="Herhalen" data-en="Review" data-sub></span> <span class="pill" id="duePill"></span></a>
+    <a data-go="lab"><i>04</i><span data-nl="Klanklab" data-en="Sound lab" data-sub></span></a>
+    <a data-go="stories"><i>05</i><span data-nl="Verhalen" data-en="Stories" data-sub></span></a>
+    <a data-go="words"><i>06</i><span data-nl="Woordenboek" data-en="Dictionary" data-sub></span></a>
+    <a data-go="settings"><i>07</i><span data-nl="Instellingen" data-en="Settings" data-sub></span></a>
+  </nav>
+  <div class="scope"><canvas id="scope" width="360" height="80"></canvas><span id="scopeLabel">stil</span></div>
+  <div class="stats">
+    <div><b id="stStreak">0</b><small data-nl="dagen op rij" data-en="day streak"></small></div>
+    <div><b id="stXp">0</b><small>XP</small></div>
+  </div>
+  <div class="goal"><div class="goalbar"><i id="goalFill"></i></div><small id="goalText"></small></div>
+</aside>
+<main id="main"></main>
+<div id="toast"></div>
+<script src="data/units_1.js"></script>
+<script src="data/units_2.js"></script>
+<script src="data/units_3.js"></script>
+<script src="data/stories.js"></script>
+<script src="data/sounds.js"></script>
+<script src="data/lesson0.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+.DS_Store
+build/
+tools/venv*/
+tools/hf/
+tools/piper-voices/
+tools/*.log
+voice-samples/
+tests/out/
