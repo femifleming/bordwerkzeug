@@ -338,6 +338,7 @@ async function tools(ww, buildPlugin) {
     const end = Date.now() + 20 * 60000;
     while (r.ok && Date.now() < end) { await sleep(3000); st = await api('plugin.status', { job: r.job }); if (st.done) break; }
     log(st.done && st.built, 'plugin.build: a real plug-in builds and installs', (st.log || '').slice(-400));
+    lines.push('(remove the test plug-in afterwards: WwEndToEnd in ~/Library/Audio/Plug-Ins and ~/Documents/Wirewood/plugins)');
   }
 }
 

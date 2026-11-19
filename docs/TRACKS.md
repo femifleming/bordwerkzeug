@@ -95,7 +95,7 @@ A **bench** is the device on the right: an emulator, a synth, a board diagram, a
 ```
 For interactive benches with no code (sliders, a circuit), call `ctx.report(stateObject)` when the
 learner changes something; the step's `check(state)` is then called and passes the step when true.
-Return `line` (1-based) on errors to mark the editor line.
+Return `line` (1-based) on errors to mark the editor line (and `lines: [[n, msg]]` marks several: don't use the name `lines` for anything else).
 
 ## Services (`ww`)
 

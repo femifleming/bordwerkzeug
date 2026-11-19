@@ -1,0 +1,25 @@
+/* norns: a dark aluminium box, a glowing OLED, three keys and three encoders (drawn after norns, not to scale) */
+.norns-device { display: grid; grid-template-columns: 1fr 132px; gap: 14px; align-items: center; padding: 16px; border-radius: 10px;
+  background: linear-gradient(160deg, #3a3d3c, #232625 60%, #1d1f1f); border: 1px solid #4a4e4c;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 28px rgba(0,0,0,.45); }
+.norns-device.solo { grid-template-columns: 1fr; }
+.norns-screenwell { background: #000; padding: 8px; border-radius: 4px; box-shadow: inset 0 0 0 1px #111, inset 0 2px 8px rgba(0,0,0,.9); }
+canvas.norns-oled { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; image-rendering: pixelated;
+  filter: drop-shadow(0 0 2px rgba(235,240,255,.55)) drop-shadow(0 0 6px rgba(200,215,255,.25)); }
+.norns-controls { display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.norns-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.norns-key { background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #b9c2bd; font: 10px var(--mono); cursor: pointer; touch-action: none; }
+.norns-key i { display: block; width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f3f3ef, #b8b9b2 60%, #8d8e88);
+  box-shadow: 0 2px 3px rgba(0,0,0,.6), inset 0 -2px 2px rgba(0,0,0,.25); transition: transform .05s; }
+.norns-key.down i { transform: translateY(2px) scale(.96); box-shadow: 0 0 10px rgba(111,156,142,.9); }
+.norns-encbox { display: flex; flex-direction: column; align-items: center; gap: 3px; color: #b9c2bd; font: 10px var(--mono); }
+.norns-enc { width: 44px; height: 44px; border-radius: 50%; cursor: ns-resize; touch-action: none; position: relative;
+  background: repeating-conic-gradient(#2d302f 0 8deg, #3b3f3d 8deg 16deg); box-shadow: 0 3px 6px rgba(0,0,0,.6), inset 0 0 0 5px #262928; }
+.norns-enc i { position: absolute; left: 50%; top: 5px; width: 3px; height: 12px; margin-left: -1.5px; border-radius: 2px; background: #d9ded9; }
+.norns-row.top { justify-content: space-between; }
+.norns-hint { font: 11px var(--mono); color: var(--faint); margin-top: 8px; }
+.norns-status { color: #9fd6b0; }
+.norns-params { font: 12px var(--mono); background: #0b0a09; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+.norns-param { display: flex; justify-content: space-between; padding: 2px 0; color: var(--dim); }
+.norns-param b { color: var(--text); font-weight: 400; }
+.norns-sep { color: var(--faint); text-transform: uppercase; letter-spacing: .1em; font-size: 10px; margin-top: 4px; }

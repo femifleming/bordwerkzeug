@@ -141,7 +141,10 @@ export const progress = {
   save() {
     if (globalThis.WIREWOOD_TEST) return;                 // screenshots and the self-test leave your progress alone
     try { localStorage.setItem('wirewood', JSON.stringify(this.data)); } catch (e) {}
-    api('progress.save', { progress: this.data });
+    // one save at a time, in order: two quick saves (a step, then the lesson) must not land the wrong way round
+    const snapshot = JSON.parse(JSON.stringify(this.data));
+    this._saving = (this._saving || Promise.resolve()).then(() => api('progress.save', { progress: snapshot }));
+    return this._saving;
   },
   key: (track, lesson) => track + '/' + lesson,
   isDone(track, lesson) { return !!this.data.done[this.key(track, lesson)]; },
