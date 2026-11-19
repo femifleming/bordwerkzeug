@@ -1,0 +1,21 @@
+/* the lab: your engine's screen, a film of frames (yours beside the reference), and the tests */
+.lab { display: flex; flex-direction: column; gap: 10px; }
+.lab .lab-tt { margin-top: 6px; }
+.lab-screen { background: #000; color: #ddd; font: 15px/1.5 var(--mono); padding: 10px; border-radius: 8px; border: 1px solid #222;
+  min-height: 60px; outline: none; overflow: auto; white-space: nowrap; }
+.lab-screen:focus { border-color: #72dec2; box-shadow: 0 0 0 2px rgba(114,222,194,.25); }
+.lab-reels { display: flex; gap: 12px; flex-wrap: wrap; }
+.lab-reel { flex: 1; min-width: 160px; }
+.lab-cap { font: 11px var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 4px; }
+.lab-reel.bad .lab-cap { color: var(--bad); }
+.lab-grid { margin: 0; background: #000; border: 1px solid #222; border-radius: 6px; padding: 6px 8px; font: 13px/1.35 var(--mono); letter-spacing: .12em; overflow: auto; }
+.lab-grid .e { color: #333; } .lab-grid .v { color: #ddd; } .lab-grid .o { background: #72dec2; color: #000; }
+.lab-grid .b { background: #fff; color: #000; } .lab-grid .m { outline: 2px solid var(--bad); outline-offset: -1px; background: rgba(239,125,107,.35); color: #fff; }
+.lab-f { font: 11px var(--mono); color: var(--faint); margin-top: 4px; }
+.lab-tests { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+.lab-test { display: grid; grid-template-columns: 18px 1fr; gap: 2px 8px; padding: 5px 8px; border-radius: 6px; background: #151311; }
+.lab-test b { font-weight: 500; } .lab-test.ok b { color: var(--good); } .lab-test.no b { color: var(--bad); }
+.lab-test i { grid-column: 2; font-style: normal; color: var(--dim); font-size: 13px; }
+.lab-test i pre { margin: 4px 0; font-size: 12px; background: #000; padding: 4px 6px; border-radius: 4px; }
+.lab-none { color: var(--faint); font: 12px var(--mono); }
+.lab-c-out { margin: 0; background: #000; color: #ddd; border: 1px solid #222; border-radius: 8px; padding: 10px 12px; font: 13px/1.4 var(--mono); min-height: 60px; white-space: pre-wrap; max-height: 320px; overflow: auto; }
