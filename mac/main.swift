@@ -576,7 +576,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         decisionHandler(.cancel)
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        // one line in the system log per (re)load: `log show --last 5m --predicate 'process == "Tongval"'`
+        // one NSLog line per (re)load, for whoever starts the binary from a terminal to see what was loaded
         webView.evaluateJavaScript("[COURSE.length, unitsDone(), Object.keys(S.cards).length, S.xp, Speech.voices().length].join(' ')") { v, err in
             let ver = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
             if let v = v as? String { NSLog("Tongval %@ loaded: lessons, done, cards, xp, voices = %@", ver, v) }
