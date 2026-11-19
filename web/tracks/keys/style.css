@@ -1,0 +1,33 @@
+/* keys: the drill bench */
+.keys-bench { display: flex; flex-direction: column; gap: 12px; }
+.keys-top { display: flex; align-items: center; gap: 12px; }
+.keys-stats { display: flex; gap: 18px; font: 13px var(--mono); color: var(--dim); }
+.keys-stats b { color: var(--text); font-size: 20px; font-weight: 400; margin-right: 3px; }
+.keys-top .btn { margin-left: auto; }
+.keys-target { font: 19px/1.7 var(--mono); white-space: pre-wrap; word-break: break-all; padding: 14px 16px; border-radius: 10px; background: #0b0a09;
+  border: 1px solid var(--line); color: var(--dim); outline: none; cursor: text; min-height: 90px; }
+.keys-target:focus { border-color: #c9a978; box-shadow: 0 0 0 3px rgba(201,169,120,.15); }
+.k-ch.done { color: #6f9b6a; }
+.k-ch.here { color: #1c150b; background: #c9a978; border-radius: 3px; box-shadow: 0 0 0 1px #c9a978; }
+.k-ch.here.sp::before { content: '·'; }
+.k-ch.here.oops { background: var(--bad); box-shadow: 0 0 0 1px var(--bad); animation: keys-shake .15s; }
+.k-ch.nl { color: var(--faint); }
+@keyframes keys-shake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+.keys-hint { font: 12px var(--mono); color: var(--faint); min-height: 1.2em; }
+.keys-kb { display: flex; flex-direction: column; gap: 5px; align-items: flex-start; padding: 10px; background: #0b0a09; border-radius: 10px; border: 1px solid var(--line); }
+.k-row { display: flex; gap: 5px; }
+.k-row.r1 { margin-left: 18px; } .k-row.r2 { margin-left: 26px; }
+.k-key { --fc: transparent; width: 36px; height: 36px; border-radius: 6px; background: #1f1c19; border: 1px solid #36302a; color: var(--dim);
+  font: 13px var(--mono); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; position: relative; }
+.k-key small { font-size: 9px; color: var(--faint); margin-bottom: 2px; }
+.k-key.wide { width: 62px; font-size: 10px; } .k-key.space { width: 250px; margin-left: 120px; font-size: 10px; }
+.k-key.lit { background: var(--fc); color: #141210; border-color: var(--fc); box-shadow: 0 0 12px var(--fc); }
+.k-key.lit small { color: rgba(0,0,0,.6); }
+.keys-summary .keys-done { font: 14px var(--mono); color: var(--dim); } .keys-done b { color: var(--good); font-size: 22px; font-weight: 400; }
+.keys-panel { display: grid; grid-template-columns: 160px 1fr 1fr; gap: 24px; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 10px 0; }
+.keys-big { font: 30px var(--mono); color: var(--c); }
+.keys-bars { display: flex; align-items: flex-end; gap: 3px; height: 60px; } .keys-bars i { flex: 1; max-width: 10px; background: var(--c); border-radius: 2px 2px 0 0; min-height: 2px; }
+.keys-weak { display: flex; gap: 6px; flex-wrap: wrap; color: var(--faint); font: 13px var(--mono); }
+.keys-weak kbd, .keys-cheat kbd, .say kbd, .track-about kbd { font: 12px var(--mono); background: #2a2622; border: 1px solid #423a32; border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--text); }
+.keys-cheat { border-collapse: collapse; font-size: 14px; } .keys-cheat td { padding: 6px 10px 6px 0; color: var(--dim); }
+.warm { margin-left: 12px; vertical-align: middle; }

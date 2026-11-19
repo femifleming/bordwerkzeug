@@ -15,7 +15,7 @@ async function loadTracks() {
     try {
       const m = await import(`../tracks/${id}/track.js`);
       const t = m.default;
-      for (const [name, rules] of Object.entries(t.languages || {})) addLanguage(name, rules);
+      for (const [name, def] of Object.entries(t.languages || {})) Array.isArray(def) ? addLanguage(name, def) : addLanguage(name, def.rules || [], def);   // rules, or { rules, words, snippets, comment, pairs }
       if (t.css) document.head.append(h('link', { rel: 'stylesheet', href: t.css }));   // a module's own look
       return t;
     } catch (e) {
@@ -38,6 +38,7 @@ function topbar() {
     h('nav', {},
       h('a', { href: '#/' }, 'the rack'),
       h('a', { href: '#/today' }, "today's patch"),
+      h('a', { href: '#/warmup' }, 'warm-up'),
       h('a', { href: '#/files' }, 'my files')),
     h('div', { class: 'meters' },
       h('span', { class: 'streak' + (streak ? ' on' : ''), title: 'days in a row' }, (streak ? '◉ ' : '○ ') + streak + (streak === 1 ? ' day' : ' days')),
@@ -79,12 +80,13 @@ function rackPage() {
     h('div', { class: 'rack-intro' },
       h('div', {},
         h('h1', {}, 'the rack'),
-        h('p', {}, 'Eleven modules, each one a way into making sound with code and hardware. Every lesson you finish lights an LED. Start anywhere; ',
+        h('p', {}, 'Twelve modules, each one a way into making sound with code and hardware. Every lesson you finish lights an LED. Start anywhere; ',
           h('b', {}, 'signal'), ' is the friendliest door if HTML is what you know.')),
       nx ? h('a', { class: 'big-go', href: `#/learn/${nx[0].id}/${nx[1].id}` },
         h('small', {}, progress.stepsDone(nx[0].id, nx[1].id) ? 'carry on' : 'next up'),
         h('span', {}, nx[0].name + ' · ' + nx[1].title)) : h('div', { class: 'big-go' }, 'everything is lit ✦'),
-      h('div', { class: 'tally' }, h('b', {}, `${done}`), ` of ${total} lessons`)),
+      h('div', { class: 'tally' }, h('b', {}, `${done}`), ` of ${total} lessons`,
+        track('keys') ? h('a', { class: 'btn ghost small warm', href: '#/warmup' }, 'warm up: type a minute') : null)),
     h('div', { class: 'rack' }, h('div', { class: 'rail' }), h('div', { class: 'row' }, tracks.map(moduleEl)), h('div', { class: 'rail' })));
 }
 
@@ -99,6 +101,7 @@ function trackPage(id) {
       h('div', {}, h('h1', {}, t.name), h('p', { class: 'tag' }, t.tagline || ''))),
     t.broken ? h('pre', { class: 'broken-msg' }, t.broken) : null,
     h('div', { class: 'track-about', html: t.about || '' }),
+    t.panel ? (() => { try { return t.panel(ww); } catch (e) { return null; } })() : null,
     h('ol', { class: 'lesson-list' }, t.lessons.map((l, i) => h('li', { class: progress.isDone(t.id, l.id) ? 'done' : progress.stepsDone(t.id, l.id) ? 'half' : '' },
       h('a', { href: `#/learn/${t.id}/${l.id}` },
         h('span', { class: 'num' }, String(i + 1).padStart(2, '0')),
@@ -168,8 +171,9 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
     // the editor
     const hasCode = s.code !== undefined || (s.keep && ed);
     const own = bench && bench.ownsEditor;
-    codeCol.style.display = hasCode || own ? '' : 'none';
-    layout.classList.toggle('no-code', !(hasCode || own));
+    const bare = own && bench.noRun;                 // the bench is everything (a typing drill): no editor column
+    codeCol.style.display = (hasCode || own) && !bare ? '' : 'none';
+    layout.classList.toggle('no-code', !(hasCode || own) || bare);
     layout.classList.toggle('no-bench', !bench);
     if (own) {
       edWrap.style.display = 'none'; ed = null;
@@ -350,6 +354,38 @@ function todayPage() {
   });
 }
 
+// ------------------------------------------------------------------ warm-up: a minute of typing real code, leaning on your weak keys
+
+async function warmupPage() {
+  const k = track('keys');
+  if (!k) return rackPage();
+  const { pickLines } = await import('../tracks/keys/drill.js');
+  const lines = [];
+  for (const t of tracks) {
+    if (t.id === 'keys') continue;
+    for (const s of [...t.lessons.flatMap(l => l.steps || []), ...(t.puzzles || [])]) {
+      for (const src of [s.solution, s.code]) if (typeof src === 'string') lines.push(...src.split('\n'));
+    }
+  }
+  const day = Math.floor(Date.now() / 86400000), runs = ((progress.data.keys || {}).runs || []).length;
+  const text = pickLines(lines.filter(l => !/^\s*(\/\/|\\ |%|;|\()/.test(l)), (progress.data.keys || {}).chars || {}, { count: 4, seed: day * 131 + runs }).join('\n');
+  const lesson = { id: '_warmup', title: 'warm-up', bench: 'drill', steps: [{
+    say: `<p>Four real lines from the modules, chosen to lean on the keys you miss most. Right first, then fast.</p>
+      <p>Your best: <b>${(progress.data.keys || {}).best || '—'}</b> wpm. A new set every time you come back.</p>`,
+    task: 'Click the text and type it.', code: text || 'tone(440, 1)', solution: text,
+    check: r => r.done ? true : 'Type it to the end.' }] };
+  lessonView(k, lesson, {
+    title: 'warm-up',
+    crumbs: [h('a', { href: '#/' }, 'rack'), ' / ', h('b', {}, 'warm-up'), ' ', h('a', { class: 'chip', style: { background: k.color }, href: '#/track/keys' }, 'keys')],
+    onDone() {
+      progress.spark(2); progress.today(); progress.save();
+      main.querySelector('.story').replaceChildren(h('div', { class: 'finished' }, h('div', { class: 'big' }, '✦'), h('h2', {}, 'warmed up'),
+        h('p', {}, 'Your hands are ready. Another set, or off to a module?'),
+        h('a', { class: 'btn next', href: '#/warmup?' + Date.now() }, 'another set'), h('a', { class: 'btn ghost', href: '#/' }, 'the rack')));
+    },
+  });
+}
+
 // ------------------------------------------------------------------ my files
 
 async function filesPage() {
@@ -421,6 +457,7 @@ function route() {
   if (page === 'learn') return lessonPage(a, b);
   if (page === 'play') return playPage(a);
   if (page === 'today') return todayPage();
+  if (page === 'warmup') return warmupPage();
   if (page === 'files') return filesPage();
   if (page === 'selftest') return selftestPage();
   return rackPage();
