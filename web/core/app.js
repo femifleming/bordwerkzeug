@@ -80,7 +80,7 @@ function rackPage() {
     h('div', { class: 'rack-intro' },
       h('div', {},
         h('h1', {}, 'the rack'),
-        h('p', {}, 'Twelve modules, each one a way into making sound with code and hardware. Every lesson you finish lights an LED. Start anywhere; ',
+        h('p', {}, `${tracks.length} modules, each one a way into making sound with code and hardware. Every lesson you finish lights an LED. Start anywhere; `,
           h('b', {}, 'signal'), ' is the friendliest door if HTML is what you know.')),
       nx ? h('a', { class: 'big-go', href: `#/learn/${nx[0].id}/${nx[1].id}` },
         h('small', {}, progress.stepsDone(nx[0].id, nx[1].id) ? 'carry on' : 'next up'),

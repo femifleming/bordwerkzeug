@@ -72,6 +72,10 @@ let ghostscript = which(["/opt/local/bin/gs", "/opt/homebrew/bin/gs", "/usr/loca
 let uxnasm = which(["/opt/local/bin/uxnasm", "/opt/homebrew/bin/uxnasm", "/usr/local/bin/uxnasm"])
 let uxncli = which(["/opt/local/bin/uxncli", "/opt/homebrew/bin/uxncli", "/usr/local/bin/uxncli"])
 let uxnemu = which(["/opt/local/bin/uxnemu", "/opt/homebrew/bin/uxnemu", "/usr/local/bin/uxnemu"])
+let avrgcc = which(["/opt/homebrew/bin/avr-gcc", "/usr/local/bin/avr-gcc"])
+let armgcc = which(["/opt/homebrew/bin/arm-none-eabi-gcc", "/usr/local/bin/arm-none-eabi-gcc"])
+let arduinoCLI = which(["/opt/homebrew/bin/arduino-cli", "/usr/local/bin/arduino-cli",
+                        "/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli"])
 let juce = ["~/partials/JUCE", "~/JUCE", "~/faltung/JUCE"].map { NSString(string: $0).expandingTildeInPath }
     .first { fm.fileExists(atPath: $0 + "/CMakeLists.txt") }
 
@@ -183,7 +187,8 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
 
     case "tools":         // what this Mac can run
         return ["ok": true, "clang": fm.isExecutableFile(atPath: clang), "gforth": gforth != nil, "gs": ghostscript != nil,
-                "uxn": uxnasm != nil && uxncli != nil, "uxnemu": uxnemu != nil, "juce": juce != nil, "documents": documents.path]
+                "uxn": uxnasm != nil && uxncli != nil, "uxnemu": uxnemu != nil, "juce": juce != nil, "documents": documents.path,
+                "avr": avrgcc != nil, "arm": armgcc != nil, "arduino": arduinoCLI != nil]
 
     case "c.run":         // {code, lang: "c"|"cpp", mode: "main"|"audio", seconds, args}
         let code = a["code"] as? String ?? ""
@@ -195,6 +200,9 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
         try? code.write(to: src, atomically: true, encoding: .utf8)
         let inc = webRoot.appendingPathComponent("examples/c")       // wirewood.h lives here
         var args = ["-O2", "-I", inc.path, "-o", d.appendingPathComponent("prog").path, src.path]
+        for extra in (a["includes"] as? [String] ?? []) where !extra.contains("..") {   // a track's own headers, e.g. tracks/boards/sim
+            args.insert(contentsOf: ["-I", webRoot.appendingPathComponent(extra).path], at: 0)
+        }
         args += cpp ? ["-std=c++17"] : ["-std=c11", "-lm"]
         if audio { args.insert("-DWW_AUDIO=1", at: 0); args.insert("-DWW_SECONDS=\(secs)", at: 0) }
         let c = run(cpp ? clangxx : clang, args, cwd: d, seconds: 30)
@@ -250,6 +258,49 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
         let r = run(cli, ["main.rom"], cwd: d, seconds: (a["seconds"] as? Double) ?? 5)
         return ["ok": !r.timedOut, "stage": "run", "stdout": b64(r.out), "text": text(r.out), "stderr": text(r.err),
                 "assembler": text(c.out) + text(c.err), "rom": b64(rom), "timedOut": r.timedOut]
+
+    case "mcu.size":      // {code, target: "avr" (ATmega328P, an Uno) | "m7" (Cortex-M7: Teensy 4, Daisy) | "m4" (Cortex-M4F: the SP-1)}
+        let target = a["target"] as? String ?? "avr"
+        let d = tempDir(); defer { try? fm.removeItem(at: d) }
+        let src = d.appendingPathComponent("main.c")
+        try? (a["code"] as? String ?? "").write(to: src, atomically: true, encoding: .utf8)
+        if target == "avr" {
+            guard let g = avrgcc else { return ["ok": false, "errors": "avr-gcc isn't installed (brew install avr-gcc)"] }
+            let c = run(g, ["-mmcu=atmega328p", "-Os", "-DF_CPU=16000000UL", "-o", "main.elf", "main.c"], cwd: d, seconds: 30)
+            if c.status != 0 { return ["ok": false, "stage": "compile", "errors": text(c.err)] }
+            let sz = run(g.replacingOccurrences(of: "avr-gcc", with: "avr-size"), ["-A", "main.elf"], cwd: d)
+            let dis = run(g.replacingOccurrences(of: "avr-gcc", with: "avr-objdump"), ["-d", "--no-show-raw-insn", "main.elf"], cwd: d)
+            return ["ok": true, "size": text(sz.out), "asm": String(text(dis.out, limit: 400_000).split(separator: "\n").drop(while: { !$0.contains("<main>:") }).prefix(160).joined(separator: "\n")), "warnings": text(c.err)]
+        }
+        guard let g = armgcc else { return ["ok": false, "errors": "arm-none-eabi-gcc isn't installed (brew install --cask gcc-arm-embedded)"] }
+        let cpu = target == "m4" ? ["-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16"] : ["-mcpu=cortex-m7", "-mfpu=fpv5-d16"]
+        let c = run(g, cpu + ["-mthumb", "-mfloat-abi=hard", "-Os", "-ffunction-sections", "-c", "-o", "main.o", "main.c"], cwd: d, seconds: 30)
+        if c.status != 0 { return ["ok": false, "stage": "compile", "errors": text(c.err)] }
+        let sz = run(g.replacingOccurrences(of: "arm-none-eabi-gcc", with: "arm-none-eabi-size"), ["-A", "main.o"], cwd: d)
+        let dis = run(g.replacingOccurrences(of: "arm-none-eabi-gcc", with: "arm-none-eabi-objdump"), ["-d", "--no-show-raw-insn", "main.o"], cwd: d)
+        return ["ok": true, "size": text(sz.out), "asm": String(text(dis.out, limit: 200_000).split(separator: "\n").prefix(200).joined(separator: "\n")), "warnings": text(c.err)]
+
+    case "arduino.boards":   // what's plugged in, as arduino-cli sees it
+        guard let cli = arduinoCLI else { return ["ok": false, "error": "arduino-cli wasn't found (it comes with the Arduino IDE)"] }
+        let r = run(cli, ["board", "list", "--format", "json"], seconds: 20)
+        return ["ok": r.status == 0, "json": text(r.out), "error": text(r.err)]
+
+    case "arduino.cores":
+        guard let cli = arduinoCLI else { return ["ok": false, "error": "arduino-cli wasn't found"] }
+        let r = run(cli, ["core", "list"], seconds: 20)
+        return ["ok": r.status == 0, "text": text(r.out)]
+
+    case "arduino.build":    // {code (a sketch), fqbn: "arduino:avr:uno", upload: false, port}: compile (and upload) a real sketch
+        guard let cli = arduinoCLI else { return ["ok": false, "error": "arduino-cli wasn't found (it comes with the Arduino IDE)"] }
+        let d = tempDir(); defer { try? fm.removeItem(at: d) }
+        let sk = d.appendingPathComponent("sketch")
+        try? fm.createDirectory(at: sk, withIntermediateDirectories: true)
+        try? (a["code"] as? String ?? "").write(to: sk.appendingPathComponent("sketch.ino"), atomically: true, encoding: .utf8)
+        let fqbn = a["fqbn"] as? String ?? "arduino:avr:uno"
+        var args = ["compile", "--fqbn", fqbn, sk.path]
+        if (a["upload"] as? Bool) == true, let port = a["port"] as? String { args += ["--upload", "--port", port] }
+        let r = run(cli, args, seconds: 300)
+        return ["ok": r.status == 0, "output": text(r.out), "errors": text(r.err)]
 
     case "sp1.ports":
         return ["ok": true, "ports": sp1Ports()]

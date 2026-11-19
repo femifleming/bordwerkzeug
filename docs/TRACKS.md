@@ -1,0 +1,151 @@
+# Writing a Wirewood module (track)
+
+Wirewood is a Mac app (Swift shell + web pages) that teaches its one user to code sound and
+hardware. Read `web/tracks/signal/track.js` and `bench.js` first: they are the reference pattern.
+Then `web/core/app.js` (the lesson runner), `web/core/ww.js` (services) and `web/core/editor.js`.
+
+## Who the learner is
+
+- Knows **HTML and CSS fluently, no programming language**. Wants entry-level teaching that still
+  gets real: their own firmware, instruments, VSTs, a tiny OS, esoteric languages.
+- **Never teach Python** (they said they don't want to learn it). JavaScript is the bridge from HTML;
+  then Forth, Orca, Teletype, assembly, Uxntal, PostScript, C, C++.
+- Loves esolangs (Orca, Uxntal, Teletype, Shbobo/Fish, Forth), modular synths (Buchla, Serge, Nord
+  Modular, Eurorack, Peter Blasser / Ciat-Lonbarde), Hundred Rabbits / xxiivv, Mark Fell, Oval.
+  Write with warmth and a little play; it should feel like a toy you go back to, not homework.
+- Plain, concrete language. Short paragraphs. Explain every new symbol the first time it appears.
+  Relate things to HTML/CSS when it helps ("like `<!-- -->`"). No jargon without a one-line meaning.
+  The UI language is lowercase-friendly and calm; no exclamation-mark spam, no emoji except sparingly.
+
+## The user's own projects (reference them: it makes lessons theirs)
+
+- **Sleepcousonique** (`~/sleepcousonique`): their dream-journal patch language for the Teenage
+  Engineering **SP-1** (an nRF52840 stem player). C99 engine `engine/scq_core.c` + places in
+  `engine/scq_places.c` (each "place" is a `static void run_x(node *n, const float *const in[])`
+  filling `n->out[k][i]` for 32-sample blocks), Zephyr firmware in `firmware/` (based on Wakes),
+  JUCE editor. Dreams are text: `the voice is sine 3` / `voice -> out` / `fader1 -> voice.pitch`.
+  The firmware renders 96-frame blocks at 48 kHz on a 64 MHz Cortex-M4F (1333 cycles a sample).
+  A guide `docs/guide/guide.md` + `docs/guide/tinydream/` (a 260-line patch language in C).
+  SP-1 serial protocol: `SCQ HELLO`, `SCQ TRY <bytes>` + text (play a dream without saving).
+- **SP-1 hardware** (Adafruit guide, Wakes, feldd): nRF52840; codecs CS42L42 (headphones, I2C 0x48)
+  and TAS2505 (speaker amp, I2C 0x18) on I2C SCL P1.11 / SDA P1.07; I2S DOUT P1.09, LRCLK P0.11,
+  BCLK P0.12; faders on analog pins P0.05, P0.30, P0.04, P0.31; buttons on two **resistor ladders**
+  read by the ADC (P0.02: T1..T4, PLAY; P0.03: rocker, volume), powered by P1.10; the •• button on
+  P0.27 (active low); 8 LEDs on GPIO (tracks P0.29 P0.26 P1.15 P1.14, play row P1.13 P0.00 P1.12 P0.01);
+  battery sense on P0.28 through a divider; charger BQ24232; eMMC ~4 GB on one data line;
+  Bluetooth module CYBT-353027 (separate chip). Bootloader owns flash 0x0-0x20000: hold T1+T4 while
+  plugging in to flash a .bin (solderless.engineering, Web Serial); never write below 0x20000.
+- **Orca Seaflake** on the monome **Teletype** (`~/orcastuffnew/orca-seaflake-teletype`): Orca's grid
+  running as Teletype firmware; `>` sends to a Disting EX, `<` to an ER-301; triggers/CV twins.
+  **Pilot Sealflake** (`~/orcastuffnew/orca-seaflake/pilot`): a synth that listens to Orca over UDP.
+- **The esolang guide** (`web/examples/`, from `~/esolang-guide`, PDF "Small Languages for Sound"):
+  `pebble.fs` (a music language grown out of Forth: `list:`, `voice`, `every`, Euclidean `e`, `live`),
+  `wav.fs` (WAV writer), `midi.fs`, `song.fs`, `nib.fs` (an 8-bit 16-op VM + two-pass assembler in Forth)
+  + `arp.nib`, `score.ps` (a piano roll in PostScript), `bytebeat.ps` (WAV to stdout),
+  `bytebeat.tal` / `seven.tal` (Uxntal bytebeat). Use them: run them, take them apart, extend them.
+- Plug-ins they've made: faltung (microhouse suite), Partials (additive), ConvoSolution, Quell,
+  openprocess (Oval-style), Chloaelis, disting EX ports. ER-301 units. AERIA OS for the Octatrack.
+
+## Files you own
+
+- `web/tracks/<id>/` (track.js + any other .js, and `style.css` if you need styles: set `css:
+  'tracks/<id>/style.css'` on the track). Prefix your CSS classes with the track id.
+- `tests/<id>.test.mjs`: node tests for your pure logic (interpreters, VMs, assemblers, simulators).
+  Keep that logic in its own module with NO DOM use so node can import it (`node tests/<id>.test.mjs`
+  exits non-zero on failure). Plain `assert` from `node:assert`.
+- Do NOT edit `web/core/*`, `app/*`, `web/css/wirewood.css`, other tracks, or `web/tracks/index.js`.
+  If the core is missing something you need, work around it inside your track and say so in your
+  final report (what you needed and why).
+
+## The track object (export default)
+
+```js
+{ id, name, tagline, glyph, color, ink, order, hp,       // keep the values already in your placeholder
+  lang: 'js',                                           // default editor language
+  about: '<p>html</p>',                                 // shown on the track page
+  css: 'tracks/<id>/style.css',                         // optional
+  languages: { mylang: [[/regex/, 'k'], ...] },         // optional extra editor colouring (classes c s k n f p m v)
+  benches: { name: (el, ww, ctx) => bench },
+  lessons: [ { id, title, blurb, minutes, bench, lang, steps: [...], outro } ],   // 6 to 9 lessons
+  playground: { bench, lang, file: 'name.ext', starter, about },
+  puzzles: [ { id: '<id>-x', title, bench, lang, say, task, code, check, hints, solution } ],  // 3 to 6
+  tests: [ { name, run: async ww => true | 'why not' } ],                        // in-app checks
+  links: [ ['text', 'https://...'] ],                                            // further reading
+}
+```
+
+A **step**: `{ say, task, code, lang, bench, check, hints, solution, quiz, keep }`
+- `say`: HTML. `task`: HTML, one or two sentences: what to do now.
+- `code`: starter text for the editor (omit for a reading-only step; `keep: true` carries the editor over).
+- `check(result, ctx)`: return `true` or a short helpful string (shown as "not yet"). `result` is what
+  your bench's `run()` returned. Omit `check` and the step can be left at once.
+- `solution`: code that passes `check`. **Every step with a check must have a solution**; the
+  self-test runs it through your bench and your check, so it must really pass.
+- `quiz: { q, options: [...], answer: index, why, wrong: {index: 'why not'} }` for a question step.
+- Aim for 3-7 steps per lesson, a few minutes each. Mix reading, doing, and an occasional quiz.
+
+A **bench** is the device on the right: an emulator, a synth, a board diagram, a sim.
+```js
+(el, ww, ctx) => ({
+  run: async (code, step) => ({ ok, output: 'text for the console', error: 'message', line: 3, ...anything your checks read }),
+  stop(), destroy(),                       // stop sound/timers
+  step(step, i),                           // optional: called when a step is shown
+  ownsEditor: true, load(code), code(),    // optional: the bench IS the editor (e.g. the Orca grid)
+})
+```
+For interactive benches with no code (sliders, a circuit), call `ctx.report(stateObject)` when the
+learner changes something; the step's `check(state)` is then called and passes the step when true.
+Return `line` (1-based) on errors to mark the editor line.
+
+## Services (`ww`)
+
+`ww.h(tag, attrs, ...children)` builds elements (`style` may hold `--vars`). `ww.audio`: `.tone(freq,
+seconds, {when, type, gain})`, `.hit('kick'|'snare'|'hat', {when})`, `.play(Float32Array, sampleRate)`,
+`.playWav(base64)`, `.decodeWav(b64)`, `.now`, `.ctx` (an AudioContext at 48 kHz), `.out` (master gain
+node), `.stopAll()`, `.muted` (true in the self-test: never fail a check because audio is muted).
+`ww.scope(canvas, samples|null)`, `ww.mtof(n)`, `ww.toast(text)`, `ww.celebrate(el)`.
+No AudioWorklet (the app's custom scheme isn't a secure context): schedule nodes, or compute buffers.
+
+`ww.api(name, args)` asks the Mac (returns a Promise of an object):
+- `c.run {code, lang: 'c'|'cpp', mode: 'main'|'audio', seconds, stdin}` -> `{ok, stage: 'compile'|'run',
+  errors (compiler text), stdout, stderr, wav (base64)}`. Include `"wirewood.h"` (web/examples/c/wirewood.h):
+  in audio mode write `float sound(long n)` (or `#define USE_RENDER` + `void render(float *out, long frames)`).
+  Parse clang errors (`main.c:LINE:COL: error: ...`) into `line` for the editor.
+- `c.run` also takes `includes: ['tracks/<id>/sim']`: extra header folders inside web/ (e.g. a mock Arduino.h).
+- `mcu.size {code, target: 'avr' | 'm7' | 'm4'}` -> `{ok, errors, size, asm}`: compiles C for a real chip (avr-gcc for the
+  ATmega328P of an Arduino Uno; arm-none-eabi-gcc for Cortex-M7 (Teensy 4, Daisy) or Cortex-M4F (the SP-1)) and returns
+  the section sizes and the start of the disassembly: real flash/RAM numbers and real assembly of the learner's code.
+- `arduino.cores`, `arduino.boards` (JSON of what's plugged in), `arduino.build {code, fqbn: 'arduino:avr:uno', upload: false,
+  port}`: arduino-cli from the Arduino IDE (only the arduino:avr core is installed: Uno, Nano, Mega). Compiling is fine in
+  a check; uploading needs a board, so never in a check.
+- `forth.run {code, seconds}` -> `{ok, stdout, stderr, wav, midi}`: gforth with pebble.fs, wav.fs, midi.fs,
+  nib.fs, arp.nib, song.fs in the working folder (`require pebble.fs` works; a program that writes out.wav
+  gets it back as `wav`).
+- `ps.run {code, as: 'png'|'stdout'}` -> `{ok, png (base64) | stdout (base64), stderr}`: Ghostscript.
+- `uxn.run {code, emu: false|true}` -> `{ok, stage, errors, assembler, stdout (base64), text, rom (base64)}`:
+  uxnasm then uxncli; `emu: true` opens the real uxnemu window instead.
+- `sp1.ports`, `sp1.hello`, `sp1.try {text}`: the SP-1 over USB (needs a unit plugged in; never in checks).
+- `plugin.build {name, kind: 'effect'|'synth', process: 'C++ body', members: 'C++ member lines', params:
+  [[id, name, min, max, default]]}` -> `{job, folder}`; poll `plugin.status {job}` -> `{done, built, log}`.
+  The body runs inside processBlock with `left`, `right`, `n`, `sr`, `p("id")`, and for a synth `hz`,
+  `gate`, `velocity`, `note`. Takes minutes the first time; never in a check.
+- `file.save {name, text}`, `file.load`, `file.list`, `tools`, `log {text}` (prints to the terminal).
+
+## Testing (do all of these before you report)
+
+```sh
+cd ~/wirewood
+node tests/<id>.test.mjs                                          # your pure logic
+WIREWOOD_WEB=$PWD/web build/Wirewood.app/Contents/MacOS/Wirewood --selftest <id>   # every solution passes its check
+WIREWOOD_WEB=$PWD/web build/Wirewood.app/Contents/MacOS/Wirewood --shot /tmp/x.png '#/learn/<id>/<lesson>'
+```
+Use the built app as is (it reads your pages from web/ through WIREWOOD_WEB); don't run `make`, and
+don't touch build/. Put screenshots in your own scratch folder, look at them (Read the PNG) for at least
+the track page, two lessons and the playground, and fix what looks wrong (overflow, unreadable text,
+empty benches). The self-test must say `selftest: all good` for your tracks. Never commit or push; the
+lead merges. Don't plug into or open serial ports, and don't start plug-in builds in the self-test.
+
+## Report back
+
+A short list: lessons (titles), puzzles, what each bench does, test results (counts), anything you
+couldn't do, and any core change you'd ask for.
