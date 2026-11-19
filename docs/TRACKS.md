@@ -139,6 +139,8 @@ node tests/<id>.test.mjs                                          # your pure lo
 WIREWOOD_WEB=$PWD/web build/Wirewood.app/Contents/MacOS/Wirewood --selftest <id>   # every solution passes its check
 WIREWOOD_WEB=$PWD/web build/Wirewood.app/Contents/MacOS/Wirewood --shot /tmp/x.png '#/learn/<id>/<lesson>'
 ```
+To photograph a later step after running its solution: `'#/learn/<id>/<lesson>?step=3&solve&run'` (test runs
+never save progress or editor text).
 Use the built app as is (it reads your pages from web/ through WIREWOOD_WEB); don't run `make`, and
 don't touch build/. Put screenshots in your own scratch folder, look at them (Read the PNG) for at least
 the track page, two lessons and the playground, and fix what looks wrong (overflow, unreadable text,

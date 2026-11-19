@@ -177,12 +177,12 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
     layout.classList.toggle('no-bench', !bench);
     if (own) {
       edWrap.style.display = 'none'; ed = null;
-      if (s.code !== undefined) bench.load(localStorage.getItem(saved(i)) ?? s.code);
+      if (s.code !== undefined) bench.load((globalThis.WIREWOOD_TEST ? null : localStorage.getItem(saved(i))) ?? s.code);
     } else if (hasCode) {
       edWrap.style.display = '';
-      const start = s.code !== undefined ? (localStorage.getItem(saved(i)) ?? s.code) : ed.value;
+      const start = s.code !== undefined ? ((globalThis.WIREWOOD_TEST ? null : localStorage.getItem(saved(i))) ?? s.code) : ed.value;
       const lang = s.lang || lesson.lang || t.lang || 'js';
-      ed = editor(edWrap, { value: start, lang, onRun: run, onChange: v => { try { localStorage.setItem(saved(i), v); } catch (e) {} } });
+      ed = editor(edWrap, { value: start, lang, onRun: run, onChange: v => { if (globalThis.WIREWOOD_TEST) return; try { localStorage.setItem(saved(i), v); } catch (e) {} } });
     } else ed = null;
     runBtn.style.display = s.check === null ? 'none' : '';
     say(s.console || '');
@@ -202,7 +202,7 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
     } }, 'a hint'));
     if (s.solution !== undefined) helpers.append(h('button', { class: 'btn ghost', onclick: () => {
       if (tries < 1 && hintsShown < (s.hints || []).length && !confirm('Have a go first? Running it once (even wrong) teaches more than reading the answer.')) return;
-      if (own) bench.load(s.solution); else if (ed) { ed.value = s.solution; try { localStorage.setItem(saved(i), s.solution); } catch (e) {} }
+      if (own) bench.load(s.solution); else if (ed) { ed.value = s.solution; if (!globalThis.WIREWOOD_TEST) try { localStorage.setItem(saved(i), s.solution); } catch (e) {} }
       toast('there it is: run it, then change something');
     } }, 'show me'));
     kids.push(helpers, h('div', { class: 'step-nav' },
@@ -281,7 +281,14 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
 
   runBtn.onclick = run;
   stopBtn.onclick = () => { bench && bench.stop && bench.stop(); audio.stopAll(); };
-  show(at);
+  // for screenshots: #/learn/t/l?step=3&solve&run opens step 3, puts the solution in, and runs it
+  const q = new URLSearchParams(location.hash.split('?')[1] || '');
+  const wantStep = q.has('step') ? Math.max(0, Math.min(steps.length - 1, (+q.get('step') || 1) - 1)) : at;
+  show(wantStep);
+  if (q.has('solve') && steps[wantStep] && steps[wantStep].solution !== undefined) {
+    if (bench && bench.ownsEditor) bench.load(steps[wantStep].solution); else if (ed) ed.value = steps[wantStep].solution;
+  }
+  if (q.has('run')) setTimeout(run, 300);
   return { run, show };
 }
 
