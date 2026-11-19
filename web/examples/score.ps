@@ -1,0 +1,66 @@
+%!PS
+% score.ps: the pebble song again, written in PostScript, drawn as a piano roll.
+% run:  gs -q -sDEVICE=pdfwrite -o score.pdf score.ps       (a PDF)
+%   or  gs -q -sDEVICE=png16m -r150 -o score.png score.ps  (an image)
+
+<< /PageSize [640 300] >> setpagedevice
+
+% ------------------------------------------------------------ the language
+/t 0 def                                        % the current tick
+/at     { 1 index length mod get } def          % ( array i -- x ) wraps around
+/random { rand exch mod } def                   % ( n -- 0..n-1 )
+/every  { t exch mod 0 eq } def                 % ( n -- bool )
+/e      { 1 index t mul exch mod gt } def       % ( k n -- bool ) Euclidean
+42 srand
+
+% ------------------------------------------------------------ the song
+/scale [0 3 5 7 10] def
+/deg { scale exch at } def
+
+/bass    { 3 8 e        { 48 t 8 idiv deg add note } if } def
+/melody  { 2 every      { 60 t 3 mul 5 mod deg add note } if } def
+/sparkle { 7 random 0 eq { 72 5 random deg add note } if } def
+
+% A voice is a colour and a procedure. Code is just data in an array.
+/voices [
+    [ [0.72 0.25 0.12] {bass}    ]
+    [ [0.11 0.10 0.09] {melody}  ]
+    [ [0.20 0.45 0.65] {sparkle} ]
+] def
+
+% ------------------------------------------------------------ what "note" means
+% Two dictionaries give the same song two meanings. Whichever is on top
+% of the dictionary stack when the song runs decides what "note" does.
+/cell 9 def  /x0 40 def  /y0 40 def  /low 46 def  /h 5 def
+
+/drawing <<
+    /note { low sub h mul y0 add  t cell mul x0 add  exch
+            cell 1 sub h 1 sub rectfill } bind
+>> def
+
+/printing <<
+    /note { (tick ) print t =only (  note ) print = } bind
+>> def
+
+% ------------------------------------------------------------ the page
+1 0.99 0.96 setrgbcolor  0 0 640 300 rectfill
+0 1 64 {                                         % grid: beats and bars
+    dup 16 mod 0 eq { 0.55 } { dup 4 mod 0 eq { 0.85 } { 0.94 } ifelse } ifelse
+    setgray  cell mul x0 add dup y0 moveto y0 230 add lineto 0.5 setlinewidth stroke
+} for
+0.11 0.10 0.09 setrgbcolor
+/Helvetica-Bold findfont 13 scalefont setfont  x0 278 moveto (pebble song, drawn by PostScript) show
+/Helvetica findfont 8 scalefont setfont
+x0 22 moveto (64 ticks: one column per 16th note, one row per semitone) show
+480 22 moveto voices 0 get 0 get aload pop setrgbcolor (bass  ) show
+voices 1 get 0 get aload pop setrgbcolor (melody  ) show
+voices 2 get 0 get aload pop setrgbcolor (sparkle) show
+
+drawing begin                                    % try: printing begin
+0 1 63 {
+    /t exch def
+    voices { aload pop exch aload pop setrgbcolor exec } forall
+} for
+end
+
+showpage

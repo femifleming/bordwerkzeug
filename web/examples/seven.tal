@@ -1,0 +1,5 @@
+|0100
+    #30 #07 ADD     ( 0x30 + 0x07 = 0x37, the character '7' )
+    #18 DEO         ( write it to port 0x18: Console/write )
+    #0a #18 DEO     ( and a newline )
+BRK

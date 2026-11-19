@@ -1,0 +1,492 @@
+// Wirewood: the Mac shell around the lessons.
+//
+// The lessons are plain web pages (web/), shown in a WKWebView and served from the app's
+// Resources through the wirewood:// scheme. Everything a web page can't do is asked of this
+// file through one message handler, "api": save your progress, compile your C and C++ with
+// clang, run gforth / Ghostscript / uxn, talk to an SP-1 over USB, build a plug-in with JUCE.
+//
+//   Wirewood                          the app
+//   Wirewood --shot out.png [#/page]  open a page, photograph the window, quit
+//   Wirewood --selftest               run every track's checks, print them, quit (exit 1 if any fail)
+import Cocoa
+import WebKit
+
+// ------------------------------------------------------------------ places on disk
+
+let fm = FileManager.default
+let home = fm.homeDirectoryForCurrentUser
+let support = home.appendingPathComponent("Library/Application Support/Wirewood")
+let documents = home.appendingPathComponent("Documents/Wirewood")       // what you make: yours to open and keep
+let webRoot: URL = {
+    if let env = ProcessInfo.processInfo.environment["WIREWOOD_WEB"] { return URL(fileURLWithPath: env) }   // working on the pages
+    return Bundle.main.resourceURL!.appendingPathComponent("web")
+}()
+for d in [support, documents, documents.appendingPathComponent("plugins")] {
+    try? fm.createDirectory(at: d, withIntermediateDirectories: true)
+}
+
+// ------------------------------------------------------------------ running tools
+
+struct RunResult { var status: Int32 = -1; var out = Data(); var err = Data(); var timedOut = false }
+
+/// Runs a program with a time limit, collecting what it prints. Never on the main thread.
+func run(_ tool: String, _ args: [String], cwd: URL? = nil, stdin: Data? = nil, seconds: Double = 10) -> RunResult {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: tool)
+    p.arguments = args
+    if let cwd = cwd { p.currentDirectoryURL = cwd }
+    var env = ProcessInfo.processInfo.environment
+    env["PATH"] = "/opt/homebrew/bin:/opt/local/bin:/usr/local/bin:/usr/bin:/bin:" + (env["PATH"] ?? "")
+    p.environment = env
+    let o = Pipe(), e = Pipe(), i = Pipe()
+    p.standardOutput = o; p.standardError = e; p.standardInput = i
+    var r = RunResult()
+    let lock = NSLock()
+    var outData = Data(), errData = Data()
+    o.fileHandleForReading.readabilityHandler = { h in let d = h.availableData; lock.lock(); if outData.count < 32_000_000 { outData.append(d) }; lock.unlock() }
+    e.fileHandleForReading.readabilityHandler = { h in let d = h.availableData; lock.lock(); if errData.count < 1_000_000 { errData.append(d) }; lock.unlock() }
+    do { try p.run() } catch { r.err = Data("could not start \(tool): \(error.localizedDescription)".utf8); return r }
+    if let s = stdin { i.fileHandleForWriting.write(s) }
+    try? i.fileHandleForWriting.close()
+    let deadline = Date().addingTimeInterval(seconds)
+    while p.isRunning && Date() < deadline { usleep(5000) }
+    if p.isRunning { p.terminate(); usleep(100_000); if p.isRunning { kill(p.processIdentifier, SIGKILL) }; r.timedOut = true }
+    p.waitUntilExit()
+    o.fileHandleForReading.readabilityHandler = nil; e.fileHandleForReading.readabilityHandler = nil
+    lock.lock()
+    outData.append(o.fileHandleForReading.readDataToEndOfFile()); errData.append(e.fileHandleForReading.readDataToEndOfFile())
+    r.out = outData; r.err = errData
+    lock.unlock()
+    r.status = p.terminationStatus
+    return r
+}
+
+func which(_ names: [String]) -> String? {
+    for n in names where fm.isExecutableFile(atPath: n) { return n }
+    return nil
+}
+let clang = which(["/usr/bin/clang"]) ?? "/usr/bin/clang"
+let clangxx = which(["/usr/bin/clang++"]) ?? "/usr/bin/clang++"
+let gforth = which(["/opt/homebrew/bin/gforth", "/usr/local/bin/gforth", "/opt/local/bin/gforth"])
+let ghostscript = which(["/opt/local/bin/gs", "/opt/homebrew/bin/gs", "/usr/local/bin/gs"])
+let uxnasm = which(["/opt/local/bin/uxnasm", "/opt/homebrew/bin/uxnasm", "/usr/local/bin/uxnasm"])
+let uxncli = which(["/opt/local/bin/uxncli", "/opt/homebrew/bin/uxncli", "/usr/local/bin/uxncli"])
+let uxnemu = which(["/opt/local/bin/uxnemu", "/opt/homebrew/bin/uxnemu", "/usr/local/bin/uxnemu"])
+let juce = ["~/partials/JUCE", "~/JUCE", "~/faltung/JUCE"].map { NSString(string: $0).expandingTildeInPath }
+    .first { fm.fileExists(atPath: $0 + "/CMakeLists.txt") }
+
+func tempDir() -> URL {
+    let d = fm.temporaryDirectory.appendingPathComponent("wirewood-" + UUID().uuidString.prefix(8))
+    try? fm.createDirectory(at: d, withIntermediateDirectories: true)
+    return d
+}
+func text(_ d: Data, limit: Int = 200_000) -> String {
+    let s = String(decoding: d.prefix(limit), as: UTF8.self)
+    return d.count > limit ? s + "\n… (\(d.count - limit) more bytes)" : s
+}
+
+// ------------------------------------------------------------------ the SP-1, over USB serial
+
+/// A plain serial port: the SP-1 running Sleepcousonique answers "SCQ ..." lines.
+final class Serial {
+    let fd: Int32
+    init?(_ path: String) {
+        fd = open(path, O_RDWR | O_NOCTTY | O_NONBLOCK)
+        if fd < 0 { return nil }
+        var t = termios()
+        tcgetattr(fd, &t); cfmakeraw(&t); cfsetspeed(&t, speed_t(B115200))
+        t.c_cflag |= tcflag_t(CLOCAL | CREAD)
+        tcsetattr(fd, TCSANOW, &t)
+    }
+    deinit { close(fd) }
+    func write(_ s: String) { write(Data(s.utf8)) }
+    func write(_ d: Data) {
+        d.withUnsafeBytes { (b: UnsafeRawBufferPointer) in
+            var off = 0
+            while off < d.count {
+                let n = Darwin.write(fd, b.baseAddress! + off, min(256, d.count - off))
+                if n > 0 { off += n } else { usleep(2000) }
+            }
+        }
+    }
+    private var buf = Data()
+    /// The next line, or nil when nothing came for `seconds`.
+    func line(_ seconds: Double) -> String? {
+        let end = Date().addingTimeInterval(seconds)
+        while true {
+            if let i = buf.firstIndex(of: 10) {
+                let l = buf[buf.startIndex..<i]; buf = Data(buf[(i + 1)...])
+                return String(decoding: l, as: UTF8.self).trimmingCharacters(in: .controlCharacters)
+            }
+            if Date() > end { return nil }
+            var tmp = [UInt8](repeating: 0, count: 4096)
+            let n = read(fd, &tmp, 4096)
+            if n > 0 { buf.append(contentsOf: tmp[0..<n]) } else { usleep(10_000) }
+        }
+    }
+    /// Opening the port makes the SP-1 replay its stored log: wait it out.
+    func settle() {
+        let end = Date().addingTimeInterval(12)
+        while Date() < end, let l = line(1.5) { if l.contains("STORED LOG: end") { usleep(200_000); break } }
+        while line(0.05) != nil {}
+    }
+}
+func sp1Ports() -> [String] {
+    ((try? fm.contentsOfDirectory(atPath: "/dev")) ?? []).filter { $0.hasPrefix("cu.usbmodem") }.sorted().map { "/dev/" + $0 }
+}
+
+// ------------------------------------------------------------------ plug-in builds (they take minutes)
+
+final class Job { var log = ""; var done = false; var ok = false; let lock = NSLock() }
+var jobs: [String: Job] = [:]
+let jobsLock = NSLock()
+
+// ------------------------------------------------------------------ the API
+
+func b64(_ d: Data) -> String { d.base64EncodedString() }
+
+/// Every request from the pages: name + arguments in, a JSON-able dictionary out.
+func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
+    switch name {
+
+    case "progress.load":
+        let f = support.appendingPathComponent("progress.json")
+        if let d = try? Data(contentsOf: f), let o = try? JSONSerialization.jsonObject(with: d) { return ["ok": true, "progress": o] }
+        return ["ok": true, "progress": NSNull()]
+
+    case "progress.save":
+        let f = support.appendingPathComponent("progress.json")
+        if let p = a["progress"], let d = try? JSONSerialization.data(withJSONObject: p, options: [.prettyPrinted, .sortedKeys]) {
+            try? d.write(to: f, options: .atomic); return ["ok": true]
+        }
+        return ["ok": false]
+
+    case "file.save":     // your creations: ~/Documents/Wirewood/<name>
+        guard let n = a["name"] as? String, !n.contains(".."), let t = a["text"] as? String else { return ["ok": false] }
+        let f = documents.appendingPathComponent(n)
+        try? fm.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
+        do { try t.write(to: f, atomically: true, encoding: .utf8); return ["ok": true, "path": f.path] } catch { return ["ok": false, "error": error.localizedDescription] }
+
+    case "file.load":
+        guard let n = a["name"] as? String, !n.contains("..") else { return ["ok": false] }
+        if let t = try? String(contentsOf: documents.appendingPathComponent(n), encoding: .utf8) { return ["ok": true, "text": t] }
+        return ["ok": false]
+
+    case "file.list":
+        let items = (fm.enumerator(atPath: documents.path)?.allObjects as? [String] ?? []).filter { !$0.hasPrefix("plugins/") && !$0.hasSuffix(".DS_Store") }
+        return ["ok": true, "files": items.sorted()]
+
+    case "reveal":        // show a file or folder in the Finder
+        let p = (a["path"] as? String).map { NSString(string: $0).expandingTildeInPath } ?? documents.path
+        DispatchQueue.main.async { NSWorkspace.shared.selectFile(p, inFileViewerRootedAtPath: "") }
+        return ["ok": true]
+
+    case "tools":         // what this Mac can run
+        return ["ok": true, "clang": fm.isExecutableFile(atPath: clang), "gforth": gforth != nil, "gs": ghostscript != nil,
+                "uxn": uxnasm != nil && uxncli != nil, "uxnemu": uxnemu != nil, "juce": juce != nil, "documents": documents.path]
+
+    case "c.run":         // {code, lang: "c"|"cpp", mode: "main"|"audio", seconds, args}
+        let code = a["code"] as? String ?? ""
+        let cpp = (a["lang"] as? String) == "cpp"
+        let audio = (a["mode"] as? String) == "audio"
+        let secs = min(30, (a["seconds"] as? Double) ?? 2)
+        let d = tempDir(); defer { try? fm.removeItem(at: d) }
+        let src = d.appendingPathComponent(cpp ? "main.cpp" : "main.c")
+        try? code.write(to: src, atomically: true, encoding: .utf8)
+        let inc = webRoot.appendingPathComponent("examples/c")       // wirewood.h lives here
+        var args = ["-O2", "-I", inc.path, "-o", d.appendingPathComponent("prog").path, src.path]
+        args += cpp ? ["-std=c++17"] : ["-std=c11", "-lm"]
+        if audio { args.insert("-DWW_AUDIO=1", at: 0); args.insert("-DWW_SECONDS=\(secs)", at: 0) }
+        let c = run(cpp ? clangxx : clang, args, cwd: d, seconds: 30)
+        if c.status != 0 { return ["ok": false, "stage": "compile", "errors": text(c.err)] }
+        let wav = d.appendingPathComponent("out.wav")
+        let r = run(d.appendingPathComponent("prog").path, audio ? [wav.path] : (a["args"] as? [String] ?? []),
+                    cwd: d, stdin: (a["stdin"] as? String).map { Data($0.utf8) }, seconds: 10)
+        var res: [String: Any] = ["ok": r.status == 0 && !r.timedOut, "stage": "run", "stdout": text(r.out), "stderr": text(r.err),
+                                  "status": r.status, "timedOut": r.timedOut, "warnings": text(c.err)]
+        if let w = try? Data(contentsOf: wav) { res["wav"] = b64(w) }
+        return res
+
+    case "forth.run":     // {code}: gforth, with the esolang guide's pebble.fs / wav.fs / midi.fs next to it
+        guard let g = gforth else { return ["ok": false, "errors": "gforth isn't installed (brew install gforth)"] }
+        let d = tempDir(); defer { try? fm.removeItem(at: d) }
+        for f in ["pebble.fs", "wav.fs", "midi.fs", "nib.fs", "arp.nib", "song.fs"] {
+            try? fm.copyItem(at: webRoot.appendingPathComponent("examples/" + f), to: d.appendingPathComponent(f))
+        }
+        try? (a["code"] as? String ?? "").write(to: d.appendingPathComponent("main.fs"), atomically: true, encoding: .utf8)
+        let r = run(g, ["main.fs", "-e", "bye"], cwd: d, seconds: (a["seconds"] as? Double) ?? 10)
+        var res: [String: Any] = ["ok": r.status == 0 && !r.timedOut, "stdout": text(r.out), "stderr": text(r.err), "timedOut": r.timedOut]
+        for (k, f) in [("wav", "out.wav"), ("midi", "out.mid")] { if let w = try? Data(contentsOf: d.appendingPathComponent(f)) { res[k] = b64(w) } }
+        return res
+
+    case "ps.run":        // {code, as: "png"|"stdout"}: Ghostscript draws the page, or writes what the program prints
+        guard let gs = ghostscript else { return ["ok": false, "errors": "Ghostscript isn't installed"] }
+        let d = tempDir(); defer { try? fm.removeItem(at: d) }
+        let src = d.appendingPathComponent("main.ps")
+        try? (a["code"] as? String ?? "").write(to: src, atomically: true, encoding: .utf8)
+        if (a["as"] as? String) == "stdout" {
+            let r = run(gs, ["-q", "-dNODISPLAY", "-dBATCH", "-dNOPAUSE", "-dNOSAFER", src.path], cwd: d, seconds: 15)
+            return ["ok": r.status == 0, "stdout": b64(r.out), "stderr": text(r.err)]
+        }
+        let png = d.appendingPathComponent("page.png")
+        let r = run(gs, ["-q", "-dBATCH", "-dNOPAUSE", "-dSAFER", "-sDEVICE=png16m", "-r72", "-o", png.path, src.path], cwd: d, seconds: 15)
+        var res: [String: Any] = ["ok": r.status == 0, "stdout": text(r.out), "stderr": text(r.err)]
+        if let p = try? Data(contentsOf: png) { res["png"] = b64(p) }
+        return res
+
+    case "uxn.run":       // {code, emu: bool}: uxnasm, then uxncli (what it prints comes back) or the real uxnemu window
+        guard let asm = uxnasm, let cli = uxncli else { return ["ok": false, "errors": "uxn isn't installed (uxnasm / uxncli)"] }
+        let d = tempDir()
+        try? (a["code"] as? String ?? "").write(to: d.appendingPathComponent("main.tal"), atomically: true, encoding: .utf8)
+        let c = run(asm, ["main.tal", "main.rom"], cwd: d, seconds: 10)
+        if c.status != 0 { try? fm.removeItem(at: d); return ["ok": false, "stage": "assemble", "errors": text(c.out) + text(c.err)] }
+        if (a["emu"] as? Bool) == true, let emu = uxnemu {
+            let p = Process(); p.executableURL = URL(fileURLWithPath: emu); p.arguments = [d.appendingPathComponent("main.rom").path]
+            try? p.run()
+            return ["ok": true, "stage": "emu", "assembler": text(c.out) + text(c.err)]
+        }
+        defer { try? fm.removeItem(at: d) }
+        let rom = (try? Data(contentsOf: d.appendingPathComponent("main.rom"))) ?? Data()
+        let r = run(cli, ["main.rom"], cwd: d, seconds: (a["seconds"] as? Double) ?? 5)
+        return ["ok": !r.timedOut, "stage": "run", "stdout": b64(r.out), "text": text(r.out), "stderr": text(r.err),
+                "assembler": text(c.out) + text(c.err), "rom": b64(rom), "timedOut": r.timedOut]
+
+    case "sp1.ports":
+        return ["ok": true, "ports": sp1Ports()]
+
+    case "sp1.hello":     // which SP-1s answer, and with what
+        var found: [[String: Any]] = []
+        for p in sp1Ports() {
+            guard let s = Serial(p) else { continue }
+            s.settle(); s.write("SCQ HELLO\n")
+            var who = ""
+            let end = Date().addingTimeInterval(3)
+            while Date() < end, let l = s.line(0.5) { if l.hasPrefix("SLEEPCOUSONIQUE") { who = l; break } }
+            found.append(["port": p, "answer": who])
+        }
+        return ["ok": true, "sp1": found]
+
+    case "sp1.try":       // {text, port?}: play a dream on the SP-1 without keeping it (Sleepcousonique 1.4+)
+        let ports = sp1Ports()
+        guard let port = (a["port"] as? String) ?? ports.first, let s = Serial(port) else { return ["ok": false, "error": "no SP-1 plugged in (and the Sleepcousonique editor closed: it holds the port)"] }
+        let body = Data((a["text"] as? String ?? "").utf8)
+        s.settle()
+        s.write("SCQ TRY \(body.count)\n"); s.write(body)
+        let end = Date().addingTimeInterval(6)
+        var lines: [String] = []
+        while Date() < end, let l = s.line(0.5) {
+            if l.contains("SCQ HANDS") { continue }
+            lines.append(l)
+            if l.hasPrefix("OK") || l.hasPrefix("ERR") { return ["ok": l.hasPrefix("OK"), "answer": l, "port": port, "log": lines.suffix(8).joined(separator: "\n")] }
+        }
+        return ["ok": false, "error": "the SP-1 didn't answer: is it on, and running Sleepcousonique 1.4 or later?", "log": lines.suffix(8).joined(separator: "\n")]
+
+    case "plugin.build":  // {name, kind: "effect"|"synth", process: C++ body, params: [[id,name,min,max,def]]}
+        guard let jucePath = juce else { return ["ok": false, "error": "JUCE wasn't found (looked in ~/partials/JUCE)"] }
+        let raw = (a["name"] as? String ?? "Mine").filter { $0.isLetter || $0.isNumber }
+        let name = raw.isEmpty ? "Mine" : String(raw.prefix(24))
+        let dir = documents.appendingPathComponent("plugins/" + name)
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let tmpl = webRoot.appendingPathComponent("examples/plugin")
+        func fill(_ f: String) -> String {
+            var s = (try? String(contentsOf: tmpl.appendingPathComponent(f), encoding: .utf8)) ?? ""
+            s = s.replacingOccurrences(of: "@NAME@", with: name)
+            s = s.replacingOccurrences(of: "@JUCE@", with: jucePath)
+            s = s.replacingOccurrences(of: "@SYNTH@", with: (a["kind"] as? String) == "synth" ? "TRUE" : "FALSE")
+            s = s.replacingOccurrences(of: "@CODE4@", with: String(("WW" + name.uppercased()).prefix(4)).padding(toLength: 4, withPad: "X", startingAt: 0))
+            s = s.replacingOccurrences(of: "@PROCESS@", with: a["process"] as? String ?? "")
+            s = s.replacingOccurrences(of: "@MEMBERS@", with: a["members"] as? String ?? "")
+            var ps = ""
+            for p in (a["params"] as? [[Any]] ?? []) where p.count >= 5 {
+                ps += "    add (\"\(p[0])\", \"\(p[1])\", \(p[2]), \(p[3]), \(p[4]));\n"
+            }
+            return s.replacingOccurrences(of: "@PARAMS@", with: ps)
+        }
+        for f in ["CMakeLists.txt", "Plugin.cpp"] { try? fill(f).write(to: dir.appendingPathComponent(f), atomically: true, encoding: .utf8) }
+        let id = UUID().uuidString.prefix(8).lowercased()
+        let job = Job(); jobsLock.lock(); jobs[String(id)] = job; jobsLock.unlock()
+        DispatchQueue.global().async {
+            func say(_ s: String) { job.lock.lock(); job.log += s; job.lock.unlock() }
+            say("building \(name) with JUCE (the first build takes a few minutes; later ones seconds)\n")
+            let cm = which(["/opt/homebrew/bin/cmake", "/usr/local/bin/cmake"]) ?? "cmake"
+            let c1 = run(cm, ["-B", "build", "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"], cwd: dir, seconds: 600)
+            say(text(c1.out, limit: 4000) + text(c1.err, limit: 8000))
+            var ok = c1.status == 0
+            if ok {
+                let c2 = run(cm, ["--build", "build"], cwd: dir, seconds: 1800)
+                say(String(text(c2.out, limit: 400_000).suffix(6000)) + text(c2.err, limit: 20000))
+                ok = c2.status == 0
+            }
+            say(ok ? "\nbuilt: \(name).vst3 and \(name).component are in ~/Library/Audio/Plug-Ins (rescan in your DAW)\n" : "\nthe build stopped: the first error above is the one to fix\n")
+            job.lock.lock(); job.ok = ok; job.done = true; job.lock.unlock()
+        }
+        return ["ok": true, "job": String(id), "folder": dir.path]
+
+    case "plugin.status":
+        jobsLock.lock(); let j = jobs[a["job"] as? String ?? ""]; jobsLock.unlock()
+        guard let job = j else { return ["ok": false] }
+        job.lock.lock(); defer { job.lock.unlock() }
+        return ["ok": true, "done": job.done, "built": job.ok, "log": String(job.log.suffix(12000))]
+
+    case "selftest.done":
+        let lines = a["lines"] as? [String] ?? []
+        for l in lines { print(l) }
+        let failed = (a["failed"] as? Int) ?? 0
+        print(failed == 0 ? "selftest: all good" : "selftest: \(failed) failed")
+        fflush(stdout)
+        DispatchQueue.main.async { exit(failed == 0 ? 0 : 1) }
+        return ["ok": true]
+
+    case "log":
+        print("page:", a["text"] as? String ?? ""); fflush(stdout)
+        return ["ok": true]
+
+    default:
+        return ["ok": false, "error": "no such request: \(name)"]
+    }
+}
+
+// ------------------------------------------------------------------ serving the pages
+
+final class Pages: NSObject, WKURLSchemeHandler {
+    static let types = ["html": "text/html", "js": "text/javascript", "mjs": "text/javascript", "css": "text/css", "json": "application/json",
+                        "ttf": "font/ttf", "png": "image/png", "svg": "image/svg+xml", "wav": "audio/wav", "txt": "text/plain",
+                        "fs": "text/plain", "ps": "text/plain", "tal": "text/plain", "nib": "text/plain", "h": "text/plain", "c": "text/plain", "cpp": "text/plain"]
+    func webView(_ w: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url else { return }
+        var path = url.path.isEmpty || url.path == "/" ? "/index.html" : url.path
+        path = path.removingPercentEncoding ?? path
+        let file = webRoot.appendingPathComponent(String(path.dropFirst())).standardizedFileURL
+        guard file.path.hasPrefix(webRoot.standardizedFileURL.path), let data = try? Data(contentsOf: file) else {
+            task.didReceive(HTTPURLResponse(url: url, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: [:])!)
+            task.didReceive(Data("not found".utf8)); task.didFinish(); return
+        }
+        let type = Pages.types[file.pathExtension.lowercased()] ?? "application/octet-stream"
+        task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                        headerFields: ["Content-Type": type, "Content-Length": "\(data.count)", "Cache-Control": "no-store"])!)
+        task.didReceive(data)
+        task.didFinish()
+    }
+    func webView(_ w: WKWebView, stop task: WKURLSchemeTask) {}
+}
+
+final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let o = m.body as? [String: Any], let name = o["name"] as? String else { replyHandler(nil, "bad request"); return }
+        let args = o["args"] as? [String: Any] ?? [:]
+        DispatchQueue.global(qos: .userInitiated).async {
+            let r = api(name, args)
+            DispatchQueue.main.async { replyHandler(r, nil) }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ the window
+
+final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate {
+    var window: NSWindow!
+    var web: WKWebView!
+    let pages = Pages(), bridge = Bridge()
+    var shot: String?
+    var startPage = ""
+    var selftest = false
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--shot"), i + 1 < args.count {
+            shot = args[i + 1]
+            if i + 2 < args.count, args[i + 2].hasPrefix("#") { startPage = args[i + 2] }
+        }
+        selftest = args.contains("--selftest")
+        if selftest {   // --selftest [track]
+            startPage = "#/selftest"
+            if let i = args.firstIndex(of: "--selftest"), i + 1 < args.count, !args[i + 1].hasPrefix("-") { startPage += "?track=" + args[i + 1] }
+        }
+
+        let cfg = WKWebViewConfiguration()
+        cfg.setURLSchemeHandler(pages, forURLScheme: "wirewood")
+        cfg.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "api")
+        cfg.mediaTypesRequiringUserActionForPlayback = []
+        cfg.preferences.setValue(true, forKey: "developerExtrasEnabled")   // right-click > Inspect Element: see how any page is made
+        web = WKWebView(frame: .zero, configuration: cfg)
+        web.navigationDelegate = self
+        web.uiDelegate = self
+        if #available(macOS 13.3, *) { web.isInspectable = true }
+
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.title = "Wirewood"
+        window.minSize = NSSize(width: 1000, height: 680)
+        window.contentView = web
+        window.backgroundColor = NSColor(red: 0.09, green: 0.085, blue: 0.075, alpha: 1)
+        window.center()
+        window.setFrameAutosaveName("Wirewood")
+        if shot != nil || selftest { window.setFrame(NSRect(x: 0, y: 0, width: 1440, height: 900), display: true) }
+        window.makeKeyAndOrderFront(nil)
+        makeMenu()
+        web.load(URLRequest(url: URL(string: "wirewood://app/index.html" + startPage)!))
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func webView(_ w: WKWebView, didFinish nav: WKNavigation!) {
+        guard let out = shot else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            let c = WKSnapshotConfiguration()
+            w.takeSnapshot(with: c) { img, _ in
+                if let img = img, let tiff = img.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+                   let png = rep.representation(using: .png, properties: [:]) {
+                    try? png.write(to: URL(fileURLWithPath: out))
+                }
+                exit(0)
+            }
+        }
+    }
+    func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let a = NSAlert(); a.messageText = m; a.runModal(); completionHandler()
+    }
+    func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "OK"); a.addButton(withTitle: "Cancel")
+        completionHandler(a.runModal() == .alertFirstButtonReturn)
+    }
+    func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if let u = action.request.url, ["http", "https"].contains(u.scheme ?? "") { NSWorkspace.shared.open(u); decisionHandler(.cancel); return }
+        decisionHandler(.allow)
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
+
+    func makeMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem(); main.addItem(appItem)
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "About Wirewood", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit Wirewood", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        let editItem = NSMenuItem(); main.addItem(editItem)
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+        let viewItem = NSMenuItem(); main.addItem(viewItem)
+        let view = NSMenu(title: "View")
+        view.addItem(withTitle: "The Rack", action: #selector(goHome), keyEquivalent: "1")
+        view.addItem(withTitle: "Reload", action: #selector(reload), keyEquivalent: "r")
+        view.addItem(withTitle: "Show My Files", action: #selector(showFiles), keyEquivalent: "")
+        viewItem.submenu = view
+        NSApp.mainMenu = main
+    }
+    @objc func goHome() { web.evaluateJavaScript("location.hash = '#/'") }
+    @objc func reload() { web.reload() }
+    @objc func showFiles() { NSWorkspace.shared.open(documents) }
+}
+
+let app = NSApplication.shared
+let delegate = App()
+app.delegate = delegate
+app.setActivationPolicy(.regular)
+app.run()

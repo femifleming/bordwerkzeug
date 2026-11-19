@@ -1,0 +1,24 @@
+# Wirewood: make (builds build/Wirewood.app)   make install (copies it to /Applications)
+#           make test (the engines' checks, in node)   make selftest (every track's checks, in the app)
+#           make shot PAGE='#/track/orca' (a screenshot to build/shot.png)
+#           make dev (the app reading web/ straight from this folder: edit a page, cmd-R)
+APP = build/Wirewood.app
+all: $(APP)
+$(APP): app/main.swift app/Info.plist app/icon/AppIcon.icns $(shell find web -type f)
+	@mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
+	swiftc -O -o $(APP)/Contents/MacOS/Wirewood app/main.swift -framework Cocoa -framework WebKit
+	cp app/Info.plist $(APP)/Contents/
+	cp app/icon/AppIcon.icns $(APP)/Contents/Resources/
+	rm -rf $(APP)/Contents/Resources/web && cp -R web $(APP)/Contents/Resources/web
+	codesign --force --deep -s - $(APP) 2>/dev/null || true
+install: $(APP)
+	rm -rf /Applications/Wirewood.app && ditto $(APP) /Applications/Wirewood.app
+test:
+	@for t in tests/*.test.mjs; do node $$t || exit 1; done
+selftest: $(APP)
+	$(APP)/Contents/MacOS/Wirewood --selftest
+shot: $(APP)
+	$(APP)/Contents/MacOS/Wirewood --shot build/shot.png '$(PAGE)'
+dev: $(APP)
+	WIREWOOD_WEB=$(CURDIR)/web $(APP)/Contents/MacOS/Wirewood
+.PHONY: all install test selftest shot dev
