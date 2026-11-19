@@ -32,7 +32,12 @@ const track = id => tracks.find(t => t.id === id);
 function topbar() {
   const sparks = h('span', { class: 'sparks', title: 'sparks: one for every step, five for every lesson' }, '✦ ' + progress.data.sparks);
   const streak = progress.streak();
-  progress.onChange(() => { sparks.textContent = '✦ ' + progress.data.sparks; });
+  const streakEl = h('span', { class: 'streak' + (streak ? ' on' : ''), title: 'days in a row' }, (streak ? '◉ ' : '○ ') + streak + (streak === 1 ? ' day' : ' days'));
+  progress.onChange(() => {
+    sparks.textContent = '✦ ' + progress.data.sparks;
+    const n = progress.streak();
+    streakEl.className = 'streak' + (n ? ' on' : ''); streakEl.textContent = (n ? '◉ ' : '○ ') + n + (n === 1 ? ' day' : ' days');
+  });
   return h('header', { class: 'top' },
     h('a', { href: '#/', class: 'brand' }, h('span', { class: 'brand-w' }, 'w'), 'wirewood'),
     h('nav', {},
@@ -41,7 +46,7 @@ function topbar() {
       h('a', { href: '#/warmup' }, 'warm-up'),
       h('a', { href: '#/files' }, 'my files')),
     h('div', { class: 'meters' },
-      h('span', { class: 'streak' + (streak ? ' on' : ''), title: 'days in a row' }, (streak ? '◉ ' : '○ ') + streak + (streak === 1 ? ' day' : ' days')),
+      streakEl,
       sparks));
 }
 
@@ -50,6 +55,12 @@ function topbar() {
 function lessonsDone(t) { return t.lessons.filter(l => progress.isDone(t.id, l.id)).length; }
 
 function nextLesson() {
+  // carry on in the module you were last in, then anything half done, then the first not done
+  const last = progress.data.last && track(progress.data.last.track);
+  if (last) {
+    const at = last.lessons.findIndex(l => l.id === progress.data.last.lesson);
+    for (const l of [...last.lessons.slice(Math.max(0, at)), ...last.lessons.slice(0, Math.max(0, at))]) if (!progress.isDone(last.id, l.id)) return [last, l];
+  }
   for (const t of tracks) for (const l of t.lessons) if (!progress.isDone(t.id, l.id) && progress.stepsDone(t.id, l.id) > 0) return [t, l];
   for (const t of tracks) for (const l of t.lessons) if (!progress.isDone(t.id, l.id)) return [t, l];
   return null;
@@ -469,6 +480,7 @@ function route() {
   if (page === 'warmup') return warmupPage();
   if (page === 'files') return filesPage();
   if (page === 'selftest') return selftestPage();
+  if (page === 'e2e' && globalThis.WIREWOOD_E2E) return import('../test/e2e.js').then(m => m.run({ main, tracks, ww, editor }));
   return rackPage();
 }
 

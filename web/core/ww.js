@@ -148,18 +148,20 @@ export const progress = {
   stepsDone(track, lesson) { return (this.data.done[this.key(track, lesson) + '#'] || 0); },
   step(track, lesson, i) {
     const k = this.key(track, lesson) + '#';
+    this.today(); this.data.last = { track, lesson };
     if ((this.data.done[k] || 0) < i + 1) { this.data.done[k] = i + 1; this.spark(1); }
-    this.today(); this.save();
+    this.save();
   },
   finish(track, lesson) {
     const k = this.key(track, lesson);
+    this.today(); this.data.last = { track, lesson };
     if (!this.data.done[k]) { this.data.done[k] = new Date().toISOString().slice(0, 10); this.spark(5); }
-    this.today(); this.save();
+    this.save();
   },
   spark(n) { this.data.sparks += n; listeners.forEach(f => f()); },
   today() {
     const d = new Date().toISOString().slice(0, 10);
-    if (!this.data.days.includes(d)) { this.data.days.push(d); this.data.days = this.data.days.slice(-400); }
+    if (!this.data.days.includes(d)) { this.data.days.push(d); this.data.days = this.data.days.slice(-400); listeners.forEach(f => f()); }
   },
   /** days in a row you've been here (today counts if you've done anything) */
   streak() {

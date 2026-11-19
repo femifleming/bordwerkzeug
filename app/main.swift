@@ -14,6 +14,7 @@ import WebKit
 // ------------------------------------------------------------------ places on disk
 
 let fm = FileManager.default
+let e2eMode = CommandLine.arguments.contains("--e2e")      // the end-to-end test: its own progress file
 let home = fm.homeDirectoryForCurrentUser
 let support = home.appendingPathComponent("Library/Application Support/Wirewood")
 let documents = home.appendingPathComponent("Documents/Wirewood")       // what you make: yours to open and keep
@@ -72,6 +73,8 @@ let ghostscript = which(["/opt/local/bin/gs", "/opt/homebrew/bin/gs", "/usr/loca
 let uxnasm = which(["/opt/local/bin/uxnasm", "/opt/homebrew/bin/uxnasm", "/usr/local/bin/uxnasm"])
 let uxncli = which(["/opt/local/bin/uxncli", "/opt/homebrew/bin/uxncli", "/usr/local/bin/uxncli"])
 let uxnemu = which(["/opt/local/bin/uxnemu", "/opt/homebrew/bin/uxnemu", "/usr/local/bin/uxnemu"])
+let luajit = which(["/opt/homebrew/bin/luajit", "/usr/local/bin/luajit", "/opt/local/bin/luajit"])
+let luaInclude = ["/opt/homebrew/include/luajit-2.1", "/usr/local/include/luajit-2.1", "/opt/local/include/luajit-2.1"].first { fm.fileExists(atPath: $0 + "/lua.h") }
 let avrgcc = which(["/opt/homebrew/bin/avr-gcc", "/usr/local/bin/avr-gcc"])
 let armgcc = which(["/opt/homebrew/bin/arm-none-eabi-gcc", "/usr/local/bin/arm-none-eabi-gcc"])
 let arduinoCLI = which(["/opt/homebrew/bin/arduino-cli", "/usr/local/bin/arduino-cli",
@@ -143,6 +146,39 @@ func sp1Ports() -> [String] {
 
 final class Job { var log = ""; var done = false; var ok = false; let lock = NSLock() }
 
+/// A Lua program kept running: the page sends it lines (events: a key, an encoder, a tick) and
+/// reads back what it printed (drawing commands, messages). That's how a norns works: matron, in
+/// C, owns the hardware and calls into the Lua script with each event.
+final class LuaSession {
+    let proc = Process(), input = Pipe(), output = Pipe(), errors = Pipe()
+    var out = Data(), err = Data(); let lock = NSLock(); let dir: URL; var last = Date()
+    init?(code: String, harness: String?) {
+        guard let lj = luajit else { return nil }
+        dir = tempDir()
+        try? code.write(to: dir.appendingPathComponent("script.lua"), atomically: true, encoding: .utf8)
+        var args = ["script.lua"]
+        if let h = harness, !h.contains(".."), let t = try? String(contentsOf: webRoot.appendingPathComponent(h), encoding: .utf8) {
+            try? t.write(to: dir.appendingPathComponent("harness.lua"), atomically: true, encoding: .utf8)
+            args = ["harness.lua", "script.lua"]
+        }
+        proc.executableURL = URL(fileURLWithPath: lj); proc.arguments = args; proc.currentDirectoryURL = dir
+        proc.standardInput = input; proc.standardOutput = output; proc.standardError = errors
+        output.fileHandleForReading.readabilityHandler = { [weak self] h in let d = h.availableData; guard let s = self else { return }; s.lock.lock(); if s.out.count < 8_000_000 { s.out.append(d) }; s.lock.unlock() }
+        errors.fileHandleForReading.readabilityHandler = { [weak self] h in let d = h.availableData; guard let s = self else { return }; s.lock.lock(); if s.err.count < 200_000 { s.err.append(d) }; s.lock.unlock() }
+        do { try proc.run() } catch { return nil }
+    }
+    func send(_ lines: [String]) { last = Date(); if proc.isRunning, !lines.isEmpty { try? input.fileHandleForWriting.write(contentsOf: Data((lines.joined(separator: "\n") + "\n").utf8)) } }
+    func take() -> (String, String) { lock.lock(); defer { lock.unlock() }; let o = String(decoding: out, as: UTF8.self), e = String(decoding: err, as: UTF8.self); out = Data(); err = Data(); return (o, e) }
+    func stop() {
+        output.fileHandleForReading.readabilityHandler = nil; errors.fileHandleForReading.readabilityHandler = nil
+        if proc.isRunning { proc.terminate() }
+        try? fm.removeItem(at: dir)
+    }
+}
+var luaSessions: [String: LuaSession] = [:]
+let luaLock = NSLock()
+func stopAllLua() { luaLock.lock(); luaSessions.values.forEach { $0.stop() }; luaSessions = [:]; luaLock.unlock() }
+
 /// A plug-in's four-letter code (AU and VST3 hosts tell plug-ins apart by it): "W" and three
 /// letters from a hash of the whole name, so two names that start alike never share one.
 func pluginCode(_ name: String) -> String {
@@ -165,12 +201,12 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
     switch name {
 
     case "progress.load":
-        let f = support.appendingPathComponent("progress.json")
+        let f = support.appendingPathComponent(e2eMode ? "progress-e2e.json" : "progress.json")
         if let d = try? Data(contentsOf: f), let o = try? JSONSerialization.jsonObject(with: d) { return ["ok": true, "progress": o] }
         return ["ok": true, "progress": NSNull()]
 
     case "progress.save":
-        let f = support.appendingPathComponent("progress.json")
+        let f = support.appendingPathComponent(e2eMode ? "progress-e2e.json" : "progress.json")
         if let p = a["progress"], let d = try? JSONSerialization.data(withJSONObject: p, options: [.prettyPrinted, .sortedKeys]) {
             try? d.write(to: f, options: .atomic); return ["ok": true]
         }
@@ -187,6 +223,20 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
         if let t = try? String(contentsOf: documents.appendingPathComponent(n), encoding: .utf8) { return ["ok": true, "text": t] }
         return ["ok": false]
 
+    case "file.delete":   // a file you saved (the end-to-end test cleans up after itself)
+        guard let n = a["name"] as? String, !n.contains(".."), !n.isEmpty else { return ["ok": false] }
+        do { try fm.removeItem(at: documents.appendingPathComponent(n)); return ["ok": true] } catch { return ["ok": false, "error": error.localizedDescription] }
+
+    case "proc.running":  // is a program running (the test checks uxnemu opened)
+        let r = run("/usr/bin/pgrep", ["-x", a["name"] as? String ?? "-"], seconds: 5)
+        return ["ok": true, "running": r.status == 0, "pids": text(r.out)]
+
+    case "proc.stop":
+        let n = a["name"] as? String ?? "-"
+        guard ["uxnemu"].contains(n) else { return ["ok": false] }
+        _ = run("/usr/bin/pkill", ["-x", n], seconds: 5)
+        return ["ok": true]
+
     case "file.list":
         let items = (fm.enumerator(atPath: documents.path)?.allObjects as? [String] ?? []).filter { !$0.hasPrefix("plugins/") && !$0.hasSuffix(".DS_Store") }
         return ["ok": true, "files": items.sorted()]
@@ -199,7 +249,7 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
     case "tools":         // what this Mac can run
         return ["ok": true, "clang": fm.isExecutableFile(atPath: clang), "gforth": gforth != nil, "gs": ghostscript != nil,
                 "uxn": uxnasm != nil && uxncli != nil, "uxnemu": uxnemu != nil, "juce": juce != nil, "documents": documents.path,
-                "avr": avrgcc != nil, "arm": armgcc != nil, "arduino": arduinoCLI != nil]
+                "avr": avrgcc != nil, "arm": armgcc != nil, "arduino": arduinoCLI != nil, "lua": luajit != nil && luaInclude != nil]
 
     case "c.run":         // {code, lang: "c"|"cpp", mode: "main"|"audio", seconds, args}
         let code = a["code"] as? String ?? ""
@@ -211,6 +261,9 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
         try? code.write(to: src, atomically: true, encoding: .utf8)
         let inc = webRoot.appendingPathComponent("examples/c")       // wirewood.h lives here
         var args = ["-O2", "-I", inc.path, "-o", d.appendingPathComponent("prog").path, src.path]
+        if (a["lua"] as? Bool) == true, let li = luaInclude {         // C that embeds Lua (like norns' matron)
+            args += ["-I", li, "-L", URL(fileURLWithPath: li).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("lib").path, "-lluajit-5.1"]
+        }
         for extra in (a["includes"] as? [String] ?? []) where !extra.contains("..") {   // a track's own headers, e.g. tracks/boards/sim
             args.insert(contentsOf: ["-I", webRoot.appendingPathComponent(extra).path], at: 0)
         }
@@ -316,6 +369,36 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
         let r = run(cli, args, seconds: 300)
         return ["ok": r.status == 0, "output": text(r.out), "errors": text(r.err)]
 
+    case "lua.run":       // {code, seconds, stdin}: LuaJIT runs the program once; what it printed comes back
+        guard let lj = luajit else { return ["ok": false, "errors": "LuaJIT isn't installed (brew install luajit)"] }
+        let d = tempDir(); defer { try? fm.removeItem(at: d) }
+        try? (a["code"] as? String ?? "").write(to: d.appendingPathComponent("main.lua"), atomically: true, encoding: .utf8)
+        let r = run(lj, ["main.lua"], cwd: d, stdin: (a["stdin"] as? String).map { Data($0.utf8) }, seconds: (a["seconds"] as? Double) ?? 5)
+        return ["ok": r.status == 0 && !r.timedOut, "stdout": text(r.out), "stderr": text(r.err), "timedOut": r.timedOut, "version": "LuaJIT 2.1 (Lua 5.1)"]
+
+    case "lua.start":     // {code, harness: "tracks/norns/harness.lua"}: a Lua program that keeps running
+        guard let ses = LuaSession(code: a["code"] as? String ?? "", harness: a["harness"] as? String) else { return ["ok": false, "errors": "LuaJIT isn't installed (brew install luajit)"] }
+        let id = String(UUID().uuidString.prefix(8)).lowercased()
+        luaLock.lock()
+        for (k, v) in luaSessions where Date().timeIntervalSince(v.last) > 120 { v.stop(); luaSessions[k] = nil }   // forgotten ones
+        luaSessions[id] = ses; luaLock.unlock()
+        usleep(UInt32(((a["wait"] as? Double) ?? 60) * 1000))
+        let (o, e) = ses.take()
+        return ["ok": true, "id": id, "out": o, "err": e, "alive": ses.proc.isRunning]
+
+    case "lua.send":      // {id, lines: [...], wait: ms}: events in, what it printed out
+        luaLock.lock(); let ses = luaSessions[a["id"] as? String ?? ""]; luaLock.unlock()
+        guard let s = ses else { return ["ok": false, "errors": "that Lua session has ended"] }
+        s.send(a["lines"] as? [String] ?? [])
+        usleep(UInt32(min(500, (a["wait"] as? Double) ?? 15) * 1000))
+        let (o, e) = s.take()
+        return ["ok": true, "out": o, "err": e, "alive": s.proc.isRunning]
+
+    case "lua.stop":
+        luaLock.lock(); let ses = luaSessions.removeValue(forKey: a["id"] as? String ?? ""); luaLock.unlock()
+        ses?.stop()
+        return ["ok": true]
+
     case "sp1.ports":
         return ["ok": true, "ports": sp1Ports()]
 
@@ -399,7 +482,7 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
         let failed = (a["failed"] as? Int) ?? 0
         print(failed == 0 ? "selftest: all good" : "selftest: \(failed) failed")
         fflush(stdout)
-        DispatchQueue.main.async { exit(failed == 0 ? 0 : 1) }
+        DispatchQueue.main.async { stopAllLua(); exit(failed == 0 ? 0 : 1) }
         return ["ok": true]
 
     case "log":
@@ -463,6 +546,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
             if i + 2 < args.count, args[i + 2].hasPrefix("#") { startPage = args[i + 2] }
         }
         selftest = args.contains("--selftest")
+        if e2eMode { startPage = "#/e2e" + ((args.firstIndex(of: "--e2e").map { $0 + 1 < args.count && !args[$0 + 1].hasPrefix("-") ? "?" + args[$0 + 1] : "" }) ?? "") }
         if selftest {   // --selftest [track]
             startPage = "#/selftest"
             if let i = args.firstIndex(of: "--selftest"), i + 1 < args.count, !args[i + 1].hasPrefix("-") { startPage += "?track=" + args[i + 1] }
@@ -472,6 +556,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         cfg.setURLSchemeHandler(pages, forURLScheme: "wirewood")
         cfg.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "api")
         cfg.mediaTypesRequiringUserActionForPlayback = []
+        if e2eMode { cfg.userContentController.addUserScript(WKUserScript(source: "window.WIREWOOD_E2E = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         if shot != nil || selftest {     // test runs never touch your progress
             cfg.userContentController.addUserScript(WKUserScript(source: "window.WIREWOOD_TEST = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
@@ -489,7 +574,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         window.backgroundColor = NSColor(red: 0.09, green: 0.085, blue: 0.075, alpha: 1)
         window.center()
         window.setFrameAutosaveName("Wirewood")
-        if shot != nil || selftest { window.setFrame(NSRect(x: 0, y: 0, width: 1440, height: 900), display: true) }
+        if shot != nil || selftest || e2eMode { window.setFrame(NSRect(x: 0, y: 0, width: 1440, height: 900), display: true) }
         window.makeKeyAndOrderFront(nil)
         makeMenu()
         web.load(URLRequest(url: URL(string: "wirewood://app/index.html" + startPage)!))
@@ -510,9 +595,11 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         }
     }
     func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        if e2eMode || selftest { completionHandler(); return }
         let a = NSAlert(); a.messageText = m; a.runModal(); completionHandler()
     }
     func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        if e2eMode || selftest { completionHandler(true); return }
         let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "OK"); a.addButton(withTitle: "Cancel")
         completionHandler(a.runModal() == .alertFirstButtonReturn)
     }
@@ -521,6 +608,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         decisionHandler(.allow)
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
+    func applicationWillTerminate(_ n: Notification) { stopAllLua() }
 
     func makeMenu() {
         let main = NSMenu()

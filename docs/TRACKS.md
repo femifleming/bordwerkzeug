@@ -118,6 +118,13 @@ No AudioWorklet (the app's custom scheme isn't a secure context): schedule nodes
 - `arduino.cores`, `arduino.boards` (JSON of what's plugged in), `arduino.build {code, fqbn: 'arduino:avr:uno', upload: false,
   port}`: arduino-cli from the Arduino IDE (only the arduino:avr core is installed: Uno, Nano, Mega). Compiling is fine in
   a check; uploading needs a board, so never in a check.
+- `lua.run {code, seconds, stdin}` -> `{ok, stdout, stderr, timedOut}`: LuaJIT 2.1 (Lua 5.1 + some 5.2; norns is 5.3: no `//`,
+  no utf8 library, `goto` works in LuaJIT). Errors look like `main.lua:LINE: message`.
+- `lua.start {code, harness: 'tracks/<id>/harness.lua', wait}` -> `{id, out, err, alive}`: a Lua program that keeps running
+  (luajit harness.lua script.lua; the harness reads event lines from stdin and prints lines the page reads).
+  `lua.send {id, lines: ['enc 1 1', 'key 2 1', 'tick'], wait: 15}` -> `{out, err, alive}`; `lua.stop {id}`. Sessions idle for
+  2 minutes are ended; always lua.stop in your bench's stop()/destroy(). This is how norns works (matron calls the script).
+- `c.run` with `lua: true` compiles and links C that embeds Lua (`#include <lua.h>`, `<lauxlib.h>`, `<lualib.h>`; LuaJIT's C API).
 - `forth.run {code, seconds}` -> `{ok, stdout, stderr, wav, midi}`: gforth with pebble.fs, wav.fs, midi.fs,
   nib.fs, arp.nib, song.fs in the working folder (`require pebble.fs` works; a program that writes out.wav
   gets it back as `wav`).

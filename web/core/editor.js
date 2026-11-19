@@ -20,7 +20,7 @@ const langs = {}, opts = {};
  */
 export function addLanguage(name, rules, o = {}) {
   langs[name] = rules.map(([re, cls]) => [new RegExp(re.source, 'y' + re.flags.replace(/[gy]/g, '')), cls]);
-  opts[name] = Object.assign({ words: [], snippets: {}, comment: '//', pairs: '()[]{}""', word: /[\w$]/, balance: true }, opts[name] || {}, o);
+  opts[name] = Object.assign({ words: [], snippets: {}, comment: '//', pairs: '()[]{}""', word: /[\w$.]/, balance: true }, opts[name] || {}, o);
 }
 export function languageOptions(name, o) { opts[name] = Object.assign(opts[name] || {}, o); }
 
@@ -213,9 +213,12 @@ export function editor(el, { value = '', lang = 'js', onRun = null, onChange = n
     return [a, b];
   }
   function eachLine(fn) {
-    const [a, b] = lineRange();
+    const [a, b] = lineRange(), caret = ta.selectionStart === ta.selectionEnd;
     const lines = ta.value.slice(a, b).split('\n'), out = fn(lines);
-    put(out.join('\n'), a, b); ta.setSelectionRange(a, a + out.join('\n').length);
+    put(out.join('\n'), a, b);
+    const end = a + out.join('\n').length;
+    if (caret) ta.setSelectionRange(end, end);                  // a cursor stays a cursor (at the end of the line)
+    else ta.setSelectionRange(a, end);                           // a selection stays selected, so you can do it again
   }
 
   // ---- the status line: where you are, and brackets that don't add up
@@ -252,7 +255,7 @@ export function editor(el, { value = '', lang = 'js', onRun = null, onChange = n
 
   // ---- completions
   function currentWord() {
-    const v = ta.value, p = ta.selectionStart, wc = o().word || /[\w$]/;
+    const v = ta.value, p = ta.selectionStart, wc = o().word || /[\w$.]/;
     let a = p; while (a > 0 && wc.test(v[a - 1])) a--;
     return [v.slice(a, p), a];
   }
@@ -324,8 +327,9 @@ export function editor(el, { value = '', lang = 'js', onRun = null, onChange = n
     }
     if (cmd && (e.key === 'd' || e.key === 'D')) {               // duplicate the line (or the selection)
       e.preventDefault();
-      if (s !== t) return put(v.slice(s, t) + v.slice(s, t), s, t);
       const [a, b] = lineRange(), line = v.slice(a, b);
+      const wholeLines = s === a && (t === b || t === b + 1);
+      if (s !== t && !wholeLines) return put(v.slice(s, t) + v.slice(s, t), s, t);
       put(line + '\n' + line, a, b); const p = b + 1 + (s - a); ta.setSelectionRange(p, p); return;
     }
     if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {   // move lines up or down

@@ -22,3 +22,7 @@ shot: $(APP)
 dev: $(APP)
 	WIREWOOD_WEB=$(CURDIR)/web $(APP)/Contents/MacOS/Wirewood
 .PHONY: all install test selftest shot dev
+
+e2e: $(APP)
+	$(APP)/Contents/MacOS/Wirewood --e2e
+.PHONY: e2e
