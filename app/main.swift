@@ -142,6 +142,17 @@ func sp1Ports() -> [String] {
 // ------------------------------------------------------------------ plug-in builds (they take minutes)
 
 final class Job { var log = ""; var done = false; var ok = false; let lock = NSLock() }
+
+/// A plug-in's four-letter code (AU and VST3 hosts tell plug-ins apart by it): "W" and three
+/// letters from a hash of the whole name, so two names that start alike never share one.
+func pluginCode(_ name: String) -> String {
+    var h: UInt32 = 2166136261
+    for b in name.utf8 { h = (h ^ UInt32(b)) &* 16777619 }
+    let abc = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
+    var out = "W"
+    for _ in 0..<3 { out.append(abc[Int(h % UInt32(abc.count))]); h /= UInt32(abc.count) }
+    return out
+}
 var jobs: [String: Job] = [:]
 let jobsLock = NSLock()
 
@@ -346,7 +357,7 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
             s = s.replacingOccurrences(of: "@NAME@", with: name)
             s = s.replacingOccurrences(of: "@JUCE@", with: jucePath)
             s = s.replacingOccurrences(of: "@SYNTH@", with: (a["kind"] as? String) == "synth" ? "TRUE" : "FALSE")
-            s = s.replacingOccurrences(of: "@CODE4@", with: String(("WW" + name.uppercased()).prefix(4)).padding(toLength: 4, withPad: "X", startingAt: 0))
+            s = s.replacingOccurrences(of: "@CODE4@", with: pluginCode(name))
             s = s.replacingOccurrences(of: "@PROCESS@", with: a["process"] as? String ?? "")
             s = s.replacingOccurrences(of: "@MEMBERS@", with: a["members"] as? String ?? "")
             var ps = ""

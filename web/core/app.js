@@ -202,7 +202,8 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
     } }, 'a hint'));
     if (s.solution !== undefined) helpers.append(h('button', { class: 'btn ghost', onclick: () => {
       if (tries < 1 && hintsShown < (s.hints || []).length && !confirm('Have a go first? Running it once (even wrong) teaches more than reading the answer.')) return;
-      if (own) bench.load(s.solution); else if (ed) { ed.value = s.solution; if (!globalThis.WIREWOOD_TEST) try { localStorage.setItem(saved(i), s.solution); } catch (e) {} }
+      if (own || (!ed && bench && bench.load)) bench.load(s.solution);          // a bench with no editor (sliders) sets itself
+      else if (ed) { ed.value = s.solution; if (!globalThis.WIREWOOD_TEST) try { localStorage.setItem(saved(i), s.solution); } catch (e) {} }
       toast('there it is: run it, then change something');
     } }, 'show me'));
     kids.push(helpers, h('div', { class: 'step-nav' },
@@ -371,6 +372,7 @@ async function warmupPage() {
   for (const t of tracks) {
     if (t.id === 'keys') continue;
     for (const s of [...t.lessons.flatMap(l => l.steps || []), ...(t.puzzles || [])]) {
+      if (typeof s.code !== 'string') continue;                 // only steps with code in an editor (not slider settings)
       for (const src of [s.solution, s.code]) if (typeof src === 'string') lines.push(...src.split('\n'));
     }
   }

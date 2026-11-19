@@ -1,0 +1,17 @@
+/* plug: the recipe card, the knobs, the build log */
+.plug-card { background: #0b0a09; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.plug-name { display: flex; align-items: baseline; gap: 10px; }
+.plug-name b { font: 500 18px var(--sans); color: #ef7d6b; }
+.plug-kind { font: 11px var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .08em; }
+.plug-knobs { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; }
+.plug-knob { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 56px; font: 12px var(--mono); color: var(--text); }
+.plug-knob small { color: var(--faint); font-size: 10px; }
+.plug-knob i { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #4a403a, #1c1816 70%); box-shadow: 0 2px 4px rgba(0,0,0,.6), inset 0 0 0 1px #5a4c44; position: relative; }
+.plug-knob i::after { content: ''; position: absolute; left: 50%; top: 4px; width: 2px; height: 11px; margin-left: -1px; background: #ef7d6b; border-radius: 1px;
+  transform-origin: 1px 13px; transform: rotate(var(--a)); }
+.plug-status { font: 13px var(--mono); color: var(--dim); margin: 4px 0; }
+.plug-status.busy { color: var(--lamp); } .plug-status.good { color: var(--good); } .plug-status.bad { color: var(--bad); }
+.plug-log { background: #0b0a09; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 11.5px/1.45 var(--mono); color: var(--dim);
+  max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-all; margin: 6px 0; }
+.plug-log:empty { display: none; }
+.plug-src { background: #0b0a09; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 11.5px/1.45 var(--mono); color: var(--text); max-height: 420px; overflow: auto; }

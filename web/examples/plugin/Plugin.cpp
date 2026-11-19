@@ -17,8 +17,8 @@ struct Plugin : juce::AudioProcessor
     static juce::AudioProcessorValueTreeState::ParameterLayout layout()
     {
         juce::AudioProcessorValueTreeState::ParameterLayout l;
-        auto add = [&] (const char* id, const char* name, float lo, float hi, float def)
-        { l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { id, 1 }, name, lo, hi, def)); };
+        auto add = [&] (const char* id, const char* name, double lo, double hi, double def)
+        { l.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { id, 1 }, name, (float) lo, (float) hi, (float) def)); };
 @PARAMS@
         (void) add;
         return l;
