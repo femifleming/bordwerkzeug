@@ -18,7 +18,12 @@ def norm_words(s):
     s = re.sub(r"\{[^}]*\}", " ", s)
     s = s.replace("’", "'")
     s = re.sub(r"[^\w' ]+", " ", s)
-    return [w for w in s.split() if w]
+    return [NUM.get(w, w) for w in s.split() if w]
+
+# Whisper writes numbers as digits: "1, 2, 3, 4" for "een, twee, drie, vier"
+NUM = {str(i): w for i, w in enumerate("nul een twee drie vier vijf zes zeven acht negen tien elf twaalf dertien veertien "
+                                       "vijftien zestien zeventien achttien negentien twintig".split())}
+NUM.update({"één": "een"})
 
 def asr_ok(text, heard, dur=None):
     """False when the clip clearly says more than its text: extra words (a word that turned into a sentence), or a
