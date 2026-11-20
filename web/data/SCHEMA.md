@@ -59,7 +59,7 @@ Weave this in naturally (Dekmantel, ADE, De School, Rotterdam gabber, STEIM, Son
 Natlab, Dick Raaijmakers, Crouwel, Mondriaan, Rietveld, Escher, cycling in rain, stroopwafels) but keep
 everyday-life usefulness first: you must be able to live in NL after finishing.
 
-## Curriculum (36 units, 6 blokken)
+## Curriculum (42 units, 7 blokken)
 Blok 1 Klank (A0): 1 Hallo! (greetings, zijn) · 2 Wie ben jij? (pronouns, komen uit, countries) ·
  3 Getallen (0–20, hebben, age) · 4 Koffie en stroopwafels (ordering, mag ik, een) ·
  5 Mijn studio (objects, de/het, dit/dat/deze/die, plurals) · 6 Kleuren en vormen (colours, adjective -e)
@@ -80,3 +80,8 @@ Blok 6 Resonantie (B1): 31 Geschiedenis van geluid (Natlab/STEIM/Sonology, past 
  32 Stel je voor (zou + inf, conditionals) · 33 Regels en advies (imperative, hoeven niet te) ·
  34 Uitdrukkingen (idioms, om te + inf) · 35 Nederland en Vlaanderen (regional/Flemish, gezellig, indirect speech) ·
  36 Het grote gesprek (connectors, telling your story, review)
+Blok 7 Live (B1, units_4.js — Amsterdam after dark, added 2026-11-19 for the move): 37 In de kroeg (ordering, rounds, zullen we / laten we / zin hebben in) ·
+ 38 De scene (line-ups, guest lists, al eens / nog nooit) · 39 Over je muziek (aan het + inf, bezig met, wat voor) ·
+ 40 Kunst en installatie (waarmee / waarin / waar ... over) · 41 Hoe werkt het? (door te, zodat, als ... dan) ·
+ 42 Na het feest (goodbyes, spoken shortcuts ff 'k m'n, ervandoor gaan, afspreken)
+Spoken text: '/' is read as a pause (Speech.speak), so 'dit / dat' is said as 'dit, dat'.

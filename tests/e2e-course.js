@@ -1,5 +1,5 @@
 // Scenario 1 — a whole learner's life in one run, on an empty profile:
-// Lesson 0, all 36 lessons (words, grammar, sentences, conversation), review, sound lab, stories, dictionary,
+// Lesson 0, all lessons (words, grammar, sentences, conversation), review, sound lab, stories, dictionary,
 // settings, export/import/reset, error states of the microphone, and which voice really spoke every string.
 (async () => {
 try {
@@ -61,7 +61,7 @@ try {
   go('home'); ok(/Hallo!/.test($('.card.next').textContent), 'home now offers lesson 1');
 
   await section('course map + locking');
-  go('course'); eq($$('.cell[data-u]').length, 36, '36 lessons on the map');
+  go('course'); eq($$('.cell[data-u]').length, COURSE.length, 'every lesson on the map');
   eq($$('.cell.locked').length, 35, 'only lesson 1 is open'); ok($('#zeroCell').classList.contains('c-yellow'), 'Lesson 0 block is coloured');
   $('.cell[data-u=u02]').click(); ok(route.v === 'course' && $('#toast').classList.contains('on'), 'a locked lesson explains itself and stays shut');
   await shot('02-course-start');
@@ -133,7 +133,7 @@ try {
     S.micOffUntil = 0; S.units.u01 = {}; save();
   }
 
-  await section('all 36 lessons');
+  await section('all lessons');
   let lastXp = S.xp;
   for (const u of COURSE) {
     go('course');
@@ -186,7 +186,7 @@ try {
       go('course'); await shot('08-course-blok1');
     }
   }
-  eq(unitsDone(), 36, 'all 36 lessons done'); go('course');
+  eq(unitsDone(), COURSE.length, 'all lessons done'); go('course');
   ok($$('.cell[data-u]').every(c => /\bc-(red|white|yellow|blue|black)\b/.test(c.className)) && !$$('.cell.locked').length, 'the painting is complete');
   await shot('09-course-complete');
   await T.log('exercise counts: ' + JSON.stringify(T.counts));
@@ -215,7 +215,7 @@ try {
   go('lab'); ok($('.sg[data-id=ui]').classList.contains('done'), 'the lab shows which sounds are done');
 
   await section('stories');
-  go('stories'); eq($$('.story-card').length, STORIES.length, 'all stories listed'); eq($$('.story-card.locked').length, 0, 'all unlocked after 36 lessons'); await shot('12-stories');
+  go('stories'); eq($$('.story-card').length, STORIES.length, 'all stories listed'); eq($$('.story-card.locked').length, 0, 'all unlocked after every lesson'); await shot('12-stories');
   for (const s of STORIES) { go('story', s.id); eq($$('.rline').length, s.lines.length, `story ${s.id}: lines`); const g = $$('.gw').filter(w => w.dataset.g).length, n = $$('.gw').length; ok(g / n > 0.75, `story ${s.id}: words carry their translation (names have none; tests/data.test.js checks every word)`, `${g}/${n}`); }
   go('story', 's01'); const gw = $$('.gw').find(w => w.dataset.g); gw.click(); ok($('.gloss') && $('.gloss').textContent === gw.dataset.g, 'tapping a word shows its translation'); await settle();
   eq(T.spoken[T.spoken.length - 1].text, gw.dataset.t, 'and speaks it'); await shot('13-story');
@@ -270,7 +270,7 @@ try {
   go('settings'); const give = (txt) => { const dt = new DataTransfer(); dt.items.add(new File([txt], 'x.json', { type: 'application/json' })); const i = $('#imp'); i.files = dt.files; i.dispatchEvent(new Event('change')); };
   give('{"nonsense":1}'); await until(() => /ken ik niet|recognise/.test($('#toast').textContent), 'bad import message'); eq(S.xp, 0, 'a wrong file is refused');
   give('not json at all'); await wait(60); eq(S.xp, 0, 'a broken file is refused');
-  give(snap); await until(() => S.xp === xpAll, 'import'); ok(Object.keys(S.cards).length === cardsAll && unitsDone() === 36 && route.v === 'home', 'import brings everything back');
+  give(snap); await until(() => S.xp === xpAll, 'import'); ok(Object.keys(S.cards).length === cardsAll && unitsDone() === COURSE.length && route.v === 'home', 'import brings everything back');
 
   await section('which voice spoke');
   // a clip really plays: right voice, right length, audible, word events

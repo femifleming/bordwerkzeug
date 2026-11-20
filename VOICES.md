@@ -88,6 +88,22 @@ nl_female — speaker B never says those; every dialogue line is in nl_male.
 This is a length check, not a listening test: it catches rambling and cut-off clips, not a mispronounced word of the right
 length. Your ears are still the only judge of that.
 
+
+## 3c. Listening check — a word that comes out as a sentence (2026-11-19)
+
+The length check leaves room: a one-word clip may be about twice Piper's length, and Voxtral sometimes uses that room to
+say the word and then a few more ("de" at 1.3 s against Piper's 0.5 s). The user heard whole sentences where a word was
+meant. `tools/check_clips.py` transcribes clips with Whisper (mlx-community/whisper-large-v3-turbo through mlx-audio,
+Dutch forced; the tokenizer files come from openai/whisper-large-v3-turbo) and flags a clip that has clearly **more
+words** than its text (two or more extra for 1–3-word strings) or reads a **symbol** out ("slash"). Whisper often
+mishears a word said on its own, so a short wrong hearing is not counted.
+
+* `tools/venv-voxtral/bin/python tools/check_clips.py "<cache>/voxtral-nl_male" --strings STRINGS.txt --out bad.json`
+* `tools/render-voice.sh --asr-redo bad.json voxtral nl_male` re-renders exactly those strings.
+* Every new Voxtral take is now checked by ear while rendering (`render_cache.py`, `--no-asr` to skip): a take that says
+  something else is thrown away like a rambling one.
+* `/` is spoken as a pause: the app says "dit / dat" as "dit, dat" (Voxtral said "dit slash dat").
+
 ## 4. Commands
 
     # the winner (skips what is cached; prints progress + ETA)

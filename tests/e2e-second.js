@@ -5,10 +5,10 @@
 try {
   const phase = window.TV_CASE;
   await section('relaunch ' + phase + ': progress is back');
-  eq(unitsDone(), 36, 'all 36 lessons still done'); ok(l0Done(), 'Lesson 0 still done');
+  eq(unitsDone(), COURSE.length, 'all lessons still done'); ok(l0Done(), 'Lesson 0 still done');
   ok(Object.keys(S.cards).length > 900, 'cards restored', Object.keys(S.cards).length);
   ok(S.stories.s01 && S.sounds.ui, 'stories and sounds restored'); ok(!uiEN(), 'the app is in Dutch (block 1 is done)');
-  ok(/36 van 36 lessen af/.test(main.textContent), 'home shows 36 of 36');
+  ok(new RegExp(`${COURSE.length} van ${COURSE.length} lessen af`).test(main.textContent), 'home shows all lessons done');
   go('course'); ok($$('.cell[data-u]').every(c => /\bc-/.test(c.className)), 'painting still complete'); if (phase === '1') await shot('20-relaunch-course');
 
   await section('Spreekbuis plays');

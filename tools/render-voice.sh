@@ -14,6 +14,8 @@
 #   tools/render-voice.sh --text "Goedemorgen" voxtral nl_female     # render one string (test)
 #   tools/render-voice.sh --verify voxtral nl_male  # also re-measure the clips that exist and redo the ones that ramble
 #                                                    # or are cut short (see the length check in render_cache.py)
+#   tools/render-voice.sh --asr-redo BAD.json voxtral nl_male   # redo the clips tools/check_clips.py heard saying more
+#                                                    # than their text (new Voxtral takes are always checked by ear)
 # Engines live in their own venvs under tools/ (see VOICES.md for how each was installed).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -26,7 +28,8 @@ if [ "${1:-}" = "--list" ]; then
   exit 0
 fi
 STR=$(mktemp); SUBSET=""; VERIFY=()
-if [ "${1:-}" = "--verify" ]; then VERIFY=(--verify); shift; fi
+if [ "${1:-}" = "--asr-redo" ]; then VERIFY+=(--asr-redo "$2"); shift 2; fi
+if [ "${1:-}" = "--verify" ]; then VERIFY+=(--verify); shift; fi
 if [ "${1:-}" = "--lessons" ]; then SUBSET=lessons; shift; elif [ "${1:-}" = "--dialog" ]; then SUBSET=dialog; shift; fi
 if [ "${1:-}" = "--text" ]; then printf '%s\n' "$2" > "$STR"; shift 2
 else osascript -l JavaScript tools/extract-strings.js web/data $SUBSET > "$STR"; fi

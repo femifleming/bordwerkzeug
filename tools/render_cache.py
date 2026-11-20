@@ -13,6 +13,11 @@ short is thrown away and the string is tried again (up to 8 takes, different tem
 stop). If no take is acceptable the string is NOT written: it is listed in OUTDIR/_skipped.json and Tongval speaks
 it with the next voice in its chain instead of playing a bad clip.
 --verify re-measures the clips that are already in OUTDIR and re-renders the ones that fail the check.
+
+Listening check (Voxtral, Chatterbox, XTTS): a take of the right length can still say more than its text (a word that
+turns into a short sentence). Each take that passes the length check is transcribed with Whisper (tools/check_clips.py)
+and thrown away if it clearly has extra words or reads a symbol out. --asr-redo BAD.json re-renders the strings that
+check_clips.py found in clips that are already cached. --no-asr skips the listening check.
 """
 import sys, os, re, wave, json, hashlib, subprocess, tempfile, time, glob
 import numpy as np
@@ -99,7 +104,9 @@ def main():
     a = sys.argv[1:]; opt = {}
     verify = "--verify" in a
     if verify: a.remove("--verify")
-    for k in ("--engine", "--voice", "--model"):
+    use_asr = "--no-asr" not in a
+    if not use_asr: a.remove("--no-asr")
+    for k in ("--engine", "--voice", "--model", "--asr-redo"):
         if k in a: i = a.index(k); opt[k] = a[i + 1]; del a[i:i + 2]
     strings, outdir = a
     engine = opt.get("--engine", "piper"); voice = opt.get("--voice", "")
@@ -127,8 +134,12 @@ def main():
     try:
         with open(skipf, encoding="utf-8") as f: skipped = json.load(f)
     except Exception: skipped = {}
+    redo = set()
+    if opt.get("--asr-redo"):
+        with open(opt["--asr-redo"], encoding="utf-8") as f: redo = set(json.load(f))
     def fine(text):
         k = key(text)
+        if k in redo: return False
         if k in skipped and not verify: return True          # known to fail here; --verify tries it again
         if not os.path.exists(os.path.join(outdir, k + ".m4a")): return False
         if engine == "piper" or not verify: return True
@@ -143,13 +154,26 @@ def main():
     print(f"{engine}/{voice}: {len(lines)} strings, {len(todo)} to render{' (missing or failing the length check)' if verify else ''}, {len(lines) - len(todo)} already cached", flush=True)
     if not todo: print("done: nothing to render"); return
     synth = ENGINES[engine](voice, opt.get("--model"))
+    listen = None
+    if engine != "piper" and use_asr:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import check_clips
+        def listen(a, sr, text):
+            import soundfile as sf2
+            p = os.path.join(tempfile.gettempdir(), "tongval-asr-%d.wav" % os.getpid())
+            sf2.write(p, a, sr, subtype="PCM_16")
+            try:
+                heard = check_clips.transcribe(p)
+            finally:
+                os.remove(p)
+            return check_clips.asr_ok(text, heard, len(a) / sr), heard
     tmp = tempfile.mkdtemp(); t0 = time.time(); audio = 0.0; retried = 0; gave_up = []
     import soundfile as sf
     for n, text in enumerate(todo, 1):
         k = key(text); wavp = os.path.join(tmp, k + ".wav")
         lo, hi, loose = limits(text, ref(k))
         variants = [text] if engine == "piper" or re.search(r"[.!?…]$", text) else [text, text + "."]
-        best = None
+        best = None; accepted = False
         for attempt in range(1 if engine == "piper" else TAKES):
             try:
                 # a take is cut off one second past the longest length we would accept, so a rambling one always fails the check
@@ -159,10 +183,18 @@ def main():
                 print(f"  take {attempt + 1} of {text!r} failed: {str(e)[:120]}", flush=True); retried += 1; continue
             d = len(a) / sr
             if best is None or (d >= lo and (best[3] < lo or d < best[3])): best = (a, sr, words if attempt == 0 else None, d)
-            if engine == "piper" or lo <= d <= hi: break
+            if engine == "piper": break
+            if lo <= d <= hi:
+                if listen is None: break
+                ok, heard = listen(a, sr, text)
+                if ok: best = (a, sr, words if attempt == 0 else None, d); accepted = True; break
+                print(f"  take {attempt + 1} of {text!r} says {heard!r}: again", flush=True)
+                if best is not None and best[0] is a: best = None   # never keep a take that says something else
             retried += 1
         if best is None: best = (np.zeros(1, np.float32), 24000, None, 0.0)
         a, sr, words, dur = best
+        if listen is not None and not accepted and lo <= dur <= loose and not listen(a, sr, text)[0]:
+            dur = -1.0   # the closest take says something else too: leave the string to the next voice
         if engine != "piper" and not (lo <= dur <= loose):
             # nothing usable: leave this string to the next voice rather than cache a bad take
             gave_up.append(text); skipped[k] = text

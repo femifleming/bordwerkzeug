@@ -12,12 +12,12 @@ no remote).
 | Part | What it does |
 |---|---|
 | **Vandaag** (Today) | greeting, next lesson, cards due for review, week chart, word of the day, a new story when one unlocks |
-| **Cursus** (Course) | Lesson 0 + 36 lessons in six blocks (Klank A0 · Ritme A1 · Groove A1–A2 · Modulatie A2 · Feedback A2–B1 · Resonantie B1). The map is a Mondrian painting: every finished lesson gets its colour. Lessons unlock one after another (or all at once in Settings). |
+| **Cursus** (Course) | Lesson 0 + 42 lessons in seven blocks (Klank A0 · Ritme A1 · Groove A1–A2 · Modulatie A2 · Feedback A2–B1 · Resonantie B1 · Live B1: Amsterdam after dark — the bar, the scene, your music, art and installations, technical talk, after the club). The map is a Mondrian painting: every finished lesson gets its colour. Lessons unlock one after another (or all at once in Settings). |
 | **Lesson 0** | Sounds and spelling for absolute beginners: vowels, diphthongs, consonants + stress. Sound cards read slowly, a rule card, an ear test on minimal pairs, a few words to spell. |
 | **A lesson** | A · Woorden: 14–18 new words (intro card, match the pairs, hear/read/type). B · Grammatica: explanation + a table whose Dutch cells speak when clicked. C · Zinnen: build each sentence on a step sequencer (the steps light up as it is read), dictation, listening, saying it aloud. D · Gesprek: listen to a two-voice conversation with the spoken word highlighted, then play speaker B yourself. |
 | **Herhalen** (Review) | spaced repetition (SM-2-like: 1, 3, 8, 21, 57… days; a miss comes back tomorrow). Extra practice on the weakest cards when nothing is due. |
 | **Klanklab** (Sound lab) | 17 sounds English speakers find hard: how to make it, words, minimal pairs, a 10-round ear test, repeat-after-me. |
-| **Verhalen** (Stories) | 14 graded stories that unlock with the lessons. Tap a word for its translation, or have the story read aloud with karaoke highlighting. |
+| **Verhalen** (Stories) | 15 graded stories that unlock with the lessons. Tap a word for its translation, or have the story read aloud with karaoke highlighting. |
 | **Woordenboek** | every word of the open lessons, searchable in Dutch or English, with memory strength and ♪ play counts |
 | **Instellingen** | app language (automatic: English until block 1 is done, then Dutch · English · Nederlands), voice A / voice B, speed, daily goal, speaking exercises on/off + microphone test, auto-read, sound effects, theme, unlock all, export / import / erase progress |
 | Sidebar | day streak, XP, daily goal bar, oscilloscope that moves while the app speaks (yellow) or listens (orange) |
@@ -57,7 +57,7 @@ language and offers typing or skipping.
 ## Where things live
 
     web/                 the course: index.html, style.css, app.js (engine + all views)
-    web/data/            units_1–3.js (36 lessons), lesson0.js, sounds.js, stories.js — format in SCHEMA.md
+    web/data/            units_1–4.js (42 lessons), lesson0.js, sounds.js, stories.js — format in SCHEMA.md
     mac/main.swift       native shell: WKWebView, voice cache player, Apple voice fallback, recogniser, progress file
     tools/               render-voice.sh, render_cache.py, extract-strings.js (+ the engines' venvs, not in git)
     tests/               run.sh, data.test.js, lib.js, e2e-*.js, persist.check.js
@@ -85,7 +85,7 @@ prompt appears. Screenshots and logs go to `tests/out/`.
 | Run | Checks |
 |---|---|
 | `data` | data files against the schema; every speakable string is in the render list; every string has a clip + timings in every cached voice, none rambling or cut short |
-| `course` | engine functions; empty-profile home; Lesson 0; locking; all 36 lessons × words / grammar / sentences / conversation, with right, wrong and keyboard answers; microphone errors and the typing fallback; review scheduling; sound lab; stories; dictionary; every setting; export / import / erase; which voice really played each string and for how long |
+| `course` | engine functions; empty-profile home; Lesson 0; locking; all 42 lessons × words / grammar / sentences / conversation, with right, wrong and keyboard answers; microphone errors and the typing fallback; review scheduling; sound lab; stories; dictionary; every setting; export / import / erase; which voice really played each string and for how long |
 | `second` | relaunch: progress restored, daily backup, Spreekbuis ♪ counts and capped XP counted once, a change made just before quitting is saved |
 | `voices` | fallback chain on real files: Voxtral → Piper → Apple; empty cache; an unreadable clip; a 1.0 profile with Apple voices picked |
 | `scope` | oscilloscope and goal bar animate |

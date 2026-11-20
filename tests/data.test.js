@@ -1,5 +1,5 @@
 // Course data + voice cache checks (node, no app needed):  node tests/data.test.js
-//  1. the data files follow web/data/SCHEMA.md and nothing is missing (36 lessons, Lesson 0, 17 sounds, 14 stories)
+//  1. the data files follow web/data/SCHEMA.md and nothing is missing (42 lessons, Lesson 0, 17 sounds, 15 stories)
 //  2. every string the app can speak is in tools/extract-strings.js' list (so render-voice.sh renders it)
 //  3. every such string has a clip (+ word timings) in every rendered voice of the cache
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), cp = require('child_process');
@@ -11,7 +11,7 @@ let fails = 0, passes = 0;
 const ok = (c, name, extra) => { if (c) passes++; else { fails++; console.log('FAIL  ' + name + (extra !== undefined ? '  — ' + (typeof extra === 'string' ? extra : JSON.stringify(extra)).slice(0, 600) : '')); } };
 
 /* 1. structure */
-ok(C.length === 36, '36 lessons', C.length); ok(STORIES.length === 14, '14 stories', STORIES.length); ok(SOUNDS.length === 17, '17 sounds', SOUNDS.length); ok(L0.parts.length === 3, 'Lesson 0 has 3 parts');
+ok(C.length === 42, '42 lessons', C.length); ok(STORIES.length === 15, '15 stories', STORIES.length); ok(SOUNDS.length === 17, '17 sounds', SOUNDS.length); ok(L0.parts.length === 3, 'Lesson 0 has 3 parts');
 const BLOK = n => Math.ceil(n / 6);
 C.forEach((u, i) => {
   const t = `lesson ${u.n}`;
@@ -38,7 +38,7 @@ C.forEach((u, i) => {
 const sk = new Set(); for (const u of C) for (const s of u.sentences) { ok(!sk.has(s.nl), 'no sentence in two lessons', s.nl); sk.add(s.nl); }
 STORIES.forEach(s => {
   const t = `story ${s.id}`;
-  ok(s.id && s.title && s.en && /^(A0|A1|A2|B1)$/.test(s.level) && s.after >= 1 && s.after <= 36, `${t}: header`);
+  ok(s.id && s.title && s.en && /^(A0|A1|A2|B1)$/.test(s.level) && s.after >= 1 && s.after <= C.length, `${t}: header`);
   ok(s.lines.length >= 10 && s.lines.length <= 20 && s.lines.every(l => l.nl && l.en), `${t}: 10–20 lines with translation`, s.lines.length);
   const norm = w => w.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’‘`´]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/(^|\s)'/g, '$1').replace(/'(\s|$)/g, '$1').trim();
   const words = s.lines.flatMap(l => l.nl.split(/\s+/)), g = s.gloss || {};
@@ -61,7 +61,8 @@ L0.parts.forEach(p => {
 
 /* 2. everything the app can say (same tokenising as web/app.js) */
 const A = new Map(), B = new Map();
-const add = (s, src, m = A) => { if (typeof s === 'string' && s.trim() && !m.has(s)) m.set(s, src); };
+// what the app actually says: '/' is spoken as a pause (Speech.speak in web/app.js)
+const add = (s, src, m = A) => { if (typeof s === 'string' && s.trim()) { s = s.replace(/\s*\/\s*/g, ', ').replace(/\s+/g, ' ').trim(); if (!m.has(s)) m.set(s, src); } };
 const PROPER = new Set();
 for (const u of C) {
   const mid = t => t.split(/\s+/).forEach((x, i, a) => { const c = x.replace(/[.,!?;:]/g, ''); if (i && !/[.!?:…]$/.test(a[i - 1]) && /^[A-Z]/.test(c)) PROPER.add(c); });

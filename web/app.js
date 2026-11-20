@@ -10,7 +10,8 @@ const SOUNDS = window.SOUNDS || [];
 const BLOKKEN = [null,
   { name: 'Klank', level: 'A0', en: 'sound' }, { name: 'Ritme', level: 'A1', en: 'rhythm' },
   { name: 'Groove', level: 'A1–A2', en: 'groove' }, { name: 'Modulatie', level: 'A2', en: 'modulation' },
-  { name: 'Feedback', level: 'A2–B1', en: 'feedback' }, { name: 'Resonantie', level: 'B1', en: 'resonance' }];
+  { name: 'Feedback', level: 'A2–B1', en: 'feedback' }, { name: 'Resonantie', level: 'B1', en: 'resonance' },
+  { name: 'Live', level: 'B1', en: 'live: Amsterdam after dark' }];
 const NATIVE = !!(window.TV_NATIVE && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tv);
 
 /* ---------------- utils ---------------- */
@@ -249,6 +250,7 @@ const Speech = (() => {
   }
   function speak(text, o = {}) {
     stop();
+    text = String(text).replace(/\s*\/\s*/g, ', ');   // 'dit / dat': a pause, not "slash" (tools/extract-strings.js renders the same text)
     const id = ++seq, rate = S.settings.rate * (o.slow ? 0.62 : 1);
     const voiceId = o.voice === 'B' ? S.settings.voiceB : S.settings.voiceA;
     const p = new Promise(res => { cbs[id] = Object.assign({ kind: 'speak', text }, o, { res }); });
@@ -427,15 +429,15 @@ VIEWS.home = () => {
   if (story) $('#goStory').onclick = () => go('story', story.id);
 };
 
-const MONDRIAN = [[3, 2, 1, 2, 3, 1], [2, 3, 3, 1, 2, 1], [1, 2, 4, 2, 1, 2], [3, 1, 2, 3, 1, 2], [2, 2, 1, 3, 2, 2], [4, 1, 2, 1, 2, 2]];
+const MONDRIAN = [[3, 2, 1, 2, 3, 1], [2, 3, 3, 1, 2, 1], [1, 2, 4, 2, 1, 2], [3, 1, 2, 3, 1, 2], [2, 2, 1, 3, 2, 2], [4, 1, 2, 1, 2, 2], [2, 3, 1, 2, 2, 2]];
 const PALETTE = ['red', 'white', 'yellow', 'blue', 'white', 'black', 'yellow', 'white', 'red', 'blue', 'white', 'yellow'];
 VIEWS.course = () => {
   const cur = currentUnit();
   let html = `<div class="page"><div class="kicker">${L('Cursus', 'Course')}</div><div class="h1">${L('Je compositie', 'Your composition')}</div>
-    <div class="sub">${L('Elke les die je afmaakt krijgt kleur. Na 36 lessen is het schilderij af — en spreek je Nederlands op B1-niveau.', 'Every lesson you finish gets a colour. After 36 lessons the painting is complete — and you speak Dutch at B1 level.')}</div>`;
+    <div class="sub">${L(`Elke les die je afmaakt krijgt kleur. Na ${COURSE.length} lessen is het schilderij af — en spreek je Nederlands op B1-niveau, ook in de kroeg.`, `Every lesson you finish gets a colour. After ${COURSE.length} lessons the painting is complete — and you speak Dutch at B1 level, at the bar too.`)}</div>`;
   html += `<div class="blok-label"><b>${L('Les', 'Lesson')} 0 · ${esc(L0.title)}</b><span>A0 · ${L0.parts.filter(p => (S.l0 || {})[p.id]).length}/${L0.parts.length}</span></div>
     <div class="mondriaan" style="grid-auto-rows:84px"><button class="cell ${l0Done() ? 'c-yellow' : 'cur'}" style="grid-column:span 12;flex-direction:row;align-items:center;gap:18px" id="zeroCell"><span class="n">0</span><span><span class="t" style="display:block">${esc(L0.title)}</span><span class="e">${esc(L0.en)} — ${L('begin hier als je nul Nederlands kent', 'start here if you know zero Dutch')}</span></span><span class="bars" style="position:static;margin-left:auto">${L0.parts.map(p => `<i class="${(S.l0 || {})[p.id] ? 'f' : ''}"></i>`).join('')}</span></button></div>`;
-  for (let b = 1; b <= 6; b++) {
+  for (let b = 1; b < BLOKKEN.length; b++) {
     const us = COURSE.filter(u => u.blok === b); if (!us.length) continue;
     html += `<div class="blok-label"><b>Blok ${b} · ${BLOKKEN[b].name}</b><span>${BLOKKEN[b].level} · ${us.filter(unitDone).length}/${us.length}</span></div><div class="mondriaan">`;
     us.forEach((u, i) => {
@@ -476,7 +478,7 @@ VIEWS.unit = id => {
 };
 
 // what a grammar-table cell says: the Dutch only — {English notes} are shown but never spoken (same rule in tools/extract-strings.js)
-const cellSay = c => { const t = String(c).replace(/\{[^}]*\}/g, ' ').replace(/[()]/g, '').replace(/\s+/g, ' ').trim(); return /[\p{L}\p{N}]/u.test(t) ? t : ''; };
+const cellSay = c => { const t = String(c).replace(/\{[^}]*\}/g, ' ').replace(/[()]/g, '').replace(/\s*\/\s*/g, ', ').replace(/\s+/g, ' ').trim(); return /[\p{L}\p{N}]/u.test(t) ? t : ''; };
 VIEWS.grammar = u => {
   const g = u.grammar || { title: '', body: [] };
   main.innerHTML = `<div class="page gram">

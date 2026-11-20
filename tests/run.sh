@@ -2,7 +2,7 @@
 # Tongval test suite. Everything runs against a throw-away profile: your own progress is never touched.
 #   tests/run.sh            data + voice-cache checks (node), then the end-to-end scenarios inside the real app
 #   tests/run.sh data       only the node checks
-#   tests/run.sh course     only the big walk-through (Lesson 0, 36 lessons, review, lab, stories, settings…)
+#   tests/run.sh course     only the big walk-through (Lesson 0, every lesson, review, lab, stories, settings…)
 #   tests/run.sh second | voices | scope
 #   tests/run.sh profile    open a COPY of your real profile with this build and report what you would see
 #   tests/run.sh speech     Apple's Dutch recogniser on the app's own clips — needs the Speech Recognition

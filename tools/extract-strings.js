@@ -11,8 +11,9 @@ function run(argv) {
   const names = ObjC.unwrap($.NSFileManager.defaultManager.contentsOfDirectoryAtPathError($(dir), null)).map(ObjC.unwrap).filter(n => n.endsWith('.js') && (!lessonsOnly || /^units_|^lesson0/.test(n))).sort();
   const window = {}; const out = new Set();
   // grammar-table cells: the Dutch only — {English notes} are shown but never spoken (same rule as cellSay in web/app.js)
-  const cellSay = c => { const t = String(c).replace(/\{[^}]*\}/g, ' ').replace(/[()]/g, '').replace(/\s+/g, ' ').trim(); return /[\p{L}\p{N}]/u.test(t) ? t : ''; };
-  const add = s => { if (typeof s !== 'string') return; s = s.replace(/\s+/g, ' ').trim(); if (s) out.add(s); };
+  const cellSay = c => { const t = String(c).replace(/\{[^}]*\}/g, ' ').replace(/[()]/g, '').replace(/\s*\/\s*/g, ', ').replace(/\s+/g, ' ').trim(); return /[\p{L}\p{N}]/u.test(t) ? t : ''; };
+  const add = s => { if (typeof s !== 'string') return; s = s.replace(/\s*\/\s*/g, ', ').replace(/\s+/g, ' ').trim();   // '/' is spoken as a pause (as Speech.speak in web/app.js)
+  if (s) out.add(s); };
   for (const n of names) { try { (new Function('window', read(dir + '/' + n)))(window); } catch (e) { console.log('skip ' + n + ': ' + e); } }
   const walk = (o, key) => {
     if (o == null) return;
