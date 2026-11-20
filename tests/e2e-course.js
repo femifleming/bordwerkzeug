@@ -62,7 +62,7 @@ try {
 
   await section('course map + locking');
   go('course'); eq($$('.cell[data-u]').length, COURSE.length, 'every lesson on the map');
-  eq($$('.cell.locked').length, 35, 'only lesson 1 is open'); ok($('#zeroCell').classList.contains('c-yellow'), 'Lesson 0 block is coloured');
+  eq($$('.cell.locked').length, COURSE.length - 1, 'only lesson 1 is open'); ok($('#zeroCell').classList.contains('c-yellow'), 'Lesson 0 block is coloured');
   $('.cell[data-u=u02]').click(); ok(route.v === 'course' && $('#toast').classList.contains('on'), 'a locked lesson explains itself and stays shut');
   await shot('02-course-start');
 
@@ -75,7 +75,7 @@ try {
   $('.step[data-k=words]').click(); await until(() => $('.session'), 'words session'); $('#go').click(); await wait(0);
   $('nav a[data-go=words]').click(); ok($('.search') && !$('.session'), 'the sidebar leaves a round');
   { const said = T.spoken.length, xp = S.xp; for (let i = 0; i < 80; i++) key('Enter'); await wait(50);
-    ok(T.spoken.length === said && S.xp === xp && !(S.units.u01 || {}).words, 'an abandoned round does not go on in the background', { said: T.spoken.length - said, xp: S.xp - xp }); }
+    ok(T.spoken.length === said && S.xp === xp && !(S.units.u01 || {}).words, 'an abandoned round does not go on in the background', { said: T.spoken.slice(said).map(x => x.text), xp: S.xp - xp, focus: document.activeElement && document.activeElement.outerHTML.slice(0, 120) }); }
   { go('story', 's01'); const w = $$('.gw').find(x => x.dataset.g); w.click(); ok($('.gloss'), 'translation bubble shows'); go('home'); ok(!$('.gloss'), 'and does not follow you to another page'); }
 
   await section('microphone: errors and fallbacks (lesson 1 sentences + conversation)');
@@ -222,7 +222,10 @@ try {
   $('#pa').click(); await until(() => $('.rline.now') && $('.w.hl'), 'story read-aloud highlight', 8000); $('#st').click(); ok(true, 'story reads aloud with highlight and stops');
   $('#tg').click(); ok(!$('#rd').classList.contains('hide-en'), 'translation toggles on');
   const xp0 = S.xp; $('#fin').click(); ok(S.stories.s01 === today() && S.xp === xp0 + 30, 'finishing a story gives 30 XP once'); go('story', 's01'); $('#fin').click(); eq(S.xp, xp0 + 30, 'reading it again gives no XP');
-  S.units.u36 = {}; go('stories'); ok($('.story-card[data-id=s14]').classList.contains('locked') && $('.story-card[data-id=s14]').disabled, 'a story stays locked until its lesson is done'); S.units.u36 = { words: true, grammar: true, zinnen: true, gesprek: true, done: today() };
+  // stories unlock by the number of lessons done: undo the last lesson and the last story locks again
+  { const last = STORIES[STORIES.length - 1], lu = 'u' + String(last.after).padStart(2, '0'), keep = S.units[lu];
+    S.units[lu] = {}; go('stories'); const c = $(`.story-card[data-id=${last.id}]`);
+    ok(c.classList.contains('locked') && c.disabled, 'a story stays locked until its lesson is done'); S.units[lu] = keep; }
 
   await section('dictionary');
   go('words'); const total = COURSE.reduce((n, u) => n + u.words.length, 0); ok($('.h1').textContent.startsWith(String(total)), 'dictionary counts every word', $('.h1').textContent);
