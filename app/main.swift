@@ -31,12 +31,13 @@ for d in [support, documents, documents.appendingPathComponent("plugins")] {
 struct RunResult { var status: Int32 = -1; var out = Data(); var err = Data(); var timedOut = false }
 
 /// Runs a program with a time limit, collecting what it prints. Never on the main thread.
-func run(_ tool: String, _ args: [String], cwd: URL? = nil, stdin: Data? = nil, seconds: Double = 10) -> RunResult {
+func run(_ tool: String, _ args: [String], cwd: URL? = nil, stdin: Data? = nil, seconds: Double = 10, extraEnv: [String: String] = [:]) -> RunResult {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: tool)
     p.arguments = args
     if let cwd = cwd { p.currentDirectoryURL = cwd }
     var env = ProcessInfo.processInfo.environment
+    for (k, v) in extraEnv { env[k] = v }
     env["PATH"] = "/opt/homebrew/bin:/opt/local/bin:/usr/local/bin:/usr/bin:/bin:" + (env["PATH"] ?? "")
     p.environment = env
     let o = Pipe(), e = Pipe(), i = Pipe()
@@ -75,7 +76,7 @@ let uxncli = which(["/opt/local/bin/uxncli", "/opt/homebrew/bin/uxncli", "/usr/l
 let uxnemu = which(["/opt/local/bin/uxnemu", "/opt/homebrew/bin/uxnemu", "/usr/local/bin/uxnemu"])
 let luajit = which(["/opt/homebrew/bin/luajit", "/usr/local/bin/luajit", "/opt/local/bin/luajit"])
 let luaInclude = ["/opt/homebrew/include/luajit-2.1", "/usr/local/include/luajit-2.1", "/opt/local/include/luajit-2.1"].first { fm.fileExists(atPath: $0 + "/lua.h") }
-let avrgcc = which(["/opt/homebrew/bin/avr-gcc", "/usr/local/bin/avr-gcc"])
+let avrgcc = which(["/opt/homebrew/bin/avr-gcc", "/usr/local/bin/avr-gcc", "/opt/homebrew/opt/avr-gcc@9/bin/avr-gcc"])   // (Homebrew's avr-gcc@9 is keg-only)
 let armgcc = which(["/opt/homebrew/bin/arm-none-eabi-gcc", "/usr/local/bin/arm-none-eabi-gcc"])
 let arduinoCLI = which(["/opt/homebrew/bin/arduino-cli", "/usr/local/bin/arduino-cli",
                         "/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli"])
@@ -192,6 +193,151 @@ func pluginCode(_ name: String) -> String {
 var jobs: [String: Job] = [:]
 let jobsLock = NSLock()
 
+// ------------------------------------------------------------------ the ER-301 (the er301 module)
+//
+// Your packages are built with the firmware's own trees, read only: the emulator build of the
+// stolmine firmware (headers, the emulator, the core package) and a clean clone of the release
+// the module runs (headers for the module). Wirewood never writes into them: a package is
+// built in Application Support/Wirewood/er301/<name>, its sources are kept in
+// ~/Documents/Wirewood/er301/<name>, and the emulator runs in a fresh sandbox every time.
+let er301Root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["WIREWOOD_ER301"] ?? NSString(string: "~/chloe/ER301").expandingTildeInPath)
+let er301Emu = er301Root.appendingPathComponent("er-301")                 // the emulator build (darwin)
+let er301Rel = er301Root.appendingPathComponent("er-301-release")         // v0.7.0-stolmine.9.7.0, for the module
+let er301Work = home.appendingPathComponent("Library/Caches/Wirewood/er301")   // (make can't cope with the space in "Application Support")
+let er301Docs = documents.appendingPathComponent("er301")
+let tiBin = NSString(string: "~/ti/gcc-arm-none-eabi-4_9-2015q3/bin").expandingTildeInPath
+let swig421 = NSString(string: "~/.local/swig-4.2.1/bin/swig").expandingTildeInPath
+
+/// the newest Homebrew GCC (the emulator's packages are built with GCC, as the firmware is)
+func brewGcc() -> String? {
+    let names = ((try? fm.contentsOfDirectory(atPath: "/opt/homebrew/bin")) ?? []) + ((try? fm.contentsOfDirectory(atPath: "/usr/local/bin")) ?? [])
+    let vs = names.compactMap { n -> Int? in n.hasPrefix("gcc-") ? Int(n.dropFirst(4)) : nil }
+    return vs.max().map { String($0) }
+}
+func er301EmuBin() -> String? { let p = er301Emu.appendingPathComponent("testing/darwin/emu/emu.elf").path; return fm.isExecutableFile(atPath: p) ? p : nil }
+func er301CorePkg() -> URL? {
+    let d = er301Emu.appendingPathComponent("testing/darwin/mods")
+    return ((try? fm.contentsOfDirectory(atPath: d.path)) ?? []).filter { $0.hasPrefix("core-") && $0.hasSuffix(".pkg") }.sorted().last.map { d.appendingPathComponent($0) }
+}
+func er301Tools() -> [String: Any] {
+    let gcc = brewGcc()
+    let swig = which(["/opt/homebrew/bin/swig", "/usr/local/bin/swig"])
+    let headers = fm.fileExists(atPath: er301Emu.appendingPathComponent("od/glue/mod.cpp.swig").path)
+    let relHeaders = fm.fileExists(atPath: er301Rel.appendingPathComponent("scripts/am335x.mk").path)
+    let ti = fm.isExecutableFile(atPath: tiBin + "/arm-none-eabi-g++")
+    var why: [String] = []
+    if !headers { why.append("the firmware tree isn't at \(er301Emu.path)") }
+    if gcc == nil { why.append("Homebrew GCC isn't installed (brew install gcc)") }
+    if swig == nil { why.append("SWIG isn't installed (brew install swig)") }
+    if er301EmuBin() == nil { why.append("the emulator isn't built (in ER301: tools/fw-make.sh emu core)") }
+    var hwWhy: [String] = []
+    if !relHeaders { hwWhy.append("the release firmware tree isn't at \(er301Rel.path)") }
+    if !ti { hwWhy.append("the module's compiler isn't in ~/ti (gcc-arm-none-eabi-4_9-2015q3)") }
+    if !fm.isExecutableFile(atPath: swig421) { hwWhy.append("SWIG 4.2.1 isn't in ~/.local/swig-4.2.1") }
+    return ["ok": true, "build": headers && gcc != nil && swig != nil, "emu": er301EmuBin() != nil && er301CorePkg() != nil,
+            "hw": relHeaders && ti && fm.isExecutableFile(atPath: swig421), "why": why.joined(separator: "; "), "hwWhy": hwWhy.joined(separator: "; "),
+            "firmware": er301Root.path, "gcc": gcc.map { "gcc-" + $0 } ?? "", "asm": ti || armgcc != nil, "folder": er301Docs.path]
+}
+func er301Name(_ a: [String: Any]) -> (String, String)? {
+    let n = (a["name"] as? String ?? "").lowercased()
+    let v = a["version"] as? String ?? "0.0.1"
+    guard n.range(of: "^[a-z][a-z0-9]{0,23}$", options: .regularExpression) != nil,
+          v.range(of: "^[0-9]+\\.[0-9]+\\.[0-9]+$", options: .regularExpression) != nil else { return nil }
+    return (n, v)
+}
+/// writes the package's files into its build folder (and a copy of the sources into Documents)
+func er301Prepare(_ name: String, _ files: [String: String]) -> (URL, String?) {
+    let dir = er301Work.appendingPathComponent(name)
+    try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where !["testing", "release"].contains(f) { try? fm.removeItem(at: dir.appendingPathComponent(f)) }
+    let docs = er301Docs.appendingPathComponent(name)
+    if !er301TestRun {      // (test runs leave ~/Documents alone)
+        try? fm.createDirectory(at: docs, withIntermediateDirectories: true)
+        for f in (try? fm.contentsOfDirectory(atPath: docs.path)) ?? [] where f != "for-the-module" { try? fm.removeItem(at: docs.appendingPathComponent(f)) }
+    }
+    for (path, text) in files {
+        guard path.range(of: "^(assets/)?[A-Za-z][A-Za-z0-9_.-]*$", options: .regularExpression) != nil, !path.contains("..") else { return (dir, "\(path) isn't a file name a package can have") }
+        for root in (er301TestRun ? [dir] : [dir, docs]) {
+            let f = root.appendingPathComponent(path)
+            try? fm.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? text.write(to: f, atomically: true, encoding: .utf8)
+        }
+    }
+    let kit = webRoot.appendingPathComponent("tracks/er301/kit")
+    for f in ["Makefile", "swig.sh"] { try? fm.copyItem(at: kit.appendingPathComponent(f), to: dir.appendingPathComponent(f)) }
+    chmod(dir.appendingPathComponent("swig.sh").path, 0o755)
+    try? fm.createDirectory(at: dir.appendingPathComponent("shim"), withIntermediateDirectories: true)
+    let sdk = String(decoding: run("/usr/bin/xcrun", ["--show-sdk-path"], seconds: 20).out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    // Homebrew GCC ships a "fixed" stdio.h made for an older macOS SDK: go straight to the real one
+    try? "#include \"\(sdk)/usr/include/stdio.h\"\n".write(to: dir.appendingPathComponent("shim/stdio.h"), atomically: true, encoding: .utf8)
+    return (dir, nil)
+}
+/// objdump text, keeping only the functions whose name matches `keep`, and what they call
+func er301Functions(_ dis: String, keep: String) -> String {
+    var blocks: [(String, String)] = []
+    var name = "", cur = ""
+    for line in dis.split(separator: "\n", omittingEmptySubsequences: false) {
+        if line.hasSuffix(">:"), let a = line.firstIndex(of: "<") {
+            if !name.isEmpty { blocks.append((name, cur)) }
+            name = String(line[line.index(after: a)..<line.index(line.endIndex, offsetBy: -2)]); cur = String(line) + "\n"
+        } else if !name.isEmpty { cur += line + "\n" }
+    }
+    if !name.isEmpty { blocks.append((name, cur)) }
+    let wanted = blocks.filter { $0.0.range(of: keep, options: .regularExpression) != nil }
+    var names = Set(wanted.map { $0.0 })
+    for (_, text) in wanted {           // and one level of what they call
+        for m in text.split(separator: "\n") where m.contains("\tbl") || m.contains(" bl ") || m.contains("\tb\t") {
+            if let a = m.firstIndex(of: "<"), let b = m.lastIndex(of: ">"), a < b { names.insert(String(m[m.index(after: a)..<b]).components(separatedBy: "+0x")[0]) }
+        }
+    }
+    return blocks.filter { names.contains($0.0) }.map { $0.1 }.joined(separator: "\n")
+}
+
+/// the emulator, headless: commands in on stdin, "@..." replies out, one at a time
+final class Emu {
+    let proc = Process(), input = Pipe(), output = Pipe()
+    var buf = Data(), log: [String] = []
+    let lock = NSLock()
+    init?(bin: String, config: URL, cwd: URL) {
+        proc.executableURL = URL(fileURLWithPath: bin)
+        proc.arguments = ["--headless", "--seed", "301", "-c", config.path]
+        proc.currentDirectoryURL = cwd
+        var env = ProcessInfo.processInfo.environment
+        env["SDL_AUDIODRIVER"] = "dummy"; env["SDL_VIDEODRIVER"] = "dummy"
+        proc.environment = env
+        proc.standardInput = input; proc.standardOutput = output; proc.standardError = output
+        output.fileHandleForReading.readabilityHandler = { [weak self] h in let d = h.availableData; guard let s = self else { return }; s.lock.lock(); s.buf.append(d); s.lock.unlock() }
+        do { try proc.run() } catch { return nil }
+    }
+    func send(_ line: String) { try? input.fileHandleForWriting.write(contentsOf: Data((line + "\n").utf8)) }
+    /// the next reply (without the @), or nil if none came in time or the emulator stopped
+    func reply(_ seconds: Double) -> String? {
+        let end = Date().addingTimeInterval(seconds)
+        while Date() < end {
+            lock.lock()
+            if let i = buf.firstIndex(of: 10) {
+                let l = String(decoding: buf[buf.startIndex..<i], as: UTF8.self).trimmingCharacters(in: .controlCharacters)
+                buf = Data(buf[(i + 1)...]); lock.unlock()
+                if l.hasPrefix("@") { if l.hasPrefix("@trace") { continue }; return String(l.dropFirst()).trimmingCharacters(in: .whitespaces) }
+                log.append(l.replacingOccurrences(of: "\u{1b}\\[[0-9;]*m", with: "", options: .regularExpression)); continue
+            }
+            lock.unlock()
+            if !proc.isRunning { usleep(20_000); lock.lock(); let empty = buf.firstIndex(of: 10) == nil; lock.unlock(); if empty { return nil } }
+            usleep(3000)
+        }
+        return nil
+    }
+    func stop() {
+        send("quit")
+        let end = Date().addingTimeInterval(4)
+        while proc.isRunning && Date() < end { usleep(20_000) }
+        if proc.isRunning { proc.terminate(); usleep(100_000); if proc.isRunning { kill(proc.processIdentifier, SIGKILL) } }
+        output.fileHandleForReading.readabilityHandler = nil
+    }
+}
+let er301TestRun = ["--selftest", "--e2e", "--shot"].contains { CommandLine.arguments.contains($0) }   // test runs leave ~/Documents alone
+let er301Lock = NSLock()   // one emulator and one build at a time
+
 // ------------------------------------------------------------------ the API
 
 func b64(_ d: Data) -> String { d.base64EncodedString() }
@@ -238,7 +384,7 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
         return ["ok": true]
 
     case "file.list":
-        let items = (fm.enumerator(atPath: documents.path)?.allObjects as? [String] ?? []).filter { !$0.hasPrefix("plugins/") && !$0.hasSuffix(".DS_Store") }
+        let items = (fm.enumerator(atPath: documents.path)?.allObjects as? [String] ?? []).filter { !$0.hasPrefix("plugins/") && !$0.hasSuffix(".DS_Store") && $0.range(of: "^er301/[^/]+/", options: .regularExpression) == nil && $0.range(of: "^er301/[a-z][a-z0-9]*$", options: .regularExpression) == nil }   // (an ER-301 package's folder is its own)
         return ["ok": true, "files": items.sorted()]
 
     case "reveal":        // show a file or folder in the Finder
@@ -249,7 +395,7 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
     case "tools":         // what this Mac can run
         return ["ok": true, "clang": fm.isExecutableFile(atPath: clang), "gforth": gforth != nil, "gs": ghostscript != nil,
                 "uxn": uxnasm != nil && uxncli != nil, "uxnemu": uxnemu != nil, "juce": juce != nil, "documents": documents.path,
-                "avr": avrgcc != nil, "arm": armgcc != nil, "arduino": arduinoCLI != nil, "lua": luajit != nil && luaInclude != nil]
+                "avr": avrgcc != nil, "arm": armgcc != nil, "arduino": arduinoCLI != nil, "lua": luajit != nil && luaInclude != nil, "er301": (er301Tools()["build"] as? Bool) ?? false]
 
     case "c.run":         // {code, lang: "c"|"cpp", mode: "main"|"audio", seconds, args}
         let code = a["code"] as? String ?? ""
@@ -335,8 +481,8 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
             guard let g = avrgcc else { return ["ok": false, "errors": "avr-gcc isn't installed (brew install avr-gcc)"] }
             let c = run(g, ["-mmcu=atmega328p", "-Os", "-DF_CPU=16000000UL"] + (cpp ? ["-x", "c++", "-fno-exceptions", "-fno-rtti"] : []) + ["-o", "main.elf", src.lastPathComponent], cwd: d, seconds: 30)
             if c.status != 0 { return ["ok": false, "stage": "compile", "errors": text(c.err)] }
-            let sz = run(g.replacingOccurrences(of: "avr-gcc", with: "avr-size"), ["-A", "main.elf"], cwd: d)
-            let dis = run(g.replacingOccurrences(of: "avr-gcc", with: "avr-objdump"), ["-d", "--no-show-raw-insn", "main.elf"], cwd: d)
+            let sz = run(which(["/opt/homebrew/bin/avr-size", "/usr/local/bin/avr-size"]) ?? g.replacingOccurrences(of: "bin/avr-gcc", with: "bin/avr-size"), ["-A", "main.elf"], cwd: d)
+            let dis = run(which(["/opt/homebrew/bin/avr-objdump", "/usr/local/bin/avr-objdump"]) ?? g.replacingOccurrences(of: "bin/avr-gcc", with: "bin/avr-objdump"), ["-d", "--no-show-raw-insn", "main.elf"], cwd: d)
             return ["ok": true, "size": text(sz.out), "asm": String(text(dis.out, limit: 400_000).split(separator: "\n").drop(while: { !$0.contains("<main>:") }).prefix(160).joined(separator: "\n")), "warnings": text(c.err)]
         }
         guard let g = armgcc else { return ["ok": false, "errors": "arm-none-eabi-gcc isn't installed (brew install --cask gcc-arm-embedded)"] }
@@ -475,6 +621,151 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
         guard let job = j else { return ["ok": false] }
         job.lock.lock(); defer { job.lock.unlock() }
         return ["ok": true, "done": job.done, "built": job.ok, "log": String(job.log.suffix(12000))]
+
+    case "er301.tools":   // what this Mac has for building and running ER-301 packages
+        return er301Tools()
+
+    case "er301.build":   // {name, version, files: {path: text}, target: "emu"|"hw"}: make a package
+        guard let (name, version) = er301Name(a) else { return ["ok": false, "error": "a package's name is lowercase letters and digits (starting with a letter), its version like 0.0.1"] }
+        let hw = (a["target"] as? String) == "hw"
+        let t = er301Tools()
+        if !(t["build"] as? Bool ?? false) { return ["ok": false, "unavailable": true, "error": "can't build ER-301 packages on this Mac: " + (t["why"] as? String ?? "")] }
+        if hw && !(t["hw"] as? Bool ?? false) { return ["ok": false, "unavailable": true, "error": "can't build for the module on this Mac: " + (t["hwWhy"] as? String ?? "")] }
+        er301Lock.lock(); defer { er301Lock.unlock() }
+        let (dir, bad) = er301Prepare(name, a["files"] as? [String: String] ?? [:])
+        // a clean build every time (it takes seconds): Apple's make 3.81 compares times to the second, so an edit
+        // made in the same second as the last build would look already built
+        try? fm.removeItem(at: dir.appendingPathComponent(hw ? "release" : "testing"))
+        if let b = bad { return ["ok": false, "error": b] }
+        var args = ["-j4", "PKGNAME=\(name)", "PKGVERSION=\(version)"]
+        var env: [String: String] = [:]
+        if hw {
+            args += ["ARCH=am335x", "PROFILE=release", "SDKPATH=\(er301Rel.path)"]
+        } else {
+            let g = brewGcc() ?? "15"
+            let shim = dir.appendingPathComponent("shim").path
+            env["SDKROOT"] = String(decoding: run("/usr/bin/xcrun", ["--show-sdk-path"], seconds: 20).out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            args += ["ARCH=darwin", "PROFILE=testing", "SDKPATH=\(er301Emu.path)", "GCC_VERSION=\(g)", "SWIG=\(dir.appendingPathComponent("swig.sh").path)",
+                     "CC=gcc-\(g) -isystem \(shim) -fmax-errors=8", "CPP=g++-\(g) -isystem \(shim) -fmax-errors=8"]
+        }
+        let m = run("/usr/bin/make", args, cwd: dir, seconds: 300, extraEnv: env)
+        let out = hw ? "release/am335x" : "testing/darwin"
+        let pkg = dir.appendingPathComponent("\(out)/\(name)-\(version).pkg")
+        let lib = dir.appendingPathComponent("\(out)/lib\(name).so")
+        var res: [String: Any] = ["ok": m.status == 0 && fm.fileExists(atPath: pkg.path), "target": hw ? "hw" : "emu",
+                                  "log": String(text(m.out, limit: 400_000).suffix(6000)), "errors": String(text(m.err, limit: 400_000).prefix(12000)), "timedOut": m.timedOut]
+        if fm.fileExists(atPath: pkg.path) {
+            let z = run("/usr/bin/unzip", ["-l", pkg.path], seconds: 10)
+            res["contents"] = text(z.out)
+            res["size"] = (try? fm.attributesOfItem(atPath: pkg.path)[.size] as? Int) ?? 0
+            res["pkg"] = pkg.path
+            if hw {
+                if !er301TestRun {        // the one to copy to the SD card, next to your sources
+                    let keep = er301Docs.appendingPathComponent("\(name)/for-the-module")
+                    try? fm.createDirectory(at: keep, withIntermediateDirectories: true)
+                    let dest = keep.appendingPathComponent("\(name)-\(version).pkg")
+                    try? fm.removeItem(at: dest); try? fm.copyItem(at: pkg, to: dest)
+                    res["pkg"] = dest.path
+                }
+                let nm = run(tiBin + "/arm-none-eabi-nm", ["-u", lib.path], seconds: 60)
+                let dis = run(tiBin + "/arm-none-eabi-objdump", ["-d", "-C", lib.path], seconds: 60)
+                res["imports"] = text(nm.out)
+                res["asm"] = er301Functions(text(dis.out, limit: 20_000_000), keep: "::(process|draw)\\(")
+                res["neon"] = text(dis.out, limit: 20_000_000).split(separator: "\n").filter { $0.range(of: "\\bv(ld|st)[0-9]\\.[0-9]+\\s.*\\[[^]]*:(64|128|256)\\]", options: .regularExpression) != nil }.prefix(20).joined(separator: "\n")
+            }
+        }
+        return res
+
+    case "er301.emu":     // {name, version, units: [moduleName], source: "Test Osc", frames, lua: [expressions]}: run it in the emulator
+        guard let (name, version) = er301Name(a) else { return ["ok": false, "error": "no such package"] }
+        guard let bin = er301EmuBin(), let core = er301CorePkg() else { return ["ok": false, "unavailable": true, "error": "the ER-301 emulator isn't built on this Mac (" + (er301Tools()["why"] as? String ?? "") + ")"] }
+        let pkg = er301Work.appendingPathComponent("\(name)/testing/darwin/\(name)-\(version).pkg")
+        guard fm.fileExists(atPath: pkg.path) else { return ["ok": false, "error": "build it for the emulator first"] }
+        er301Lock.lock(); defer { er301Lock.unlock() }
+        let sb = tempDir(); defer { try? fm.removeItem(at: sb) }
+        let repo = sb.appendingPathComponent("front/ER-301/packages"), rear = sb.appendingPathComponent("rear")
+        try? fm.createDirectory(at: repo, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: rear, withIntermediateDirectories: true)
+        let fixtures = er301Emu.appendingPathComponent("testing-assets/emu/fixtures/rear")
+        for f in (try? fm.contentsOfDirectory(atPath: fixtures.path)) ?? [] { try? fm.copyItem(at: fixtures.appendingPathComponent(f), to: rear.appendingPathComponent(f)) }
+        try? fm.copyItem(at: core, to: repo.appendingPathComponent(core.lastPathComponent))
+        try? fm.copyItem(at: pkg, to: repo.appendingPathComponent(pkg.lastPathComponent))
+        let cfg = sb.appendingPathComponent("emu.config")
+        try? "XROOT \(er301Emu.appendingPathComponent("xroot").path)\nFRONT_ROOT \(sb.path)/front\nREAR_ROOT \(rear.path)\nFRONT_PRESENT true\nREAR_PRESENT true\n".write(to: cfg, atomically: true, encoding: .utf8)
+        guard let emu = Emu(bin: bin, config: cfg, cwd: er301Emu) else { return ["ok": false, "error": "the emulator didn't start"] }
+        var replies: [[String]] = []
+        var alive = true
+        func cmd(_ c: String, _ secs: Double = 20) -> String {
+            guard alive else { return "" }
+            emu.send(c)
+            guard let r = emu.reply(secs) else { alive = false; replies.append([c, "(no answer: the emulator stopped)"]); return "" }
+            replies.append([c, r]); return r
+        }
+        let ready = emu.reply(40)
+        if ready == nil { alive = false }
+        _ = cmd("frames 10")
+        let installed = cmd("lua (function() local M=require('Package.Manager') for id,p in pairs(M.getPackages()) do if not p.installed then M.install(p) end end local o={} for id,p in pairs(M.getPackages()) do o[#o+1]=id..'='..tostring(p.installed) end table.sort(o) return table.concat(o,' ') end)()")
+        _ = cmd("frames 10")
+        func q(_ s: String) -> String { "'" + s.replacingOccurrences(of: "\\", with: "").replacingOccurrences(of: "'", with: "") + "'" }
+        if let src = a["source"] as? String, !src.isEmpty {
+            _ = cmd("lua (function() local F=require('Unit.Factory') local c=require('Channels').getChain(1) for _,u in ipairs(F.getUnitsByLibrary('builtins')) do if (u.title or u.moduleName)==\(q(src)) then c:loadUnit(u, c:length()+1) return 'loaded' end end return 'not found' end)()")
+        }
+        var loaded: [String] = []
+        for u in (a["units"] as? [String] ?? []) {
+            let r = cmd("lua (function() local F=require('Unit.Factory') local c=require('Channels').getChain(1) for _,u in ipairs(F.getUnitsByLibrary(\(q(name))) or {}) do if u.moduleName==\(q(u)) then local s,e=pcall(function() return c:loadUnit(u, c:length()+1) end) if not s then return 'ERR '..tostring(e) end if not e then return 'ERR the unit did not load (see the log)' end return 'loaded' end end return 'not found' end)()")
+            loaded.append(u + ": " + r.replacingOccurrences(of: "ok ", with: ""))
+        }
+        _ = cmd("frames \(min(2000, max(1, (a["frames"] as? Int) ?? 150)))", 60)
+        let chain = cmd("lua (function() local c=require('Channels').getChain(1) local o={} for i=1,c:length() do local u=c:getUnit(i) if u then local n={} for k in pairs(u.controls or {}) do n[#n+1]=k end table.sort(n) o[#o+1]=tostring(u.title)..' ['..table.concat(n,',')..']' end end return table.concat(o,' | ') end)()")
+        var extra: [String] = []
+        for l in (a["lua"] as? [String] ?? []) { extra.append(cmd("lua " + l.replacingOccurrences(of: "\n", with: " "))) }
+        let shot = sb.appendingPathComponent("shot.png")
+        _ = cmd("cap \(shot.path)")
+        emu.stop()
+        let crashed = !alive || ready == nil
+        let errs = emu.log.filter { $0.range(of: "ERROR|error|traceback|Failed|failed|\\.lua:[0-9]+:", options: .regularExpression) != nil && !$0.contains("STOL_") }.suffix(40)
+        var res: [String: Any] = ["ok": !crashed && loaded.allSatisfy { $0.hasSuffix(": loaded") }, "installed": installed, "loaded": loaded, "chain": chain,
+                                  "extra": extra, "replies": replies, "crashed": crashed, "errors": errs.joined(separator: "\n"),
+                                  "log": emu.log.filter { $0.contains(name) }.suffix(30).joined(separator: "\n")]
+        if let p = try? Data(contentsOf: shot) { res["png"] = b64(p) }
+        return res
+
+    case "er301.asm":     // {code (a header), makes: ["new Gain()"], opt: "Os"|"O3"}: compile it for the module's Cortex-A8 and show process()
+        let ti = fm.isExecutableFile(atPath: tiBin + "/arm-none-eabi-g++")
+        let gpp = ti ? tiBin + "/arm-none-eabi-g++" : armgcc.map { $0.replacingOccurrences(of: "gcc", with: "g++") }
+        guard let cxx = gpp, fm.isExecutableFile(atPath: cxx) else { return ["ok": false, "unavailable": true, "error": "no ARM compiler on this Mac (the module's is gcc-arm-none-eabi-4_9-2015q3 in ~/ti)"] }
+        let sdk = fm.fileExists(atPath: er301Rel.appendingPathComponent("od").path) ? er301Rel : er301Emu
+        guard fm.fileExists(atPath: sdk.appendingPathComponent("od/objects/Object.h").path) else { return ["ok": false, "unavailable": true, "error": "the firmware headers aren't on this Mac (\(er301Rel.path))"] }
+        let d = tempDir(); defer { try? fm.removeItem(at: d) }
+        try? (a["code"] as? String ?? "").write(to: d.appendingPathComponent("unit.h"), atomically: true, encoding: .utf8)
+        var tu = "#include \"unit.h\"\n"
+        for (i, m) in (a["makes"] as? [String] ?? []).enumerated() where m.range(of: "^new [A-Za-z_][A-Za-z0-9_:]*\\([^;{}]*\\)$", options: .regularExpression) != nil { tu += "void *ww_make_\(i)() { return (void *)(\(m)); }\n" }
+        try? tu.write(to: d.appendingPathComponent("unit.cpp"), atomically: true, encoding: .utf8)
+        let opt = (a["opt"] as? String) == "O3" ? ["-O3", "-ffast-math"] : ["-Os"]
+        let c = run(cxx, ["-c", "-std=gnu++11"] + opt + ["-fno-tree-vectorize", "-ffunction-sections", "-mcpu=cortex-a8", "-mfpu=neon", "-mfloat-abi=hard", "-Dfar=", "-D__DYNAMIC_REENT__",
+                       "-I", d.path, "-I", sdk.path, "-I", sdk.appendingPathComponent("arch/am335x").path, "-I", sdk.appendingPathComponent("emu").path, "-include", "cstdint", "-Wno-unused", "-o", "unit.o", "unit.cpp"], cwd: d, seconds: 60)
+        if c.status != 0 { return ["ok": false, "stage": "compile", "errors": text(c.err), "compiler": ti ? "gcc 4.9 (the module's)" : "Homebrew arm-none-eabi-gcc"] }
+        let bin = URL(fileURLWithPath: cxx).deletingLastPathComponent().path
+        let dis = run(bin + "/arm-none-eabi-objdump", ["-d", "-C", "unit.o"], cwd: d, seconds: 30)
+        let nm = run(bin + "/arm-none-eabi-nm", ["-u", "unit.o"], cwd: d, seconds: 30)
+        return ["ok": true, "asm": er301Functions(text(dis.out, limit: 8_000_000), keep: "::(process|draw)\\("), "imports": text(nm.out), "warnings": text(c.err),
+                "compiler": ti ? "gcc 4.9 (the module's own)" : "Homebrew arm-none-eabi-gcc (the module's own isn't in ~/ti)"]
+
+    case "er301.card":    // {name, version, send}: an ER-301 SD card in this Mac? (send: copy the package onto it)
+        let vols = ((try? fm.contentsOfDirectory(atPath: "/Volumes")) ?? []).map { "/Volumes/" + $0 }.filter { fm.fileExists(atPath: $0 + "/ER-301") }
+        var res: [String: Any] = ["ok": true, "cards": vols]
+        if (a["send"] as? Bool) == true {
+            guard let (name, version) = er301Name(a) else { return ["ok": false, "error": "no such package"] }
+            let pkg = er301Docs.appendingPathComponent("\(name)/for-the-module/\(name)-\(version).pkg")
+            guard fm.fileExists(atPath: pkg.path) else { return ["ok": false, "error": "build it for the module first", "cards": vols] }
+            guard let v = vols.first else { return ["ok": false, "error": "no ER-301 card found: put the front SD card in this Mac (it has an ER-301 folder)", "cards": vols] }
+            let dest = URL(fileURLWithPath: v + "/ER-301/packages")
+            try? fm.createDirectory(at: dest, withIntermediateDirectories: true)
+            let f = dest.appendingPathComponent(pkg.lastPathComponent)
+            try? fm.removeItem(at: f)
+            do { try fm.copyItem(at: pkg, to: f); res["copied"] = f.path } catch { return ["ok": false, "error": error.localizedDescription, "cards": vols] }
+        }
+        return res
 
     case "selftest.done":
         let lines = a["lines"] as? [String] ?? []

@@ -326,6 +326,35 @@ async function tools(ww, buildPlugin) {
     r = await api('sp1.try', { text: 'the s is sine\ns -> out\n' });
     log(!r.ok && /no SP-1/.test(r.error), 'sp1: with none plugged in, it says so kindly', r.error);
   }
+  // the ER-301: a package built for the emulator, run there, compiled for the module's processor, built for the module
+  r = await api('er301.tools');
+  log(r.ok && typeof r.build === 'boolean' && typeof r.emu === 'boolean', 'er301.tools says what this Mac has', JSON.stringify(r).slice(0, 200));
+  if (r.build) {
+    const X = await import('../tracks/er301/examples.js'), S = await import('../tracks/er301/sim.js');
+    const sheet = S.parseSheet(X.SHEET.replace(/mine/g, 'wwetoe'));
+    const files = S.packageFiles(sheet);
+    let b = await api('er301.build', { name: 'wwetoe', version: '0.0.1', files, target: 'emu' });
+    log(b.ok && /wwetoe-0\.0\.1\.pkg/.test(b.pkg || '') && /libwwetoe\.so/.test(b.contents || ''), 'er301.build: a package for the emulator', (b.errors || b.error || '').slice(0, 300));
+    const bad = await api('er301.build', { name: 'wwetoe', version: '0.0.1', files: { ...files, 'Gain.h': files['Gain.h'].replace('mGain.value()', 'mGian.value()') }, target: 'emu' });
+    log(!bad.ok && /mGian/.test(bad.errors || ''), 'er301.build: a mistake comes back as GCC\'s error');
+    b = await api('er301.build', { name: 'wwetoe', version: '0.0.1', files, target: 'emu' });
+    if (r.emu) {
+      const e = await api('er301.emu', { name: 'wwetoe', version: '0.0.1', units: ['Gain'], source: 'Test Osc', frames: 60 });
+      log(e.ok && /Gain/.test(e.chain || '') && (e.png || '').length > 1000, 'er301.emu: it installs, loads and runs in the emulator, with a picture', JSON.stringify([e.error, e.loaded, e.chain, e.errors]).slice(0, 300));
+    }
+    if (r.asm) {
+      const a = await api('er301.asm', { code: X.NEON, makes: ['new Gain()'], opt: 'Os' });
+      log(a.ok && /vmul\.f32/.test(a.asm || ''), 'er301.asm: process() compiled for the Cortex-A8', (a.errors || a.error || '').slice(0, 200));
+    }
+    if (r.hw) {
+      const h = await api('er301.build', { name: 'wwetoe', version: '0.0.1', files, target: 'hw' });
+      const { hwChecks } = await import('../tracks/er301/benches.js');
+      log(h.ok && hwChecks(h).ok, 'er301.build: a package for the module, and it passes the checker', (h.errors || h.error || '').slice(0, 300));
+    }
+    const card = await api('er301.card', {});
+    log(card.ok && Array.isArray(card.cards), 'er301.card looks for an ER-301 SD card');
+    await api('file.delete', { name: 'er301/wwetoe' });
+  }
   r = await api('file.save', { name: 'e2e/a.txt', text: 'x' });
   log(r.ok && (await api('file.load', { name: 'e2e/a.txt' })).text === 'x', 'files: save and load');
   await api('file.delete', { name: 'e2e/a.txt' }); await api('file.delete', { name: 'e2e' });

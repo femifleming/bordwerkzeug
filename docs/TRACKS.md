@@ -136,6 +136,14 @@ No AudioWorklet (the app's custom scheme isn't a secure context): schedule nodes
   [[id, name, min, max, default]]}` -> `{job, folder}`; poll `plugin.status {job}` -> `{done, built, log}`.
   The body runs inside processBlock with `left`, `right`, `n`, `sr`, `p("id")`, and for a synth `hz`,
   `gate`, `velocity`, `note`. Takes minutes the first time; never in a check.
+- The ER-301 (stolmine firmware trees in `~/chloe/ER301`, read only; `WIREWOOD_ER301` overrides):
+  `er301.tools` -> `{build, emu, hw, asm, why, hwWhy}`; `er301.build {name, version, files: {path: text},
+  target: 'emu'|'hw'}` -> `{ok, log, errors, pkg, contents}` (+ `imports`, `asm`, `neon` for 'hw': feed them to
+  the er301 module's `hwChecks`), built in ~/Library/Caches/Wirewood/er301/<name>, sources kept in
+  ~/Documents/Wirewood/er301/<name> (not by test runs); `er301.emu {name, version, units, source, frames, lua}`
+  -> `{ok, loaded, chain, png, errors, log}` (the headless emulator, a fresh sandbox each time, a few seconds);
+  `er301.asm {code, makes, opt}` -> `{asm, imports}` (process() for the Cortex-A8); `er301.card {name, version, send}`.
+  Builds and emulator runs take seconds, so checks may use them.
 - `file.save {name, text}`, `file.load`, `file.list`, `tools`, `log {text}` (prints to the terminal).
 
 ## Testing (do all of these before you report)

@@ -413,11 +413,11 @@ async function filesPage() {
   main.replaceChildren(h('div', { class: 'files-page' },
     h('h1', {}, 'my files'),
     h('p', {}, 'Everything you save in a playground lives in ', h('code', {}, (t.documents || '~/Documents/Wirewood').replace(/^\/Users\/[^/]+/, '~')),
-      ': plain text files, yours to open, copy and keep. Plug-ins you build are in its plugins folder.'),
+      ': plain text files, yours to open, copy and keep. Plug-ins you build are in its plugins folder, ER-301 packages in er301/<name>.'),
     h('button', { class: 'btn', onclick: () => api('reveal', {}) }, 'show in Finder'),
     h('ul', {}, (r.files || []).map(f => h('li', {}, h('code', {}, f)))),
     h('h2', {}, 'tools on this Mac'),
-    h('ul', { class: 'tools' }, [['clang', 'C and C++ (iron, plug)'], ['gforth', 'Forth (stack)'], ['gs', 'Ghostscript (paper)'], ['uxn', 'uxnasm + uxncli (uxn)'], ['uxnemu', 'the uxn window'], ['juce', 'JUCE (plug)']]
+    h('ul', { class: 'tools' }, [['clang', 'C and C++ (iron, plug)'], ['gforth', 'Forth (stack)'], ['gs', 'Ghostscript (paper)'], ['uxn', 'uxnasm + uxncli (uxn)'], ['uxnemu', 'the uxn window'], ['juce', 'JUCE (plug)'], ['er301', 'ER-301 packages and emulator (er-301 units)']]
       .map(([k, what]) => h('li', { class: t[k] ? 'ok' : 'no' }, (t[k] ? '✓ ' : '✗ ') + what)))));
 }
 
