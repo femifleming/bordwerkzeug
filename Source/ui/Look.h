@@ -1,6 +1,6 @@
 #pragma once
-// umleitung — what every page shares: the model, the engine, the plug-ins; the faltung look (fonts, fields, skewed
-// shapes) and small drawing helpers.
+// umleitung — what every page shares: the model, the engine, the plug-ins; the look (Spreekbuis's: dark paper,
+// rounded cards, orange for what is on, a navy header card; see third_party/faltung_ui's sb palette) and small helpers.
 #include <faltung_ui/faltung_ui.h>
 #include "../engine/Engine.h"
 #include "../engine/PluginHost.h"
@@ -34,14 +34,20 @@ inline const pal::Field& pageField (int p)
 }
 inline Theme pageTheme (int p) { return themeOf (pageField (p)); }
 
-/** the colour a block's group wears on the canvas */
+/** the colour a block's group wears on the canvas (Spreekbuis's: blue sources, orange effects, yellow plug-ins,
+    green outputs) */
 inline juce::Colour groupColour (BlockType t)
 {
-    // (written as the light colours; in the dark look they are its dimmer accents)
-    if (isSource (t)) return accent (juce::Colour (pal::fields::sage.ground()));
-    if (isSink (t)) return accent (juce::Colour (pal::fields::coral.ground()));
-    if (t == BlockType::Plugin) return accent (juce::Colour (pal::fields::periwinkle.ground()));
-    return accent (juce::Colour (pal::fields::apricot.ground()));
+    if (isSource (t)) return sb::blue;
+    if (isSink (t)) return sb::ok;
+    if (t == BlockType::Plugin) return sb::yellow;
+    return sb::orange;
+}
+/** a card: the panel colour, a soft border, rounded */
+inline void card (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour fillC = sb::card, juce::Colour edgeC = sb::soft, float radius = 8.0f)
+{
+    g.setColour (fillC); g.fillRoundedRectangle (r, radius);
+    g.setColour (edgeC); g.drawRoundedRectangle (r.reduced (0.75f), radius, 1.5f);
 }
 
 /** level (0..1 linear) to a meter's 0..1 (-60 … +6 db) */
@@ -55,7 +61,7 @@ inline juce::Colour meterColour (float db, juce::Colour ok)
 inline juce::String dbText (float db) { return db <= -119.0f ? juce::String ("-inf") : (db > 0 ? "+" : "") + juce::String (db, 1); }
 inline juce::String timeText (double secs) { const int s = (int) secs; return juce::String (s / 3600) + ":" + juce::String ((s / 60) % 60).paddedLeft ('0', 2) + ":" + juce::String (s % 60).paddedLeft ('0', 2); }
 
-/** a parallelogram outline / fill, the house shape */
+/** a rounded box, outline or fill (once the faltung parallelogram) */
 inline void skewBox (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, bool fill, float skew = 0.35f, float stroke = 1.0f)
 {
     auto p = skewRect (r, skew);
@@ -70,13 +76,15 @@ public:
     PageBase (Ctx& c, int pg) : ctx (c), page (pg), theme (pageTheme (pg)) {}
     virtual void tick() {}                 // ~30 times a second while shown
     virtual void refresh() {}              // the model changed under it
+    /** the page's header: a navy card (Spreekbuis's top card) with a small uppercase caption, the title and a line */
     void paintHeader (juce::Graphics& g, const juce::String& title, const juce::String& sub)
     {
         g.fillAll (theme.ground);
-        g.setColour (theme.ink.withAlpha (0.62f)); g.setFont (mono (10.0f)); g.drawText (pageCode (page), 24, 14, 60, 14, juce::Justification::centredLeft);
-        g.setColour (theme.ink); g.setFont (sans (30.0f, true)); g.drawText (title, 24, 26, getWidth() - 48, 38, juce::Justification::centredLeft, true);
-        g.setColour (theme.ink.withAlpha (0.62f)); g.setFont (sans (13.0f)); g.drawText (sub, 24, 64, getWidth() - 48, 18, juce::Justification::centredLeft, true);
-        g.setColour (theme.ink.withAlpha (0.25f)); g.fillRect (24, 90, getWidth() - 48, 1);
+        auto r = juce::Rectangle<float> (16.0f, 10.0f, (float) getWidth() - 32.0f, 80.0f);
+        g.setColour (theme.navy); g.fillRoundedRectangle (r, 8.0f);
+        g.setColour (sb::ink.withAlpha (0.7f)); g.setFont (mono (10.5f)); g.drawText (juce::String (pageName (page)).toUpperCase(), 32, 18, 400, 14, juce::Justification::centredLeft);
+        g.setColour (sb::ink); g.setFont (sans (26.0f, true)); g.drawText (title, 32, 32, getWidth() - 64, 32, juce::Justification::centredLeft, true);
+        g.setColour (sb::ink.withAlpha (0.72f)); g.setFont (sans (13.0f)); g.drawText (sub, 32, 64, getWidth() - 64, 18, juce::Justification::centredLeft, true);
     }
     Ctx& ctx; int page; Theme theme;
     static constexpr int kTop = 100;

@@ -4,7 +4,7 @@ namespace um::ui
 {
 namespace
 {
-const juce::Colour kSlate (pal::slate::sidebar);
+const juce::Colour kSlate (0xff0e0e0d);   // the sidebar: a shade under the paper (the Spreekbuis look)
 /** a plug-in's own window; its state goes back into the block when it closes */
 class PluginWindow : public juce::DocumentWindow
 {
@@ -100,49 +100,47 @@ void MainView::paint (juce::Graphics& g)
     // the sidebar
     g.setColour (kSlate); g.fillRect (0, 0, kSide, getHeight());
     const auto ink = inkFor (kSlate);
-    g.setColour (ink.withAlpha (0.62f)); g.setFont (mono (10.0f)); g.drawText ("ul1", 20, 16, 60, 12, juce::Justification::centredLeft);
-    g.setColour (ink); g.setFont (sans (24.0f, true)); g.drawText ("umleitung", 20, 28, kSide - 30, 30, juce::Justification::centredLeft);
-    g.setColour (ink.withAlpha (0.62f)); g.setFont (sans (11.0f)); g.drawText ("route, process, record the mac's sound", 20, 58, kSide - 24, 14, juce::Justification::centredLeft, true);
+    g.setColour (sb::soft); g.fillRect (kSide - 1, 0, 1, getHeight());
+    g.setColour (ink); g.setFont (sans (26.0f, true)); g.drawText ("umleitung", 20, 18, kSide - 30, 34, juce::Justification::centredLeft);
+    g.setColour (sb::mute); g.setFont (sans (12.0f)); g.drawText ("route, process, record the mac's sound", 20, 52, kSide - 24, 16, juce::Justification::centredLeft, true);
     int y = 92;
-    g.setFont (mono (10.0f)); g.setColour (ink.withAlpha (0.5f)); g.drawText ("sessions", 20, y, 100, 14, juce::Justification::centredLeft);
+    g.setFont (mono (10.0f)); g.setColour (sb::mute); g.drawText ("SESSIONS", 20, y, 100, 14, juce::Justification::centredLeft);
     y += 18;
     for (auto s : sessionList())
     {
         auto r = juce::Rectangle<float> (12.0f, (float) y, (float) kSide - 24.0f, 24.0f);
         const bool sel = page == Sessions && (int) s[ids::id] == sessionShown;
-        if (sel) { g.setColour (juce::Colour (pageField (Sessions).ground())); g.fillPath (skewRect (r, 0.25f)); }
-        const auto c = sel ? inkFor (juce::Colour (pageField (Sessions).ground())) : ink;
+        if (sel) { g.setColour (sb::orange); g.fillRoundedRectangle (r, 5.0f); }
+        const auto c = sel ? sb::dark : ink;
         const bool on = s[ids::on];
         g.setColour (on ? juce::Colour (0xff79e04a) : c.withAlpha (0.25f)); g.fillEllipse (r.getX() + 10.0f, r.getCentreY() - 3.5f, 7.0f, 7.0f);
         bool rec = false; for (auto b : s) if (b.hasType (ids::block) && typeFromId (b[ids::type]) == BlockType::Recorder && ctx.engine.recording (b[ids::id])) rec = true;
-        g.setColour (c); g.setFont (mono (12.0f)); g.drawText (s[ids::name].toString(), (int) r.getX() + 24, (int) r.getY(), (int) r.getWidth() - 50, 24, juce::Justification::centredLeft, true);
+        g.setColour (c); g.setFont (sans (13.0f, true)); g.drawText (s[ids::name].toString(), (int) r.getX() + 24, (int) r.getY(), (int) r.getWidth() - 50, 24, juce::Justification::centredLeft, true);
         if (rec) { g.setColour (juce::Colour (0xffd2452c)); g.fillEllipse (r.getRight() - 22.0f, r.getCentreY() - 4.0f, 8.0f, 8.0f); }
         y += 26;
     }
-    g.setColour (ink.withAlpha (0.7f)); g.setFont (mono (11.0f)); g.drawText ("+ session", 36, y + 2, 120, 20, juce::Justification::centredLeft);
+    { auto r = juce::Rectangle<float> (12.0f, (float) y + 2.0f, 110.0f, 24.0f); g.setColour (sb::card); g.fillRoundedRectangle (r, 5.0f); g.setColour (sb::soft.brighter (0.2f)); g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.4f);
+      g.setColour (ink); g.setFont (sans (12.0f, true)); g.drawText ("+ session", r, juce::Justification::centred); }
     y += 36;
     for (int p = 1; p < NumPages; ++p)
     {
         auto r = juce::Rectangle<float> (12.0f, (float) y, (float) kSide - 24.0f, 26.0f);
-        const auto fieldCol = juce::Colour (pageField (p).ground());
-        if (page == p) { g.setColour (fieldCol); g.fillPath (skewRect (r, 0.25f)); }
-        else { g.setColour (fieldCol); g.fillPath (skewRect (juce::Rectangle<float> (r.getX() + 8.0f, r.getCentreY() - 5.0f, 14.0f, 10.0f), 0.5f)); }
-        const auto c = page == p ? inkFor (fieldCol) : ink;
-        g.setColour (c.withAlpha (0.6f)); g.setFont (mono (9.0f)); g.drawText (pageCode (p), (int) r.getRight() - 40, (int) r.getY(), 32, 26, juce::Justification::centredRight);
-        g.setColour (c); g.setFont (mono (12.0f)); g.drawText (pageName (p), (int) r.getX() + 30, (int) r.getY(), 140, 26, juce::Justification::centredLeft);
+        if (page == p) { g.setColour (sb::orange); g.fillRoundedRectangle (r, 5.0f); }
+        const auto c = page == p ? sb::dark : ink;
+        g.setColour (c); g.setFont (sans (13.0f, true)); g.drawText (pageName (p), (int) r.getX() + 14, (int) r.getY(), 160, 26, juce::Justification::centredLeft);
         if (p == SystemEq) { const bool on = ctx.engine.systemEqSession()[ids::on]; g.setColour (on ? juce::Colour (0xff79e04a) : c.withAlpha (0.25f)); g.fillEllipse (r.getRight() - 52.0f, r.getCentreY() - 3.5f, 7.0f, 7.0f); }
         y += 30;
     }
     // the engine
     auto& h = ctx.engine.host();
-    g.setFont (mono (10.0f)); g.setColour (ink.withAlpha (0.62f));
+    g.setFont (mono (10.0f)); g.setColour (sb::mute);
     juce::String st = h.running() ? juce::String (h.layout().sampleRate / 1000.0, 1) + juce::String (juce::CharPointer_UTF8 (" khz · ")) + juce::String (h.layout().bufferSize) + " samples\n"
                                     + juce::String (h.layout().totalIn) + juce::String (juce::CharPointer_UTF8 (" in · ")) + juce::String (h.layout().totalOut) + " out\nload " + juce::String (juce::roundToInt (h.load() * 100)) + juce::String (juce::CharPointer_UTF8 (" % · ")) + juce::String (h.overloads()) + " dropouts"
                                   : juce::String ("nothing running");
     if (ctx.engine.lastError().isNotEmpty()) st << "\n" << ctx.engine.lastError();
     g.drawFittedText (st, 20, getHeight() - 78, kSide - 30, 70, juce::Justification::bottomLeft, 6);
     // the status line
-    if (statusText.isNotEmpty()) { g.setColour (juce::Colour (pageField (page).ground()).contrasting (0.8f)); g.setFont (mono (10.0f)); g.drawText (statusText, kSide + 24, getHeight() - 18, getWidth() - kSide - 48, 14, juce::Justification::centredLeft, true); }
+    if (statusText.isNotEmpty()) { g.setColour (sb::mute); g.setFont (mono (10.0f)); g.drawText (statusText, kSide + 24, getHeight() - 18, getWidth() - kSide - 48, 14, juce::Justification::centredLeft, true); }
 }
 void MainView::resized()
 {
@@ -212,7 +210,7 @@ void MainView::screenshots (const juce::File& dir, int watchBlock)
     show (Sessions, scratch[ids::id]);
     for (int t = 0; t < (int) BlockType::Count; ++t)
     {
-        auto b = sessions->canvas.addBlockAt ((BlockType) t, { 40.0f + 30.0f * t, 40.0f + 10.0f * t });
+        auto b = sessions->canvas.addBlockAt ((BlockType) t, { 40.0f + 200.0f * (float) (t % 4), 40.0f + 100.0f * (float) (t / 4) });
         for (int k = 0; k < 4; ++k) timerCallback();
         sessions->resized();
         auto img = createComponentSnapshot (getLocalBounds(), true, 1.0f);

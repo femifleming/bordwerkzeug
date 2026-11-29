@@ -334,10 +334,21 @@ void BlockCanvas::paint (juce::Graphics& g)
         if (! isSource (t)) { g.setColour (theme.ground); g.fillEllipse (juce::Rectangle<float> (8, 8).withCentre (inPort (b))); g.setColour (ink); g.drawEllipse (juce::Rectangle<float> (8, 8).withCentre (inPort (b)), 1.5f); }
         if (! isSink (t)) { g.setColour (ink); g.fillEllipse (juce::Rectangle<float> (10, 10).withCentre (outPort (b))); }
     }
-    if (session.getNumChildren() == 0)
+    // a block being dragged in from the library: where it lands, and the wire it would go into
+    if (dropAt.x >= 0)
     {
-        g.setColour (theme.ink.withAlpha (0.6f)); g.setFont (mono (12.0f));
-        g.drawFittedText ("an empty session.\ndouble-click (or right-click) here to add a block, or start from a template (above).", getLocalBounds().reduced (40), juce::Justification::centred, 3);
+        if (dropWire.x >= 0)
+            if (auto a = Model::blockById (session, dropWire.x), b = Model::blockById (session, dropWire.y); a.isValid() && b.isValid())
+            { g.setColour (sb::orange); g.strokePath (wirePath (outPort (a), inPort (b)), juce::PathStrokeType (3.5f)); }
+        auto r = juce::Rectangle<float> (kW, kH).withCentre (dropAt);
+        g.setColour (groupColour (dropType).withAlpha (0.35f)); g.fillRoundedRectangle (r, 8.0f);
+        g.setColour (groupColour (dropType)); g.drawRoundedRectangle (r, 8.0f, 2.0f);
+        g.setColour (sb::ink); g.setFont (sans (13.0f, true)); g.drawText (typeInfo (dropType).name, r.reduced (14.0f, 0.0f), juce::Justification::centredLeft, true);
+    }
+    if (session.getNumChildren() == 0 && dropAt.x < 0)
+    {
+        g.setColour (theme.mute); g.setFont (sans (14.0f));
+        g.drawFittedText ("an empty session.\ndrag blocks in from the right, double-click here, or start from a template (above).", getLocalBounds().reduced (40), juce::Justification::centred, 3);
     }
 }
 
@@ -349,6 +360,50 @@ juce::ValueTree BlockCanvas::addBlockAt (BlockType t, juce::Point<float> at)
     if (from.isValid() && ! isSink (typeFromId (from[ids::type])) && ! isSource (t)) ctx.model.connect (session, selected, b[ids::id]);
     select (b[ids::id]);
     return b;
+}
+juce::ValueTree BlockCanvas::dropBlock (BlockType t, juce::Point<float> at, bool free)
+{
+    if (! session.isValid()) return {};
+    if (free)
+    {
+        // the first free place, left to right, top to bottom, on the 10-point grid
+        auto clear = [this] (juce::Point<float> p) { const auto r = juce::Rectangle<float> (p.x - 10.0f, p.y - 10.0f, kW + 20.0f, kH + 20.0f); for (auto b : session) if (b.hasType (ids::block) && boxOf (b).intersects (r)) return false; return true; };
+        at = { origin.x + 20.0f, origin.y + 20.0f };
+        for (float y = 20.0f; y < 2000.0f; y += 110.0f)
+        {
+            bool found = false;
+            for (float x = 20.0f; x + kW < std::max (400.0f, (float) getWidth() - 20.0f); x += 210.0f) if (clear ({ origin.x + x, origin.y + y })) { at = { origin.x + x, origin.y + y }; found = true; break; }
+            if (found) break;
+        }
+    }
+    else at -= juce::Point<float> (kW * 0.5f, kH * 0.5f);
+    const auto wire = free ? juce::Point<int> (-1, -1) : wireAt (at + juce::Point<float> (kW * 0.5f, kH * 0.5f));
+    const int keepSel = selected; selected = 0;   // (dropped blocks are wired by where they land, not after the selection)
+    auto b = ctx.model.addBlock (session, t, std::round ((at.x - origin.x) / 10.0f) * 10.0f, std::round ((at.y - origin.y) / 10.0f) * 10.0f);
+    if (wire.x >= 0 && ! isSource (t) && ! isSink (t))
+    {
+        // onto a wire: the block goes into it
+        for (int i = session.getNumChildren(); --i >= 0;) { auto w = session.getChild (i); if (w.hasType (ids::wire) && (int) w[ids::from] == wire.x && (int) w[ids::to] == wire.y) session.removeChild (i, &ctx.model.undo); }
+        ctx.model.connect (session, wire.x, b[ids::id]); ctx.model.connect (session, b[ids::id], wire.y);
+    }
+    else if (wire.x >= 0 && isSink (t)) ctx.model.connect (session, wire.x, b[ids::id]);   // an output on a wire: listens to it
+    juce::ignoreUnused (keepSel);
+    select (b[ids::id]);
+    return b;
+}
+void BlockCanvas::itemDragMove (const SourceDetails& d)
+{
+    dropType = typeFromId (d.description.toString().fromFirstOccurrenceOf (BlockLibrary::kDragPrefix, false, false));
+    dropAt = d.localPosition.toFloat();
+    dropWire = isSource (dropType) ? juce::Point<int> (-1, -1) : wireAt (dropAt);
+    repaint();
+}
+void BlockCanvas::itemDropped (const SourceDetails& d)
+{
+    const auto t = typeFromId (d.description.toString().fromFirstOccurrenceOf (BlockLibrary::kDragPrefix, false, false));
+    dropAt = { -1, -1 }; dropWire = { -1, -1 };
+    dropBlock (t, d.localPosition.toFloat());
+    grabKeyboardFocus();
 }
 void BlockCanvas::addMenu (juce::Point<float> at)
 {
@@ -454,11 +509,17 @@ bool BlockCanvas::keyPressed (const juce::KeyPress& k)
 // =====================================================================================================================
 //  the page
 // =====================================================================================================================
-SessionPage::SessionPage (Ctx& c) : PageBase (c, Sessions), canvas (c, theme), inspector (c, theme),
+SessionPage::SessionPage (Ctx& c) : PageBase (c, Sessions), canvas (c, theme), inspector (c, theme), library (theme),
+    blocksTab ("blocks", theme), inspectorTab ("selected block", theme),
     run ("run", theme), add ("+ block", theme), tmpl ("templates", theme), timer ("timer", theme), rename ("rename", theme), remove ("remove session", theme)
 {
     addAndMakeVisible (canvas);
-    inspectorView.setViewedComponent (&inspector, false); inspectorView.setScrollBarsShown (true, false); addAndMakeVisible (inspectorView);
+    inspectorView.setViewedComponent (&inspector, false); inspectorView.setScrollBarsShown (true, false); addChildComponent (inspectorView);
+    libraryView.setViewedComponent (&library, false); libraryView.setScrollBarsShown (true, false); addAndMakeVisible (libraryView);
+    library.onAdd = [this] (BlockType t) { canvas.dropBlock (t, {}, true); };
+    for (auto* l : { &blocksTab, &inspectorTab }) addAndMakeVisible (l);
+    blocksTab.onClick = [this] { showLibrary (true); };
+    inspectorTab.onClick = [this] { if (canvas.selected) showLibrary (false); else ctx.status ("select a block on the canvas to see its controls"); };
     for (auto* l : { &run, &add, &tmpl, &timer, &rename, &remove }) addAndMakeVisible (l);
     run.onClick = [this] { if (canvas.session.isValid()) canvas.session.setProperty (ids::on, ! (bool) canvas.session[ids::on], nullptr); };
     run.setTooltip ("run the session: its sources are captured, its effects and outputs play, its recorders record");
@@ -478,7 +539,8 @@ SessionPage::SessionPage (Ctx& c) : PageBase (c, Sessions), canvas (c, theme), i
         juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, "remove \"" + s[ids::name].toString() + "\"?", "its blocks and wires go too (recordings stay where they are).", "remove", "keep", nullptr,
             juce::ModalCallbackFunction::create ([this, s] (int r) { if (r == 1) { s.getParent().removeChild (s, &ctx.model.undo); if (ctx.show) ctx.show (Sessions, 0); } }));
     };
-    canvas.onSelect = [this] (juce::ValueTree b) { inspector.setSize (inspectorView.getWidth() - 10, 200); inspector.show (b); };
+    canvas.onSelect = [this] (juce::ValueTree b) { inspector.setSize (inspectorView.getWidth() - 10, 200); inspector.show (b); showLibrary (! b.isValid()); };
+    showLibrary (true);
     ctx.model.root.addListener (this);
 }
 void SessionPage::setSession (int id)
@@ -504,15 +566,30 @@ void SessionPage::paint (juce::Graphics& g)
         if (ctx.engine.lastError().isNotEmpty() && (bool) s[ids::on]) sub << juce::String (juce::CharPointer_UTF8 ("  ·  ")) << ctx.engine.lastError();
     }
     paintHeader (g, s.isValid() ? s[ids::name].toString() : "sessions", s.isValid() ? sub : "make a session in the sidebar (+ session)");
+    // the canvas and the side panel sit on cards
+    card (g, canvas.getBounds().toFloat().expanded (1.0f), sb::paper.brighter (0.02f));
+    const int iw = 340, top = kTop + 40;
+    card (g, juce::Rectangle<float> ((float) (getWidth() - 24 - iw), (float) top, (float) iw, (float) (getHeight() - top - 20)));
+}
+void SessionPage::showLibrary (bool lib)
+{
+    libraryShown = lib;
+    libraryView.setVisible (lib); inspectorView.setVisible (! lib);
+    blocksTab.setLit (lib); inspectorTab.setLit (! lib);
+    resized();
 }
 void SessionPage::resized()
 {
-    int x = 24; for (auto* l : { &run, &add, &tmpl, &timer, &rename }) { l->setBounds (x, kTop + 6, l == &run ? 76 : 86, 22); x += (l == &run ? 76 : 86) + 6; }
-    remove.setBounds (getWidth() - 24 - 130, kTop + 6, 130, 22);
-    const int iw = 330;
-    canvas.setBounds (24, kTop + 38, getWidth() - 48 - iw - 12, getHeight() - kTop - 38 - 20);
-    inspectorView.setBounds (getWidth() - 24 - iw, kTop + 38, iw, getHeight() - kTop - 38 - 20);
-    inspector.setSize (iw - 10, std::max (inspector.contentHeight + 20, inspectorView.getHeight()));
+    int x = 24; for (auto* l : { &run, &add, &tmpl, &timer, &rename }) { l->setBounds (x, kTop + 6, l == &run ? 76 : 86, 24); x += (l == &run ? 76 : 86) + 6; }
+    remove.setBounds (getWidth() - 24 - 130, kTop + 6, 130, 24);
+    const int iw = 340, top = kTop + 40, h = getHeight() - top - 20;
+    canvas.setBounds (24, top, getWidth() - 48 - iw - 14, h);
+    const int px = getWidth() - 24 - iw;
+    blocksTab.setBounds (px + 10, top + 10, 110, 26); inspectorTab.setBounds (px + 126, top + 10, 150, 26);
+    const auto inner = juce::Rectangle<int> (px + 4, top + 44, iw - 8, h - 50);
+    libraryView.setBounds (inner); inspectorView.setBounds (inner);
+    library.setSize (inner.getWidth() - 10, std::max (library.heightNeeded(), inner.getHeight()));
+    inspector.setSize (inner.getWidth() - 10, std::max (inspector.contentHeight + 20, inner.getHeight()));
     inspector.resized();
 }
 void SessionPage::timerDialog()
@@ -561,4 +638,117 @@ void SessionPage::templates (juce::Component* near)
         canvas.repaint();
     });
 }
+// =====================================================================================================================
+//  the block library
+// =====================================================================================================================
+namespace
+{
+const char* kGroups[] = { "sources", "effects", "outputs" };
+constexpr int kFilterH = 30, kHeaderH = 30, kRowH = 58;
+bool matches (BlockType t, const juce::String& f)
+{
+    if (f.isEmpty()) return true;
+    const auto& i = typeInfo (t);
+    for (auto w : juce::StringArray::fromTokens (f.toLowerCase(), " ", ""))
+        if (! juce::String (i.name).containsIgnoreCase (w) && ! juce::String (i.blurb).containsIgnoreCase (w) && ! juce::String (i.id).containsIgnoreCase (w) && ! juce::String (i.group).containsIgnoreCase (w)) return false;
+    return true;
+}
+}
+BlockLibrary::BlockLibrary (Theme t) : theme (t)
+{
+    filter.setTextToShowWhenEmpty ("filter", theme.mute);
+    filter.setFont (sans (13.0f));
+    filter.setColour (juce::TextEditor::backgroundColourId, theme.card.brighter (0.04f));
+    filter.setColour (juce::TextEditor::textColourId, theme.ink);
+    filter.setColour (juce::TextEditor::outlineColourId, theme.soft.brighter (0.2f));
+    filter.setColour (juce::TextEditor::focusedOutlineColourId, theme.accent);
+    filter.setColour (juce::CaretComponent::caretColourId, theme.accent);
+    filter.setIndents (10, 7);
+    filter.onTextChange = [this] { layoutRows(); if (auto* p = getParentComponent()) if (auto* sp = p->getParentComponent()) sp->resized(); repaint(); };
+    filter.onEscapeKey = [this] { filter.clear(); filter.onTextChange(); };
+    addAndMakeVisible (filter);
+    layoutRows();
+}
+void BlockLibrary::layoutRows()
+{
+    rows.clear();
+    int y = kFilterH + 12;
+    const auto f = filter.getText().trim();
+    for (auto* grp : kGroups)
+    {
+        std::vector<BlockType> ts;
+        for (int i = 0; i < (int) BlockType::Count; ++i) { const auto t = (BlockType) i; if (juce::String (typeInfo (t).group) == grp && matches (t, f)) ts.push_back (t); }
+        if (ts.empty()) continue;
+        Row h; h.header = true; h.group = grp; h.y = y; h.h = kHeaderH; rows.push_back (h); y += kHeaderH;
+        if (folded.count (grp) && f.isEmpty()) continue;
+        for (auto t : ts) { Row r; r.group = grp; r.type = t; r.y = y; r.h = kRowH; rows.push_back (r); y += kRowH; }
+    }
+}
+int BlockLibrary::heightNeeded() const { return rows.empty() ? kFilterH + 60 : rows.back().y + rows.back().h + 12; }
+int BlockLibrary::rowAt (int y) const { for (int i = 0; i < (int) rows.size(); ++i) if (y >= rows[(size_t) i].y && y < rows[(size_t) i].y + rows[(size_t) i].h) return i; return -1; }
+void BlockLibrary::resized() { filter.setBounds (6, 4, getWidth() - 12, kFilterH); }
+void BlockLibrary::paintTile (juce::Graphics& g, juce::Rectangle<float> r, BlockType t)
+{
+    const auto c = groupColour (t);
+    g.setColour (c); g.fillRoundedRectangle (r, 7.0f);
+    juce::String code (typeInfo (t).id);
+    if (code.length() > 4) code = code.substring (0, 3);
+    g.setColour (inkFor (c)); g.setFont (mono (r.getHeight() * 0.3f, true));
+    g.drawText (code.toUpperCase(), r, juce::Justification::centred, false);
+}
+void BlockLibrary::paint (juce::Graphics& g)
+{
+    for (int i = 0; i < (int) rows.size(); ++i)
+    {
+        const auto& r = rows[(size_t) i];
+        if (r.header)
+        {
+            const bool fold = folded.count (r.group) && filter.getText().trim().isEmpty();
+            juce::Path tri; const float cx = 16.0f, cy = (float) r.y + r.h * 0.5f;
+            if (fold) tri.addTriangle (cx - 3.0f, cy - 5.0f, cx - 3.0f, cy + 5.0f, cx + 4.0f, cy); else tri.addTriangle (cx - 5.0f, cy - 3.0f, cx + 5.0f, cy - 3.0f, cx, cy + 4.0f);
+            g.setColour (theme.ink); g.fillPath (tri);
+            g.setFont (sans (15.0f, true)); g.drawText (r.group, 30, r.y, getWidth() - 40, r.h, juce::Justification::centredLeft);
+            continue;
+        }
+        auto box = juce::Rectangle<float> (4.0f, (float) r.y + 2.0f, (float) getWidth() - 8.0f, (float) r.h - 4.0f);
+        if (i == hot || i == pressed) { g.setColour (sb::hover); g.fillRoundedRectangle (box, 6.0f); }
+        paintTile (g, juce::Rectangle<float> (12.0f, (float) r.y + 8.0f, 42.0f, 42.0f), r.type);
+        const auto& info = typeInfo (r.type);
+        g.setColour (theme.ink); g.setFont (sans (14.0f, true)); g.drawText (info.name, 64, r.y + 7, getWidth() - 72, 18, juce::Justification::centredLeft, true);
+        g.setColour (theme.mute); g.setFont (sans (11.5f));
+        g.drawFittedText (info.blurb, 64, r.y + 25, getWidth() - 72, 28, juce::Justification::topLeft, 2, 0.9f);
+    }
+    if (rows.empty()) { g.setColour (theme.mute); g.setFont (sans (13.0f)); g.drawText ("no block matches \"" + filter.getText().trim() + "\"", 10, kFilterH + 16, getWidth() - 20, 20, juce::Justification::centredLeft); }
+}
+void BlockLibrary::mouseDown (const juce::MouseEvent& e)
+{
+    pressed = rowAt (e.y); dragStarted = false;
+    if (pressed >= 0 && rows[(size_t) pressed].header)
+    {
+        const auto g = rows[(size_t) pressed].group;
+        if (folded.count (g)) folded.erase (g); else folded.insert (g);
+        pressed = -1; layoutRows();
+        if (auto* p = getParentComponent()) if (auto* sp = p->getParentComponent()) sp->resized();
+    }
+    repaint();
+}
+void BlockLibrary::mouseDrag (const juce::MouseEvent& e)
+{
+    if (pressed < 0 || dragStarted || e.getDistanceFromDragStart() < 4) return;
+    if (auto* dc = juce::DragAndDropContainer::findParentDragContainerFor (this))
+    {
+        dragStarted = true;
+        const auto t = rows[(size_t) pressed].type;
+        juce::Image img (juce::Image::ARGB, 176, 78, true);
+        { juce::Graphics g (img); g.setColour (groupColour (t).withAlpha (0.9f)); g.fillRoundedRectangle (0.0f, 0.0f, 176.0f, 78.0f, 8.0f);
+          g.setColour (inkFor (groupColour (t))); g.setFont (sans (13.0f, true)); g.drawText (typeInfo (t).name, 14, 0, 150, 78, juce::Justification::centredLeft); }
+        dc->startDragging (juce::String (kDragPrefix) + typeInfo (t).id, this, juce::ScaledImage (img), true, nullptr, &e.source);
+    }
+}
+void BlockLibrary::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    const int i = rowAt (e.y);
+    if (i >= 0 && ! rows[(size_t) i].header && onAdd) onAdd (rows[(size_t) i].type);
+}
+
 } // namespace um::ui

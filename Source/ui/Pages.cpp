@@ -148,28 +148,48 @@ void EqPage::build()
     plot->stages = { graphic, tone, corr }; plot->watch (spk[ids::id]);
     const int sc = (int) es.getProperty ("scale", 2); plot->range = sc == 0 ? 3.0f : sc == 1 ? 6.0f : sc == 2 ? 12.0f : 24.0f;
     plot->editable = currentMode == Parametric ? tone : currentMode == Correction ? corr : juce::ValueTree();
+    plot->own = currentMode == Speakers ? juce::ValueTree() : edited;   // drawn bold; the sum of every stage thin
     if (auto* rt = ctx.engine.runtime (spk[ids::id])) rt->analysed = true;
     // the editor of the mode
     bass.reset(); mid.reset(); treble.reset(); faders.reset(); table.reset(); speakers.reset(); corrGain.reset(); tableView.setViewedComponent (nullptr, false); tableView.setVisible (false);
     if (currentMode == Basic)
     {
+        // bass, mid and treble over the ten bands: 32-125 hz, 500 hz-1 khz and 4-16 khz in full, the bands between (250 hz,
+        // 2 khz) half of each neighbour, so the three add up instead of overwriting one another. Their values are kept
+        // (eq settings "basic"); a graphic set elsewhere reads back from its bands.
+        static const float w[3][10] = { { 1, 1, 1, 0.5f, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0.5f, 1, 1, 0.5f, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 0.5f, 1, 1, 1 } };
         auto g = Model::graphicBands (graphic);
-        auto avg = [&] (int a, int b) { float s = 0; for (int i = a; i <= b; ++i) s += g[(size_t) i]; return s / (float) (b - a + 1); };
-        auto three = [this, graphic] (int a, int b, const juce::String& label, float now) mutable
+        auto kept = juce::StringArray::fromTokens (es.getProperty ("basic").toString(), " ", "");
+        float now[3] = { g[1], 0.5f * (g[4] + g[5]), g[8] };
+        if (kept.size() == 3)
         {
-            auto s = std::make_unique<PreciseSlider> (theme, label, -12.0, 12.0, 0.0, 2, "db"); s->set (now, false);
-            s->onChange = [graphic, a, b] (double v) mutable { auto gg = Model::graphicBands (graphic); for (int i = a; i <= b; ++i) { const double w = (i == a || i == b) && b > a ? 0.6 : 1.0; gg[(size_t) i] = (float) (v * w); } graphic.setProperty (ids::bands, Model::graphicText (gg), nullptr); };
+            float k[3] = { kept[0].getFloatValue(), kept[1].getFloatValue(), kept[2].getFloatValue() }; bool same = true;
+            for (int i = 0; i < 10; ++i) same = same && std::abs (w[0][i] * k[0] + w[1][i] * k[1] + w[2][i] * k[2] - g[(size_t) i]) < 0.02f;
+            if (same) for (int j = 0; j < 3; ++j) now[j] = k[j];
+        }
+        auto three = [this, graphic, es] (int which, const juce::String& label, float v) mutable
+        {
+            auto s = std::make_unique<PreciseSlider> (theme, label, -12.0, 12.0, 0.0, 2, "db"); s->set (v, false);
+            s->onChange = [this, graphic, es, which] (double) mutable
+            {
+                const float b3[3] = { bass ? (float) bass->get() : 0.0f, mid ? (float) mid->get() : 0.0f, treble ? (float) treble->get() : 0.0f };
+                std::vector<float> gg (10, 0.0f); for (int i = 0; i < 10; ++i) gg[(size_t) i] = w[0][i] * b3[0] + w[1][i] * b3[1] + w[2][i] * b3[2];
+                es.setProperty ("basic", juce::String (b3[0], 2) + " " + juce::String (b3[1], 2) + " " + juce::String (b3[2], 2), nullptr);
+                graphic.setProperty (ids::bands, Model::graphicText (gg), nullptr); juce::ignoreUnused (which);
+                if (plot) plot->repaint();
+            };
             addAndMakeVisible (*s); return s;
         };
-        bass = three (0, 3, "bass", avg (0, 2)); mid = three (3, 6, "mid", avg (4, 5)); treble = three (7, 9, "treble", avg (7, 9));
+        bass = three (0, "bass", now[0]); mid = three (1, "mid", now[1]); treble = three (2, "treble", now[2]);
     }
     else if (currentMode == Ten || currentMode == ThirtyOne) { faders = std::make_unique<FaderBank> (theme, graphic); faders->range = std::max (6.0f, plot->range); faders->onEdit = [this] { if (plot) plot->repaint(); }; addAndMakeVisible (*faders); }
     else if (currentMode == Parametric || currentMode == Correction)
     {
         auto b = currentMode == Parametric ? tone : corr;
         table = std::make_unique<BandTable> (theme, b); table->onEdit = [this] { if (plot) plot->repaint(); };
-        plot->onEdit = [this] { if (table) table->rebuild(); };
+        plot->onEdit = [this] { if (table) table->sync(); };
         plot->onSelect = [this] (int i) { if (table) { table->highlighted = i; table->repaint(); } };
+        table->onSelect = [this] (int i) { if (plot) plot->setSelected (i); };
         tableView.setViewedComponent (table.get(), false); tableView.setVisible (true);
         if (currentMode == Correction) { corrGain = std::make_unique<PreciseSlider> (theme, "correction gain", -30.0, 12.0, 0.0, 2, "db"); corrGain->set ((float) corr[ids::db], false); corrGain->onChange = [corr] (double v) mutable { corr.setProperty (ids::db, v, nullptr); }; addAndMakeVisible (*corrGain); }
     }
@@ -523,7 +543,6 @@ void SettingsPage::build()
     addRow (boundChoice (theme, st, ids::device, "clock", names, uids), 24);
     addRow (boundChoice (theme, st, "rate", "sample rate", { "the clock device's", "44.1 khz", "48 khz", "88.2 khz", "96 khz", "192 khz" }, { "0", "44100", "48000", "88200", "96000", "192000" }), 24);
     addRow (boundChoice (theme, st, "buffer", "buffer", { "64", "128", "256", "512", "1024", "2048" }, { "64", "128", "256", "512", "1024", "2048" }), 24);
-    { auto t = std::make_unique<ValueToggle> (theme, "dark (faltung deep)", (bool) st.getProperty ("dark", true)); t->onChange = [this, st] (bool v) mutable { st.setProperty ("dark", v, nullptr); if (onDark) onDark (v); }; addRow (std::move (t), 24); }
     { auto t = std::make_unique<ValueToggle> (theme, "in the menu bar", (bool) st.getProperty ("menubar", true)); t->onChange = [this, st] (bool v) mutable { st.setProperty ("menubar", v, nullptr); if (onMenuBar) onMenuBar (v); }; addRow (std::move (t), 24); }
     { auto l = std::make_unique<TextLink> ("allow capturing other apps' sound (system settings)...", theme); l->onClick = [] { juce::URL ("x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
     { auto l = std::make_unique<TextLink> ("allow the microphone (system settings)...", theme); l->onClick = [] { juce::URL ("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }

@@ -18,8 +18,9 @@ public:
     std::function<void (const juce::String&)> onTyped;
     void paint (juce::Graphics& g) override
     {
-        g.setColour (theme.ink.withAlpha (0.08f)); g.fillRect (getLocalBounds());
-        g.setColour (theme.ink.withAlpha (0.35f)); g.drawRect (getLocalBounds(), 1);
+        const auto r = getLocalBounds().toFloat().reduced (0.5f);
+        g.setColour (theme.card); g.fillRoundedRectangle (r, 4.0f);
+        g.setColour (theme.soft.brighter (0.2f)); g.drawRoundedRectangle (r, 4.0f, 1.2f);
         g.setColour (theme.ink); g.setFont (mono (getWidth() < 46 ? 9.0f : 11.0f)); g.drawText (text, getLocalBounds().reduced (getWidth() < 46 ? 1 : 4, 0), getWidth() < 46 ? juce::Justification::centred : juce::Justification::centredRight, false);
     }
     void resized() override { ed.setBounds (getLocalBounds()); }
@@ -54,14 +55,15 @@ public:
     float xOf (double v) const { auto t = track(); return t.getX() + t.getWidth() * (float) ((v - min) / (max - min)); }
     void paint (juce::Graphics& g) override
     {
-        g.setColour (theme.ink); g.setFont (mono (11.0f)); g.drawText (label, 0, 0, labelW - 6, getHeight(), juce::Justification::centredLeft, true);
-        auto t = track();
-        g.setColour (theme.ink.withAlpha (0.18f)); g.fillRect (t);
+        g.setColour (theme.ink); g.setFont (sans (12.0f, true)); g.drawText (label, 0, 0, labelW - 6, getHeight(), juce::Justification::centredLeft, true);
+        auto t = track().expanded (0.0f, 1.0f);
+        g.setColour (theme.soft); g.fillRoundedRectangle (t, t.getHeight() * 0.5f);
         const double origin = (min < 0 && max > 0) ? 0.0 : min;
         const float x0 = xOf (origin), x1 = xOf (value);
-        g.setColour (theme.fill.darker (0.35f)); g.fillRect (juce::Rectangle<float>::leftTopRightBottom (std::min (x0, x1), t.getY(), std::max (x0, x1), t.getBottom()));
+        g.setColour (theme.accent); g.fillRoundedRectangle (juce::Rectangle<float>::leftTopRightBottom (std::min (x0, x1), t.getY(), std::max (x0, x1), t.getBottom()), t.getHeight() * 0.5f);
         if (min < 0 && max > 0) { g.setColour (theme.ink.withAlpha (0.5f)); g.fillRect (x0 - 0.5f, t.getY() - 4.0f, 1.0f, t.getHeight() + 8.0f); }
-        g.setColour (theme.ink); g.fillRect (x1 - 1.5f, t.getY() - 7.0f, 3.0f, t.getHeight() + 14.0f);
+        g.setColour (theme.card.brighter (0.06f)); g.fillEllipse (x1 - 6.5f, t.getCentreY() - 6.5f, 13.0f, 13.0f);
+        g.setColour (theme.ink); g.drawEllipse (x1 - 6.5f, t.getCentreY() - 6.5f, 13.0f, 13.0f, 1.8f);
     }
     void mouseDown (const juce::MouseEvent& e) override { dragStart = value; lastX = e.position.x; if (e.getNumberOfClicks() > 1) set (defaultValue, true); }
     void mouseDrag (const juce::MouseEvent& e) override
@@ -117,8 +119,8 @@ public:
         {
             const float x = colW() * (i + 0.5f), y = yOf (juce::jlimit (-range, range, gains[i]));
             g.setColour (theme.ink.withAlpha (0.3f)); g.fillRect (x - 0.5f, l.getY(), 1.0f, l.getHeight());
-            g.setColour (theme.fill.darker (0.3f)); g.fillRect (juce::Rectangle<float>::leftTopRightBottom (x - colW() * 0.18f, std::min (y, yOf (0)), x + colW() * 0.18f, std::max (y, yOf (0))));
-            g.setColour (theme.ink); g.fillRect (x - colW() * 0.3f, y - 1.5f, colW() * 0.6f, 3.0f);
+            g.setColour (theme.accent.withAlpha (0.85f)); g.fillRoundedRectangle (juce::Rectangle<float>::leftTopRightBottom (x - colW() * 0.16f, std::min (y, yOf (0)), x + colW() * 0.16f, std::max (y, yOf (0))), 3.0f);
+            g.setColour (theme.ink); g.fillRoundedRectangle (x - colW() * 0.28f, y - 2.0f, colW() * 0.56f, 4.0f, 2.0f);
             g.setColour (theme.ink); g.drawText (freqLabel (f[i]), (int) (x - colW() * 0.5f), getHeight() - 38, (int) colW(), 14, juce::Justification::centred);
         }
         g.setColour (theme.ink.withAlpha (0.6f)); g.drawText ("+" + juce::String ((int) range) + " db", 2, 0, 60, 14, juce::Justification::centredLeft);
@@ -148,17 +150,23 @@ private:
     Theme theme; juce::ValueTree block; std::vector<std::unique_ptr<ValueBox>> boxes; int band = -1; float startDb = 0, startY = 0;
 };
 
-/** the response: every stage that is on, as the digital filters really do it, left and right; the spectrum behind;
-    points to drag for a parametric stage; the value under the mouse */
+/** the response. Bold: the stage this mode edits (its bands' points sit on it; each parametric band's own shape filled
+    lightly behind). Thin: everything you hear, every eq stage that is on plus the preamp, when it differs. Both as the
+    filters really do it: the exact filters follow the ideal curve, the light ones the matched biquads. The spectrum of
+    what comes out behind; the values under the mouse. The curves are worked out when something changes, not per frame. */
 class ResponsePlot : public juce::Component
 {
 public:
     ResponsePlot (Theme t, Engine& e) : theme (t), engine (e), spectrum (t) { addAndMakeVisible (spectrum); spectrum.setInterceptsMouseClicks (false, false); spectrum.scale = false; spectrum.showPeaks = false; }
-    std::vector<juce::ValueTree> stages;   // eq blocks (graphic / parametric) whose bands add up
-    juce::ValueTree editable;              // the parametric stage whose points can be dragged
+    std::vector<juce::ValueTree> stages;   // every eq stage in the chain (graphic, parametric, correction): their sum is what you hear
+    juce::ValueTree own;                   // the stage this mode edits (drawn bold); none: only the sum
+    juce::ValueTree editable;              // a parametric stage whose points can be dragged (own, in parametric / correction)
     float range = 12.0f;
     std::function<void()> onEdit;
-    void resized() override { spectrum.setBounds (getLocalBounds()); }
+    std::function<void (int)> onSelect;
+    int selected = -1;
+    void setSelected (int i) { selected = i; repaint(); }
+    void resized() override { spectrum.setBounds (getLocalBounds()); cacheKey.clear(); }
     void tick() { spectrum.tick(); repaint(); }
     void watch (int blockId) { spectrum.src = { &engine, blockId }; }
     double fs() const { return engine.sampleRate() > 0 ? engine.sampleRate() : 48000.0; }
@@ -166,61 +174,113 @@ public:
     double hzAt (float x) const { return 10.0 * std::pow (2400.0, x / std::max (1, getWidth())); }
     float yOf (double db) const { return (float) getHeight() * (0.5f - (float) db / (range * 2.2f)); }
     double dbAt (float y) const { return (0.5 - y / std::max (1.0, (double) getHeight())) * range * 2.2; }
+    /** the sum of every stage that is on (what you hear), at a frequency */
     double totalDb (double hz, int ch) const
     {
         double d = 0;
-        for (auto& b : stages) if (b.isValid() && ! (bool) b[ids::bypass]) { d += dsp::digitalDb (Engine::bandsOf (b), fs(), hz, ch); d += (double) b[ids::db]; }
+        for (auto& b : stages) if (b.isValid() && ! (bool) b[ids::bypass]) d += stageDb (Engine::bandsOf (b), hz, ch) + (double) b[ids::db];
         return d;
+    }
+    /** where a band's point sits: bells, shelves and the tilt at their gain; the others on the bold curve */
+    juce::Point<float> pointOf (const PeqBand& b, int index)
+    {
+        refresh();
+        const bool hasGain = b.shape <= 2 || b.shape == 8;
+        double db = b.db;
+        if (! hasGain) { const int i = juce::jlimit (0, std::max (0, (int) ownL.size() - 1), (int) std::lround (xOf (b.freq) / kStep)); db = ownL.empty() ? 0.0 : ownL[(size_t) i]; }
+        juce::ignoreUnused (index);
+        return { xOf (b.freq), yOf (juce::jlimit ((double) -range * 1.08, (double) range * 1.08, db)) };
     }
     void paintOverChildren (juce::Graphics& g) override
     {
+        refresh();
         const float w = (float) getWidth(), h = (float) getHeight();
         g.setFont (mono (9.0f));
         for (double f : { 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 20000.0 })
         { const float x = xOf (f); g.setColour (theme.ink.withAlpha (0.14f)); g.fillRect (x, 0.0f, 1.0f, h); g.setColour (theme.ink.withAlpha (0.6f)); g.drawText (f >= 1000 ? juce::String ((int) (f / 1000)) + "k" : juce::String ((int) f), (int) x + 3, (int) h - 13, 40, 12, juce::Justification::centredLeft); }
         for (double d = -range; d <= range + 0.001; d += range / 4.0)
         { const float y = yOf (d); g.setColour (theme.ink.withAlpha (std::abs (d) < 1.0e-9 ? 0.45f : 0.12f)); g.fillRect (0.0f, y, w, 1.0f); g.setColour (theme.ink.withAlpha (0.6f)); g.drawText ((d > 0 ? "+" : "") + juce::String (d, range < 6 ? 2 : 1) + " db", 3, (int) y - 12, 70, 11, juce::Justification::centredLeft); }
-        // the curves: left (ink) and right (dashed) when they differ
-        bool differs = false;
-        juce::Path pl, pr;
-        for (int x = 0; x < (int) w; x += 2)
+        auto pathOf = [&] (const std::vector<double>& v)
         {
-            const double hz = hzAt ((float) x), l = totalDb (hz, 0), r = totalDb (hz, 1);
-            if (std::abs (l - r) > 1.0e-6) differs = true;
-            if (x == 0) { pl.startNewSubPath ((float) x, yOf (l)); pr.startNewSubPath ((float) x, yOf (r)); } else { pl.lineTo ((float) x, yOf (l)); pr.lineTo ((float) x, yOf (r)); }
+            juce::Path p;
+            for (size_t i = 0; i < v.size(); ++i) { const float x = (float) i * kStep, y = yOf (juce::jlimit (-range * 1.5, range * 1.5, v[i])); if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y); }
+            return p;
+        };
+        // each parametric band's own shape, lightly
+        for (size_t k = 0; k < perBand.size(); ++k)
+        {
+            auto p = pathOf (perBand[k]); p.lineTo (w, yOf (0.0)); p.lineTo (0.0f, yOf (0.0)); p.closeSubPath();
+            g.setColour (theme.fill.withAlpha ((int) k == selected ? 0.42f : 0.16f)); g.fillPath (p);
         }
-        g.setColour (theme.ink); g.strokePath (pl, juce::PathStrokeType (2.0f));
-        if (differs) { juce::Path d; const float dash[] = { 5.0f, 4.0f }; juce::PathStrokeType (1.6f).createDashedStroke (d, pr, dash, 2); g.setColour (theme.ink.withAlpha (0.8f)); g.fillPath (d); g.drawText (juce::CharPointer_UTF8 ("left \xe2\x80\x94  right - -"), (int) w - 150, 4, 146, 12, juce::Justification::centredRight); }
+        // everything you hear, when it isn't the bold curve
+        const bool hasOwn = own.isValid();
+        if (! hasOwn || sumDiffers)
+        {
+            g.setColour (theme.ink.withAlpha (hasOwn ? 0.5f : 1.0f)); g.strokePath (pathOf (allL), juce::PathStrokeType (hasOwn ? 1.3f : 2.0f));
+            if (hasOwn) { g.setFont (mono (9.5f)); g.drawText (juce::String (juce::CharPointer_UTF8 ("thin: all you hear \xe2\x80\x94 ")) + others, (int) w - 520, 4, 514, 12, juce::Justification::centredRight); }
+        }
+        if (hasOwn)
+        {
+            const bool off = (bool) own[ids::bypass];
+            auto p = pathOf (ownL);
+            if (off) { juce::Path d; const float dash[] = { 6.0f, 5.0f }; juce::PathStrokeType (2.0f).createDashedStroke (d, p, dash, 2); g.setColour (theme.ink.withAlpha (0.45f)); g.fillPath (d); g.setFont (mono (9.5f)); g.drawText ("this stage is off", 8, 4, 200, 12, juce::Justification::centredLeft); }
+            else { g.setColour (theme.ink); g.strokePath (p, juce::PathStrokeType (2.2f)); }
+            if (ownDiffersLR)
+            {
+                juce::Path d; const float dash[] = { 5.0f, 4.0f }; juce::PathStrokeType (1.6f).createDashedStroke (d, pathOf (ownR), dash, 2);
+                g.setColour (theme.ink.withAlpha (0.8f)); g.fillPath (d); g.setFont (mono (9.5f));
+                g.drawText (juce::CharPointer_UTF8 ("left \xe2\x80\x94  right - -"), (int) w - 150, 18, 146, 12, juce::Justification::centredRight);
+            }
+        }
         // the points of the editable stage
         if (editable.isValid())
         {
             auto bands = Model::peqBands (editable);
             for (int i = 0; i < (int) bands.size(); ++i)
             {
-                const auto& b = bands[(size_t) i];
-                const float x = xOf (b.freq), y = yOf (b.shape == 3 || b.shape == 4 || b.shape >= 5 ? 0.0 : b.db);
-                g.setColour (i == selected ? theme.ink : theme.ground); g.fillEllipse (x - 7, y - 7, 14, 14);
-                g.setColour (theme.ink); g.drawEllipse (x - 7, y - 7, 14, 14, 1.5f);
-                g.setColour (i == selected ? theme.ground : theme.ink); g.setFont (mono (9.0f, true)); g.drawText (juce::String (i + 1), (int) x - 7, (int) y - 7, 14, 14, juce::Justification::centred);
+                const auto& b = bands[(size_t) i]; const auto pt = pointOf (b, i); const float r = i == selected ? 9.0f : 7.0f;
+                g.setColour (i == selected ? theme.accent : theme.ground); g.fillEllipse (pt.x - r, pt.y - r, r * 2, r * 2);
+                g.setColour (b.on ? theme.ink : theme.ink.withAlpha (0.4f)); g.drawEllipse (pt.x - r, pt.y - r, r * 2, r * 2, 1.5f);
+                g.setColour (i == selected ? theme.ground : theme.ink); g.setFont (mono (9.0f, true)); g.drawText (juce::String (i + 1), (int) (pt.x - r), (int) (pt.y - r), (int) (r * 2), (int) (r * 2), juce::Justification::centred);
+                if (i == selected)
+                {
+                    const juce::String t = juce::String (i + 1) + "  " + peqShapeName (b.shape) + "  " + juce::String (b.freq, b.freq < 100 ? 1 : 0) + " hz"
+                                         + (b.shape <= 2 || b.shape == 8 ? "  " + juce::String (b.db >= 0 ? "+" : "") + juce::String (b.db, 2) + " db" : juce::String()) + "  q " + juce::String (b.q, 2);
+                    g.setFont (mono (10.0f)); const int tw = juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), t) + 12;
+                    const int tx = juce::jlimit (0, std::max (0, (int) w - tw), (int) pt.x + 12), ty = juce::jlimit (0, (int) h - 18, (int) pt.y - 26);
+                    g.setColour (theme.ground.withAlpha (0.92f)); g.fillRoundedRectangle ((float) tx, (float) ty, (float) tw, 16.0f, 3.0f);
+                    g.setColour (theme.ink); g.drawText (t, tx + 6, ty, tw - 6, 16, juce::Justification::centredLeft);
+                }
             }
+            if (bands.empty()) { g.setColour (theme.ink.withAlpha (0.6f)); g.setFont (mono (11.0f)); g.drawText ("double-click the curve to add a band", getLocalBounds().withTrimmedTop (getHeight() / 2 - 30).removeFromTop (20), juce::Justification::centred); }
         }
         // the readout under the mouse
         if (hover.x >= 0)
         {
             const double hz = hzAt ((float) hover.x);
-            juce::String t = juce::String (hz, hz < 100 ? 2 : hz < 1000 ? 1 : 0) + " hz   " + (totalDb (hz, 0) >= 0 ? "+" : "") + juce::String (totalDb (hz, 0), 2) + " db";
-            if (differs) t << "  /  " << (totalDb (hz, 1) >= 0 ? "+" : "") << juce::String (totalDb (hz, 1), 2) << " db";
-            g.setColour (theme.ground.withAlpha (0.9f)); g.fillRect (6, 4, 260, 16);
-            g.setColour (theme.ink); g.setFont (mono (11.0f)); g.drawText (t, 10, 4, 256, 16, juce::Justification::centredLeft);
+            const size_t i = (size_t) juce::jlimit (0, std::max (0, (int) allL.size() - 1), (int) std::lround (hover.x / kStep));
+            auto sdb = [] (double v) { return (v >= 0 ? "+" : "") + juce::String (v, 2) + " db"; };
+            juce::String t = juce::String (hz, hz < 100 ? 2 : hz < 1000 ? 1 : 0) + " hz   ";
+            if (hasOwn && i < ownL.size()) { t << "this stage " << sdb (ownL[i]); if (sumDiffers && i < allL.size()) t << "   all " << sdb (allL[i]); }
+            else if (i < allL.size()) t << sdb (allL[i]);
+            g.setFont (mono (11.0f)); const int tw = juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), t) + 14;
+            g.setColour (theme.ground.withAlpha (0.9f)); g.fillRect (6, h > 60 ? (int) h - 34 : 4, tw, 16);
+            g.setColour (theme.ink); g.drawText (t, 12, h > 60 ? (int) h - 34 : 4, tw, 16, juce::Justification::centredLeft);
             g.setColour (theme.ink.withAlpha (0.4f)); g.fillRect ((float) hover.x, 0.0f, 1.0f, h);
         }
     }
-    int hit (juce::Point<int> p) const
+    /** the point nearest the mouse (within 12 px), the selected one first when they overlap */
+    int hit (juce::Point<int> p)
     {
         if (! editable.isValid()) return -1;
         auto bands = Model::peqBands (editable);
-        for (int i = 0; i < (int) bands.size(); ++i) { const auto& b = bands[(size_t) i]; if (p.getDistanceFrom ({ (int) xOf (b.freq), (int) yOf (b.shape == 3 || b.shape == 4 || b.shape >= 5 ? 0.0 : b.db) }) < 10) return i; }
-        return -1;
+        int best = -1; float bestD = 12.0f;
+        for (int i = 0; i < (int) bands.size(); ++i)
+        {
+            const float d = pointOf (bands[(size_t) i], i).getDistanceFrom (p.toFloat()) - (i == selected ? 0.5f : 0.0f);
+            if (d < bestD || (d <= bestD && i > best)) { best = i; bestD = d; }
+        }
+        return best;
     }
     void mouseMove (const juce::MouseEvent& e) override { hover = e.getPosition(); repaint(); }
     void mouseExit (const juce::MouseEvent&) override { hover = { -1, -1 }; repaint(); }
@@ -230,8 +290,9 @@ public:
         if (selected >= 0) { auto b = Model::peqBands (editable)[(size_t) selected]; startHz = b.freq; startDb = b.db; startPos = e.position; }
         else if (editable.isValid() && e.getNumberOfClicks() > 1)
         {
-            auto v = Model::peqBands (editable); PeqBand b; b.freq = std::round (hzAt (e.position.x)); b.db = std::round (dbAt (e.position.y) * 10.0) / 10.0; b.q = 1.0; v.push_back (b);
-            selected = (int) v.size() - 1; store (v);
+            // a bell where you clicked, at the gain where you clicked
+            auto v = Model::peqBands (editable); PeqBand b; b.freq = std::round (hzAt (e.position.x)); b.db = juce::jlimit (-30.0, 30.0, std::round (dbAt (e.position.y) * 10.0) / 10.0); b.q = 1.0; v.push_back (b);
+            selected = (int) v.size() - 1; startHz = b.freq; startDb = b.db; startPos = e.position; store (v);
         }
         if (onSelect) onSelect (selected);
         repaint();
@@ -242,22 +303,117 @@ public:
         auto v = Model::peqBands (editable); if (selected >= (int) v.size()) return;
         const double fine = e.mods.isCommandDown() ? 0.01 : e.mods.isShiftDown() ? 0.1 : 1.0;
         const auto d = (e.position - startPos) * (float) fine;
-        v[(size_t) selected].freq = juce::jlimit (1.0, fs() * 0.499, hzAt (xOf (startHz) + d.x));
-        v[(size_t) selected].freq = std::round (v[(size_t) selected].freq * 100.0) / 100.0;
-        if (v[(size_t) selected].shape <= 2 || v[(size_t) selected].shape == 8) v[(size_t) selected].db = juce::jlimit (-30.0, 30.0, std::round ((startDb + (dbAt (yOf (startDb) + d.y) - startDb)) * 100.0) / 100.0);
+        auto& b = v[(size_t) selected];
+        b.freq = std::round (juce::jlimit (1.0, fs() * 0.499, hzAt (xOf (startHz) + d.x)) * 100.0) / 100.0;
+        if (b.shape <= 2 || b.shape == 8) b.db = juce::jlimit (-30.0, 30.0, std::round (dbAt (yOf (startDb) + d.y) * 100.0) / 100.0);
         store (v);
     }
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
     {
-        const int i = hit (e.getPosition()); if (i < 0) return;
-        auto v = Model::peqBands (editable); v[(size_t) i].q = juce::jlimit (0.05, 50.0, v[(size_t) i].q * std::pow (e.mods.isShiftDown() ? 1.02 : 1.15, w.deltaY > 0 ? 1.0 : -1.0)); store (v);
+        int i = hit (e.getPosition()); if (i < 0) i = selected; if (i < 0) return;
+        auto v = Model::peqBands (editable); if (i >= (int) v.size()) return;
+        v[(size_t) i].q = juce::jlimit (0.05, 50.0, v[(size_t) i].q * std::pow (e.mods.isShiftDown() ? 1.02 : 1.15, w.deltaY > 0 ? 1.0 : -1.0)); store (v);
     }
-    std::function<void (int)> onSelect;
-    int selected = -1;
 private:
+    static constexpr float kStep = 2.0f;   // a value every 2 px
+    bool analog() const { for (auto& b : stages) if (b.isValid() && ((bool) b[ids::exact] || (bool) b[ids::linear])) return true; return false; }
+    double stageDb (const std::vector<dsp::Band>& bands, double hz, int ch) const { return analog() ? dsp::analogDb (bands, hz, ch) : dsp::digitalDb (bands, fs(), hz, ch); }
+    std::vector<double> curveOf (const std::vector<dsp::Band>& bands, int ch, bool useAnalog) const
+    {
+        const size_t n = (size_t) std::max (2, (int) (getWidth() / kStep) + 1);
+        std::vector<double> v (n, 0.0);
+        if (bands.empty()) return v;
+        if (useAnalog) { for (size_t i = 0; i < n; ++i) v[i] = dsp::analogDb (bands, hzAt ((float) i * kStep), ch); return v; }
+        const auto bank = dsp::designBank (bands, fs(), 2);
+        const auto& ks = bank[(size_t) juce::jlimit (0, 1, ch)];
+        for (size_t i = 0; i < n; ++i) { const double hz = hzAt ((float) i * kStep); double d = 0; for (auto& k : ks) d += dsp::magnitudeDb (k, fs(), hz); v[i] = d; }
+        return v;
+    }
+    static juce::String roleName (const juce::ValueTree& b)
+    {
+        const auto r = b[ids::role].toString();
+        return r == "graphic" ? juce::String (Model::graphicCount (b) >= 31 ? "graphic (31)" : "graphic (10)") : r == "tone" ? juce::String ("parametric") : r == "correction" ? juce::String ("room correction") : r;
+    }
+    /** work the curves out again when a stage, the size or the rate changed */
+    void refresh()
+    {
+        juce::String key; key << getWidth() << "x" << getHeight() << "@" << fs() << "|" << (own.isValid() ? (int) own[ids::id] : -1);
+        for (auto& b : stages) if (b.isValid()) key << "|" << b[ids::bands].toString() << "/" << (double) b[ids::db] << "/" << (int) (bool) b[ids::bypass] << (int) (bool) b[ids::exact] << (int) (bool) b[ids::linear] << "/" << Model::graphicCount (b);
+        if (key == cacheKey) return;
+        cacheKey = key;
+        const bool an = analog();
+        const size_t n = (size_t) std::max (2, (int) (getWidth() / kStep) + 1);
+        allL.assign (n, 0.0); allR.assign (n, 0.0); ownL.assign (n, 0.0); ownR.assign (n, 0.0); perBand.clear();
+        juce::StringArray also;
+        for (auto& b : stages)
+        {
+            if (! b.isValid()) continue;
+            const auto bands = Engine::bandsOf (b);
+            const double gain = (double) b[ids::db];
+            const bool on = ! (bool) b[ids::bypass];
+            const bool isOwn = own.isValid() && b == own;
+            if (on || isOwn)
+            {
+                const auto l = curveOf (bands, 0, an), r = curveOf (bands, 1, an);
+                if (on) for (size_t i = 0; i < n; ++i) { allL[i] += l[i] + gain; allR[i] += r[i] + gain; }
+                if (isOwn) { ownL = l; ownR = r; }
+            }
+            if (on && ! isOwn && ! bands.empty()) also.add (roleName (b));
+            if (on && std::abs (gain) > 1.0e-9) also.add ((b[ids::role].toString() == "tone" ? juce::String ("preamp ") : roleName (b) + " gain ") + (gain > 0 ? "+" : "") + juce::String (gain, 2) + " db");
+        }
+        if (editable.isValid()) for (auto& p : Model::peqBands (editable))
+        {
+            dsp::Band x; x.shape = p.shape; x.freq = p.freq; x.db = p.db; x.q = p.q; x.on = p.on; x.slope = p.slope; x.kind = p.kind; x.ch = 0;
+            perBand.push_back (x.on ? curveOf ({ x }, 0, an) : std::vector<double> (n, 0.0));
+        }
+        others = also.joinIntoString (", ");
+        sumDiffers = false; ownDiffersLR = false;
+        for (size_t i = 0; i < n; ++i) { if (std::abs (allL[i] - ownL[i]) > 0.01 || (bool) own[ids::bypass]) sumDiffers = true; if (std::abs (ownL[i] - ownR[i]) > 1.0e-6) ownDiffersLR = true; }
+        if (! own.isValid()) sumDiffers = true;
+    }
     void store (const std::vector<PeqBand>& v) { editable.setProperty (ids::bands, Model::peqText (v), nullptr); repaint(); if (onEdit) onEdit(); }
     Theme theme; Engine& engine; Spectrum spectrum; juce::Point<int> hover { -1, -1 };
     double startHz = 1000, startDb = 0; juce::Point<float> startPos;
+    juce::String cacheKey, others; std::vector<double> allL, allR, ownL, ownR; std::vector<std::vector<double>> perBand; bool sumDiffers = false, ownDiffersLR = false;
+};
+
+/** a parametric eq block's curve (the session's inspector): the response plot on that one block, as the filters
+    really do it at the engine's rate; drag a point, wheel for q, double-click for a new band, right-click a point for its
+    shape, on / off, remove */
+class CurveEditor : public ResponsePlot
+{
+public:
+    CurveEditor (Theme t, juce::ValueTree b, Engine& e) : ResponsePlot (t, e), block (b)
+    {
+        stages = { b }; own = b; editable = b; watch ((int) b[ids::id]); range = 24.0f;
+    }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        const int i = hit (e.getPosition());
+        if (e.mods.isPopupMenu() && i >= 0)
+        {
+            setSelected (i);
+            auto v = Model::peqBands (block);
+            juce::PopupMenu m; for (int s = 0; s < kPeqShapes; ++s) m.addItem (s + 1, peqShapeName (s), true, v[(size_t) i].shape == s);
+            m.addSeparator(); m.addItem (100, v[(size_t) i].on ? "switch off" : "switch on"); m.addItem (101, "remove");
+            m.showMenuAsync (juce::PopupMenu::Options(), [this, i] (int r)
+            {
+                auto w = Model::peqBands (block); if (i >= (int) w.size()) return;
+                if (r >= 1 && r <= kPeqShapes) w[(size_t) i].shape = r - 1; else if (r == 100) w[(size_t) i].on = ! w[(size_t) i].on; else if (r == 101) { w.erase (w.begin() + i); selected = -1; } else return;
+                block.setProperty (ids::bands, Model::peqText (w), nullptr); repaint(); if (onEdit) onEdit();
+            });
+            return;
+        }
+        ResponsePlot::mouseDown (e);
+    }
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        ResponsePlot::paintOverChildren (g);
+        g.setColour (sb::mute); g.setFont (mono (9.0f));
+        g.drawText (juce::String (juce::CharPointer_UTF8 ("drag a point \xc2\xb7 wheel: q \xc2\xb7 double-click: a new band \xc2\xb7 right-click a point: shape, off, remove")), 70, 4, getWidth() - 76, 12, juce::Justification::centredRight, true);
+    }
+private:
+    juce::ValueTree block;
 };
 
 /** the parametric bands as a table: every number typed */
@@ -266,7 +422,27 @@ class BandTable : public juce::Component
 public:
     BandTable (Theme t, juce::ValueTree b) : theme (t), block (b) { rebuild(); }
     std::function<void()> onEdit;
+    std::function<void (int)> onSelect;    // a row was clicked or a band added: select it on the curve too
     int highlighted = -1;
+    /** the values again after the curve moved a band: the rows rebuilt only when their number changed */
+    void sync()
+    {
+        const auto v = Model::peqBands (block);
+        if ((int) v.size() != rowsN) { rebuild(); return; }
+        for (int i = 0; i < (int) v.size() && (size_t) (i * 3 + 2) < cells.size(); ++i) { cells[(size_t) i * 3]->setText (juce::String (v[(size_t) i].freq, 2)); cells[(size_t) i * 3 + 1]->setText (juce::String (v[(size_t) i].db, 2)); cells[(size_t) i * 3 + 2]->setText (juce::String (v[(size_t) i].q, 3)); }
+        repaint();
+    }
+    /** where a new band goes: the middle (in octaves) of the widest gap between the bands there are, 20 hz … 20 khz */
+    static double freeFrequency (const std::vector<PeqBand>& v)
+    {
+        std::vector<double> o { std::log2 (20.0), std::log2 (20000.0) };
+        for (auto& b : v) o.push_back (std::log2 (juce::jlimit (20.0, 20000.0, b.freq)));
+        std::sort (o.begin(), o.end());
+        double best = 0, at = std::log2 (1000.0);
+        for (size_t i = 1; i < o.size(); ++i) if (o[i] - o[i - 1] > best) { best = o[i] - o[i - 1]; at = 0.5 * (o[i] + o[i - 1]); }
+        const double f = std::pow (2.0, at);
+        return f < 100 ? std::round (f) : f < 1000 ? std::round (f / 5.0) * 5.0 : std::round (f / 50.0) * 50.0;
+    }
     void rebuild()
     {
         cells.clear(); rowsN = 0;
@@ -307,7 +483,7 @@ public:
         for (int i = 0; i < (int) bands.size(); ++i)
         {
             const auto& b = bands[(size_t) i]; const int y = 24 + i * 24;
-            if (i == highlighted) { g.setColour (theme.ink.withAlpha (0.08f)); g.fillRect (0, y, getWidth(), 23); }
+            if (i == highlighted) { g.setColour (theme.accent.withAlpha (0.16f)); g.fillRoundedRectangle (0.0f, (float) y, (float) getWidth(), 23.0f, 4.0f); g.setColour (theme.accent); g.fillRoundedRectangle (0.0f, (float) y + 3.0f, 3.0f, 17.0f, 1.5f); }
             g.setColour (theme.ink); g.drawRect (cOn + 4, y + 6, 12, 12, 1); if (b.on) g.fillRect (cOn + 7, y + 9, 6, 6);
             g.setFont (mono (11.0f)); g.drawText (juce::String (i + 1) + "  " + peqShapeName (b.shape), cShape, y, 110, 23, juce::Justification::centredLeft);
             const bool cut = b.shape == 3 || b.shape == 4;
@@ -315,16 +491,25 @@ public:
             g.setColour (theme.ink); g.drawText (b.ch == 0 ? "both" : b.ch == 1 ? "left" : b.ch == 2 ? "right" : "ch " + juce::String (b.ch), cCh, y, 80, 23, juce::Justification::centredLeft);
             g.setColour (theme.ink.withAlpha (0.6f)); g.drawText ("remove", cDel, y, 60, 23, juce::Justification::centredLeft);
         }
-        g.setColour (theme.ink); g.setFont (mono (11.0f));
-        g.drawText ("+ band", cOn, 24 + (int) bands.size() * 24 + 4, 80, 20, juce::Justification::centredLeft);
+        { auto r = juce::Rectangle<float> ((float) cOn, (float) (24 + (int) bands.size() * 24 + 4), 74.0f, 20.0f);
+          g.setColour (theme.card); g.fillRoundedRectangle (r, 5.0f); g.setColour (theme.soft.brighter (0.2f)); g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.4f);
+          g.setColour (theme.ink); g.setFont (sans (12.0f, true)); g.drawText ("+ band", r, juce::Justification::centred); }
         if (bands.empty()) { g.setColour (theme.ink.withAlpha (0.6f)); g.drawText ("no bands: + band, or double-click the curve", 100, 28, 400, 18, juce::Justification::centredLeft); }
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
         auto v = Model::peqBands (block);
         const int i = (e.y - 24) / 24;
-        if (e.y >= 24 + (int) v.size() * 24 && e.y < 24 + (int) v.size() * 24 + 26 && e.x < cOn + 80) { PeqBand b; v.push_back (b); store (v); rebuild(); return; }
+        if (e.y >= 24 + (int) v.size() * 24 && e.y < 24 + (int) v.size() * 24 + 26 && e.x < cOn + 80)
+        {
+            // a new bell in the widest empty stretch, selected (on the curve too) so it can be dragged or typed at once
+            PeqBand b; b.freq = freeFrequency (v); b.q = 1.0; v.push_back (b);
+            highlighted = (int) v.size() - 1; store (v); rebuild();
+            if (onSelect) onSelect (highlighted);
+            return;
+        }
         if (i < 0 || i >= (int) v.size()) return;
+        if (highlighted != i) { highlighted = i; repaint(); if (onSelect) onSelect (i); }
         auto& b = v[(size_t) i];
         if (e.x < cShape) { b.on = ! b.on; store (v); return; }
         if (e.x < cFreq) { juce::PopupMenu m; for (int s = 0; s < kPeqShapes; ++s) m.addItem (s + 1, peqShapeName (s), true, b.shape == s);

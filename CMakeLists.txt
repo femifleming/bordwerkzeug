@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.22)
 # umleitung — a Mac app for routing, capturing, processing and recording sound: virtual devices (like Loopback),
 # app / system capture with effects, plug-ins and a recorder (like Audio Hijack), a system-wide eq (like eqMac),
-# in the faltung look. macOS 14.2 or later (process taps).
-project(umleitung VERSION 1.0.1 LANGUAGES C CXX OBJC OBJCXX)
+# in the Spreekbuis look. macOS 14.2 or later (process taps). Its own repository (it was part of the faltung suite until 1.1).
+project(umleitung VERSION 1.1.0 LANGUAGES C CXX OBJC OBJCXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -11,11 +11,10 @@ if(NOT CMAKE_OSX_ARCHITECTURES)
     set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "" FORCE)
 endif()
 
-# JUCE: the faltung repo's (umleitung lives in it: ../JUCE), or -DUMLEITUNG_JUCE=path
-if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/../JUCE/CMakeLists.txt")
-    set(UMLEITUNG_JUCE "${CMAKE_CURRENT_LIST_DIR}/../JUCE" CACHE PATH "JUCE")
-else()
-    set(UMLEITUNG_JUCE "${CMAKE_CURRENT_LIST_DIR}/../faltung/JUCE" CACHE PATH "JUCE")
+# JUCE: the submodule (git submodule update --init), or -DUMLEITUNG_JUCE=path
+set(UMLEITUNG_JUCE "${CMAKE_CURRENT_LIST_DIR}/JUCE" CACHE PATH "JUCE")
+if(NOT EXISTS "${UMLEITUNG_JUCE}/CMakeLists.txt")
+    message(FATAL_ERROR "JUCE not found at ${UMLEITUNG_JUCE}: run  git submodule update --init  (or pass -DUMLEITUNG_JUCE=path)")
 endif()
 add_subdirectory(${UMLEITUNG_JUCE} JUCE)
 include(third_party/faltung_ui.cmake)

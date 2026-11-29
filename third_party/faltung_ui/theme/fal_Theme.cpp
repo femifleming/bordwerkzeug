@@ -101,11 +101,11 @@ static juce::Font make (Fonts::Role r, const char* fallbackName, bool bold, floa
 
 juce::Font sans (float size, bool medium)
 {
-    return make (medium ? Fonts::Role::SansMedium : Fonts::Role::Sans, "Helvetica Neue", medium, size);
+    return juce::Font (juce::FontOptions ("Helvetica Neue", size, medium ? juce::Font::bold : juce::Font::plain));
 }
 juce::Font mono (float size, bool medium)
 {
-    return make (medium ? Fonts::Role::MonoMedium : Fonts::Role::Mono, "Menlo", medium, size);
+    return juce::Font (juce::FontOptions ("Menlo", size, medium ? juce::Font::bold : juce::Font::plain));
 }
 juce::Font cond (float size, bool medium)
 {
@@ -135,24 +135,16 @@ juce::Colour darkAccent (juce::Colour c)
     const float l2 = 0.47f + (l - 0.47f) * 0.62f;        // pulled toward the middle: pale pastels dim, deep colours lift
     return juce::Colour::fromHSL (h, juce::jmin (1.0f, s * 0.94f), l2, 1.0f).withAlpha (c.getAlpha());
 }
-Theme themeOf (juce::Colour lightGround, juce::Colour lightAccent, bool dark)
+Theme themeOf (juce::Colour, juce::Colour, bool)
 {
-    const juce::Colour ground = field (lightGround, dark);
-    juce::Colour fill = accent (lightAccent, dark);
-    if (std::abs (fill.getPerceivedBrightness() - ground.getPerceivedBrightness()) < 0.12f)
-        fill = inkFor (ground).withAlpha (0.55f);
-    return { ground, inkFor (ground), fill, edgeFor (ground) };
+    // umleitung's copy: one look for every page, Spreekbuis's (the field colours are no longer used)
+    return { sb::paper, sb::ink, sb::orange, sb::ink };
 }
 
-juce::Path skewRect (juce::Rectangle<float> r, float skew)
+juce::Path skewRect (juce::Rectangle<float> r, float)
 {
-    const float d = r.getHeight() * skew;
     juce::Path p;
-    p.startNewSubPath (r.getX() + d, r.getY());
-    p.lineTo (r.getRight() + d, r.getY());
-    p.lineTo (r.getRight(), r.getBottom());
-    p.lineTo (r.getX(), r.getBottom());
-    p.closeSubPath();
+    p.addRoundedRectangle (r, std::min (sb::radius, std::min (r.getWidth(), r.getHeight()) * 0.5f));
     return p;
 }
 } // namespace fal::ui

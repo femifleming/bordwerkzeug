@@ -26,8 +26,35 @@ private:
     MeterBridge* meters = nullptr; TextLink* recLink = nullptr; CurveEditor* curve = nullptr; juce::Label* recInfo = nullptr;
 };
 
+/** the blocks to drag in (as in Audio Hijack's library): a filter, then every block type by group (sources,
+    effects, outputs; a group's header folds it), each with its tile, name and what it does. Drag one onto the
+    canvas (onto a wire: it goes into that wire), or double-click it. */
+class BlockLibrary : public juce::Component
+{
+public:
+    explicit BlockLibrary (Theme t);
+    std::function<void (BlockType)> onAdd;   // double-click: into the session at a free place
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent& e) override { const int h = rowAt (e.y); if (h != hot) { hot = h; repaint(); } }
+    void mouseExit (const juce::MouseEvent&) override { hot = -1; repaint(); }
+    int heightNeeded() const;
+    static void paintTile (juce::Graphics&, juce::Rectangle<float>, BlockType);
+    static constexpr const char* kDragPrefix = "umleitung-block:";
+private:
+    struct Row { bool header = false; juce::String group; BlockType type = BlockType::Volume; int y = 0, h = 0; };
+    void layoutRows();
+    int rowAt (int y) const;
+    Theme theme; juce::TextEditor filter;
+    std::vector<Row> rows; std::set<juce::String> folded;
+    int hot = -1, pressed = -1; bool dragStarted = false;
+};
+
 /** the canvas */
-class BlockCanvas : public juce::Component, private juce::Timer
+class BlockCanvas : public juce::Component, public juce::DragAndDropTarget, private juce::Timer
 {
 public:
     BlockCanvas (Ctx& c, Theme t) : ctx (c), theme (t) { setWantsKeyboardFocus (true); startTimerHz (30); }
@@ -49,7 +76,16 @@ public:
     void blockMenu (juce::ValueTree b);
     void select (int id) { selected = id; selectedWire = { -1, -1 }; if (onSelect) onSelect (Model::blockById (session, id)); repaint(); }
     juce::ValueTree addBlockAt (BlockType t, juce::Point<float> at);
+    /** a block from the library: where it was dropped (centred there), or a free place; into a wire when dropped on one */
+    juce::ValueTree dropBlock (BlockType t, juce::Point<float> at, bool free = false);
+    // the library's blocks, dragged in
+    bool isInterestedInDragSource (const SourceDetails& d) override { return d.description.toString().startsWith (BlockLibrary::kDragPrefix); }
+    void itemDragEnter (const SourceDetails& d) override { itemDragMove (d); }
+    void itemDragMove (const SourceDetails& d) override;
+    void itemDragExit (const SourceDetails&) override { dropAt = { -1, -1 }; dropWire = { -1, -1 }; repaint(); }
+    void itemDropped (const SourceDetails& d) override;
 private:
+    juce::Point<float> dropAt { -1, -1 }; juce::Point<int> dropWire { -1, -1 }; BlockType dropType = BlockType::Volume;
     void timerCallback() override;
     juce::ValueTree blockAt (juce::Point<float> p) const;
     bool hitOut (const juce::ValueTree& b, juce::Point<float> p) const { return ! isSink (typeFromId (b[ids::type])) && outPort (b).getDistanceFrom (p) < 11.0f; }
@@ -61,7 +97,7 @@ private:
     std::map<int, std::vector<float>> levels;   // per block: smoothed peak per channel (for the tiles and the wires)
 };
 
-class SessionPage : public PageBase, private juce::ValueTree::Listener
+class SessionPage : public PageBase, public juce::DragAndDropContainer, private juce::ValueTree::Listener
 {
 public:
     explicit SessionPage (Ctx& c);
@@ -77,7 +113,13 @@ public:
     BlockCanvas canvas;
     juce::Viewport inspectorView;
     Inspector inspector;
+    juce::Viewport libraryView;
+    BlockLibrary library;
+    /** the right side: the library (nothing selected) or the selected block's controls */
+    void showLibrary (bool lib);
 private:
+    bool libraryShown = true;
+    TextLink blocksTab, inspectorTab;
     void valueTreePropertyChanged (juce::ValueTree& t, const juce::Identifier& p) override { if (t == canvas.session && (p == ids::on || p == ids::name)) repaint(); }
     TextLink run, add, tmpl, timer, rename, remove;
 };

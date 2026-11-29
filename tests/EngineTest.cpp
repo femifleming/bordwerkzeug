@@ -164,6 +164,18 @@ int main (int argc, char** argv)
         // the drawn curve agrees with what is heard
         const auto k = dsp::makeFilter (0, kSr, 500, 9, 2);
         check (std::abs (dsp::magnitudeDb (k, kSr, 500) - 9.0) < 0.01, "the curve the page draws: +9 db at 500 hz");
+        // the graphic faders are exact: the overlapping bells are solved so every centre is what its fader says
+        auto worstAt = [] (const std::vector<float>& g)
+        {
+            const auto bands = dsp::graphicBandsOf (g); const auto& f = dsp::graphicCentres ((int) g.size()); double w = 0;
+            for (size_t i = 0; i < g.size(); ++i) w = std::max (w, std::abs (dsp::analogDb (bands, f[i]) - g[i]));
+            return w;
+        };
+        check (worstAt (std::vector<float> (10, 6.0f)) < 0.01, "10 faders at +6: +6.00 db at every centre (not +8.9)");
+        check (worstAt ({ 6, 4, 2, 0, -2, -3, 0, 2, 4, 6 }) < 0.01, "10 faders in a smile: each centre exactly its fader");
+        check (worstAt ({ 12, -12, 12, -12, 12, -12, 12, -12, 12, -12 }) < 0.01, "10 faders at +12 / -12 in turn: exact");
+        check (worstAt (std::vector<float> (31, 3.0f)) < 0.01, "31 faders at +3: +3.00 db at every centre (not +4.8)");
+        { std::vector<float> one (31, 0.0f); one[17] = -4.5f; check (worstAt (one) < 0.01, "one of 31 at -4.5: its neighbours stay at 0"); }
     }
 
     std::cout << "== dynamics, delay, generators\n";

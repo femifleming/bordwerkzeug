@@ -535,7 +535,7 @@ int main (void)
     checkStoredList (1);
     CHECK (getU32 (kAudioObjectPlugInObject, G (kAudioObjectPropertyClass)) == kAudioPlugInClassID, "plug-in class");
     CHECK (stringIs (kAudioObjectPlugInObject, G (kAudioObjectPropertyManufacturer), "umleitung"), "plug-in manufacturer");
-    CHECK (stringIs (kAudioObjectPlugInObject, G (kUmPropertyVersion), "1.0.0"), "version from the bundle");
+    CHECK (stringIs (kAudioObjectPlugInObject, G (kUmPropertyVersion), UM_DRIVER_VERSION), "version from the bundle");
     {
         AudioServerPlugInCustomPropertyInfo info[4]; UInt32 got = 0;
         get (kAudioObjectPlugInObject, G (kAudioObjectPropertyCustomPropertyInfoList), sizeof (info), info, &got);

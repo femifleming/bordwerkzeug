@@ -210,12 +210,54 @@ inline const std::vector<float>& graphicCentres (int count)
     static const std::vector<float> third { 20, 25, 31.5f, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000 };
     return count >= 31 ? third : ten;
 }
+/** the graphic eqs: the faders are exact. Neighbouring bells overlap (an octave or a third of an octave wide), so
+    set naively, ten faders at +6 would give +8.9 db and 31 at +3 would give +4.8. Each bell's own gain is solved so the
+    whole response at every centre is exactly its fader: Newton steps on the analog response (the matched filters
+    follow it), the jacobian being each bell's response to 1 db. A fader at 0 between moved ones stays at 0 there too. */
 inline std::vector<Band> graphicBandsOf (const std::vector<float>& gains)
 {
     const auto& f = graphicCentres ((int) gains.size());
     const double q = gains.size() >= 31 ? 4.318 : 1.414;   // a third of an octave / an octave
+    const size_t n = std::min (gains.size(), f.size());
+    bool any = false;
+    for (size_t i = 0; i < n; ++i) any = any || std::abs (gains[i]) > 1.0e-4f;
+    if (! any) return {};
+    auto bellDb = [q] (double fc, double db, double hz)
+    {
+        Band b; b.shape = Bell; b.freq = fc; b.db = db; b.q = q;
+        double m2 = 1; for (auto& s : analogSections (b)) m2 *= analogMag2 (s, hz);
+        return 10.0 * std::log10 (std::max (1.0e-30, m2));
+    };
+    std::vector<double> target (n), g (n), J (n * n);
+    for (size_t i = 0; i < n; ++i) target[i] = g[i] = gains[i];
+    for (size_t i = 0; i < n; ++i) for (size_t j = 0; j < n; ++j) J[i * n + j] = bellDb (f[j], 1.0, f[i]);
+    auto solve = [n] (std::vector<double> a, std::vector<double> b)   // gaussian elimination, partial pivoting
+    {
+        for (size_t c = 0; c < n; ++c)
+        {
+            size_t p = c; for (size_t r = c + 1; r < n; ++r) if (std::abs (a[r * n + c]) > std::abs (a[p * n + c])) p = r;
+            if (p != c) { for (size_t k = 0; k < n; ++k) std::swap (a[c * n + k], a[p * n + k]); std::swap (b[c], b[p]); }
+            const double d = a[c * n + c]; if (std::abs (d) < 1.0e-12) continue;
+            for (size_t r = c + 1; r < n; ++r) { const double m = a[r * n + c] / d; if (m == 0) continue; for (size_t k = c; k < n; ++k) a[r * n + k] -= m * a[c * n + k]; b[r] -= m * b[c]; }
+        }
+        std::vector<double> x (n, 0.0);
+        for (size_t c = n; c-- > 0;) { double s = b[c]; for (size_t k = c + 1; k < n; ++k) s -= a[c * n + k] * x[k]; x[c] = std::abs (a[c * n + c]) < 1.0e-12 ? 0.0 : s / a[c * n + c]; }
+        return x;
+    };
+    for (int it = 0; it < 8; ++it)
+    {
+        std::vector<double> r (n); double worst = 0;
+        for (size_t i = 0; i < n; ++i)
+        {
+            double a = 0; for (size_t j = 0; j < n; ++j) if (g[j] != 0) a += bellDb (f[j], g[j], f[i]);
+            r[i] = target[i] - a; worst = std::max (worst, std::abs (r[i]));
+        }
+        if (worst < 1.0e-5) break;
+        const auto dg = solve (J, r);
+        for (size_t j = 0; j < n; ++j) g[j] = std::clamp (g[j] + dg[j], -48.0, 48.0);
+    }
     std::vector<Band> v;
-    for (size_t i = 0; i < gains.size() && i < f.size(); ++i) if (std::abs (gains[i]) > 1.0e-4f) { Band b; b.shape = Bell; b.freq = f[i]; b.db = gains[i]; b.q = q; v.push_back (b); }
+    for (size_t i = 0; i < n; ++i) if (std::abs (g[i]) > 1.0e-6) { Band b; b.shape = Bell; b.freq = f[i]; b.db = g[i]; b.q = q; v.push_back (b); }
     return v;
 }
 

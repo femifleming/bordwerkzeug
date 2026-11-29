@@ -239,9 +239,9 @@ public:
     }
     static juce::Colour heat (float t)
     {
-        // slate → blue → sky → pale yellow → white, the faltung night field's colours
-        const juce::Colour stops[] = { juce::Colour (0xff10171c), juce::Colour (0xff2f4a8f), juce::Colour (0xff5aaad8), juce::Colour (0xffe3e9a4), juce::Colour (0xfffbfbf8) };
-        const float p = t * 4.0f; const int i = juce::jlimit (0, 3, (int) p);
+        // paper → navy → blue → orange → yellow → cream: the Spreekbuis colours
+        const juce::Colour stops[] = { juce::Colour (0xff141413), juce::Colour (0xff1b2a6b), juce::Colour (0xff3d74d6), juce::Colour (0xffff6a00), juce::Colour (0xfff4c20d), juce::Colour (0xfff1ede4) };
+        const float p = t * 5.0f; const int i = juce::jlimit (0, 4, (int) p);
         return stops[i].interpolatedWith (stops[i + 1], p - (float) i);
     }
     void paint (juce::Graphics& g) override { g.drawImageAt (img, 0, 0); g.setColour (theme.ink.withAlpha (0.4f)); g.setFont (mono (9.0f)); g.drawText ("spectrogram", 4, 2, 120, 12, juce::Justification::centredLeft); }

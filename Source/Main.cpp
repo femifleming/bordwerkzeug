@@ -141,7 +141,7 @@ private:
     class Window : public juce::DocumentWindow
     {
     public:
-        explicit Window (App& a) : DocumentWindow ("umleitung", juce::Colour (fal::ui::palette::slate::sidebar), DocumentWindow::allButtons), app (a)
+        explicit Window (App& a) : DocumentWindow ("umleitung", fal::ui::sb::paper, DocumentWindow::allButtons), app (a)
         {
             setUsingNativeTitleBar (true);
             auto* v = new ui::MainView (a.model, *a.engine, *a.plugins);

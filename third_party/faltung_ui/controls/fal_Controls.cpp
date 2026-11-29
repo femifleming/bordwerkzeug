@@ -3,73 +3,80 @@ namespace fal::ui
 // ---- draw -----------------------------------------------------------------------------------------
 namespace draw
 {
+// umleitung's copy: drawn in the Spreekbuis look (rounded cards, soft borders, orange for on / selected)
 void slider (juce::Graphics& g, juce::Rectangle<float> b, const Theme& theme, const juce::String& label, const juce::String& valueText,
              float value01, float zero, float ghost, bool dragging, int labelW)
 {
     const float cy = b.getCentreY();
     g.setColour (theme.ink);
-    g.setFont (mono (11.0f));
+    g.setFont (sans (12.0f, true));
     g.drawText (label, juce::Rectangle<float> (b.getX(), b.getY(), (float) labelW, b.getHeight()), juce::Justification::centredLeft, true);
+    g.setColour (theme.mute);
+    g.setFont (sans (12.0f));
     g.drawText (valueText, juce::Rectangle<float> (b.getRight() - 70.0f, b.getY(), 70.0f, b.getHeight()), juce::Justification::centredRight, true);
 
     auto t = b;
     t.removeFromLeft ((float) labelW);
-    t.removeFromRight (70.0f);
-    t = t.reduced (4.0f, 0.0f);
-    g.setColour (theme.ink.withAlpha (0.35f));
-    g.fillRect (t.getX(), cy, t.getWidth(), 1.0f);
-
+    t.removeFromRight (74.0f);
+    t = t.reduced (6.0f, 0.0f);
+    const float th = 6.0f;
+    g.setColour (theme.soft);
+    g.fillRoundedRectangle (t.getX(), cy - th * 0.5f, t.getWidth(), th, th * 0.5f);
     const float a = t.getX() + t.getWidth() * std::min (zero, value01);
     const float e = t.getX() + t.getWidth() * std::max (zero, value01);
-    const float h = 9.0f;
     if (e - a > 0.5f)
     {
-        g.setColour (theme.fill.withAlpha (dragging ? 1.0f : 0.92f));
-        g.fillPath (skewRect ({ a, cy - h * 0.5f, e - a, h }));
+        g.setColour (theme.accent.withAlpha (dragging ? 1.0f : 0.92f));
+        g.fillRoundedRectangle (a, cy - th * 0.5f, e - a, th, th * 0.5f);
     }
-    const float x = t.getX() + t.getWidth() * value01;
     if (ghost >= 0.0f && std::abs (ghost - value01) > 0.004f)
     {
         const float gx = t.getX() + t.getWidth() * juce::jlimit (0.0f, 1.0f, ghost);
         g.setColour (theme.ink.withAlpha (0.55f));
-        g.drawRect (juce::Rectangle<float> (gx - 1.5f, cy - 6.5f, 3.0f, 13.0f), 1.0f);
+        g.drawEllipse (gx - 5.0f, cy - 5.0f, 10.0f, 10.0f, 1.2f);
     }
-    g.setColour (theme.edge);
-    g.fillRect (x - 1.0f, cy - 5.5f, 2.0f, 11.0f);
+    const float x = t.getX() + t.getWidth() * value01, r = dragging ? 7.5f : 6.5f;
+    g.setColour (theme.card.brighter (0.06f)); g.fillEllipse (x - r, cy - r, r * 2.0f, r * 2.0f);
+    g.setColour (theme.ink); g.drawEllipse (x - r, cy - r, r * 2.0f, r * 2.0f, 1.8f);
 }
 
+/** a caption (small, uppercase, muted) and the value in a rounded box with a ▾, as Spreekbuis's choosers */
 void choice (juce::Graphics& g, juce::Rectangle<float> b, const Theme& theme, const juce::String& label, const juce::String& valueText, int labelW)
 {
-    g.setFont (mono (11.0f));
-    g.setColour (theme.ink);
     const float lw = label.isEmpty() ? 0.0f : (float) labelW;
-    g.drawText (label, b.removeFromLeft (lw), juce::Justification::centredLeft);
-    g.setFont (mono (11.0f, true));
-    g.drawText (valueText, b, juce::Justification::centredLeft);
-    g.setColour (theme.ink.withAlpha (0.35f));
-    g.fillRect (b.getX(), b.getBottom() - 2.0f, std::min (b.getWidth(), 90.0f), 1.0f);
+    g.setFont (mono (10.0f));
+    g.setColour (theme.mute);
+    g.drawText (label.toUpperCase(), b.removeFromLeft (lw), juce::Justification::centredLeft, true);
+    auto r = b.reduced (0.0f, 1.0f);
+    g.setColour (theme.card); g.fillRoundedRectangle (r, sb::radius);
+    g.setColour (theme.soft.brighter (0.2f)); g.drawRoundedRectangle (r.reduced (0.5f), sb::radius, 1.4f);
+    g.setColour (theme.ink); g.setFont (sans (12.5f));
+    g.drawText (valueText, r.reduced (9.0f, 0.0f).withTrimmedRight (14.0f), juce::Justification::centredLeft, true);
+    juce::Path tri; const float cx = r.getRight() - 12.0f, cy = r.getCentreY();
+    tri.addTriangle (cx - 4.0f, cy - 2.0f, cx + 4.0f, cy - 2.0f, cx, cy + 3.0f);
+    g.fillPath (tri);
 }
 
+/** every option as a rounded button, the current one orange (Spreekbuis's page buttons) */
 void tabs (juce::Graphics& g, juce::Rectangle<float> b, const Theme& theme, const juce::String& label, const juce::StringArray& items, int index)
 {
-    g.setFont (mono (11.0f));
     if (label.trim().isNotEmpty())
     {
-        g.setColour (theme.ink);
-        g.drawText (label, b.removeFromLeft (64.0f), juce::Justification::centredLeft);
+        g.setFont (mono (10.0f));
+        g.setColour (theme.mute);
+        g.drawText (label.toUpperCase(), b.removeFromLeft (64.0f), juce::Justification::centredLeft);
     }
     const int n = std::max (1, items.size());
     const float w = b.getWidth() / (float) n;
     for (int i = 0; i < items.size(); ++i)
     {
-        auto r = juce::Rectangle<float> (b.getX() + w * (float) i, b.getY(), w, b.getHeight()).reduced (3.0f, 2.0f);
-        if (i == index)
-        {
-            g.setColour (theme.fill);
-            g.fillPath (skewRect (r.reduced (2.0f, 0.0f), 0.35f));
-        }
-        g.setColour (theme.ink);
-        g.drawText (items[i], r, juce::Justification::centred);
+        auto r = juce::Rectangle<float> (b.getX() + w * (float) i, b.getY(), w, b.getHeight()).reduced (2.5f, 1.0f);
+        const bool on = i == index;
+        g.setColour (on ? theme.accent : theme.card); g.fillRoundedRectangle (r, sb::radius);
+        g.setColour (on ? theme.accent : theme.soft.brighter (0.2f)); g.drawRoundedRectangle (r.reduced (0.5f), sb::radius, 1.4f);
+        g.setColour (on ? theme.onAccent : theme.ink);
+        g.setFont (sans (12.0f, true));
+        g.drawText (items[i], r.reduced (3.0f, 0.0f), juce::Justification::centred, true);
     }
 }
 
@@ -79,15 +86,17 @@ int tabAt (juce::Rectangle<float> b, const juce::String& label, int n, float x)
     return (int) ((x - b.getX()) / (b.getWidth() / (float) std::max (1, n)));
 }
 
+/** a switch: a rounded pill, orange with its knob to the right when on; then the label */
 void toggle (juce::Graphics& g, juce::Rectangle<float> b, const Theme& theme, const juce::String& label, bool on)
 {
-    const auto r = juce::Rectangle<float> (b.getX(), b.getCentreY() - 5.0f, 18.0f, 10.0f);
-    auto p = skewRect (r);
-    if (on) { g.setColour (theme.fill); g.fillPath (p); }
+    const auto r = juce::Rectangle<float> (b.getX() + 1.0f, b.getCentreY() - 8.0f, 30.0f, 16.0f);
+    g.setColour (on ? theme.accent : theme.card); g.fillRoundedRectangle (r, 8.0f);
+    g.setColour (on ? theme.accent : theme.soft.brighter (0.3f)); g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, 1.4f);
+    const float k = 11.0f, kx = on ? r.getRight() - k - 2.5f : r.getX() + 2.5f;
+    g.setColour (on ? theme.onAccent : theme.mute); g.fillEllipse (kx, r.getCentreY() - k * 0.5f, k, k);
     g.setColour (theme.ink);
-    g.strokePath (p, juce::PathStrokeType (1.0f));
-    g.setFont (mono (11.0f));
-    g.drawText (label, b.withTrimmedLeft (30.0f), juce::Justification::centredLeft);
+    g.setFont (sans (12.5f, true));
+    g.drawText (label, b.withTrimmedLeft (40.0f), juce::Justification::centredLeft, true);
 }
 } // namespace draw
 
@@ -331,11 +340,14 @@ void ValueToggle::paint (juce::Graphics& g) { draw::toggle (g, getLocalBounds().
 // ---- TextLink -------------------------------------------------------------------------------------
 void TextLink::paint (juce::Graphics& g)
 {
-    auto b = getLocalBounds().toFloat();
-    if (lit) { g.setColour (theme.fill); g.fillPath (skewRect (b.reduced (2.0f, 3.0f), 0.35f)); }
-    g.setColour (theme.ink);
-    g.setFont (mono (11.0f));
-    g.drawText (text, b, juce::Justification::centred);
+    // a rounded button (Spreekbuis's): card and a soft border; orange when lit
+    auto b = getLocalBounds().toFloat().reduced (1.0f);
+    const bool over = isMouseOver (true);
+    g.setColour (lit ? theme.accent : over ? sb::hover : theme.card); g.fillRoundedRectangle (b, sb::radius);
+    g.setColour (lit ? theme.accent : theme.soft.brighter (0.2f)); g.drawRoundedRectangle (b.reduced (0.5f), sb::radius, 1.4f);
+    g.setColour (lit ? theme.onAccent : theme.ink);
+    g.setFont (sans (12.0f, true));
+    g.drawText (text, b.reduced (6.0f, 0.0f), juce::Justification::centred, true);
 }
 
 // ---- PresetBar ------------------------------------------------------------------------------------

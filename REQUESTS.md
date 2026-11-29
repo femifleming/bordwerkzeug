@@ -19,3 +19,13 @@ What was asked for, in the asker's words.
 > install the driver, have iit be dark themed not light, and forget the arturia plugins. then push
 
 > i think in umleitung when i route chrome to a vst and then to the main out, the dry from chrome still plays on my computer, fix that then push it.
+
+## 2026-11-29 — umleitung 1.1
+
+> in umleitung, the eq curvs are weird and dont respond to adding curvs, the eq section is kind of broken, fix that
+
+> also take notes from this ui, i like being able to drag in units from the side. *(a screenshot of Audio Hijack's block library)*
+
+> vito the faltung aesthetic for this app, make it more like spreekbuit
+
+> update manual, take this out of the faltung suite and give its own repo and readme and push
