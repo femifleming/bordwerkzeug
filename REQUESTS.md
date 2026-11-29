@@ -29,3 +29,7 @@ What was asked for, in the asker's words.
 > vito the faltung aesthetic for this app, make it more like spreekbuit
 
 > update manual, take this out of the faltung suite and give its own repo and readme and push
+
+## 2026-11-29 — window and crash fix
+
+> sometimes umelteng will close its window and i cant reopen the window.

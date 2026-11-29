@@ -17,9 +17,15 @@ namespace um
 {
 class PluginHost;
 
+/** called (on the message thread) just before a plug-in instance is deleted: its window has to close first, or its
+    editor goes on painting a processor that is gone (the app crashed in Neurosonde's toggles that way) */
+inline std::function<void (juce::AudioProcessor*)> pluginGoing;
+inline const void* pluginGoingOwner = nullptr;
+
 /** one block, running */
 struct BlockRt
 {
+    ~BlockRt() { if (plugin && pluginGoing) pluginGoing (plugin.get()); }
     int id = 0, sessionId = 0; BlockType type = BlockType::Volume;
     juce::String name;
     int channels = 2;                       // what it puts out

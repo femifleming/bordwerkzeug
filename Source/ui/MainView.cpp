@@ -32,13 +32,25 @@ MainView::MainView (Model& m, Engine& e, PluginHost& p)
     for (int i = 0; i < NumPages; ++i) addChildComponent (pageAt (i));
     settings->onDark = [this] (bool d) { if (onDark) onDark (d); };
     settings->onMenuBar = [this] (bool d) { if (onMenuBar) onMenuBar (d); };
+    // a plug-in instance about to go (its session stopped, its block removed, the devices changed): its window first
+    pluginGoingOwner = this;
+    pluginGoing = [this] (juce::AudioProcessor* p)
+    {
+        if (! juce::MessageManager::existsAndIsCurrentThread()) return;
+        for (auto it = pluginWindows.begin(); it != pluginWindows.end();)
+        {
+            auto* ed = dynamic_cast<juce::AudioProcessorEditor*> (it->second->getContentComponent());
+            if (ed && ed->getAudioProcessor() == p) { if (auto* pw = dynamic_cast<PluginWindow*> (it->second.get())) pw->onClosed = nullptr; it = pluginWindows.erase (it); }
+            else ++it;
+        }
+    };
     m.root.addListener (this);
     auto list = sessionList();
     show (Sessions, list.empty() ? 0 : (int) list.front()[ids::id]);
     setWantsKeyboardFocus (true);
     startTimerHz (30);
 }
-MainView::~MainView() { stopTimer(); ctx.model.root.removeListener (this); for (auto& [id, w] : pluginWindows) if (auto* pw = dynamic_cast<PluginWindow*> (w.get())) pw->onClosed = nullptr; pluginWindows.clear(); }
+MainView::~MainView() { stopTimer(); if (pluginGoingOwner == this) { pluginGoing = nullptr; pluginGoingOwner = nullptr; } ctx.model.root.removeListener (this); for (auto& [id, w] : pluginWindows) if (auto* pw = dynamic_cast<PluginWindow*> (w.get())) pw->onClosed = nullptr; pluginWindows.clear(); }
 
 PageBase* MainView::pageAt (int p)
 {

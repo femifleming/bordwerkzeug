@@ -3,6 +3,7 @@
 //   umleitung --scan-plugin <format> <file> <out.xml>    (the plug-in scanner's child process)
 //   umleitung --screenshots <dir> [--demo]              (a picture of every page, then quit)
 #include "ui/MainView.h"
+#include "platform/Reopen.h"
 #include <iostream>
 
 namespace um
@@ -91,7 +92,8 @@ public:
         if (shots && (args.contains ("--demo") || args.contains ("--demo-live"))) demo (args.contains ("--demo-live"));
         window = std::make_unique<Window> (*this);
         model.root.addListener (this);
-        if (! shots && (bool) model.settings().getProperty ("menubar", true)) menuBar = std::make_unique<MenuBarItem> (model, *engine, [this] { window->setVisible (true); window->toFront (true); });
+        if (! shots && (bool) model.settings().getProperty ("menubar", true)) menuBar = std::make_unique<MenuBarItem> (model, *engine, [this] { showWindow(); });
+        if (! shots) onAppReopen ([this] { showWindow(); });   // the dock icon, or opening the app again
         if (shots) { auto* v = window->view(); v->screenshots (juce::File::getCurrentWorkingDirectory().getChildFile (args[shotsAt + 1].unquoted()), watchBlock); quit(); }
     }
     void shutdown() override
@@ -101,7 +103,15 @@ public:
         engine.reset(); plugins.reset();
     }
     void systemRequestedQuit() override { quit(); }
-    void anotherInstanceStarted (const juce::String&) override { if (window) { window->setVisible (true); window->toFront (true); } }
+    void anotherInstanceStarted (const juce::String&) override { showWindow(); }
+    /** the window back, in front, wherever it went (hidden by its close button, or minimised) */
+    void showWindow()
+    {
+        if (! window) return;
+        juce::Process::makeForegroundProcess();
+        if (window->isMinimised()) window->setMinimised (false);
+        window->setVisible (true); window->toFront (true);
+    }
 
     void save() { if (auto x = model.root.createXml()) x->writeTo (file); }
     /** sessions to look at in the screenshots */
@@ -146,7 +156,7 @@ private:
             setUsingNativeTitleBar (true);
             auto* v = new ui::MainView (a.model, *a.engine, *a.plugins);
             v->onDark = [this] (bool d) { fal::ui::setDark (d); app.save(); juce::MessageManager::callAsync ([this] { rebuild(); }); };
-            v->onMenuBar = [this] (bool on) { if (on && ! app.menuBar) app.menuBar = std::make_unique<MenuBarItem> (app.model, *app.engine, [this] { setVisible (true); toFront (true); }); else if (! on) app.menuBar.reset(); };
+            v->onMenuBar = [this] (bool on) { if (on && ! app.menuBar) app.menuBar = std::make_unique<MenuBarItem> (app.model, *app.engine, [this] { app.showWindow(); }); else if (! on) app.menuBar.reset(); };
             v->setSize (1440, 900);
             setContentOwned (v, true);
             setResizable (true, false); setResizeLimits (1100, 700, 4000, 3000);
@@ -157,7 +167,8 @@ private:
         void rebuild() { const auto b = getBounds(); auto* v = new ui::MainView (app.model, *app.engine, *app.plugins); v->onDark = view()->onDark; v->onMenuBar = view()->onMenuBar; setContentOwned (v, false); setBounds (b); }
         void closeButtonPressed() override
         {
-            // with the menu bar item, closing the window leaves umleitung running (the sessions go on)
+            // with the menu bar item, closing the window leaves umleitung running (the sessions go on); the menu bar
+            // item's "open umleitung", the dock icon or opening the app again brings it back
             if (app.menuBar) setVisible (false); else juce::JUCEApplication::getInstance()->systemRequestedQuit();
         }
         App& app;
