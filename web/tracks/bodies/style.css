@@ -1,0 +1,3 @@
+/* bodies: the body canvas (a mass, a string, a ring, a drum skin) */
+canvas.bodies-canvas { width: 100%; height: auto; aspect-ratio: 800 / 280; display: block; background: #0b0a09; border-radius: 8px; border: 1px solid var(--line); }
+.bodies-note { font: 11px var(--mono); color: var(--faint); margin-top: 6px; min-height: 1.3em; }

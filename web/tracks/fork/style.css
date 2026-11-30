@@ -1,0 +1,70 @@
+/* fork: the benches' own bits. Everything is prefixed fork-. */
+
+/* repo */
+.fork-tree { max-height: 190px; overflow: auto; font: 12px/1.6 var(--mono); background: #0e0d0c; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin-bottom: 12px; }
+.fork-file { color: var(--dim); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fork-file:hover { color: var(--text); }
+.fork-file.seen { color: var(--text); }
+.fork-file.hit::before { content: '● '; color: #e8d27a; }
+.fork-view { position: relative; margin: 0; max-height: 420px; overflow: auto; font: 12px/1.55 var(--mono); background: #0e0d0c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; word-break: break-word; }
+.fork-ln { display: block; }
+.fork-ln i { font-style: normal; color: var(--faint); user-select: none; }
+.fork-ln.hit { background: rgba(232, 210, 122, 0.16); color: #f4e6a8; }
+
+/* callback */
+.fork-zoom { margin-top: 2px; }
+.fork-stats { margin: 10px 0; }
+.fork-panel { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; padding: 10px 12px; background: #1b1915; border: 1px solid var(--line); border-radius: 10px; }
+.fork-panel label { display: flex; flex-direction: column; gap: 4px; font: 12px var(--mono); color: var(--dim); min-width: 150px; }
+.fork-panel b { color: #e8d27a; font-weight: 500; }
+.fork-panel input[type=range] { accent-color: #e8d27a; }
+.fork-hint { font-size: 12px; color: var(--faint); }
+
+/* size */
+.fork-chip { font: 13px var(--sans); color: var(--dim); margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.fork-chip b { color: var(--text); font-weight: 500; }
+.fork-legend { margin-left: auto; display: inline-flex; gap: 6px; align-items: center; font-size: 12px; }
+.fork-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.fork-meters { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.fork-meter-label { font: 12px var(--mono); color: var(--dim); margin-bottom: 4px; }
+.fork-meter-label b { color: var(--text); font-weight: 500; }
+.fork-meter.over .fork-meter-label { color: var(--bad); }
+.fork-meter-bar { height: 14px; background: #0e0d0c; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; display: flex; }
+.fork-used { background: #5d554b; }
+.fork-mine { background: #e8d27a; }
+.fork-meter.over .fork-mine { background: var(--bad); }
+.fork-map { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+.fork-fn { display: grid; grid-template-columns: minmax(90px, 140px) 1fr 70px; gap: 8px; align-items: center; font: 12px var(--mono); }
+.fork-fn span { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fork-fn i { height: 10px; background: #e8d27a; border-radius: 2px; }
+.fork-fn.ram i { background: var(--blue); }
+.fork-fn b { color: var(--dim); font-weight: 400; text-align: right; }
+.fork-asm { margin: 0; max-height: 300px; overflow: auto; font: 12px/1.5 var(--mono); color: var(--dim); background: #0e0d0c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+
+/* modem */
+.fork-modem-row { display: flex; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
+.fork-dots { width: 170px; height: 170px; border-radius: 8px; border: 1px solid var(--line); }
+.fork-modem-mod { flex: 1; min-width: 200px; }
+.fork-lights { display: flex; gap: 8px; margin: 6px 0 12px; }
+.fork-lights i { width: 18px; height: 18px; border-radius: 50%; background: #2b2722; border: 1px solid #3d362f; }
+.fork-lights i.ok { background: var(--good); box-shadow: 0 0 10px rgba(143, 209, 138, .6); }
+.fork-lights i.bad { background: var(--bad); box-shadow: 0 0 10px rgba(239, 125, 107, .7); }
+
+/* wingie */
+.fork-plate { margin-bottom: 10px; }
+.fork-wingie { width: 100%; max-width: 520px; display: block; margin: 0 auto; }
+.fork-wtext { font: 500 12px var(--sans); fill: #3b352d; letter-spacing: 0.08em; }
+.fork-wtext.small { font-size: 9px; }
+.fork-wkey { fill: #fbf7ee; stroke: #b9ad92; cursor: pointer; }
+.fork-wkey.b { fill: #3b352d; stroke: #241f19; }
+.fork-wkey.on { fill: #e8d27a; }
+.fork-wkey:hover { stroke: #e8a33a; stroke-width: 2; }
+.fork-wlog { margin-top: 10px; }
+
+/* hex */
+.fork-lcd { margin: 0 0 14px; min-height: 86px; background: #0b1a12; color: #9be3b0; border: 1px solid #1f3a2a; border-radius: 8px; padding: 10px 12px; font: 13px/1.5 var(--mono); white-space: pre-wrap; }
+.fork-lcd.bad { color: #ff9b8a; background: #1f0f0c; border-color: #4a2620; }
+.fork-hex { font: 10px/1.6 var(--mono); letter-spacing: -0.02em; color: var(--dim); background: #0e0d0c; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; overflow-x: auto; white-space: pre; }
+.fork-hex i { font-style: normal; color: var(--faint); }
+.fork-hex span.z { color: #4d463e; }
+.fork-hex span.chg { color: #1a170a; background: #e8d27a; border-radius: 2px; }
