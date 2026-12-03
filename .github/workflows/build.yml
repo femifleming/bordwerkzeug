@@ -59,6 +59,16 @@ jobs:
       - name: An audio device (VB-CABLE, a virtual cable, as the README suggests)
         uses: LABSN/sound-ci-helpers@v1
         continue-on-error: true
+      - name: "Let desktop apps use the microphone (capture devices; off on the runner)"
+        shell: pwsh
+        run: |
+          foreach ($root in 'HKLM:', 'HKCU:') {
+            foreach ($k in 'microphone', 'microphone\NonPackaged') {
+              $p = "$root\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$k"
+              New-Item -Path $p -Force | Out-Null
+              Set-ItemProperty -Path $p -Name Value -Value Allow
+            }
+          }
       - name: "Self-test (the real app on WASAPI: process loopback of a tone app, the whole system, the recorder)"
         shell: pwsh
         run: |

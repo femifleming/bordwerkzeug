@@ -266,7 +266,7 @@ struct CoreAudioHost::Impl : private juce::Timer
     AudioCallback* callback = nullptr;
     bool isRunning = false;
     std::atomic<float> loadValue { 0 }; std::atomic<int> overloadCount { 0 };
-    std::atomic<bool> invalidated { false }; juce::String invalidReason;
+    std::atomic<bool> invalidated { false }; juce::String invalidReason, notice;
     juce::String processSignature; int ticks = 0;
     std::vector<std::vector<DWORD>> tapRoots;   // per tap: the trees it captures now
 
@@ -536,7 +536,7 @@ struct CoreAudioHost::Impl : private juce::Timer
 bool CoreAudioHost::Impl::startEngine (const IOConfig& c, AudioCallback* cb, juce::String& error)
 {
     win::ensureCom();
-    cfg = c; layout = {}; loadValue = 0; invalidated = false; invalidReason.clear(); tapRoots.clear();
+    cfg = c; layout = {}; loadValue = 0; invalidated = false; invalidReason.clear(); notice.clear(); tapRoots.clear();
     auto failWith = [&] (const juce::String& e) { error = e; streams.clear(); clock = nullptr; return false; };
     if (c.inputDevices.empty() && c.outputDevices.empty() && c.taps.empty()) return failWith ("nothing to run");
 
@@ -597,8 +597,17 @@ bool CoreAudioHost::Impl::startEngine (const IOConfig& c, AudioCallback* cb, juc
             layout.inputs.push_back (p); continue;
         }
         auto s = std::make_unique<Stream>();
-        if (! openEndpoint (*s, p.uid, false, rate, error)) return failWith (error);
         if (auto d = deviceFor (p.uid)) { Com<IPropertyStore> ps; if (SUCCEEDED (d->OpenPropertyStore (STGM_READ, ps.put()))) p.name = stringProp (ps.p, PKEY_Device_FriendlyName); }
+        juce::String why;
+        if (! openEndpoint (*s, p.uid, false, rate, why))
+        {
+            // an input that can't open (refused by the microphone privacy setting, in use exclusively ...) doesn't stop the
+            // rest: its blocks say the device is not there
+            notice = why + (why.contains ("0x80070005") ? " (windows settings > privacy & security > microphone: let desktop apps use it)" : juce::String());
+            p.firstChannel = flat; p.numChannels = 0; inAt[p.uid] = (int) layout.inputs.size();
+            layout.inputs.push_back (p);
+            continue;
+        }
         p.firstChannel = flat; p.numChannels = s->channels; flat += p.numChannels;
         s->part = (int) layout.inputs.size(); inAt[p.uid] = s->part;
         layout.inputs.push_back (p);
