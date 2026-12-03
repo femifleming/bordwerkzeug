@@ -19,7 +19,7 @@ turns into a short sentence). Each take that passes the length check is transcri
 and thrown away if it clearly has extra words or reads a symbol out. --asr-redo BAD.json re-renders the strings that
 check_clips.py found in clips that are already cached. --no-asr skips the listening check.
 """
-import sys, os, re, wave, json, hashlib, subprocess, tempfile, time, glob
+import sys, os, re, wave, json, hashlib, subprocess, tempfile, time, glob, shutil
 import numpy as np
 
 def key(s):
@@ -209,7 +209,10 @@ def main():
         if pk > 0.01: a = a * (0.89 / pk)          # peak-normalise so every engine matches the Apple fallback's level
         a = np.clip(a, -1, 1); sf.write(wavp, a, sr, subtype="PCM_16")
         audio += dur
-        subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-b", "64000", wavp, os.path.join(outdir, k + ".m4a")], check=True, stdout=subprocess.DEVNULL)
+        m4a = os.path.join(outdir, k + ".m4a")
+        enc = (["afconvert", "-f", "m4af", "-d", "aac", "-b", "64000", wavp, m4a] if shutil.which("afconvert")   # macOS
+               else ["ffmpeg", "-loglevel", "error", "-y", "-i", wavp, "-c:a", "aac", "-b:a", "64k", "-f", "mp4", m4a])   # Linux / Windows
+        subprocess.run(enc, check=True, stdout=subprocess.DEVNULL)
         os.remove(wavp)
         with open(os.path.join(outdir, k + ".json"), "w", encoding="utf-8") as f:
             json.dump({"text": text, "dur": round(dur, 3), "words": words or proportional(text, dur)}, f, ensure_ascii=False)

@@ -1,11 +1,14 @@
 # Tongval
 
-A Mac app that teaches Dutch from zero to B1, speaks every word, sentence and conversation aloud with a
-neural Dutch voice, and listens when you say it back. Personal project — it lives on this Mac only (local git,
-no remote).
+An app that teaches Dutch from zero to B1, speaks every word, sentence and conversation aloud with a
+neural Dutch voice, and listens when you say it back. Made for macOS first; Windows and Linux builds run the same
+course (see [Windows and Linux](#windows-and-linux)).
 
-    ./build.sh        # builds and installs /Applications/Tongval.app (a running Tongval is quit and reopened)
+    ./build.sh        # macOS: builds and installs /Applications/Tongval.app (a running Tongval is quit and reopened)
     tests/run.sh      # the whole test suite, on a throw-away profile
+
+Downloads: the **build** workflow on GitHub Actions makes a Mac app (zip), a Windows installer and a Linux AppImage
++ .deb on every push (open a run, scroll to Artifacts).
 
 ## What is in it
 
@@ -91,6 +94,62 @@ prompt appears. Screenshots and logs go to `tests/out/`.
 | `scope` | oscilloscope and goal bar animate |
 | `profile` | (manual) opens a copy of your real profile with the fresh build and reports what you would see; nothing is written back |
 | `speech` | (manual) Apple's recogniser on the app's own clips, scored like a speaking exercise — needs the Speech Recognition permission |
+
+## Windows and Linux
+
+The course is the same web app (`web/`); on Windows and Linux it runs in a small Rust shell (`desktop/`, built with
+[Tauri](https://tauri.app)) that uses the system's web view (WebView2 / WebKitGTK) and does what the Mac app's Swift
+shell does, the way each system does it:
+
+| | macOS (`mac/main.swift`) | Windows (`desktop/`) | Linux (`desktop/`) |
+|---|---|---|---|
+| neural voice cache | AVAudioEngine | decoded in Rust, played by the page | same |
+| fallback voice | Apple voices (AVSpeechSynthesizer) | Windows voices (Windows.Media.SpeechSynthesis), with word highlights. Add a Dutch voice: Settings → Time & language → Speech → Add voices → Nederlands | espeak-ng (`sudo apt install espeak-ng`), no word highlights |
+| listening | SFSpeechRecognizer nl-NL | Vosk, offline (libvosk ships with the app; the 39 MB Dutch model `vosk-model-small-nl-0.22` downloads on first use) | same as Windows |
+| progress | `~/Library/Application Support/Tongval/` | `%APPDATA%\Tongval\` | `~/.local/share/Tongval/` |
+| voice cache | `…/Tongval/voice/` | `%APPDATA%\Tongval\voice\` | `~/.local/share/Tongval/voice/` |
+
+Progress files are the same format everywhere (Settings → Export / Import moves them between computers), with the
+same daily backups. `TONGVAL_HOME`, `TONGVAL_VOICE` and `TONGVAL_PLAYS` work as on the Mac.
+
+Differences: speaker B, when only one neural voice is rendered, is played a little higher *and* a little faster
+(the Mac shifts the pitch only). The Mac's in-app test scenarios (`tests/run.sh course` etc.) drive the Mac app;
+the Windows/Linux shell has smaller checks (`--tts`, `--decode`, `--recognize`, `TONGVAL_SMOKE=1`) that CI runs.
+
+### Linux
+
+Install the AppImage (`chmod +x Tongval_*.AppImage`, run it) or the .deb (`sudo apt install ./tongval_*.deb`, which
+pulls in espeak-ng). For the fallback voice install `espeak-ng`; for the neural voices, render the cache with Piper (it runs on Linux;
+set up `tools/venv` as in VOICES.md, and have ffmpeg) into the Linux folder:
+`TONGVAL_VOICE=~/.local/share/Tongval/voice tools/render-voice.sh piper nl_NL-pim-medium`.
+The microphone needs PulseAudio/PipeWire (ALSA default input).
+
+### Windows
+
+Run `Tongval_<version>_x64-setup.exe` (per-user install, no admin). Allow microphone access for desktop apps
+(Settings → Privacy & security → Microphone) for the speaking exercises.
+
+### Building the Windows / Linux app
+
+Rust (stable) and Node, then:
+
+    cd desktop
+    # libvosk: unzip vosk-win64-0.3.45.zip / vosk-linux-x86_64-0.3.45.zip (github.com/alphacep/vosk-api releases)
+    # into desktop/vosk/ (libvosk.dll + its MinGW DLLs, or libvosk.so); without it the app runs, minus listening
+    npx @tauri-apps/cli@2 build      # installers in desktop/target/release/bundle/
+
+Linux first needs `sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libasound2-dev`.
+
+## Credits and licences
+
+Tongval (code and course) is MIT licensed (`LICENSE`).
+
+- Font: Septambres Neau by aliceffekt (Devine Lu Linvega), made with FontStruct, CC BY-SA 3.0
+  (`web/fonts/septambres-LICENSE.txt`).
+- Voices: no voice model and no rendered audio is included. `tools/` renders the cache on your computer with the
+  engines described in `VOICES.md`; each keeps its own licence (some, like Voxtral, are non-commercial).
+- Windows/Linux shell: Tauri (MIT/Apache-2.0), symphonia, cpal and the other crates in `desktop/Cargo.toml`;
+  libvosk (Apache 2.0, Alpha Cephei) ships with the Windows/Linux builds; the Vosk Dutch model downloads on first use.
 
 ## Requests
 

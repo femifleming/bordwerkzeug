@@ -12,7 +12,12 @@ const BLOKKEN = [null,
   { name: 'Groove', level: 'A1–A2', en: 'groove' }, { name: 'Modulatie', level: 'A2', en: 'modulation' },
   { name: 'Feedback', level: 'A2–B1', en: 'feedback' }, { name: 'Resonantie', level: 'B1', en: 'resonance' },
   { name: 'Live', level: 'B1', en: 'live: Amsterdam after dark' }];
-const NATIVE = !!(window.TV_NATIVE && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tv);
+const NATIVE = !!(window.TV_NATIVE && (window.TV_POST || (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tv)));
+// to the native shell: the Mac app's WebKit message handler, or TV_POST from the Windows / Linux shell (desktop/)
+const tvPost = m => window.TV_POST ? window.TV_POST(m) : window.webkit.messageHandlers.tv.postMessage(m);
+// which desktop the native shell runs on: texts that point at system settings differ ('mac' unless the shell says otherwise)
+const OS = window.TV_OS || 'mac';
+const SYS = { mac: 'Apple', windows: 'Windows', linux: 'espeak-ng' }[OS] || 'Apple';
 
 /* ---------------- utils ---------------- */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -95,7 +100,7 @@ let saveT;
 function saveNow() {
   clearTimeout(saveT); saveT = null;
   const j = JSON.stringify(S);
-  if (NATIVE) window.webkit.messageHandlers.tv.postMessage({ cmd: 'save', data: j });
+  if (NATIVE) tvPost({ cmd: 'save', data: j });
   else try { localStorage.setItem('tongval', j); } catch (e) { }
   return j;
 }
@@ -230,7 +235,7 @@ const Scope = (() => {
 /* ---------------- speech: speak + listen ---------------- */
 const Speech = (() => {
   let seq = 0; const cbs = {}; let voices = []; let webVoices = [];
-  const post = m => window.webkit.messageHandlers.tv.postMessage(m);
+  const post = m => tvPost(m);
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   function loadWeb() {
     if (!('speechSynthesis' in window)) return;
@@ -318,13 +323,23 @@ function listenMsg(code) {
     'mic-start': ['De microfoon kon niet starten.', 'The microphone could not start.'],
     'web-denied': ['Microfoon niet toegestaan in deze browser.', 'The microphone is not allowed in this browser.'],
     'web-none': ['Spraakherkenning is niet beschikbaar in deze browser.', 'Speech recognition is not available in this browser.'],
+    'model-download': ['Het Nederlandse spraakmodel (39 MB) wordt nu gedownload. Probeer het over een minuut opnieuw, of typ je antwoord.', 'Downloading the Dutch speech model (39 MB). Try again in a minute, or type your answer.'],
+    'model-failed': ['Het Nederlandse spraakmodel kon niet worden gedownload (controleer je internetverbinding).', 'The Dutch speech model could not be downloaded (check your internet connection).'],
+    'no-engine': ['Spraakherkenning ontbreekt in deze build (libvosk niet gevonden). Typ je antwoord.', 'Speech recognition is missing from this build (libvosk not found). Type your answer instead.'],
   }[code];
+  if (OS === 'windows' && code === 'mic-start') return L('De microfoon kon niet starten. Sta apps toe je microfoon te gebruiken: Instellingen → Privacy en beveiliging → Microfoon.', 'The microphone could not start. Let apps use your microphone: Settings → Privacy & security → Microphone.');
   return M ? L(M[0], M[1]) : String(code || '');
 }
 
 /* ---------------- voice quality: Apple premium > enhanced > Piper neural > compact ---------------- */
-const VOICE_STEPS = () => L('Systeeminstellingen → Toegankelijkheid → Gesproken materiaal → Systeemstem → <b>Beheer stemmen…</b> → Nederlands → download <b>Xander (verbeterd)</b>, <b>Claire (premium)</b> en/of <b>Ellen (verbeterd)</b>. Tongval ziet de nieuwe stem zodra je terugkomt in de app.',
+const VOICE_STEPS = () => OS === 'windows' ? L('Instellingen → Tijd en taal → Spraak → <b>Stemmen toevoegen</b> → Nederlands. Tongval ziet de nieuwe stem zodra je terugkomt in de app.',
+  'Settings → Time & language → Speech → <b>Add voices</b> → Dutch (Nederlands). Tongval picks the new voice up as soon as you come back to the app.')
+  : OS === 'linux' ? L('Installeer espeak-ng (<code>sudo apt install espeak-ng</code>) als reserve, en render de neurale stemmen met tools/render-voice.sh (Piper draait ook op Linux; zie de README).',
+  'Install espeak-ng (<code>sudo apt install espeak-ng</code>) as the fallback, and render the neural voices with tools/render-voice.sh (Piper runs on Linux too; see the README).')
+  : L('Systeeminstellingen → Toegankelijkheid → Gesproken materiaal → Systeemstem → <b>Beheer stemmen…</b> → Nederlands → download <b>Xander (verbeterd)</b>, <b>Claire (premium)</b> en/of <b>Ellen (verbeterd)</b>. Tongval ziet de nieuwe stem zodra je terugkomt in de app.',
   'System Settings → Accessibility → Spoken Content → System Voice → <b>Manage Voices…</b> → Dutch → download <b>Xander (Enhanced)</b>, <b>Claire (Premium)</b> and/or <b>Ellen (Enhanced)</b>. Tongval picks the new voice up as soon as you come back to the app.');
+const SYNTH_NL = () => ({ windows: 'Windows-spraaksynthese (Windows.Media.SpeechSynthesis)', linux: 'espeak-ng-spraaksynthese' }[OS] || 'Apple-spraaksynthese (AVSpeechSynthesizer)');
+const SYNTH_EN = () => ({ windows: 'Windows speech synthesis (Windows.Media.SpeechSynthesis)', linux: 'espeak-ng speech synthesis' }[OS] || 'Apple speech synthesis (AVSpeechSynthesizer)');
 const appleGood = () => Speech.voices().some(v => v.kind === 'apple' && v.q >= 2);
 const piperOn = () => Speech.voices().some(v => v.kind === 'cache');
 const bestCache = () => Speech.voices().find(v => v.kind === 'cache');   // native sends cache voices best-first
@@ -336,10 +351,10 @@ function voiceNotice() {
   return `<div class="card mt" id="vnotice" style="border-left:10px solid var(--orange)"><b>${L('Je hoort nu de oude, compacte Nederlandse stem.', 'You are hearing the old, compact Dutch voice.')}</b>
     <div class="muted mt2">${piperOn() ? L(`De cursus zelf wordt gesproken door de neurale stem ${esc(bestCache().engineTitle)}; de Apple-stem hoor je alleen bij tekst die niet vooraf is ingesproken. Een betere Apple-stem downloaden helpt daarvoor:`, `The course itself is spoken by the neural ${esc(bestCache().engineTitle)} voice; you only hear the Apple voice for text that was not pre-rendered. Downloading a better Apple voice helps there:`) : L('Een veel natuurlijkere stem is gratis te downloaden (eenmalig, ±100–300 MB):', 'A much more natural voice is a free download (once, about 100–300 MB):')}</div>
     <div class="mt2">${VOICE_STEPS()}</div>
-    <div class="row mt2"><button class="btn small" id="vnopen">${L('Open Systeeminstellingen', 'Open System Settings')}</button><button class="btn small" id="vnok">${L('Begrepen', 'Got it')}</button></div></div>`;
+    <div class="row mt2"><button class="btn small" id="vnopen">${OS === 'mac' ? L('Open Systeeminstellingen', 'Open System Settings') : OS === 'windows' ? L('Open Instellingen', 'Open Settings') : L('Open de uitleg', 'Open the instructions')}</button><button class="btn small" id="vnok">${L('Begrepen', 'Got it')}</button></div></div>`;
 }
 function bindVoiceNotice() {
-  const o = $('#vnopen'); if (o) o.onclick = () => window.webkit.messageHandlers.tv.postMessage({ cmd: 'openVoices' });
+  const o = $('#vnopen'); if (o) o.onclick = () => tvPost({ cmd: 'openVoices' });
   const k = $('#vnok'); if (k) k.onclick = () => { S.voiceNoticeSeen = today(); save(); $('#vnotice').remove(); };
 }
 
@@ -371,7 +386,7 @@ function header() {
   $('#goalText').textContent = `${L('vandaag', 'today')} ${t} / ${g} XP`;
   $$('[data-nl]').forEach(el => { el.innerHTML = uiEN() && el.dataset.en ? `${esc(el.dataset.en)}${el.dataset.sub !== undefined ? ` <small class="nlsub">${esc(el.dataset.nl)}</small>` : ''}` : esc(el.dataset.nl); });
   const d = dueKeys().length; $('#duePill').textContent = d ? d : '';
-  if (NATIVE && header.en !== uiEN()) { header.en = uiEN(); window.webkit.messageHandlers.tv.postMessage({ cmd: 'lang', en: header.en }); }
+  if (NATIVE && header.en !== uiEN()) { header.en = uiEN(); tvPost({ cmd: 'lang', en: header.en }); }
   document.documentElement.lang = uiEN() ? 'en' : 'nl';
 }
 let toastT;
@@ -1020,11 +1035,11 @@ VIEWS.settings = () => {
   const lab = (nl, en) => `<label>${L(nl, en)}</label>`;
   const uiOpts = [['auto', L('automatisch — Engels tot Blok 1 af is, daarna Nederlands', 'automatic — English until Block 1 is done, then Dutch')], ['en', 'English'], ['nl', 'Nederlands']];
   main.innerHTML = `<div class="page"><div class="kicker">Instellingen</div><div class="h1">${L('Instellingen', 'Settings')}</div>
-    ${!hasGood ? `<div class="card mt" style="border-left:10px solid var(--orange)"><b>${L('Tip: download een betere Nederlandse stem.', 'Tip: download a better Dutch voice.')}</b><div class="muted mt2">${VOICE_STEPS()}</div>${piperOn() ? `<div class="muted mt2">${L('De cursus zelf klinkt al neuraal (zie Stem-engine hieronder); de Apple-stem is alleen de reserve voor tekst die niet vooraf is ingesproken.', 'The course itself already sounds neural (see Voice engine below); the Apple voice is only the fallback for text that was not pre-rendered.')}</div>` : ''}${NATIVE ? `<button class="btn small mt2" id="openv">${L('Open instellingen', 'Open System Settings')}</button>` : ''}</div>` : ''}
+    ${!hasGood ? `<div class="card mt" style="border-left:10px solid var(--orange)"><b>${L('Tip: download een betere Nederlandse stem.', 'Tip: download a better Dutch voice.')}</b><div class="muted mt2">${VOICE_STEPS()}</div>${piperOn() ? `<div class="muted mt2">${L(`De cursus zelf klinkt al neuraal (zie Stem-engine hieronder); de ${SYS}-stem is alleen de reserve voor tekst die niet vooraf is ingesproken.`, `The course itself already sounds neural (see Voice engine below); the ${SYS} voice is only the fallback for text that was not pre-rendered.`)}</div>` : ''}${NATIVE ? `<button class="btn small mt2" id="openv">${OS === 'mac' ? L('Open instellingen', 'Open System Settings') : OS === 'windows' ? L('Open Instellingen', 'Open Settings') : L('Open de uitleg', 'Open the instructions')}</button>` : ''}</div>` : ''}
     <div class="card mt" id="engine"><div class="kicker">${L('Stem-engine', 'Voice engine')}</div>${(() => { const c = bestCache(), a = bestApple();
       const cur = S.settings.voiceA ? vs.find(v => v.id === S.settings.voiceA) : (c || a);
-      const name = v => !v ? L('geen Nederlandse stem', 'no Dutch voice') : v.kind === 'cache' ? `<b>${esc(v.engineTitle)}</b> · ${esc(v.name)} · ${v.count} ${L('clips', 'clips')} · 24 kHz` : `<b>Apple ${esc(v.name)}</b> (${v.q >= 3 ? 'premium' : v.q >= 2 ? L('verbeterd', 'enhanced') : 'compact'})`;
-      return `<div>${L('Nu', 'Now')}: ${name(cur)}</div><div class="muted mt2">${cur && cur.kind === 'cache' ? L(`Vooraf ingesproken lokaal neuraal model (tools/render-voice.sh). Reserve voor tekst buiten de cache: Apple ${esc(a ? a.name : '—')}.`, `Pre-rendered local neural model (tools/render-voice.sh). Fallback for text outside the cache: Apple ${esc(a ? a.name : '—')}.`) : piperOn() ? L('Apple-spraaksynthese (AVSpeechSynthesizer), omdat je deze stem zelf hebt gekozen. Zet Stem A op automatisch voor de neurale stem.', 'Apple speech synthesis (AVSpeechSynthesizer), because you picked this voice yourself. Set Voice A to automatic for the neural voice.') : L('Apple-spraaksynthese (AVSpeechSynthesizer). Draai tools/render-voice.sh voor een neurale stem.', 'Apple speech synthesis (AVSpeechSynthesizer). Run tools/render-voice.sh for a neural voice.')}</div>`; })()}
+      const name = v => !v ? L('geen Nederlandse stem', 'no Dutch voice') : v.kind === 'cache' ? `<b>${esc(v.engineTitle)}</b> · ${esc(v.name)} · ${v.count} ${L('clips', 'clips')} · 24 kHz` : `<b>${SYS} ${esc(v.name)}</b> (${v.q >= 3 ? 'premium' : v.q >= 2 ? L('verbeterd', 'enhanced') : 'compact'})`;
+      return `<div>${L('Nu', 'Now')}: ${name(cur)}</div><div class="muted mt2">${cur && cur.kind === 'cache' ? L(`Vooraf ingesproken lokaal neuraal model (tools/render-voice.sh). Reserve voor tekst buiten de cache: ${SYS} ${esc(a ? a.name : '—')}.`, `Pre-rendered local neural model (tools/render-voice.sh). Fallback for text outside the cache: ${SYS} ${esc(a ? a.name : '—')}.`) : piperOn() ? L(`${SYNTH_NL()}, omdat je deze stem zelf hebt gekozen. Zet Stem A op automatisch voor de neurale stem.`, `${SYNTH_EN()}, because you picked this voice yourself. Set Voice A to automatic for the neural voice.`) : L(`${SYNTH_NL()}. Draai tools/render-voice.sh voor een neurale stem.`, `${SYNTH_EN()}. Run tools/render-voice.sh for a neural voice.`)}</div>`; })()}
       ${(() => { // one-time note after the 1.1 change of what the pickers mean (see migrateVoices)
         const was = S.voiceWas; if (!was) return '';
         const names = ['voiceA', 'voiceB'].map(k => vs.find(v => v.id === was[k])).filter(Boolean).map(v => esc(v.name)).join(' + '); if (!names) return '';
@@ -1043,7 +1058,7 @@ VIEWS.settings = () => {
       ${lab('Alle lessen open', 'Unlock all lessons')}<div class="row"><input type="checkbox" id="ul" ${S.settings.unlockAll ? 'checked' : ''}><span class="muted">${L('voor als je al wat Nederlands kent', 'for if you already know some Dutch')}</span></div>
       ${lab('Voortgang', 'Progress')}<div class="row"><button class="btn small" id="exp">${L('Exporteer', 'Export')}</button><label class="btn small" style="font-weight:600">${L('Importeer', 'Import')}<input type="file" id="imp" accept=".json" hidden></label><button class="btn small" id="rst">${L('Alles wissen', 'Erase everything')}</button></div>
     </div>
-    <div class="muted mt" style="font-size:13px">${NATIVE ? L('Je voortgang staat in ~/Library/Application Support/Tongval/ (met een dagelijkse back-up).', 'Your progress is saved in ~/Library/Application Support/Tongval/ (with a daily backup).') : L('Je voortgang staat in deze browser (localStorage). Gebruik Tongval.app voor een vaste plek.', 'Your progress is stored in this browser (localStorage). Use Tongval.app for a permanent home.')} · ${L('gestart op', 'started on')} ${new Date(S.started * 86400000).toLocaleDateString(L('nl-NL', 'en-GB'), { timeZone: 'UTC' })}</div></div>`;   // day numbers are local days stored as UTC midnights
+    <div class="muted mt" style="font-size:13px">${NATIVE ? L(`Je voortgang staat in ${esc(window.TV_HOME || '~/Library/Application Support/Tongval/')} (met een dagelijkse back-up).`, `Your progress is saved in ${esc(window.TV_HOME || '~/Library/Application Support/Tongval/')} (with a daily backup).`) : L('Je voortgang staat in deze browser (localStorage). Gebruik Tongval.app voor een vaste plek.', 'Your progress is stored in this browser (localStorage). Use Tongval.app for a permanent home.')} · ${L('gestart op', 'started on')} ${new Date(S.started * 86400000).toLocaleDateString(L('nl-NL', 'en-GB'), { timeZone: 'UTC' })}</div></div>`;   // day numbers are local days stored as UTC midnights
   $('#ui').onchange = e => { S.settings.ui = e.target.value; save(); header(); VIEWS.settings(); };
   const set = (k, v) => { S.settings[k] = v; save(); header(); };
   $('#vA').onchange = e => set('voiceA', e.target.value);
@@ -1060,20 +1075,20 @@ VIEWS.settings = () => {
     const text = await Speech.listen({ onPartial: t => { if (out.isConnected) out.textContent = t || '…'; }, onError: m => { err = true; if (out.isConnected) out.textContent = m; } });
     if (!mt.isConnected) return;
     delete mt.dataset.live; mt.textContent = 'test';
-    if (!err) out.textContent = text && text.trim() ? L(`Verstaan: “${text}” — de microfoon en de spraakherkenning werken.`, `Understood: “${text}” — microphone and speech recognition work.`) : L('Ik hoorde niets. Controleer de microfoon (Systeeminstellingen → Geluid → Invoer).', 'I didn’t hear anything. Check the microphone (System Settings → Sound → Input).');
+    if (!err) out.textContent = text && text.trim() ? L(`Verstaan: “${text}” — de microfoon en de spraakherkenning werken.`, `Understood: “${text}” — microphone and speech recognition work.`) : (OS === 'windows' ? L('Ik hoorde niets. Controleer de microfoon (Instellingen → Systeem → Geluid → Invoer).', 'I didn’t hear anything. Check the microphone (Settings → System → Sound → Input).') : OS === 'linux' ? L('Ik hoorde niets. Controleer de microfoon (geluidsinstellingen → Invoer).', 'I didn’t hear anything. Check the microphone (sound settings → Input).') : L('Ik hoorde niets. Controleer de microfoon (Systeeminstellingen → Geluid → Invoer).', 'I didn’t hear anything. Check the microphone (System Settings → Sound → Input).'));
   };
   $('#auto').onchange = e => set('autoplay', e.target.checked);
   $('#sfx').onchange = e => set('sfx', e.target.checked);
   $('#theme').onchange = e => { set('theme', e.target.value); applyTheme(); };
   $('#ul').onchange = e => set('unlockAll', e.target.checked);
-  const ov = $('#openv'); if (ov) ov.onclick = () => window.webkit.messageHandlers.tv.postMessage({ cmd: 'openVoices' });
+  const ov = $('#openv'); if (ov) ov.onclick = () => tvPost({ cmd: 'openVoices' });
   if ($('#vwasOk')) {
     $('#vwasOk').onclick = () => { delete S.voiceWas; save(); VIEWS.settings(); };
     $('#vwasUse').onclick = () => { for (const k of ['voiceA', 'voiceB']) if (S.voiceWas[k] && vs.some(v => v.id === S.voiceWas[k])) S.settings[k] = S.voiceWas[k]; delete S.voiceWas; save(); VIEWS.settings(); };
   }
   $('#exp').onclick = () => {
     const d = new Date(), name = `tongval-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;   // local date
-    if (NATIVE) { window.webkit.messageHandlers.tv.postMessage({ cmd: 'export', data: JSON.stringify(S, null, 1), name }); return; }   // a WKWebView cannot download a blob link
+    if (NATIVE) { tvPost({ cmd: 'export', data: JSON.stringify(S, null, 1), name }); return; }   // a WKWebView cannot download a blob link
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' })); a.download = name; a.click(); };
   $('#imp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (!d.cards) throw 0; S = Object.assign(JSON.parse(JSON.stringify(DEF)), d); S.settings = Object.assign({}, DEF.settings, d.settings); migrateVoices(); save(); toast(L('Voortgang geïmporteerd.', 'Progress imported.')); go('home'); } catch (x) { toast(L('Dat bestand ken ik niet.', 'I don’t recognise that file.')); } }); };
   $('#rst').onclick = () => { if (confirm(L('Alle voortgang wissen? Dit kan niet ongedaan worden.', 'Erase all progress? This cannot be undone.'))) { const keep = S.settings; S = JSON.parse(JSON.stringify(DEF)); S.settings = keep; S.started = today(); save(); go('home'); } };

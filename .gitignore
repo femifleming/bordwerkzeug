@@ -6,3 +6,8 @@ tools/piper-voices/
 tools/*.log
 voice-samples/
 tests/out/
+desktop/target/
+desktop/gen/
+desktop/vosk/
+__pycache__/
+.sign-identity

@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "resources": { "../web/": "web/", "vosk/": "vosk/" },
+    "linux": {
+      "appimage": { "bundleMediaFramework": true },
+      "deb": { "depends": ["espeak-ng", "gstreamer1.0-plugins-good"] }
+    }
+  }
+}

@@ -17,7 +17,8 @@ swiftc -O -swift-version 5 mac/main.swift -o "$OUT/Contents/MacOS/Tongval" \
 rsync -a --exclude SCHEMA.md web/ "$OUT/Contents/Resources/web/"
 # icon (house style: one Septambres Neau glyph, one colour on one colour)
 ICON=build/AppIcon.iconset; mkdir -p "$ICON"
-python3 ~/obliqsound/app/mkicon.py "Tongval" build/icon.png
+if [ -f ~/obliqsound/app/mkicon.py ]; then python3 ~/obliqsound/app/mkicon.py "Tongval" build/icon.png
+else cp mac/icon.png build/icon.png; fi   # (the same icon, rendered once: for builds without the icon script, e.g. CI)
 for s in 16 32 128 256 512; do
   sips -z $s $s build/icon.png --out "$ICON/icon_${s}x${s}.png" >/dev/null
   sips -z $((s*2)) $((s*2)) build/icon.png --out "$ICON/icon_${s}x${s}@2x.png" >/dev/null

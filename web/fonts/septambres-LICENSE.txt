@@ -1,0 +1,5 @@
+Septambres Neau
+Copyright aliceffekt (Devine Lu Linvega) 2011. Made with FontStruct: http://fontstruct.com/fontstructions/show/450245
+Licensed under Creative Commons Attribution-ShareAlike 3.0: http://creativecommons.org/licenses/by-sa/3.0/
+(FontStruct is a trademark of FSI FontShop International GmbH.)
+Used unmodified in Tongval for the app's one glyph.

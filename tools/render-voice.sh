@@ -19,7 +19,7 @@
 # Engines live in their own venvs under tools/ (see VOICES.md for how each was installed).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-CACHE="$HOME/Library/Application Support/Tongval/voice"
+CACHE="${TONGVAL_VOICE:-$HOME/Library/Application Support/Tongval/voice}"   # (Linux: TONGVAL_VOICE=~/.local/share/Tongval/voice)
 if [ "${1:-}" = "--list" ]; then
   echo "voxtral:    nl_female nl_male        (venv-voxtral, mlx-community/Voxtral-4B-TTS-2603-mlx-4bit)"
   echo "chatterbox: <default> | path/to/reference.wav   (venv-chatterbox)"
