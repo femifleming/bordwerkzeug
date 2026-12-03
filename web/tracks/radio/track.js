@@ -8,6 +8,7 @@ import { radioBench, dialBench, cBench, receive, dialState, declared, wrap } fro
 import * as rf from './rf.js';
 import { friendly } from '../signal/bench.js';
 import { goertzel as gz, measure, numbers, near } from '../iron/clang.js';
+import { failWell, honest, reassemble, netTests } from './lessons-net.js';
 
 const J = String.raw;          // code keeps its backslashes exactly as written
 
@@ -33,7 +34,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const JS_RULES = [
   [/\/\/.*/, 'c'], [/\/\*[\s\S]*?\*\//, 'c'], [/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/, 's'],
   [/\b(?:let|const|var|function|return|if|else|for|while|of|in|new|true|false|null|undefined|await|async|break|continue)\b/, 'k'],
-  [/\b(?:rf|band|station|spectrum|waterfall|constellation|scope|listen|drone|kiwi|sleep|fetch|fft|print)\b/, 'v'],
+  [/\b(?:rf|net|band|station|spectrum|waterfall|constellation|scope|listen|drone|kiwi|sleep|fetch|fft|print)\b/, 'v'],
   [/\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?(?:e-?\d+)?\b/, 'n'], [/[A-Za-z_$][\w$]*(?=\s*\()/, 'f'], [/[{}()[\];,.]/, 'p'],
 ];
 const RADIO_LANG = {
@@ -43,7 +44,7 @@ const RADIO_LANG = {
     'Float32Array', 'Float64Array', 'Uint8Array', 'DataView', 'TextDecoder', 'JSON.parse', 'JSON.stringify', 'Promise', 'length', 'push', 'slice',
     'print', 'band', 'station', 'spectrum', 'waterfall', 'constellation', 'scope', 'listen', 'drone', 'fft', 'kiwi', 'sleep', 'fetch',
     'rf.mix', 'rf.lowpass', 'rf.decimate', 'rf.smooth', 'rf.am', 'rf.usb', 'rf.lsb', 'rf.fm', 'rf.agc', 'rf.squelch', 'rf.blank', 'rf.welch',
-    'rf.rows', 'rf.spin', 'rf.goertzel', 'rf.afskBits', 'rf.toBytes', 'rf.parseSame', 'rf.pursuit', 'rf.pursuitData', 'rf.map', 'rf.MORSE', 'rf.SAME',
+    'net.socket', 'net.world', 'net.receivers', 'net.frame', 'net.atlas', 'net.found', 'net.shimmer', 'Set', 'Number.isFinite', 'rf.rows', 'rf.spin', 'rf.goertzel', 'rf.afskBits', 'rf.toBytes', 'rf.parseSame', 'rf.pursuit', 'rf.pursuitData', 'rf.map', 'rf.MORSE', 'rf.SAME',
     'getInt16', 'getUint16', 'getUint32', 'onmessage', 'onopen', 'send', 'close'],
   snippets: { for: 'for (let k = 0; k < $; k++) {\n  \n}', fn: 'function $() {\n  \n}', if: 'if ($) {\n  \n}', ife: 'if ($) {\n  \n} else {\n  \n}',
     iq: 'let s = { i: new Float32Array($), q: new Float32Array(), rate: 48000 }', open: 'await new Promise(ok => ws.onopen = ok)$' },
@@ -246,7 +247,9 @@ export default {
     <p>This is the module behind Neurosonde's radio page: you'll build the receiver chain that
     <code>RadioDsp.h</code> runs, talk to a (pretend) KiwiSDR the way <code>Kiwi.h</code> does, pull live
     weather and space weather as JSON and turn it into sound, decode the SAME bursts and the 1050 Hz alarm
-    that NOAA Weather Radio sends, and finish with the matching pursuit at the heart of the shortwave engine.
+    that NOAA Weather Radio sends, and finish with the matching pursuit at the heart of the shortwave engine. Two lessons
+    carry what Neurosonde 1.3 learned: a connection that fails well (and never takes the DAW down with it), and
+    match mode made honest.
     JavaScript all the way, and C where it has to keep up with the sound.</p>`,
   benches: { radio: radioBench, dial: dialBench, c: cBench },
 
@@ -980,6 +983,10 @@ export default {
       outro: `Text commands one way, binary frames the other, a DataView in the middle. You've written a KiwiSDR client: the same shape as Kiwi.h.`,
     },
 
+    // ------------------------------------------------------------------ 7b, 7c: what Neurosonde 1.3 learned (lessons-net.js)
+    failWell,
+    honest,
+
     // ------------------------------------------------------------------ 8
     {
       id: 'weather', title: 'the weather as sound', minutes: 16, bench: 'radio',
@@ -1300,9 +1307,11 @@ listen(sound)
       },
       hints: ['<code>float re = i * pi_ + q * pq, im = q * pi_ - i * pq;</code>', '<code>float turn = atan2f(im, re);</code>'],
       solution: C_FM_DONE },
+    reassemble,
   ],
 
   tests: [
+    ...netTests,
     { name: 'the bench runs code, draws and hands back functions', run: async ww => {
       const el = document.createElement('div'); const b = radioBench(el, ww, {});
       const r = await b.run('function twice(x) {\n  return x * 2\n}\nlet b = band(0.1)\nspectrum(b)\nprint(twice(21))');

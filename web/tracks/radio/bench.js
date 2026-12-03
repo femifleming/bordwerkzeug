@@ -19,6 +19,7 @@
 //   fft(re, im)            a fast Fourier transform, in place
 //   rf                     the ready-made radio: rf.mix, rf.lowpass, rf.decimate, rf.am, rf.usb, rf.fm, rf.agc...
 //   kiwi(path)             a pretend KiwiSDR socket (shaped like a WebSocket)      sleep(ms)   wait a while
+//   net                    the pretend flaky internet and the match atlas (net.js): net.socket, net.world, net.atlas...
 //   fetch(url)             answers from a recording of the internet (in the playground, the real one if you switch it on)
 //
 // What run() gives the checks: { ok, prints, output, fns (the functions and lets your code made),
@@ -26,11 +27,12 @@
 import { guard } from '../signal/dsp.js';
 import { friendly } from '../signal/bench.js';
 import * as rf from './rf.js';
+import * as netsim from './net.js';
 import { compileProblem, tidyClang, parseWav, measure } from '../iron/clang.js';
 
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 const GREEN = '#b8e0a0';
-const NAMES = ['print', 'console', 'band', 'station', 'spectrum', 'waterfall', 'constellation', 'scope', 'listen', 'drone', 'fft', 'rf', 'kiwi', 'sleep', 'fetch'];
+const NAMES = ['print', 'console', 'band', 'station', 'spectrum', 'waterfall', 'constellation', 'scope', 'listen', 'drone', 'fft', 'rf', 'kiwi', 'sleep', 'fetch', 'net'];
 
 /** the names a program makes at its outer level (function x, let x, const x): the checks get these */
 export function declared(code) {
@@ -257,7 +259,7 @@ export function radioBench(el, ww, ctx) {
           }
           return api.listen(Object.assign(s, { rate: 48000 }));
         },
-        fft: rf.fft, rf,
+        fft: rf.fft, rf, net: netsim,
         kiwi(path = '/0/SND') {
           if (/^wss?:\/\//.test(path)) {
             if (!live) throw new Error('a real receiver needs the playground\'s "live internet" switch (lessons use the pretend one: kiwi(\'/1234/SND\'))');
