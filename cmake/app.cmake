@@ -3,6 +3,22 @@
 set(UM_ENGINE_SOURCES Source/engine/Engine.cpp Source/engine/PluginHost.cpp)
 set(UM_JUCE_DEFS JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0 JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_AU=1 JUCE_PLUGINHOST_LADSPA=0
     JUCE_DISPLAY_SPLASH_SCREEN=0 JUCE_USE_FLAC=1 JUCE_USE_OGGVORBIS=1)
+if(UNIX AND NOT APPLE)
+    list(APPEND UM_JUCE_DEFS JUCE_PLUGINHOST_LV2=1 JUCE_ALSA=1 JUCE_JACK=0)
+endif()
+if(WIN32)
+    list(APPEND UM_JUCE_DEFS JUCE_WASAPI=1 JUCE_DIRECTSOUND=0 JUCE_ASIO=0)
+endif()
+
+# ---- the drift-compensating fifo (Windows' one clock), checked on every system ----
+juce_add_console_app(umleitung_fifo_test PRODUCT_NAME "umleitung_fifo_test")
+target_sources(umleitung_fifo_test PRIVATE tests/FifoTest.cpp)
+target_include_directories(umleitung_fifo_test PRIVATE Source)
+target_compile_definitions(umleitung_fifo_test PRIVATE JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
+target_link_libraries(umleitung_fifo_test PRIVATE juce::juce_core juce::juce_recommended_config_flags)
+if(MSVC)
+    target_compile_options(umleitung_fifo_test PRIVATE /utf-8)
+endif()
 
 # ---- the engine's checks (offline: no devices) ----
 juce_add_console_app(umleitung_engine_test PRODUCT_NAME "umleitung_engine_test")
@@ -43,6 +59,9 @@ if(UM_UI_SOURCES)
 endif()
 
 # ---- the engine on this mac's real CoreAudio (BlackHole as a silent loopback) ----
+if(NOT APPLE)
+    return()
+endif()
 juce_add_console_app(umleitung_live_check PRODUCT_NAME "umleitung_live_check")
 target_sources(umleitung_live_check PRIVATE tests/LiveCheck.cpp ${UM_ENGINE_SOURCES})
 target_compile_definitions(umleitung_live_check PRIVATE ${UM_JUCE_DEFS} JUCE_STANDALONE_APPLICATION=1 JUCE_MODAL_LOOPS_PERMITTED=1

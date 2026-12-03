@@ -45,7 +45,7 @@ void Inspector::show (juce::ValueTree b)
             break;
         }
         case BlockType::System:
-            addLabel ("everything the mac plays, apart from the apps ticked here:");
+            addLabel (os::kCanExcludeApps ? "everything " + os::machine() + " plays, apart from the apps ticked here:" : "everything " + os::machine() + " plays (windows can't leave out other apps: only umleitung itself)");
             { auto p = std::make_unique<AppPicker> (theme, b, ids::exclude); p->setSize (280, 40); p->reload(); const int h = p->getHeight(); add (std::move (p), std::min (260, h)); }
             if (! b.hasProperty (ids::dry)) b.setProperty (ids::dry, Model::sourceDry (b), nullptr);
             add (boundChoice (theme, b, ids::dry, "dry sound", { "muted when routed to speakers", "always muted", "keeps playing (dry too)" }, { "auto", "mute", "play" }), 22);
@@ -167,7 +167,7 @@ void Inspector::show (juce::ValueTree b)
                 auto fc = std::make_shared<juce::FileChooser> ("where recordings go", Engine::recordingFolder (b));
                 fc->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this, b, fc] (const juce::FileChooser& c) mutable { if (c.getResult().isDirectory()) { b.setProperty (ids::folder, c.getResult().getFullPathName(), nullptr); show (b); } });
             });
-            addLink ("show in finder", [b] { Engine::recordingFolder (b).createDirectory(); Engine::recordingFolder (b).revealToUser(); });
+            addLink (os::showInFiles(), [b] { Engine::recordingFolder (b).createDirectory(); Engine::recordingFolder (b).revealToUser(); });
             {
                 auto te = std::make_unique<juce::TextEditor>(); te->setText (b[ids::pattern].toString(), false); te->setFont (mono (11.0f));
                 te->setColour (juce::TextEditor::backgroundColourId, theme.ink.withAlpha (0.06f)); te->setColour (juce::TextEditor::textColourId, theme.ink); te->setColour (juce::TextEditor::outlineColourId, theme.ink.withAlpha (0.25f));
@@ -615,7 +615,7 @@ void SessionPage::templates (juce::Component* near)
     m.addItem (2, "an app into a virtual device (for a call or a stream), with a monitor");
     m.addItem (3, "microphone + app, mixed, into a virtual device");
     m.addItem (4, "an app through plug-ins to your speakers");
-    m.addItem (5, "record the whole mac (system audio -> recorder)");
+    m.addItem (5, "record the whole " + os::machine().fromFirstOccurrenceOf ("the ", false, false) + " (system audio -> recorder)");
     m.addItem (6, "podcast: microphone -> gate -> eq -> leveler -> limiter -> recorder");
     m.addItem (7, "a multichannel interface's inputs -> recorder (all channels, one file)");
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (near), [this] (int r)

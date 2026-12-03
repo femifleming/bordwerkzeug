@@ -35,7 +35,7 @@ inline std::unique_ptr<ValueToggle> boundToggle (Theme t, juce::ValueTree b, con
 /** the devices to choose from (inputs or outputs), as menu items and their uids */
 inline void deviceLists (bool outputs, juce::StringArray& names, juce::StringArray& uids, bool withSystemDefault)
 {
-    if (withSystemDefault) { names.add ("the mac's output (follows it)"); uids.add (""); }
+    if (withSystemDefault) { names.add (os::machines() + " output (follows it)"); uids.add (""); }
     for (auto& d : CoreAudioHost::devices())
     {
         if (d.isHidden || d.isAggregate) continue;

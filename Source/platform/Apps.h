@@ -3,7 +3,14 @@
 // app a process belongs to (Chrome, Safari, Electron apps … play through helper processes inside their own bundle:
 // "Google Chrome Helper" is Google Chrome).
 #include <juce_core/juce_core.h>
-#include <sys/types.h>
+#if defined (_MSC_VER)
+ #ifndef UM_PID_T_DEFINED
+  #define UM_PID_T_DEFINED
+  typedef int pid_t;   // (MSVC has no pid_t: Windows' process ids)
+ #endif
+#else
+ #include <sys/types.h>
+#endif
 #include <vector>
 
 namespace um

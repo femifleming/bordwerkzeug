@@ -8,6 +8,9 @@ PluginHost::PluginHost (juce::File dataFolder)
    #if JUCE_PLUGINHOST_AU && JUCE_MAC
     formats.addFormat (std::make_unique<juce::AudioUnitPluginFormat>());
    #endif
+   #if JUCE_PLUGINHOST_LV2 && JUCE_LINUX
+    formats.addFormat (std::make_unique<juce::LV2PluginFormat>());
+   #endif
     dataFolder.createDirectory();
     listFile = dataFolder.getChildFile ("plugins.xml");
     blacklistFile = dataFolder.getChildFile ("plugins-blacklist.txt");
@@ -30,6 +33,9 @@ int PluginHost::scanChild (const juce::String& formatName, const juce::String& f
     fm.addFormat (std::make_unique<juce::VST3PluginFormat>());
    #if JUCE_PLUGINHOST_AU && JUCE_MAC
     fm.addFormat (std::make_unique<juce::AudioUnitPluginFormat>());
+   #endif
+   #if JUCE_PLUGINHOST_LV2 && JUCE_LINUX
+    fm.addFormat (std::make_unique<juce::LV2PluginFormat>());
    #endif
     juce::OwnedArray<juce::PluginDescription> found;
     for (auto* f : fm.getFormats()) if (f->getName() == formatName) f->findAllTypesForFile (found, file);

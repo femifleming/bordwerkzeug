@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=umleitung
+GenericName=Audio router
+Comment=Route, process and record your computer's sound
+Exec=umleitung
+Icon=umleitung
+Categories=AudioVideo;Audio;Mixer;
+Terminal=false

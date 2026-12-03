@@ -15,6 +15,7 @@
 // driver is an input / output block whose device is one of umleitung's own.
 #include <juce_data_structures/juce_data_structures.h>
 #include <set>
+#include "../platform/Platform.h"
 #include <array>
 
 namespace um
@@ -45,14 +46,14 @@ inline const BlockTypeInfo& typeInfo (BlockType t)
 {
     static const BlockTypeInfo infos[] = {
         { BlockType::App,      "app",      "application",   "sources",   "an app's sound (one or several apps), captured as it plays; muted where it plays while it's routed to the speakers" },
-        { BlockType::System,   "system",   "system audio",  "sources",   "everything the mac plays (all apps, apart from any you leave out)" },
+        { BlockType::System,   "system",   "system audio",  "sources",   "everything " UM_MACHINE " plays (all apps, apart from any you leave out)" },
         { BlockType::Input,    "input",    "input device",  "sources",   "a microphone, an interface's inputs, or a virtual device" },
         { BlockType::Tone,     "tone",     "test tone",     "sources",   "a sine, noise or sweep, to check a route" },
         { BlockType::File,     "file",     "file player",   "sources",   "an audio file, played in the session" },
         { BlockType::Volume,   "volume",   "volume",        "effects",   "level, balance, mute, polarity" },
         { BlockType::Eq,       "eq",       "graphic eq",    "effects",   "ten bands, 32 hz to 16 khz" },
         { BlockType::Peq,      "peq",      "parametric eq", "effects",   "bells, shelves and filters, as many as you like" },
-        { BlockType::Plugin,   "plugin",   "plug-in",       "effects",   "any VST3 or Audio Unit effect (or instrument) in the path" },
+        { BlockType::Plugin,   "plugin",   "plug-in",       "effects",   "any " UM_PLUGIN_FORMATS " effect (or instrument) in the path" },
         { BlockType::Matrix,   "matrix",   "channels",      "effects",   "route, split and combine channels: any input channel to any output channel, with a level" },
         { BlockType::Delay,    "delay",     "delay",        "effects",   "delays the sound (to line it up with video or another source)" },
         { BlockType::Leveler,  "leveler",  "leveler",       "effects",   "brings quiet sound up and loud sound down to a steady level (like magic boost)" },

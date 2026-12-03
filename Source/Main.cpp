@@ -4,6 +4,8 @@
 //   umleitung --screenshots <dir> [--demo]              (a picture of every page, then quit)
 #include "ui/MainView.h"
 #include "platform/Reopen.h"
+#include "platform/Platform.h"
+#include "SelfTest.h"
 #include <iostream>
 
 namespace um
@@ -50,15 +52,13 @@ public:
     bool moreThanOneInstanceAllowed() override
     {
         const auto cl = getCommandLineParameters();
-        return cl.contains ("--scan-plugin") || cl.contains ("--screenshots") || cl.contains ("--scan-all");
+        return cl.contains ("--scan-plugin") || cl.contains ("--screenshots") || cl.contains ("--scan-all") || cl.contains ("--self-test");
     }
 
     static juce::File dataDir()
     {
         // (UMLEITUNG_DATA: another folder, for tests that run the real app without touching the user's settings)
-        const auto env = juce::SystemStats::getEnvironmentVariable ("UMLEITUNG_DATA", {});
-        if (env.isNotEmpty()) return juce::File (env);
-        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Application Support/umleitung");
+        return os::dataDir();
     }
 
     void initialise (const juce::String& cl) override
@@ -81,6 +81,22 @@ public:
             std::cout << "found " << ph.known.getNumTypes() << " (" << n << " new), left out " << ph.blacklisted().size() << (ph.scannerBroken ? ", the scanner couldn't run: " + ph.lastError : juce::String()) << std::endl;
             setApplicationReturnValue (ph.scannerBroken ? 1 : 0); quit(); return;
         }
+        if (args.size() >= 3 && args[0] == "--self-test-tone")
+        {
+            // the self-test's tone app (an ordinary app playing a sine, for umleitung to capture)
+            tone = std::make_unique<ToneChild> (args[1].getDoubleValue(), juce::File::getCurrentWorkingDirectory().getChildFile (args[2].unquoted()));
+            startTimer (100); return;
+        }
+        if (args.contains ("--self-test"))
+        {
+            if (const int at = args.indexOf ("--log"); at >= 0 && at + 1 < args.size()) { selfTestLog() = juce::File::getCurrentWorkingDirectory().getChildFile (args[at + 1].unquoted()); selfTestLog().deleteFile(); }
+            // headless: the engine on this computer's audio system, checked (exit code: the checks that failed)
+            file = juce::File::createTempFile (".xml");
+            plugins = std::make_unique<PluginHost> (juce::File::createTempFile ("").getSiblingFile ("umleitung-self-test-data"));
+            engine = std::make_unique<Engine> (model, plugins.get());
+            selfTest = std::make_unique<SelfTest> (model, *engine, args.contains ("--require-audio"), [this] (int failed) { setApplicationReturnValue (failed); juce::MessageManager::callAsync ([this] { quit(); }); });
+            return;
+        }
         const int shotsAt = args.indexOf ("--screenshots");
         const bool shots = shotsAt >= 0 && shotsAt + 1 < args.size();
         dataDir().createDirectory();
@@ -98,7 +114,8 @@ public:
     }
     void shutdown() override
     {
-        save();
+        selfTest.reset(); tone.reset();
+        if (file != juce::File()) save();
         menuBar.reset(); window.reset();
         engine.reset(); plugins.reset();
     }
@@ -176,13 +193,19 @@ private:
     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override { startTimer (1500); }
     void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override { startTimer (1500); }
     void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree&, int) override { startTimer (1500); }
-    void timerCallback() override { stopTimer(); save(); }
+    void timerCallback() override
+    {
+        if (tone) { if (tone->finished()) { stopTimer(); quit(); } return; }
+        stopTimer(); save();
+    }
 
     Model model; juce::File file;
     std::unique_ptr<PluginHost> plugins;
     std::unique_ptr<Engine> engine;
     std::unique_ptr<Window> window;
     std::unique_ptr<MenuBarItem> menuBar;
+    std::unique_ptr<SelfTest> selfTest;
+    std::unique_ptr<ToneChild> tone;
 };
 } // namespace um
 

@@ -711,9 +711,9 @@ juce::ValueTree Engine::systemEqSession()
     // measurements) → speakers (trim, delay, polarity per channel) → limiter (clip protection) → output.
     // Made once; an older one gets the stages it lacks, keeping what it has.
     struct Stage { const char* role; BlockType type; const char* name; };
-    static const Stage chain[] = { { "source", BlockType::System, "the mac's sound" }, { "volume", BlockType::Volume, "volume" }, { "graphic", BlockType::Eq, "graphic eq" },
+    static const Stage chain[] = { { "source", BlockType::System, UM_MACHINE "'s sound" }, { "volume", BlockType::Volume, "volume" }, { "graphic", BlockType::Eq, "graphic eq" },
                                    { "tone", BlockType::Peq, "parametric eq" }, { "correction", BlockType::Peq, "room correction" }, { "speakers", BlockType::Speakers, "speakers" },
-                                   { "limiter", BlockType::Limiter, "clip protection" }, { "output", BlockType::Output, "the mac's output" } };
+                                   { "limiter", BlockType::Limiter, "clip protection" }, { "output", BlockType::Output, UM_MACHINE "'s output" } };
     auto byRole = [&] (const char* r) { for (auto b : s) if (b.hasType (ids::block) && b[ids::role].toString() == r) return b; return juce::ValueTree(); };
     // blocks from before roles: by type, in order
     for (auto b : s) if (b.hasType (ids::block) && b[ids::role].toString().isEmpty())

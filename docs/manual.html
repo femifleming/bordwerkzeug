@@ -17,9 +17,9 @@
 <div class="cover">
   <img class="icon" src="../Resources/icon.png">
   <h1>umleitung</h1>
-  <div class="sub">route, process and record the Mac's sound · version 1.1</div>
+  <div class="sub">route, process and record your computer's sound · version 1.2</div>
   <img class="shot" src="img/umleitung-0-sessions.png">
-  <div class="foot"><span>MACOS 14.2+ · APPLE SILICON</span><span>GITHUB.COM/FEMIFLEMING/UMLEITUNG</span></div>
+  <div class="foot"><span>MACOS 14.2+ · WINDOWS 10 2004+ · LINUX (PIPEWIRE)</span><span>GITHUB.COM/FEMIFLEMING/UMLEITUNG</span></div>
 </div>
 
 <section>
@@ -35,7 +35,8 @@
     <div><span>08</span>recordings, plug-ins, settings</div>
     <div><span>09</span>keys</div>
     <div><span>10</span>files, permissions, trouble</div>
-    <div><span>11</span>what changed in 1.1</div>
+    <div><span>11</span>windows and linux</div>
+    <div><span>12</span>what changed in 1.1 and 1.2</div>
   </div>
 </section>
 
@@ -244,8 +245,29 @@
   </ul>
 </section>
 
+<section class="break">
+  <h2><span class="n">11</span>windows and linux</h2>
+  <p class="lead">Since 1.2 umleitung runs on Windows and Linux too: the same pages, blocks, eqs, meters and recorder. Where this manual
+  says <i>the Mac</i>, read <i>the pc</i> or <i>the computer</i>. What each system lets an app do with its sound differs:</p>
+  <table>
+    <tr><th></th><th>windows (10 2004+)</th><th>linux (pipewire)</th></tr>
+    <tr><td>capture an app</td><td>yes: process loopback of the app's process tree (Chrome's helpers are its children)</td><td>yes: its streams, linked to umleitung in the PipeWire graph</td></tr>
+    <tr><td>silence the original while it's captured</td><td><b>no</b>: the app keeps playing where it plays. Send it to a virtual cable or a device you don't listen to (settings &gt; system &gt; sound &gt; volume mixer: the app's output)</td><td>yes: the app's stream moves to a silent sink of umleitung's while it is captured, and back when it stops</td></tr>
+    <tr><td>the whole system</td><td>yes, everything but umleitung itself; other apps can't be left out</td><td>yes, every app's stream but umleitung's, apart from the apps you leave out</td></tr>
+    <tr><td>many devices on one clock</td><td>yes: the engine runs on the clock device; the others meet it through resamplers that follow the drift (bit for bit while the clocks agree)</td><td>yes: PipeWire runs everything on one clock</td></tr>
+    <tr><td>virtual devices</td><td><b>not of its own</b>: a virtual device on Windows is a kernel driver. Install a virtual cable (VB-CABLE, VoiceMeeter, Virtual Audio Cable): it is an output and an input, and umleitung routes to and from it like any device. The virtual devices page links to VB-CABLE and lists the cables it finds</td><td>yes, without a driver: PipeWire nodes umleitung makes, kept in ~/.config/pipewire/pipewire.conf.d/umleitung-devices.conf so they come back at every login (they can't be hidden from other apps)</td></tr>
+    <tr><td>the system eq</td><td>works; to hear only the eq'd sound, set Windows' output to a virtual cable or an unused device and the eq's output to your speakers</td><td>works as on the Mac</td></tr>
+    <tr><td>plug-ins</td><td>VST3</td><td>VST3, LV2</td></tr>
+    <tr><td>rate and buffer</td><td>the clock device's (Windows converts each stream to it), or chosen in settings</td><td>PipeWire's graph rate; a chosen rate is asked for</td></tr>
+    <tr><td>menu bar item</td><td>in the notification area</td><td>in the system tray, where the desktop has one</td></tr>
+    <tr><td>files</td><td>%APPDATA%\umleitung</td><td>~/.config/umleitung</td></tr>
+  </table>
+  <div class="box blue"><b>install</b>Windows: <i>umleitung-Windows-setup.exe</i> or the zip. Linux: the AppImage, or the tarball (it needs
+  PipeWire's client library and the usual X11, ALSA and FreeType libraries; <i>INSTALL.txt</i> lists them). Both on the releases page.</div>
+</section>
+
 <section>
-  <h2><span class="n">11</span>what changed in 1.1</h2>
+  <h2><span class="n">12</span>what changed in 1.1 and 1.2</h2>
   <ul>
     <li>Its own repository (github.com/femifleming/umleitung), out of the faltung suite; the look of Spreekbuis instead of faltung's.</li>
     <li>A block library on the sessions page: drag blocks in, onto a wire to put them into it, or double-click; a filter; folding groups.</li>
@@ -253,6 +275,8 @@
       filled, everything you hear thin, and draws what the chosen filters really do; <b>+ band</b> places and selects the new band; the table
       and the curve select together; basic mode's three sliders add up instead of overwriting each other.</li>
     <li>A parametric eq block's curve in a session works like the system eq's, at the engine's own sample rate.</li>
+    <li><b>1.2</b>: Windows and Linux versions (see 11), with an installer, a zip, an AppImage and a tarball; a headless self-test
+      (<i>umleitung --self-test</i>) that CI runs on each system's real audio.</li>
   </ul>
   <p class="small">umleitung is free software under the GNU Affero General Public License v3. Built with JUCE.</p>
 </section>

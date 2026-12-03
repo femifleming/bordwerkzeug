@@ -5,6 +5,7 @@
 #include "../engine/Engine.h"
 #include "../engine/PluginHost.h"
 #include "../platform/DriverControl.h"
+#include "../platform/Platform.h"
 
 namespace um::ui
 {

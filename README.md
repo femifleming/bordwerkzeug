@@ -2,20 +2,51 @@
 
 # umleitung
 
-**umleitung** routes, processes and records the Mac's sound. It captures any app, or the whole Mac, and runs it through effects and your
-plug-ins to any output, to a virtual device other apps can use, or to a recorder. It does the jobs of Audio Hijack, Loopback and eqMac in
-one app. macOS 14.2 or later, Apple silicon.
+**umleitung** routes, processes and records your computer's sound. It captures any app, or the whole system, and runs it through effects
+and your plug-ins to any output, to a virtual device other apps can use, or to a recorder. It does the jobs of Audio Hijack, Loopback and
+eqMac in one app. **macOS** 14.2 or later (Apple silicon), and since 1.2 **Windows** 10 2004 or later and **Linux** with PipeWire: the same
+app, the same pages and the same engine; only the layer that talks to each system's audio is its own.
 
 <p align="center"><img src="docs/img/umleitung-0-sessions.png" width="760"></p>
 
-**Install:** `brew tap femifleming/tap && brew install --cask femifleming/tap/umleitung`, or download `umleitung-macOS.zip` from the
-[releases](https://github.com/femifleming/umleitung/releases) and drag `umleitung.app` to Applications.
+**Install** (everything is on the [releases](https://github.com/femifleming/umleitung/releases) page):
+
+- **macOS:** `brew tap femifleming/tap && brew install --cask femifleming/tap/umleitung`, or download `umleitung-macOS.zip` and drag
+  `umleitung.app` to Applications.
+- **Windows** (10 version 2004 or later, 64-bit): `umleitung-Windows-setup.exe` (an installer), or `umleitung-Windows.zip` (unzip and
+  run `umleitung.exe`). For virtual devices, install a virtual cable as well (see below).
+- **Linux** (x86_64, PipeWire with WirePlumber: Ubuntu 22.10+, Fedora 34+, Debian 12+, Arch …): `umleitung-x86_64.AppImage`
+  (`chmod +x` it and run it), or `umleitung-Linux-x86_64.tar.gz` (run `umleitung/umleitung`, or `umleitung/install.sh` for a launcher
+  entry). The tarball needs PipeWire's client library and the usual X11 / ALSA / FreeType libraries: on Ubuntu / Debian
+  `sudo apt install libpipewire-0.3-0 libfreetype6 libfontconfig1 libx11-6 libxext6 libxrandr2 libxinerama1 libxcursor1 libxi6 libasound2t64`
+  (`libasound2` before Ubuntu 24.04). The AppImage carries everything but PipeWire's client library, which has to be the system's.
 
 **Manual:** [umleitung Manual.pdf](docs/umleitung%20Manual.pdf) (also attached to every release).
 
 Until 1.0.1 umleitung was part of the [faltung](https://github.com/femifleming/faltung) suite. Since **1.1** it has its own repository,
 with its history, and the look of [Spreekbuis](https://github.com/femifleming/spreek): dark paper, rounded cards, orange for whatever is
 on or selected.
+
+## What works where
+
+The pages, the blocks, the effects, the eqs, the meters and the recorder are the same everywhere. What differs is what each system lets an
+app do with its sound:
+
+| | macOS | Windows | Linux (PipeWire) |
+|---|---|---|---|
+| capture an app (and its helper processes) | yes (process taps) | yes (process loopback of its process tree) | yes (its streams, linked in the PipeWire graph) |
+| silence the app where it plays while it's captured | yes | **no**: Windows plays the original too (send the app to a virtual cable or a device you don't listen to: Settings > System > Sound > Volume mixer) | yes (its stream is moved to a silent sink while captured) |
+| capture the whole system | yes | yes (everything but umleitung itself) | yes (every app stream but umleitung's) |
+| ... apart from apps you leave out | yes | **no**: Windows can leave out one process tree, and that is umleitung's own | yes |
+| input devices, any output device, many at once on one clock | yes (an aggregate device, drift compensation) | yes (the clock device's thread; the others through drift-compensating resamplers, bit for bit while the clocks agree) | yes (PipeWire runs them on one clock) |
+| virtual devices | yes (umleitung's own driver) | **no** of its own (a virtual device is a kernel driver): use a virtual cable such as [VB-CABLE](https://vb-audio.com/Cable/), VoiceMeeter or Virtual Audio Cable; umleitung routes to and from it like any device | yes, without a driver: PipeWire nodes umleitung makes (kept in `~/.config/pipewire/pipewire.conf.d/umleitung-devices.conf`); they can't be hidden from other apps |
+| system eq (everything through the hi-fi eq) | yes | yes, but Windows plays the original too: set Windows' output to a virtual cable or an unused device and choose your speakers as the eq's output | yes |
+| plug-ins | VST3, Audio Units | VST3 | VST3, LV2 |
+| recorder, meters, sessions on a timer | yes | yes | yes |
+| sample rate / buffer | the clock device's, or chosen | the clock device's (each stream converted to it by Windows), or chosen | PipeWire's graph rate (a chosen rate is asked for; PipeWire decides) |
+| menu bar / tray item | menu bar | notification area | system tray (where the desktop has one) |
+| a device's own volume | yes | yes | left to the desktop's mixer |
+| the default devices | follows them | follows them | follows them |
 
 ## What it does
 
@@ -47,27 +78,39 @@ on or selected.
 ```
 git clone --recursive https://github.com/femifleming/umleitung.git    # (or: git submodule update --init)
 cd umleitung
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target umleitung
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release              # Windows: cmake -S . -B build -A x64
+cmake --build build --target umleitung                                # Windows: add --config Release
 ```
 
-JUCE 9.0.5 is a submodule (`JUCE/`); `-DUMLEITUNG_JUCE=path` uses another copy.
+JUCE 9.0.5 is a submodule (`JUCE/`); `-DUMLEITUNG_JUCE=path` uses another copy. Windows needs Visual Studio 2022 (MinGW isn't supported
+by JUCE). Linux needs `libpipewire-0.3-dev` and JUCE's usual packages (`libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev
+libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libglu1-mesa-dev`).
 
 ## Checks
 
 - `umleitung_engine_test`: the engine offline (routing, channels, the eqs and their accuracy, dynamics, loudness, recorder, plug-ins).
+- `umleitung_fifo_test`: the drift-compensating fifo Windows' streams meet through (bit for bit on one clock; clean at ±0.3 %).
+- `umleitung --self-test [--require-audio] [--log file]`: the real app, headless, on the computer's real audio (Windows and Linux; what CI
+  runs): a tone app it starts is captured by its process, the whole system, a virtual device (Linux), muting at the source (Linux), the
+  recorder.
 - `umleitung_live_check`: the engine on the Mac's real CoreAudio, through BlackHole (silent).
 - `umleitung_host_check`: devices, aggregates, rates, taps (needs BlackHole).
 - `driver/umleitung_driver_test`: the driver, loaded in-process with a fake host (nothing installed).
 - `umleitung.app/Contents/MacOS/umleitung --screenshots <dir> [--demo | --demo-live]`: a picture of every page.
 
-GitHub Actions builds and checks every push. A `v*` tag publishes a release with `umleitung-macOS.zip` and the manual. To make the manual
+GitHub Actions builds and checks every push on macOS, Windows and Linux. A `v*` tag publishes a release with `umleitung-macOS.zip`,
+`umleitung-Windows-setup.exe`, `umleitung-Windows.zip`, `umleitung-x86_64.AppImage`, `umleitung-Linux-x86_64.tar.gz` and the manual. To make the manual
 again, run `python3 docs/make_manual.py --shots`: it takes new pictures from the built app, then prints the PDF with Chrome.
 
 ## Source
 
 - `Source/engine`: the model, dsp, engine and plug-in host.
-- `Source/platform`: CoreAudio, and the driver's control.
+- `Source/platform`: the macOS layer (CoreAudio, process taps, the aggregate engine, the driver's control); `Platform.h` says what each
+  system can do.
+- `Source/platform/windows`: WASAPI (endpoints, audio sessions, process loopback, one clock with drift-compensating fifos).
+- `Source/platform/linux`: PipeWire (the graph mirrored, one filter node for the engine, links, null-sink virtual devices).
+- `Source/platform/common`: the drift fifo.
+- `packaging/`: the Windows installer (Inno Setup) and the Linux launcher entry.
 - `Source/ui`: the pages.
 - `driver/`: the AudioServerPlugIn.
 - `third_party/faltung_ui`: umleitung's own copy of the controls, drawn in the Spreekbuis look (its `sb` palette).

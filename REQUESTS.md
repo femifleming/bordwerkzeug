@@ -33,3 +33,7 @@ What was asked for, in the asker's words.
 ## 2026-11-29 — window and crash fix
 
 > sometimes umelteng will close its window and i cant reopen the window.
+
+## 2026-12-03 — Windows and Linux versions
+
+> port both  *(Windows and Linux versions of umleitung, as much of the same feature set as each system allows, the same UI)*

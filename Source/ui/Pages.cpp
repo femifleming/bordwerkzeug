@@ -226,12 +226,12 @@ void EqPage::tick()
 }
 void EqPage::paint (juce::Graphics& g)
 {
-    juce::String sub = "everything the mac plays: captured, the original muted, through these stages in 64-bit (matched filters, exact to 20 khz), to the speakers";
+    juce::String sub = "everything " + os::machine() + " plays: captured, " + juce::String (os::kCanMuteSources ? "the original muted" : "(windows plays the original too: set windows' output to a virtual cable or a device you don't listen to)") + ", through these stages in 64-bit (matched filters, exact to 20 khz), to the speakers";
     auto src = stage ("source");
     if ((bool) session[ids::on]) if (auto* rt = ctx.engine.runtime (src[ids::id])) if (rt->status.isNotEmpty()) sub = rt->status;
     if ((bool) stage ("graphic")[ids::exact] && ! (bool) stage ("graphic")[ids::linear]) sub = juce::String (juce::CharPointer_UTF8 ("exact eq (minimum phase): the ideal curve to a hundredth of a db at every frequency, no delay  ·  ")) + sub.upToFirstOccurrenceOf (":", false, false);
     if ((bool) stage ("graphic")[ids::linear]) { int lat = 0; for (auto r : { "graphic", "tone", "correction" }) if (auto* rt = ctx.engine.runtime (stage (r)[ids::id])) lat = std::max (lat, rt->linearLatency); sub = "linear phase: " + juce::String (lat / std::max (1.0, ctx.engine.sampleRate()) * 1000.0, 0) + juce::String (juce::CharPointer_UTF8 (" ms of delay (exact magnitude, no phase shift)  ·  ")) + sub.upToFirstOccurrenceOf (":", false, false); }
-    if ((bool) session[ids::on] && CoreAudioHost::capturePermission() == CoreAudioHost::Permission::Denied) sub = "umleitung may not capture the mac's sound yet: allow it in system settings > privacy & security > screen & system audio recording";
+    if ((bool) session[ids::on] && CoreAudioHost::capturePermission() == CoreAudioHost::Permission::Denied) sub = "umleitung may not capture " + os::machines() + " sound yet: allow it in system settings > privacy & security > screen & system audio recording";
     paintHeader (g, "system eq", sub);
 }
 void EqPage::resized()
@@ -279,6 +279,12 @@ DevicesPage::DevicesPage (Ctx& c) : PageBase (c, Devices), install ("install the
     hidden = std::make_unique<ValueToggle> (theme, "hidden from other apps (only umleitung uses it)", false); addAndMakeVisible (*hidden);
     install.onClick = [this]
     {
+        if (! os::kDriverNeedsInstall)
+        {
+            // windows: a third-party virtual cable is the virtual device (umleitung has no kernel driver of its own)
+            if (os::kWindows) juce::URL ("https://vb-audio.com/Cable/").launchInDefaultBrowser();
+            return;
+        }
         juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, installed ? "update the driver?" : "install the driver?",
             "umleitung's virtual devices need its audio driver in /library/audio/plug-ins/hal. the mac asks for an administrator password, and every app's sound stops for a moment while the audio system restarts.",
             installed ? "update" : "install", "not now", nullptr,
@@ -308,6 +314,14 @@ void DevicesPage::reload()
     if (sel >= (int) devs.size()) sel = (int) devs.size() - 1;
     if (sel >= 0) { name->setText (devs[(size_t) sel].name, false); channels->setValue ((float) devs[(size_t) sel].channels, juce::dontSendNotification); hidden->setOn (devs[(size_t) sel].hidden, juce::dontSendNotification); }
     install.setText (installed ? "update the driver" : "install the driver");
+    if (! os::kDriverNeedsInstall) { install.setText ("get a virtual cable..."); install.setVisible (! os::kOwnVirtualDevices); }
+    if (os::kWindows)
+    {
+        // the virtual cables windows has (they are ordinary devices to umleitung)
+        juce::StringArray cables;
+        for (auto& d : CoreAudioHost::devices()) if (d.transport == "virtual" && d.outChannels > 0) cables.add (d.name);
+        message = cables.isEmpty() ? juce::String ("no virtual cable found") : "virtual cables: " + cables.joinIntoString (", ");
+    }
     for (auto* c : std::initializer_list<juce::Component*> { &addDev, &removeDev, &editRouting, &applyLink, name.get(), channels.get(), hidden.get() }) c->setVisible (installed);
     for (auto* c : std::initializer_list<juce::Component*> { &removeDev, &editRouting, &applyLink, name.get(), channels.get(), hidden.get() }) c->setVisible (installed && sel >= 0);
     repaint();
@@ -339,7 +353,9 @@ void DevicesPage::mouseDown (const juce::MouseEvent& e)
 }
 void DevicesPage::paint (juce::Graphics& g)
 {
-    paintHeader (g, "virtual devices", installed ? "devices other apps can choose: what umleitung plays into one comes out of it as a microphone, and what an app plays into one, umleitung can take (driver " + version + ")"
+    paintHeader (g, "virtual devices", installed ? "devices other apps can choose: what umleitung plays into one comes out of it as a microphone, and what an app plays into one, umleitung can take (" + juce::String (os::kMac ? "driver " : "") + version + ")"
+                                     : os::kWindows ? "windows needs a kernel driver for virtual devices, and umleitung doesn't install one. a virtual cable (vb-cable, voicemeeter, virtual audio cable) does the same job: it is an output and an input, and umleitung routes to and from it like any device"
+                                     : os::kLinux ? "umleitung makes its virtual devices in pipewire, and pipewire isn't running (or can't be reached)"
                                                  : "umleitung's virtual devices need its driver (one install, with your password). everything else works without it");
     g.setFont (mono (11.0f));
     if (message.isNotEmpty()) { g.setColour (theme.ink.withAlpha (0.7f)); g.drawText (message, 24, getHeight() - 22, getWidth() - 48, 16, juce::Justification::centredLeft); }
@@ -424,7 +440,7 @@ void MetersPage::resized()
 // =====================================================================================================================
 //  recordings
 // =====================================================================================================================
-RecordingsPage::RecordingsPage (Ctx& c) : PageBase (c, Recordings), reveal ("show in finder", theme), open ("open", theme), trash ("move to the bin", theme), rescan ("look again", theme)
+RecordingsPage::RecordingsPage (Ctx& c) : PageBase (c, Recordings), reveal (os::showInFiles(), theme), open ("open", theme), trash ("move to the bin", theme), rescan ("look again", theme)
 {
     formats.registerBasicFormats(); thumb.addChangeListener (this);
     for (auto* l : { &reveal, &open, &trash, &rescan }) addAndMakeVisible (l);
@@ -513,7 +529,7 @@ void PluginsPage::run()
 void PluginsPage::paint (juce::Graphics& g)
 {
     const auto types = ctx.plugins.known.getTypes();
-    paintHeader (g, "plug-ins", juce::String (types.size()) + juce::String (juce::CharPointer_UTF8 (" effects and instruments (vst3, audio units) to put in a session's path  ·  scans run in a separate process, so a plug-in that crashes is left out")));
+    paintHeader (g, "plug-ins", juce::String (types.size()) + " effects and instruments (" + juce::String (UM_PLUGIN_FORMATS).toLowerCase().replace (" or ", ", ").replace ("audio unit", "audio units") + juce::String (juce::CharPointer_UTF8 (") to put in a session's path  ·  scans run in a separate process, so a plug-in that crashes is left out")));
     g.setFont (mono (11.0f)); g.setColour (theme.ink);
     if (isThreadRunning()) { const juce::ScopedLock l (lock); g.drawText ("scanning " + juce::String (juce::roundToInt (progress * 100)) + " %  " + juce::File (current).getFileName(), 420, kTop + 12, getWidth() - 440, 18, juce::Justification::centredLeft, true); }
     const auto black = ctx.plugins.blacklisted();
@@ -543,20 +559,38 @@ void SettingsPage::build()
     addRow (boundChoice (theme, st, ids::device, "clock", names, uids), 24);
     addRow (boundChoice (theme, st, "rate", "sample rate", { "the clock device's", "44.1 khz", "48 khz", "88.2 khz", "96 khz", "192 khz" }, { "0", "44100", "48000", "88200", "96000", "192000" }), 24);
     addRow (boundChoice (theme, st, "buffer", "buffer", { "64", "128", "256", "512", "1024", "2048" }, { "64", "128", "256", "512", "1024", "2048" }), 24);
-    { auto t = std::make_unique<ValueToggle> (theme, "in the menu bar", (bool) st.getProperty ("menubar", true)); t->onChange = [this, st] (bool v) mutable { st.setProperty ("menubar", v, nullptr); if (onMenuBar) onMenuBar (v); }; addRow (std::move (t), 24); }
-    { auto l = std::make_unique<TextLink> ("allow capturing other apps' sound (system settings)...", theme); l->onClick = [] { juce::URL ("x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
-    { auto l = std::make_unique<TextLink> ("allow the microphone (system settings)...", theme); l->onClick = [] { juce::URL ("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
-    { auto l = std::make_unique<TextLink> ("remove the driver (virtual devices)...", theme); l->onClick = [this] { juce::String e; if (DriverControl::uninstall (e)) ctx.status ("the driver is removed"); else ctx.status (e); }; addRow (std::move (l), 24); }
-    { auto l = std::make_unique<TextLink> ("show umleitung's files", theme); l->onClick = [] { juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Application Support/umleitung").revealToUser(); }; addRow (std::move (l), 24); }
+    { auto t = std::make_unique<ValueToggle> (theme, os::trayName(), (bool) st.getProperty ("menubar", true)); t->onChange = [this, st] (bool v) mutable { st.setProperty ("menubar", v, nullptr); if (onMenuBar) onMenuBar (v); }; addRow (std::move (t), 24); }
+    if (os::kMac)
+    {
+        { auto l = std::make_unique<TextLink> ("allow capturing other apps' sound (system settings)...", theme); l->onClick = [] { juce::URL ("x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
+        { auto l = std::make_unique<TextLink> ("allow the microphone (system settings)...", theme); l->onClick = [] { juce::URL ("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
+        { auto l = std::make_unique<TextLink> ("remove the driver (virtual devices)...", theme); l->onClick = [this] { juce::String e; if (DriverControl::uninstall (e)) ctx.status ("the driver is removed"); else ctx.status (e); }; addRow (std::move (l), 24); }
+    }
+    if (os::kWindows)
+    {
+        { auto l = std::make_unique<TextLink> ("allow the microphone (windows settings)...", theme); l->onClick = [] { juce::URL ("ms-settings:privacy-microphone").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
+        { auto l = std::make_unique<TextLink> ("each app's output device (windows settings)...", theme); l->onClick = [] { juce::URL ("ms-settings:apps-volume").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
+    }
+    if (os::kLinux)
+    {
+        { auto l = std::make_unique<TextLink> ("remove the virtual devices...", theme); l->onClick = [this] { juce::String e; if (DriverControl::uninstall (e)) ctx.status ("the virtual devices are removed"); else ctx.status (e); }; addRow (std::move (l), 24); }
+    }
+    { auto l = std::make_unique<TextLink> ("show umleitung's files", theme); l->onClick = [] { os::dataDir().revealToUser(); }; addRow (std::move (l), 24); }
     resized();
 }
 void SettingsPage::paint (juce::Graphics& g)
 {
     paintHeader (g, "settings", "the clock and rate every session runs at, the look, permissions, the driver");
     g.setColour (theme.ink.withAlpha (0.62f)); g.setFont (mono (10.0f));
-    juce::String info = "taps (capturing apps): " + juce::String (CoreAudioHost::tapsSupported() ? "yes" : "this mac is too old (macos 14.2 is needed)")
-                      + juce::String (juce::CharPointer_UTF8 ("  ·  capture permission: ")) + (CoreAudioHost::capturePermission() == CoreAudioHost::Permission::Granted ? "allowed" : CoreAudioHost::capturePermission() == CoreAudioHost::Permission::Denied ? "not allowed" : "not asked yet")
-                      + juce::String (juce::CharPointer_UTF8 ("  ·  driver: ")) + (DriverControl::installed() ? DriverControl::installedVersion() : juce::String ("not installed"))
+    const auto dot = juce::String (juce::CharPointer_UTF8 ("  ·  "));
+    juce::String info = os::kMac
+        ? "taps (capturing apps): " + juce::String (CoreAudioHost::tapsSupported() ? "yes" : "this mac is too old (macos 14.2 is needed)")
+          + dot + "capture permission: " + (CoreAudioHost::capturePermission() == CoreAudioHost::Permission::Granted ? "allowed" : CoreAudioHost::capturePermission() == CoreAudioHost::Permission::Denied ? "not allowed" : "not asked yet")
+          + dot + "driver: " + (DriverControl::installed() ? DriverControl::installedVersion() : juce::String ("not installed"))
+        : os::kWindows
+        ? "capturing apps (process loopback): " + juce::String (CoreAudioHost::tapsSupported() ? "yes" : "no (windows 10 2004 or later is needed)") + dot + "virtual devices: a virtual cable (vb-cable ...)"
+        : "pipewire: " + (DriverControl::installed() ? DriverControl::installedVersion() : juce::String ("not running"));
+    info = info
                       + juce::String (juce::CharPointer_UTF8 ("  ·  umleitung ")) + juce::String (JUCE_APPLICATION_VERSION_STRING);
     g.drawText (info, 24, getHeight() - 26, getWidth() - 48, 16, juce::Justification::centredLeft, true);
 }

@@ -114,7 +114,7 @@ void MainView::paint (juce::Graphics& g)
     const auto ink = inkFor (kSlate);
     g.setColour (sb::soft); g.fillRect (kSide - 1, 0, 1, getHeight());
     g.setColour (ink); g.setFont (sans (26.0f, true)); g.drawText ("umleitung", 20, 18, kSide - 30, 34, juce::Justification::centredLeft);
-    g.setColour (sb::mute); g.setFont (sans (12.0f)); g.drawText ("route, process, record the mac's sound", 20, 52, kSide - 24, 16, juce::Justification::centredLeft, true);
+    g.setColour (sb::mute); g.setFont (sans (12.0f)); g.drawText ("route, process, record " + um::os::machines() + " sound", 20, 52, kSide - 24, 16, juce::Justification::centredLeft, true);
     int y = 92;
     g.setFont (mono (10.0f)); g.setColour (sb::mute); g.drawText ("SESSIONS", 20, y, 100, 14, juce::Justification::centredLeft);
     y += 18;
