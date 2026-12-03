@@ -65,6 +65,15 @@ jobs:
           $p = Start-Process -FilePath build/umleitung_artefacts/Release/umleitung.exe -ArgumentList '--self-test','--log','selftest.log' -PassThru -Wait
           Get-Content selftest.log
           exit $p.ExitCode
+      - name: "Screenshots (every page, drawn on Windows)"
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath build/umleitung_artefacts/Release/umleitung.exe -ArgumentList '--screenshots','shots','--demo' -PassThru -Wait
+          Get-ChildItem shots | Measure-Object | Select-Object -ExpandProperty Count
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-Windows
+          path: shots/*
       - name: Package (zip and installer)
         shell: pwsh
         run: |
@@ -151,6 +160,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: dist
+          pattern: umleitung-*
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:

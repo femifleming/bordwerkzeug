@@ -101,11 +101,20 @@ static juce::Font make (Fonts::Role r, const char* fallbackName, bool bold, floa
 
 juce::Font sans (float size, bool medium)
 {
+   #if JUCE_MAC
     return juce::Font (juce::FontOptions ("Helvetica Neue", size, medium ? juce::Font::bold : juce::Font::plain));
+   #else
+    // (Windows and Linux have no Helvetica Neue / Menlo: the kit's own Inter and IBM Plex Mono, the nearest in look)
+    return make (medium ? Fonts::Role::SansMedium : Fonts::Role::Sans, "Helvetica Neue", medium, size);
+   #endif
 }
 juce::Font mono (float size, bool medium)
 {
+   #if JUCE_MAC
     return juce::Font (juce::FontOptions ("Menlo", size, medium ? juce::Font::bold : juce::Font::plain));
+   #else
+    return make (medium ? Fonts::Role::MonoMedium : Fonts::Role::Mono, "Menlo", medium, size);
+   #endif
 }
 juce::Font cond (float size, bool medium)
 {
