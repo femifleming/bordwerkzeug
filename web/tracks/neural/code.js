@@ -1082,3 +1082,204 @@ for (let s = 0; s < 12; s++) {
 }
 path(walk)
 `;
+
+// ------------------------------------------------------------------ 9 when learning blows up (Neurosonde 1.3)
+
+const RLS_TOP = `// recursive least squares (RLS) in one dimension: learn w so that y = w * x, one frame at a time.
+// s holds what it knows: w (the weight) and P (how unsure it still is about w)
+let lambda = 0.9995               // the forgetting factor: every frame, the past counts a little less
+
+function rls(s, x, y) {
+  let k = s.P * x / (lambda + x * s.P * x)     // the gain: how far this one frame may move w
+  s.w = s.w + k * (y - s.w * x)                // move w towards what this frame says
+`;
+const RLS_P_OPEN = `  // your turn: s.P becomes (s.P - k * x * s.P) / lambda, kept as a float with Math.fround( )
+}
+`;
+const RLS_P = `  s.P = Math.fround((s.P - k * x * s.P) / lambda)
+}
+`;
+const RLS_BOUND_OPEN = `  s.P = Math.fround((s.P - k * x * s.P) / lambda)
+  // your turn: if s.P is over maxP, scale it back: s.P = s.P * (maxP / s.P)
+}
+`;
+const RLS_BOUND = `  s.P = Math.fround((s.P - k * x * s.P) / lambda)
+  if (s.P > maxP) s.P = s.P * (maxP / s.P)
+}
+`;
+const RLS_STORY = `
+// a long session, 100 frames a second. The true rule is y = 0.5 * x
+let s = { w: 0, P: 100 }
+let story = [], frame = 0          // log10 of P, every 1000 frames (10 seconds)
+function hear(x, y) {
+  rls(s, x, y)
+  if (frame % 1000 === 0) story.push(Math.log10(s.P))
+  frame++
+}
+for (let i = 0; i < 6000; i++) { let x = Math.sin(i * 0.1); hear(x, 0.5 * x) }      // one minute of a moving note
+print('after a minute of sound:   w =', s.w, '  P =', s.P)
+for (let i = 0; i < 240000; i++) hear(0, 0)                                             // forty still minutes
+print('after forty still minutes: P =', s.P)
+for (let i = 0; i < 100; i++) { let x = Math.sin(i * 0.1); hear(x, 0.5 * x) }         // the sound comes back
+print('when the sound comes back: w =', s.w)
+curve(story, 'log10 of P')
+`;
+export const L10_RLS_START = RLS_TOP + RLS_P_OPEN + RLS_STORY;
+export const L10_RLS = RLS_TOP + RLS_P + RLS_STORY;
+const MAXP = `let maxP = 150                     // the bound: a little over where P starts (Neurosonde: 40 000 for a trace that starts at 25 700)
+`;
+export const L10_BOUND_START = MAXP + RLS_TOP + RLS_BOUND_OPEN + RLS_STORY;
+export const L10_BOUND = MAXP + RLS_TOP + RLS_BOUND + RLS_STORY;
+
+const CARRY = (body) => `// a recurrent state, like one number of the GRU's memory: each hop it keeps 90% of itself
+// and takes in 10% of the new input
+let recovered = 0                  // how many times a broken state was caught (Neurosonde shows this on its health panel)
+
+function carry(h, x) {
+  let next = 0.9 * h + 0.1 * Math.tanh(x)
+${body}
+}
+
+// 300 hops of input; at hop 100 the broken readout hands over one NaN
+let h = 0, states = []
+for (let n = 0; n < 300; n++) {
+  let x = 2 * Math.sin(n * 0.05)
+  if (n === 100) x = NaN
+  h = carry(h, x)
+  states.push(h)
+}
+curve(states, 'the hidden state')
+print('at the end h =', h, '  recoveries:', recovered)
+`;
+export const L10_NAN_START = CARRY(`  // your turn: if next is not a finite number, add 1 to recovered and give back 0 instead
+  return next`);
+export const L10_NAN = CARRY(`  if (!Number.isFinite(next)) {
+    recovered++
+    return 0
+  }
+  return next`);
+
+// ------------------------------------------------------------------ 10 when to learn, and how fast
+
+const RMS = (body) => `// how loud is a frame? RMS ("root mean square"): square every sample, take the mean, then the square root.
+// Then decibels: 20 * log10(rms). 0 dB is full scale, -20 dB ten times smaller, -60 dB a thousand times
+function rmsDb(frame) {
+  let sum = 0
+${body}
+  let rms = Math.sqrt(sum / frame.length)
+  return 20 * Math.log10(rms + 1e-9)              // the tiny number keeps log10 away from 0
+}
+
+let loud = frames(synth('sine', 220, 0.1))[0]
+let faint = loud.map(v => v * 0.001)              // the same sine, a thousand times smaller
+let still = new Float32Array(512)                 // 512 zeros: silence
+print('loud  ', rmsDb(loud), 'dB')
+print('faint ', rmsDb(faint), 'dB')
+print('still ', rmsDb(still), 'dB')
+`;
+export const L11_RMS_START = RMS(`  // your turn: add frame[i] * frame[i] to sum for every sample`);
+export const L11_RMS = RMS(`  for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i]`);
+
+const VOICE = (body) => `// voicing: does the frame look like itself shifted by one period? Try every lag (shift) from
+// 16 samples (1000 Hz) to 256 (62.5 Hz), and keep the best match. 1: a clear pitch. Near 0: noise
+function voicing(frame) {
+  let best = 0
+  for (let lag = 16; lag <= 256; lag++) {
+    let ab = 0, aa = 0, bb = 0
+    for (let i = 0; i + lag < frame.length; i++) {
+      let a = frame[i], b = frame[i + lag]
+      ab += a * b                                 // how much they agree
+      aa += a * a                                 // and how big each one is
+      bb += b * b
+    }
+${body}
+  }
+  return best
+}
+
+let kinds = ['sine', 'saw', 'pluck', 'bell', 'noise', 'hat']
+let scores = kinds.map(k => voicing(frames(synth(k, 220, 0.2))[3]))
+bars(scores, 'voicing: ' + kinds.join(', '))
+for (let i = 0; i < kinds.length; i++) print(kinds[i], scores[i])
+print('silence', voicing(new Float32Array(512)))
+`;
+export const L11_VOICE_START = VOICE(`    // your turn: if aa * bb is 0, skip this lag (continue); else r = ab / Math.sqrt(aa * bb),
+    // and if r is bigger than best, it becomes best`);
+export const L11_VOICE = VOICE(`    if (aa * bb === 0) continue
+    let r = ab / Math.sqrt(aa * bb)
+    if (r > best) best = r`);
+
+const GATE = (body) => L11_RMS.split('\nlet loud')[0] + '\n' + L11_VOICE.split('\nlet kinds')[0] + `
+let gateDb = -58, learnVoicing = 0.6             // Neurosonde's loudness gate, and a voicing gate set to 0.6
+
+function why(frame) {
+${body}
+}
+
+// a stream: a sine, silence, a faint sine, noise, a pluck. Each sound gives 4 frames
+let sounds = [synth('sine', 220, 0.2), new Float32Array(3200), synth('sine', 220, 0.2).map(v => v * 0.0005),
+  synth('noise', 0, 0.2), synth('pluck', 330, 0.2)]
+let learned = []
+for (let s of sounds) for (let f of frames(s).slice(0, 4)) {
+  let w = why(f)
+  learned.push(w === 'learning' ? 1 : 0)
+  print(w)
+}
+bars(learned, 'which frames it learns from')
+`;
+export const L11_GATE_START = GATE(`  // your turn: the first rule that says no, in Neurosonde's order:
+  //   rmsDb(frame) under gateDb: 'under the gate'
+  //   voicing(frame) under learnVoicing: 'not voiced'
+  //   otherwise: 'learning'
+  return 'learning'`);
+export const L11_GATE = GATE(`  if (rmsDb(frame) < gateDb) return 'under the gate'
+  if (voicing(frame) < learnVoicing) return 'not voiced'
+  return 'learning'`);
+
+const GLIDE = (body) => `// the dreamer's targets: where each dream step lands (here a fixed little tune, so you can compare)
+let tune = [0.8, -0.5, 0.2, -0.9, 0.6]
+
+function dreamWalk(speed, hops) {
+  let phase = 0, k = 0, target = 0, cur = 0, out = []
+  for (let n = 0; n < hops; n++) {
+${body}
+    while (phase >= 1) {                       // the phase passed 1: the dreamer takes a step
+      target = tune[k % tune.length]
+      k++
+      phase -= 1
+    }
+    cur += Math.min(1, speed) * (target - cur) // glide: a fraction of the way there, every hop
+    out.push(cur)
+  }
+  return out
+}
+
+let fast = dreamWalk(0.25, 300), slow = dreamWalk(0.03, 300)
+path(fast.map((v, n) => [n, v]))
+path(slow.map((v, n) => [n, v]))
+
+// hear both: the latent bends the pitch, one hop is 10 ms
+for (let walk of [fast, slow]) {
+  let phase = 0
+  sound(i => {
+    let v = walk[Math.min(walk.length - 1, Math.floor(i / 160))]
+    phase += 330 * Math.pow(2, v) / SR
+    return 0.3 * Math.sin(2 * Math.PI * phase)
+  }, 3)
+}
+`;
+export const L11_GLIDE_START = GLIDE(`    // your turn: the phase moves on by speed every hop`);
+export const L11_GLIDE = GLIDE(`    phase += speed`);
+
+export const P_HALF_START = `// after how many frames does an old frame count half as much?
+// each frame, everything older is multiplied by lambda
+function halfLife(lambda) {
+  let weight = 1, n = 0
+  // your turn: multiply weight by lambda and count, until weight is 0.5 or less
+  return n
+}
+
+print(halfLife(0.9), 'frames at lambda 0.9')
+print(halfLife(0.9995), 'frames at lambda 0.9995: at 100 frames a second, that many seconds:', halfLife(0.9995) / 100)
+`;
+export const P_HALF = P_HALF_START.replace('  // your turn: multiply weight by lambda and count, until weight is 0.5 or less', '  while (weight > 0.5) {\n    weight *= lambda\n    n++\n  }');
