@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flugschreiber</title>
+<link rel="stylesheet" href="css/app.css">
+<style id="hl-style"></style>
+</head>
+<body data-theme="dark">
+<header id="header">
+  <div id="brand">Flugschreiber</div>
+  <nav id="tabs"></nav>
+  <div id="hstatus"><span id="h-note"></span><span id="h-issues"></span><span id="h-saved"></span><span id="h-pill">1/5</span></div>
+  <div id="hline"></div>
+</header>
+
+<main id="main">
+  <section class="page" id="page-write">
+    <aside id="sidebar"></aside>
+    <aside id="list">
+      <div id="list-head">
+        <input id="search" type="text" placeholder="search" spellcheck="false" autocomplete="off">
+        <div id="list-bar"><span id="list-title"></span><button id="sort" class="mini"></button></div>
+      </div>
+      <div id="cards"></div>
+    </aside>
+    <section id="editor">
+      <div id="ed-empty"></div>
+      <div id="ed-head">
+        <div id="ed-top">
+          <input id="title" type="text" placeholder="title" spellcheck="false" autocomplete="off">
+          <div id="limit"></div>
+        </div>
+        <div id="meta"></div>
+        <div id="prompt"></div>
+        <div id="find">
+          <input id="find-q" type="text" placeholder="find" spellcheck="false" autocomplete="off">
+          <input id="find-r" type="text" placeholder="replace with" spellcheck="false" autocomplete="off">
+          <span id="find-n"></span>
+          <button class="mini" id="find-prev">prev</button><button class="mini" id="find-next">next</button>
+          <button class="mini" id="find-one">replace</button><button class="mini" id="find-all">all</button>
+          <button class="mini" id="find-x">close</button>
+        </div>
+      </div>
+      <div id="ed-body">
+        <nav id="markers"></nav>
+        <div id="scroll">
+          <div id="sheet">
+            <div id="mirror"></div>
+            <textarea id="ta" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+            <div id="overlay"></div>
+          </div>
+        </div>
+      </div>
+      <div id="lens"><i></i></div>
+    </section>
+    <aside id="inspector"></aside>
+  </section>
+  <section class="page" id="page-board"></section>
+  <section class="page" id="page-dossier"></section>
+  <section class="page" id="page-review"></section>
+  <section class="page" id="page-setup"></section>
+</main>
+
+<footer id="footer"><span id="f-left"></span><span id="f-mid"></span><span id="f-right"></span></footer>
+<div id="layer"></div>
+<script type="module" src="js/ui/main.js"></script>
+</body>
+</html>
