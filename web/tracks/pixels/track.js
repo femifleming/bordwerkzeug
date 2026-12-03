@@ -7,6 +7,8 @@
 import { oledBench, oledCBench, dreamPanel } from './bench.js';
 import { W, H, px, count, diff, centroid, greys, mean, tops, bestShift, runProgram, parseFrames, dreamFrame, runOledC, SINE64, WORDS } from './pix.js';
 import DREAM_C from './dreamc.js';
+import { motionBench } from './motionbench.js';
+import { MOTION_LESSONS, MOTION_PUZZLES } from './lessons-motion.js';
 
 const C = String.raw;
 const F = (r, i) => (r.frames || [])[i];
@@ -281,10 +283,12 @@ export default {
     motion, noise for mountains, parallax, a water mirror, rain and fog, sixteen greys (or two, on the
     Octatrack). Piece by piece you rebuild the train dream from <code>module/dream.c</code>, then go
     down to C with integers only, a 4 KB budget and the real <code>dream.c</code>, and end with a
-    dream of your own. The C is the same as in <a href="#/track/iron">iron</a>; the Teletype itself is in
+    dream of your own. The last chapter leaves the tiny screen for colour: designing and moving an
+    interface like peregrinstudio's <i>Systems in Systemia</i> (the look of your Luftlinie): palettes by
+    contrast, flap boards, typewriters, gliding frames and sliding pages. The C is the same as in <a href="#/track/iron">iron</a>; the Teletype itself is in
     <a href="#/track/teletype">teletype</a>.</p>`,
   panel: ww => dreamPanel(ww),
-  benches: { oled: oledBench, oledc: oledCBench },
+  benches: { oled: oledBench, oledc: oledCBench, motion: motionBench },
 
   lessons: [
     // ------------------------------------------------------------------ 1
@@ -989,6 +993,8 @@ int main(void)
         <code>dream.c</code> as your template (a <code>dream_band(ms, line, buf)</code>, integers only) and try it in the emulator's
         <code>--shot</code> mode before it ever goes near the module.`,
     },
+    // ------------------------------------------------------------------ 9, 10, 11: motion graphics (lessons-motion.js)
+    ...MOTION_LESSONS,
   ],
 
   playground: {
@@ -1075,6 +1081,7 @@ int main(void)
     return 0;
 }
 ` },
+    ...MOTION_PUZZLES,
   ],
 
   tests: [
@@ -1099,7 +1106,9 @@ int main(void)
     } },
   ],
 
-  links: [['Bayer dithering (Wikipedia)', 'https://en.wikipedia.org/wiki/Ordered_dithering'],
+  links: [['peregrinstudio on Instagram (the look of the motion chapter)', 'https://www.instagram.com/peregrinstudio/'],
+    ['WCAG contrast ratio', 'https://www.w3.org/TR/WCAG21/#contrast-enhanced'], ['easing functions (easings.net)', 'https://easings.net/'],
+    ['Bayer dithering (Wikipedia)', 'https://en.wikipedia.org/wiki/Ordered_dithering'],
     ['Lode\'s value noise and more', 'https://lodev.org/cgtutor/randomnoise.html'],
     ['monome Teletype', 'https://monome.org/docs/teletype/']],
 };
