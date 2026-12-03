@@ -31,7 +31,7 @@ const SHEET = [
   [/\b\d+(?:\.\d+)?f?\b/, 'n'], [/[A-Za-z_][\w.:]*(?=\s*[({])/, 'f'], [/[{}()[\];,.]/, 'p']];
 
 export default {
-  id: 'er301', name: 'er-301 units', tagline: 'your own effects for the ER-301, from scratch', glyph: '301', color: '#c8c2b4', ink: '#17140f', order: 11.5, hp: 8,
+  id: 'er301', name: 'er-301 units', tagline: 'your own effects for the ER-301, from scratch', glyph: '301', color: '#c2c2c2', ink: '#0b0b0b', order: 11.5, hp: 8,
   lang: 'cpp',
   css: 'tracks/er301/style.css',
   about: `<p>The ER-301 is a sound computer: a 1 GHz ARM in a Eurorack panel, running chains of <b>units</b>.

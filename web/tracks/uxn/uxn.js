@@ -125,7 +125,7 @@ const blending = [
   [2, 3, 1, 2, 2, 3, 1, 2, 2, 3, 1, 2, 2, 3, 1, 2]];
 
 export class Screen {
-  constructor(w = 256, h = 192) { this.resize(w, h); this.palette = ['#f2efe6', '#17112b', '#b9a6f2', '#ef7d6b']; this.paletteSet = false; this.pixels = 0; this.sprites = 0; this.dirty = true; }
+  constructor(w = 256, h = 192) { this.resize(w, h); this.palette = ['#efefef', '#17112b', '#b9a6f2', '#ef7d6b']; this.paletteSet = false; this.pixels = 0; this.sprites = 0; this.dirty = true; }
   resize(w, h) {
     w = Math.max(8, Math.min(512, w)); h = Math.max(8, Math.min(512, h));
     this.width = w; this.height = h;

@@ -107,13 +107,13 @@ export function callbackBench(el, ww, ctx) {
 
   function drawZoom(input, out) {
     const g = zoom.getContext('2d'), W = zoom.width, H = zoom.height, N = 4 * L.BLOCK;
-    g.fillStyle = '#100f0e'; g.fillRect(0, 0, W, H);
-    g.strokeStyle = '#3a332c'; g.lineWidth = 1;
+    g.fillStyle = '#080808'; g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#343434'; g.lineWidth = 1;
     for (let b = 1; b < 4; b++) { const x = b * L.BLOCK / N * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
     const line = (a, col) => { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < N; i++) { const x = i / (N - 1) * W, y = H / 2 - (a[i] || 0) * H * 0.45; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); };
     // the start of the second note, where something is happening
     const at = Math.round(0.25 * L.SR);
-    line(input.subarray(at, at + N), '#5d554b'); line(out.subarray(at, at + N), '#e8d27a');
+    line(input.subarray(at, at + N), '#565656'); line(out.subarray(at, at + N), '#e8d27a');
   }
   function play(res) {
     scope(canvas, res.out.subarray(0, Math.min(res.out.length, 4800)), { color: '#e8d27a' });
@@ -227,13 +227,13 @@ export function modemBench(el, ww) {
       h('div', { class: 'fork-modem-mod' }, h('div', { class: 'panel-title' }, 'the bootloader, on the module'), lights, state)));
   function drawDots(syms = []) {
     const g = dots.getContext('2d'), W = dots.width;
-    g.fillStyle = '#100f0e'; g.fillRect(0, 0, W, W);
-    g.strokeStyle = '#2c2722'; g.beginPath(); g.moveTo(W / 2, 8); g.lineTo(W / 2, W - 8); g.moveTo(8, W / 2); g.lineTo(W - 8, W / 2); g.stroke();
+    g.fillStyle = '#080808'; g.fillRect(0, 0, W, W);
+    g.strokeStyle = '#282828'; g.beginPath(); g.moveTo(W / 2, 8); g.lineTo(W / 2, W - 8); g.moveTo(8, W / 2); g.lineTo(W - 8, W / 2); g.stroke();
     const count = [0, 0, 0, 0]; syms.forEach(s => count[s]++);
     for (let s = 0; s < 4; s++) {
       const x = W / 2 + (s % 2 ? 1 : -1) * W * 0.28, y = W / 2 - (s >> 1 ? 1 : -1) * W * 0.28;
-      g.fillStyle = count[s] ? '#e8d27a' : '#4a443c'; g.beginPath(); g.arc(x, y, 6 + Math.min(10, Math.sqrt(count[s])), 0, 7); g.fill();
-      g.fillStyle = '#9d9384'; g.font = '12px ui-monospace, monospace'; g.fillText(s.toString(2).padStart(2, '0'), x - 8, y + (s >> 1 ? -16 : 26));
+      g.fillStyle = count[s] ? '#e8d27a' : '#454545'; g.beginPath(); g.arc(x, y, 6 + Math.min(10, Math.sqrt(count[s])), 0, 7); g.fill();
+      g.fillStyle = '#949494'; g.font = '12px ui-monospace, monospace'; g.fillText(s.toString(2).padStart(2, '0'), x - 8, y + (s >> 1 ? -16 : 26));
     }
   }
   function drawLights(n, good, bad) {
@@ -295,7 +295,7 @@ export function modemBench(el, ww) {
 
 function wingieSvg() {
   let s = `<svg viewBox="0 0 420 210" class="fork-wingie" xmlns="http://www.w3.org/2000/svg">
-  <rect x="4" y="4" width="412" height="202" rx="16" fill="#e9e1cf" stroke="#b9ad92"/>
+  <rect x="4" y="4" width="412" height="202" rx="16" fill="#e1e1e1" stroke="#aeaeae"/>
   <text x="210" y="30" text-anchor="middle" class="fork-wtext">WINGIE2 · alt personality</text>`;
   for (let side = 0; side < 2; side++) {
     const x0 = side ? 222 : 18;
@@ -306,7 +306,7 @@ function wingieSvg() {
       s += `<rect id="wk${side}-${k}" x="${x}" y="${y}" width="25" height="30" rx="5" class="fork-wkey"/><text x="${x + 12.5}" y="${y + 19}" text-anchor="middle" class="fork-wtext small" pointer-events="none">${k}</text>`;
     }
   }
-  ['MIX', 'DECAY', 'VOLUME'].forEach((n, i) => { const x = 120 + i * 90; s += `<rect x="${x - 3}" y="160" width="6" height="34" rx="3" fill="#b9ad92"/><rect id="wf${i}" x="${x - 9}" y="170" width="18" height="10" rx="3" fill="#3b352d"/><text x="${x + 14}" y="190" class="fork-wtext small">${n}</text>`; });
+  ['MIX', 'DECAY', 'VOLUME'].forEach((n, i) => { const x = 120 + i * 90; s += `<rect x="${x - 3}" y="160" width="6" height="34" rx="3" fill="#aeaeae"/><rect id="wf${i}" x="${x - 9}" y="170" width="18" height="10" rx="3" fill="#363636"/><text x="${x + 14}" y="190" class="fork-wtext small">${n}</text>`; });
   return s + '</svg>';
 }
 
@@ -323,7 +323,7 @@ export function wingieBench(el, ww) {
     svg.querySelectorAll('.fork-wkey').forEach(k => k.classList.remove('on'));
     for (const p of res.presses || []) { const k = svg.querySelector(`#wk${p.side}-${p.key}`); if (k) k.classList.add('on'); }
     const last = (res.leds || []).slice(-1)[0];
-    const fill = { red: '#d43', white: '#fff6e0', yellow: '#f3d24a', purple: '#b56ad8' };
+    const fill = { red: '#d43', white: '#f6f6f6', yellow: '#f3d24a', purple: '#b56ad8' };
     for (let s = 0; s < 2; s++) svg.querySelector('#wled' + s).setAttribute('fill', fill[last ? last.led[s] : 'red'] || '#d43');
     if (res.ui) res.ui.fader.forEach((v, i) => svg.querySelector('#wf' + i).setAttribute('y', 184 - v * 26));
   }

@@ -71,7 +71,7 @@ function moduleEl(t) {
   const leds = h('div', { class: 'leds' }, t.lessons.map(l =>
     h('a', { class: 'led' + (progress.isDone(t.id, l.id) ? ' lit' : progress.stepsDone(t.id, l.id) ? ' half' : ''), href: `#/learn/${t.id}/${l.id}`, title: l.title })));
   const hp = t.hp || 8;
-  return h('section', { class: 'module' + (t.broken ? ' broken' : ''), style: { '--c': t.color, '--ink': t.ink || '#141210', '--hp': hp } },
+  return h('section', { class: 'module' + (t.broken ? ' broken' : ''), style: { '--c': t.color, '--ink': t.ink || '#0a0a0a', '--hp': hp } },
     h('i', { class: 'screw tl' }), h('i', { class: 'screw tr' }), h('i', { class: 'screw bl' }), h('i', { class: 'screw br' }),
     h('a', { class: 'mod-head', href: `#/track/${t.id}` },
       h('div', { class: 'mod-name' }, t.name),
@@ -106,7 +106,7 @@ function rackPage() {
 function trackPage(id) {
   const t = track(id);
   if (!t) return rackPage();
-  main.replaceChildren(h('div', { class: 'track-page', style: { '--c': t.color, '--ink': t.ink || '#141210' } },
+  main.replaceChildren(h('div', { class: 'track-page', style: { '--c': t.color, '--ink': t.ink || '#0a0a0a' } },
     h('div', { class: 'track-head' },
       h('div', { class: 'track-glyph' }, t.glyph || t.name[0]),
       h('div', {}, h('h1', {}, t.name), h('p', { class: 'tag' }, t.tagline || ''))),
@@ -151,7 +151,7 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
   const runBtn = h('button', { class: 'btn run' }, '▶ run');
   const stopBtn = h('button', { class: 'btn ghost' }, '■ stop');
   const codeCol = h('div', { class: 'code-col' }, h('div', { class: 'code-bar' }, runBtn, stopBtn, h('span', { class: 'kbd' }, '⌘↩ runs')), edWrap, consoleEl);
-  const layout = h('div', { class: 'lesson', style: { '--c': t.color, '--ink': t.ink || '#141210' } },
+  const layout = h('div', { class: 'lesson', style: { '--c': t.color, '--ink': t.ink || '#0a0a0a' } },
     h('div', { class: 'crumbs' }, crumbs || [h('a', { href: '#/' }, 'rack'), ' / ', h('a', { href: `#/track/${t.id}` }, t.name), ' / ', h('b', {}, title || lesson.title)]),
     h('div', { class: 'lesson-cols' }, story, codeCol, benchEl));
   main.replaceChildren(layout);

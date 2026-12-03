@@ -58,7 +58,7 @@ const LIVE = '#I\nM 200\n\n#M\nX MOD ADD X 1 8\nCV 1 N MUL X 2\nTR.P 1\n\n#1\nM 
 const EVERY_ONLY = P.PRE.replace(/  } else if \(name === 'L'\) \{[\s\S]*?\n  }\n}/, '  }\n}').replace(/\nOPS\.I = [\s\S]*$/, '\n');
 
 export default {
-  id: 'teletype', name: 'teletype', tagline: 'build firmware like the Teletype\'s', glyph: 'TT', color: '#2d2d2b', ink: '#ecebe6', order: 5, hp: 8,
+  id: 'teletype', name: 'teletype', tagline: 'build firmware like the Teletype\'s', glyph: 'TT', color: '#2d2d2b', ink: '#ebebeb', order: 5, hp: 8,
   lang: 'js',
   css: 'tracks/teletype/style.css',
   about: `<p>You already speak Teletype. Here you build what's underneath: the <b>interpreter</b> that reads

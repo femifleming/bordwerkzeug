@@ -483,7 +483,7 @@ export function cBench(el, ww, ctx) {
       const pct = Math.max(0, alike * 100);
       root.replaceChildren(...head(lab, bytes), sec('your C (green) over the JavaScript machine (grey)', canvas,
         h('div', { class: 'lisp-under' }, play, h('span', { class: 'lisp-say' }, `${describe(info)} · alike: ${pct.toFixed(1)}%`))));
-      wave(canvas, [[ref.subarray(0, cycles), 'rgba(236,227,208,0.35)', 5], [w.samples.subarray(0, cycles), '#a3b86c', 1.6]]);
+      wave(canvas, [[ref.subarray(0, cycles), 'rgba(228,228,228,0.35)', 5], [w.samples.subarray(0, cycles), '#a3b86c', 1.6]]);
       if (!audio.muted) handle = audio.play(w.samples.map(x => x * GAIN), w.sampleRate);
       let verdict = info.rms < 0.001 ? 'It came out silent: does every case put something in out, and does the end of sound give back the top of the stack?'
         : alike < 0.98 ? `Your C sounds different from the JavaScript machine (only ${pct.toFixed(0)}% alike). Compare your case with the JavaScript op for the same word.` : true;

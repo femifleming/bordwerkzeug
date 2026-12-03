@@ -395,7 +395,7 @@ function caveProbe(f) {
 // ---------------------------------------------------------------- the track
 
 export default {
-  id: 'fork', name: 'fork', tagline: 'firmware you didn\'t write: Mutable, ESP32, patching an OS', glyph: '⑂', color: '#e8d27a', ink: '#1a170a', order: 17, hp: 10,
+  id: 'fork', name: 'fork', tagline: 'firmware you didn\'t write: Mutable, ESP32, patching an OS', glyph: '⑂', color: '#e8d27a', ink: '#0d0d0d', order: 17, hp: 10,
   lang: 'js',
   css: 'tracks/fork/style.css',
   about: `<p>A <b>fork</b> is a copy of someone else's project that you take in your own direction: the road splits, and

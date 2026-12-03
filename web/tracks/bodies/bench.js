@@ -26,7 +26,7 @@ export function bodyBench(el, ww, ctx) {
   function blank(text) {
     const g = body.getContext('2d');
     g.clearRect(0, 0, body.width, body.height);
-    g.fillStyle = '#6b6358'; g.font = '20px Plex, ui-monospace, Menlo, monospace'; g.textAlign = 'center';
+    g.fillStyle = '#646464'; g.font = '20px Plex, ui-monospace, Menlo, monospace'; g.textAlign = 'center';
     g.fillText(text, body.width / 2, body.height / 2);
   }
 
@@ -69,8 +69,8 @@ export function bodyBench(el, ww, ctx) {
     const cx = W * 0.22, top = 18, rest = H * 0.55, amp = H * 0.3;
     const y = rest - shapes[i].data[0] / big * amp;
     // the ceiling, the spring (a zigzag), the mass
-    g.strokeStyle = '#6b6358'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx - 50, top); g.lineTo(cx + 50, top); g.stroke();
-    g.strokeStyle = '#9d9384'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, top);
+    g.strokeStyle = '#646464'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx - 50, top); g.lineTo(cx + 50, top); g.stroke();
+    g.strokeStyle = '#949494'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, top);
     const turns = 14, len = y - 22 - top;
     for (let k = 1; k <= turns; k++) g.lineTo(cx + (k % 2 ? 14 : -14), top + 6 + (len - 12) * k / turns);
     g.lineTo(cx, y - 22); g.stroke();
@@ -96,7 +96,7 @@ export function bodyBench(el, ww, ctx) {
       k ? g.lineTo(x, y) : g.moveTo(x, y);
     }
     g.stroke();
-    g.fillStyle = '#9d9384';
+    g.fillStyle = '#949494';
     for (const x of [pad, W - pad]) { g.beginPath(); g.arc(x, mid, 5, 0, Math.PI * 2); g.fill(); }
   }
 

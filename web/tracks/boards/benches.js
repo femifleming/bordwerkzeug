@@ -108,7 +108,7 @@ function unoSvg() {
       <text id="snd${p}" x="${x}" y="68" class="boards-snd"></text>`;
   }
   s += `<text x="300" y="86" class="boards-tiny">DIGITAL (PWM ~)</text>
-  <rect x="96" y="96" width="16" height="9" rx="2" fill="#2a2622"/><rect id="ledL" x="96" y="96" width="16" height="9" rx="2" class="boards-led"/>
+  <rect x="96" y="96" width="16" height="9" rx="2" fill="#151515"/><rect id="ledL" x="96" y="96" width="16" height="9" rx="2" class="boards-led"/>
   <text x="104" y="118" class="boards-pinlab">L</text><text x="122" y="104" class="boards-tiny">(pin 13's LED)</text>
   <rect x="96" y="132" width="16" height="9" rx="2" fill="#7fc48a"/><text x="122" y="140" class="boards-tiny">ON</text>
   <g transform="translate(200 132)"><rect width="176" height="44" rx="2" fill="#141414"/>`;

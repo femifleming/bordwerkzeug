@@ -862,7 +862,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         window.title = "Wirewood"
         window.minSize = NSSize(width: 1000, height: 680)
         window.contentView = web
-        window.backgroundColor = NSColor(red: 0.09, green: 0.085, blue: 0.075, alpha: 1)
+        window.backgroundColor = NSColor(red: 0.02, green: 0.02, blue: 0.02, alpha: 1)
         window.center()
         window.setFrameAutosaveName("Wirewood")
         if shot != nil || selftest || e2eMode { window.setFrame(NSRect(x: 0, y: 0, width: 1440, height: 900), display: true) }

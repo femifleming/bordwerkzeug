@@ -53,7 +53,7 @@ const SIGNAL_LANG = {
 };
 
 export default {
-  id: 'signal', name: 'signal', tagline: 'JavaScript from your HTML, by making sound', glyph: '~', color: '#f2c46a', ink: '#1b1610', order: 1, hp: 10,
+  id: 'signal', name: 'signal', tagline: 'JavaScript from your HTML, by making sound', glyph: '~', color: '#f2c46a', ink: '#0d0d0d', order: 1, hp: 10,
   lang: 'signal',
   languages: { signal: SIGNAL_LANG },
   css: 'tracks/signal/style.css',

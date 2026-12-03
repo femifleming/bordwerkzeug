@@ -3,7 +3,7 @@
 // press the right one (that's what builds accuracy). Spaces at the start of a line are typed for you.
 import { keyOf, ROWS, FINGER_NAMES, score, learn, toType } from './drill.js';
 
-const FINGER_COLORS = ['#e8875f', '#f2c46a', '#8fc7a0', '#7fb2e5', '#b9a6f2', '#7fb2e5', '#8fc7a0', '#f2c46a', '#d9d4c7'];
+const FINGER_COLORS = ['#e8875f', '#f2c46a', '#8fc7a0', '#7fb2e5', '#b9a6f2', '#7fb2e5', '#8fc7a0', '#f2c46a', '#d4d4d4'];
 
 export function drillBench(el, ww, ctx) {
   const { h, progress, audio, celebrate } = ww;

@@ -48,15 +48,15 @@ export const PARTS = {
 const COL = { analog: '#e8875f', in: '#8fd18a', out: '#f2c46a', bus: '#7fb2e5' };
 
 /** the board as an SVG string; every clickable thing has class cir-hot and data-id */
-export function boardSvg({ ink = '#ece3d0', dim = '#9d9384', line = '#4a4038', chip = '#24201c' } = {}) {
+export function boardSvg({ ink = '#e4e4e4', dim = '#949494', line = '#424242', chip = '#121212' } = {}) {
   const o = [];
   const hot = (id, inner) => `<g class="cir-hot" data-id="${id}">${inner}</g>`;
   const t = (x, y, s, size = 11, anchor = 'start', fill = ink, extra = '') => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" fill="${fill}" ${extra}>${s}</text>`;
   const CX = 250, CY = 130, CW = 240, CH = 300;
   // the chip
-  o.push(hot('nrf', `<rect x="${CX}" y="${CY}" width="${CW}" height="${CH}" rx="10" fill="${chip}" stroke="#6b6358" stroke-width="2"/>` +
+  o.push(hot('nrf', `<rect x="${CX}" y="${CY}" width="${CW}" height="${CH}" rx="10" fill="${chip}" stroke="#646464" stroke-width="2"/>` +
     t(CX + CW / 2, CY + 140, 'nRF52840', 15, 'middle') + t(CX + CW / 2, CY + 156, '64 MHz · Cortex-M4F', 10, 'middle', dim)));
-  o.push(hot('flash', `<rect x="${CX + 60}" y="${CY + 180}" width="120" height="18" rx="3" fill="#151311" stroke="#6b6358"/>` +
+  o.push(hot('flash', `<rect x="${CX + 60}" y="${CY + 180}" width="120" height="18" rx="3" fill="#0a0a0a" stroke="#646464"/>` +
     `<rect x="${CX + 60}" y="${CY + 180}" width="20" height="18" rx="3" fill="#ef7d6b"/>` + t(CX + 130, CY + 193, 'boot | firmware', 8.5, 'middle', dim) + t(CX + 120, CY + 212, 'flash', 9, 'middle', dim)));
   // left: faders, ladders, the dots button
   const left = [['P0.05', 'fader 1', 'faders'], ['P0.30', 'fader 2', 'faders'], ['P0.04', 'fader 3', 'faders'], ['P0.31', 'fader 4', 'faders'],
@@ -66,10 +66,10 @@ export function boardSvg({ ink = '#ece3d0', dim = '#9d9384', line = '#4a4038', c
     const k = PINS[pin].kind;
     o.push(`<line x1="178" y1="${y}" x2="${CX}" y2="${y}" stroke="${COL[k]}" stroke-width="1.6" opacity=".75"/>`);
     let glyph;
-    if (part === 'faders') glyph = `<line x1="22" y1="${y}" x2="92" y2="${y}" stroke="#6b6358" stroke-width="4" stroke-linecap="round"/><rect x="${36 + i * 14}" y="${y - 6}" width="9" height="12" rx="2" fill="${ink}"/>` + t(100, y + 4, label, 10.5, 'start', dim);
-    else if (part === 'ladderA' && pin === 'P0.02') glyph = [0, 1, 2, 3, 4].map(k2 => `<rect x="${12 + k2 * 17}" y="${y - 6}" width="13" height="12" rx="3" fill="#36302a" stroke="${dim}"/>`).join('') + t(100, y + 4, 'ladder A', 10.5, 'start', dim);
-    else if (part === 'ladderB') glyph = `<path d="M14 ${y} l6 -6 h56 l6 6 l-6 6 h-56 z" fill="#36302a" stroke="${dim}"/>` + t(100, y + 4, 'ladder B', 10.5, 'start', dim);
-    else if (part === 'dots') glyph = `<circle cx="30" cy="${y}" r="7" fill="#36302a" stroke="${dim}"/>` + t(26, y + 3.5, '••', 8, 'start', ink) + t(100, y + 4, '•• button', 10.5, 'start', dim);
+    if (part === 'faders') glyph = `<line x1="22" y1="${y}" x2="92" y2="${y}" stroke="#646464" stroke-width="4" stroke-linecap="round"/><rect x="${36 + i * 14}" y="${y - 6}" width="9" height="12" rx="2" fill="${ink}"/>` + t(100, y + 4, label, 10.5, 'start', dim);
+    else if (part === 'ladderA' && pin === 'P0.02') glyph = [0, 1, 2, 3, 4].map(k2 => `<rect x="${12 + k2 * 17}" y="${y - 6}" width="13" height="12" rx="3" fill="#313131" stroke="${dim}"/>`).join('') + t(100, y + 4, 'ladder A', 10.5, 'start', dim);
+    else if (part === 'ladderB') glyph = `<path d="M14 ${y} l6 -6 h56 l6 6 l-6 6 h-56 z" fill="#313131" stroke="${dim}"/>` + t(100, y + 4, 'ladder B', 10.5, 'start', dim);
+    else if (part === 'dots') glyph = `<circle cx="30" cy="${y}" r="7" fill="#313131" stroke="${dim}"/>` + t(26, y + 3.5, '••', 8, 'start', ink) + t(100, y + 4, '•• button', 10.5, 'start', dim);
     else glyph = `<path d="M18 ${y} h10 l3 -5 l5 10 l5 -10 l5 10 l5 -10 l3 5 h10" fill="none" stroke="${dim}"/>` + t(100, y + 4, label, 10.5, 'start', dim);
     o.push(hot(part, glyph));
     o.push(hot(pin, `<rect x="${CX + 2}" y="${y - 8}" width="44" height="16" rx="3" fill="${COL[k]}" opacity=".22"/>` + t(CX + 6, y + 4, pin, 10, 'start', ink)));
@@ -104,16 +104,16 @@ export function boardSvg({ ink = '#ece3d0', dim = '#9d9384', line = '#4a4038', c
   const B = CY + CH;
   o.push(`<line x1="${CX + 30}" y1="${B}" x2="${CX + 30}" y2="${B + 40}" stroke="${COL.analog}" stroke-width="1.6" opacity=".75"/>`);
   o.push(hot('P0.28', `<rect x="${CX + 8}" y="${B - 20}" width="44" height="16" rx="3" fill="${COL.analog}" opacity=".22"/>` + t(CX + 12, B - 8, 'P0.28', 10, 'start', ink)));
-  o.push(hot('battery', `<rect x="40" y="${B + 50}" width="110" height="44" rx="6" fill="#2a2420" stroke="${COL.analog}"/><rect x="150" y="${B + 64}" width="6" height="16" fill="${COL.analog}"/>` +
+  o.push(hot('battery', `<rect x="40" y="${B + 50}" width="110" height="44" rx="6" fill="#141414" stroke="${COL.analog}"/><rect x="150" y="${B + 64}" width="6" height="16" fill="${COL.analog}"/>` +
     t(95, B + 70, 'LiPo cell', 11.5, 'middle') + t(95, B + 85, '3.0 – 4.2 V', 9.5, 'middle', dim)));
   o.push(`<path d="M156 ${B + 72} H${CX + 30} V${B + 40}" fill="none" stroke="${COL.analog}" stroke-width="1.6" opacity=".75"/>`);
   o.push(hot('P0.28', `<path d="M${CX + 30} ${B + 44} l-5 3 l10 4 l-10 4 l10 4 l-5 3" fill="none" stroke="${ink}"/>` + t(CX + 20, B + 56, 'divider', 9.5, 'end', dim)));
-  o.push(hot('charger', `<rect x="${CX + 70}" y="${B + 50}" width="96" height="44" rx="6" fill="${chip}" stroke="#6b6358"/>` + t(CX + 118, B + 70, 'BQ24232', 11, 'middle') + t(CX + 118, B + 85, 'charger', 9.5, 'middle', dim)));
-  o.push(hot('usb', `<rect x="${CX + 186}" y="${B + 58}" width="54" height="26" rx="13" fill="#151311" stroke="${ink}"/>` + t(CX + 213, B + 75, 'USB-C', 9.5, 'middle')));
-  o.push(`<line x1="${CX + 166}" y1="${B + 72}" x2="${CX + 186}" y2="${B + 72}" stroke="#6b6358"/><line x1="${CX + 150}" y1="${B}" x2="${CX + 150}" y2="${B + 50}" stroke="#6b6358" stroke-dasharray="3 3"/>`);
-  o.push(hot('emmc', `<rect x="${CX + 262}" y="${B + 30}" width="96" height="40" rx="6" fill="${chip}" stroke="#6b6358"/>` + t(CX + 310, B + 48, 'eMMC', 11, 'middle') + t(CX + 310, B + 62, '≈ 4 GB', 9.5, 'middle', dim)));
-  o.push(`<path d="M${CX + 190} ${B} V${B + 20} H${CX + 310} V${B + 30}" fill="none" stroke="#6b6358"/>`);
-  o.push(hot('bt', `<rect x="${CX + 262}" y="${B + 78}" width="140" height="34" rx="6" fill="${chip}" stroke="#6b6358"/>` + t(CX + 332, B + 99, 'CYBT-353027 · Bluetooth', 9.5, 'middle')));
+  o.push(hot('charger', `<rect x="${CX + 70}" y="${B + 50}" width="96" height="44" rx="6" fill="${chip}" stroke="#646464"/>` + t(CX + 118, B + 70, 'BQ24232', 11, 'middle') + t(CX + 118, B + 85, 'charger', 9.5, 'middle', dim)));
+  o.push(hot('usb', `<rect x="${CX + 186}" y="${B + 58}" width="54" height="26" rx="13" fill="#0a0a0a" stroke="${ink}"/>` + t(CX + 213, B + 75, 'USB-C', 9.5, 'middle')));
+  o.push(`<line x1="${CX + 166}" y1="${B + 72}" x2="${CX + 186}" y2="${B + 72}" stroke="#646464"/><line x1="${CX + 150}" y1="${B}" x2="${CX + 150}" y2="${B + 50}" stroke="#646464" stroke-dasharray="3 3"/>`);
+  o.push(hot('emmc', `<rect x="${CX + 262}" y="${B + 30}" width="96" height="40" rx="6" fill="${chip}" stroke="#646464"/>` + t(CX + 310, B + 48, 'eMMC', 11, 'middle') + t(CX + 310, B + 62, '≈ 4 GB', 9.5, 'middle', dim)));
+  o.push(`<path d="M${CX + 190} ${B} V${B + 20} H${CX + 310} V${B + 30}" fill="none" stroke="#646464"/>`);
+  o.push(hot('bt', `<rect x="${CX + 262}" y="${B + 78}" width="140" height="34" rx="6" fill="${chip}" stroke="#646464"/>` + t(CX + 332, B + 99, 'CYBT-353027 · Bluetooth', 9.5, 'middle')));
   o.push(hot('fpc', `<path d="M40 ${B + 126} h120 l10 -6 h40" fill="none" stroke="#c9a46a" stroke-width="7" stroke-linecap="round" opacity=".8"/>` + t(40, B + 112, 'FPC ribbon (fragile)', 9.5, 'start', dim)));
   return `<svg viewBox="0 0 720 ${B + 138}" xmlns="http://www.w3.org/2000/svg" font-family="Plex, ui-monospace, Menlo, monospace">${o.join('')}</svg>`;
 }

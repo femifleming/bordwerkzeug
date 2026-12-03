@@ -9,8 +9,8 @@
 import { runLab, SR } from './nn.js';
 import { overview } from '../iron/cbench.js';
 
-export const PALETTE = ['#e7a6c8', '#7fd1c1', '#f2c46a', '#7fb2e5', '#ef7d6b', '#b9a3f0', '#a9d98a', '#ece3d0'];
-const INK = '#ece3d0', FAINT = '#6b6358', GRID = 'rgba(255,255,255,0.08)';
+export const PALETTE = ['#e7a6c8', '#7fd1c1', '#f2c46a', '#7fb2e5', '#ef7d6b', '#b9a3f0', '#a9d98a', '#e4e4e4'];
+const INK = '#e4e4e4', FAINT = '#646464', GRID = 'rgba(255,255,255,0.08)';
 const font = (px = 11) => `${Math.round(px * 2.4)}px Plex, ui-monospace, Menlo, monospace`;
 const short = v => (Math.abs(v) >= 1000 || (Math.abs(v) < 0.01 && v !== 0) ? v.toExponential(1) : (+v.toPrecision(3)).toString());
 
@@ -67,7 +67,7 @@ function safe(f) { try { f(); } catch (e) { /* a function you gave line( ) or bo
 
 function frame(g, w, hh) {
   g.clearRect(0, 0, w, hh);
-  g.fillStyle = '#0b0a09'; g.fillRect(0, 0, w, hh);
+  g.fillStyle = '#060606'; g.fillRect(0, 0, w, hh);
 }
 
 function drawCurves(c, curves) {
@@ -156,7 +156,7 @@ function drawPlane(c, pl) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     g.fillStyle = PALETTE[((d.labels[i] | 0) % PALETTE.length + PALETTE.length) % PALETTE.length];
     g.beginPath(); g.arc(X(x), Y(y), 7, 0, 2 * Math.PI); g.fill();
-    g.strokeStyle = '#0b0a09'; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = '#060606'; g.lineWidth = 2; g.stroke();
   });
 }
 
@@ -203,7 +203,7 @@ function drawCons(c, { u, hits }) {
     g.fillRect(k * cw + 1, r * ch + 1, cw - 2, ch - 2);
     const hcount = hits && hits[r] ? hits[r][k] : 0;
     const rad = hits ? 3 + 18 * Math.sqrt(hcount / top) : 4;
-    g.fillStyle = hits && hcount > 0 ? '#e7a6c8' : 'rgba(236,227,208,0.35)';
+    g.fillStyle = hits && hcount > 0 ? '#e7a6c8' : 'rgba(228,228,228,0.35)';
     g.beginPath(); g.arc((k + 0.5) * cw, (r + 0.5) * ch, rad, 0, 2 * Math.PI); g.fill();
   }
 }

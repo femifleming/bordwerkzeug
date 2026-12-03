@@ -99,20 +99,20 @@ export const ohmBench = makeSim({
     const level = 20 + d.v / 12 * 110;
     view.innerHTML = `<svg viewBox="0 0 560 210" class="cir-svg">
       <g transform="translate(10 10)">
-        <path id="loop" d="M40 40 H220 V150 H40 Z" fill="none" stroke="#6b6358" stroke-width="3"/>
+        <path id="loop" d="M40 40 H220 V150 H40 Z" fill="none" stroke="#646464" stroke-width="3"/>
         <path d="M40 40 H220 V150 H40 Z" fill="none" stroke="${COLOR}" stroke-width="4" stroke-dasharray="2 16" class="cir-flow" style="animation-duration:${dur || 1}s;${dur ? '' : 'animation:none;opacity:.25'}"/>
-        <rect x="24" y="78" width="32" height="34" fill="#151311"/><line x1="26" y1="86" x2="54" y2="86" stroke="#ece3d0" stroke-width="3"/><line x1="32" y1="100" x2="48" y2="100" stroke="#ece3d0" stroke-width="3"/>
-        <text x="0" y="128" fill="#9d9384" font-size="12">${d.v.toFixed(1)} V</text>
-        <rect x="204" y="70" width="32" height="50" fill="#151311"/><path d="M220 70 l-10 5 l20 6 l-20 6 l20 6 l-20 6 l20 6 l-10 5" fill="none" stroke="#ece3d0" stroke-width="2"/>
-        <text x="244" y="100" fill="#9d9384" font-size="12">${E.si(d.r, 'Ω')}</text>
+        <rect x="24" y="78" width="32" height="34" fill="#0a0a0a"/><line x1="26" y1="86" x2="54" y2="86" stroke="#e4e4e4" stroke-width="3"/><line x1="32" y1="100" x2="48" y2="100" stroke="#e4e4e4" stroke-width="3"/>
+        <text x="0" y="128" fill="#949494" font-size="12">${d.v.toFixed(1)} V</text>
+        <rect x="204" y="70" width="32" height="50" fill="#0a0a0a"/><path d="M220 70 l-10 5 l20 6 l-20 6 l20 6 l-20 6 l20 6 l-10 5" fill="none" stroke="#e4e4e4" stroke-width="2"/>
+        <text x="244" y="100" fill="#949494" font-size="12">${E.si(d.r, 'Ω')}</text>
       </g>
       <g transform="translate(310 10)">
-        <text x="0" y="12" fill="#6b6358" font-size="11">the same thing, as water</text>
-        <rect x="0" y="${150 - level}" width="60" height="${level}" fill="#7fb2e5" opacity=".55"/><rect x="0" y="20" width="60" height="130" fill="none" stroke="#6b6358"/>
-        <text x="0" y="170" fill="#9d9384" font-size="11">height = volts</text>
+        <text x="0" y="12" fill="#646464" font-size="11">the same thing, as water</text>
+        <rect x="0" y="${150 - level}" width="60" height="${level}" fill="#7fb2e5" opacity=".55"/><rect x="0" y="20" width="60" height="130" fill="none" stroke="#646464"/>
+        <text x="0" y="170" fill="#949494" font-size="11">height = volts</text>
         <rect x="60" y="${140 - w / 2}" width="170" height="${w}" fill="#7fb2e5" opacity=".35"/>
         <line x1="62" y1="140" x2="228" y2="140" stroke="#7fb2e5" stroke-width="${Math.max(1, w - 2)}" stroke-dasharray="3 14" class="cir-flow" style="animation-duration:${dur || 1}s;${dur ? '' : 'animation:none;opacity:.2'}"/>
-        <text x="80" y="${128 - w / 2}" fill="#9d9384" font-size="11">narrow pipe = more ohms</text>
+        <text x="80" y="${128 - w / 2}" fill="#949494" font-size="11">narrow pipe = more ohms</text>
       </g></svg>`;
   },
   read: d => `<span>current <b>${d.ma < 1 ? d.ma.toFixed(3) : d.ma.toFixed(1)} mA</b></span><span>= ${d.v.toFixed(1)} V ÷ ${E.si(d.r, 'Ω')}</span><span>heat ${d.mw.toFixed(1)} mW</span>`,
@@ -133,22 +133,22 @@ export const dividerBench = makeSim({
   draw(view, d) {
     const y = 40 + 140 * (1 - d.vout / Math.max(0.01, d.vin));
     view.innerHTML = `<svg viewBox="0 0 560 230" class="cir-svg">
-      <text x="70" y="22" fill="#ece3d0" font-size="13" text-anchor="middle">${d.vin.toFixed(1)} V</text>
-      <line x1="70" y1="28" x2="70" y2="46" stroke="#ece3d0" stroke-width="2"/>
-      <path d="M70 46 l-10 5 l20 7 l-20 7 l20 7 l-20 7 l20 7 l-10 5 V110" fill="none" stroke="#ece3d0" stroke-width="2"/>
-      <text x="92" y="74" fill="#9d9384" font-size="12">R1 ${E.si(d.r1, 'Ω')}</text>
+      <text x="70" y="22" fill="#e4e4e4" font-size="13" text-anchor="middle">${d.vin.toFixed(1)} V</text>
+      <line x1="70" y1="28" x2="70" y2="46" stroke="#e4e4e4" stroke-width="2"/>
+      <path d="M70 46 l-10 5 l20 7 l-20 7 l20 7 l-20 7 l20 7 l-10 5 V110" fill="none" stroke="#e4e4e4" stroke-width="2"/>
+      <text x="92" y="74" fill="#949494" font-size="12">R1 ${E.si(d.r1, 'Ω')}</text>
       <circle cx="70" cy="114" r="5" fill="${COLOR}"/>
       <line x1="70" y1="114" x2="210" y2="114" stroke="${COLOR}" stroke-width="2"/>
-      <path d="M70 118 V130 l-10 5 l20 7 l-20 7 l20 7 l-20 7 l20 7 l-10 5 V196" fill="none" stroke="#ece3d0" stroke-width="2"/>
-      <text x="92" y="166" fill="#9d9384" font-size="12">R2 ${E.si(d.r2, 'Ω')}</text>
-      <path d="M52 198 h36 M58 205 h24 M64 212 h12" stroke="#ece3d0" stroke-width="2"/>
-      <rect x="210" y="96" width="120" height="36" rx="6" fill="#24201c" stroke="${COLOR}"/>
-      <text x="270" y="119" fill="#ece3d0" font-size="12" text-anchor="middle">ADC · P0.28</text>
+      <path d="M70 118 V130 l-10 5 l20 7 l-20 7 l20 7 l-20 7 l20 7 l-10 5 V196" fill="none" stroke="#e4e4e4" stroke-width="2"/>
+      <text x="92" y="166" fill="#949494" font-size="12">R2 ${E.si(d.r2, 'Ω')}</text>
+      <path d="M52 198 h36 M58 205 h24 M64 212 h12" stroke="#e4e4e4" stroke-width="2"/>
+      <rect x="210" y="96" width="120" height="36" rx="6" fill="#121212" stroke="${COLOR}"/>
+      <text x="270" y="119" fill="#e4e4e4" font-size="12" text-anchor="middle">ADC · P0.28</text>
       <g transform="translate(380 30)">
-        <rect x="0" y="10" width="26" height="140" fill="#151311" stroke="#6b6358"/>
+        <rect x="0" y="10" width="26" height="140" fill="#0a0a0a" stroke="#646464"/>
         <rect x="0" y="${10 + 140 * (1 - Math.min(1, d.vout / E.ADC_FULL))}" width="26" height="${140 * Math.min(1, d.vout / E.ADC_FULL)}" fill="${d.over ? '#ef7d6b' : COLOR}" opacity=".8"/>
-        <text x="36" y="18" fill="#9d9384" font-size="11">3.6 V = 4095</text><text x="36" y="150" fill="#9d9384" font-size="11">0 V = 0</text>
-        <text x="36" y="${Math.max(34, Math.min(140, 14 + 140 * (1 - d.vout / E.ADC_FULL)))}" fill="#ece3d0" font-size="13">${d.count}</text>
+        <text x="36" y="18" fill="#949494" font-size="11">3.6 V = 4095</text><text x="36" y="150" fill="#949494" font-size="11">0 V = 0</text>
+        <text x="36" y="${Math.max(34, Math.min(140, 14 + 140 * (1 - d.vout / E.ADC_FULL)))}" fill="#e4e4e4" font-size="13">${d.count}</text>
       </g>
       <line x1="40" y1="${y}" x2="40" y2="${y}" /></svg>`;
   },
@@ -176,22 +176,22 @@ export function ladderBench(el, ww, ctx) {
     d = { pressed: names.filter(n => pressed.has(n)), adc, yours, decoded: E.nearestButton(adc, yours ? { ...E.LADDER_SINGLE, PLAY: E.LADDER_PLAY_YOURS } : E.LADDER_SINGLE) };
     btns.forEach((b, i) => b.classList.toggle('on', pressed.has(names[i])));
     const marks = Object.entries({ ...E.LADDER_SINGLE, ...(yours ? { PLAY: E.LADDER_PLAY_YOURS } : {}) }).map(([k, v]) =>
-      `<line x1="${20 + v / 4095 * 520}" y1="176" x2="${20 + v / 4095 * 520}" y2="190" stroke="#6b6358"/><text x="${20 + v / 4095 * 520}" y="204" fill="#6b6358" font-size="10" text-anchor="middle">${k}</text>`).join('');
+      `<line x1="${20 + v / 4095 * 520}" y1="176" x2="${20 + v / 4095 * 520}" y2="190" stroke="#646464"/><text x="${20 + v / 4095 * 520}" y="204" fill="#646464" font-size="10" text-anchor="middle">${k}</text>`).join('');
     view.innerHTML = `<svg viewBox="0 0 560 210" class="cir-svg">
-      <text x="20" y="18" fill="#9d9384" font-size="11">P1.10 (on while reading)</text>
-      <line x1="20" y1="26" x2="420" y2="26" stroke="#ece3d0" stroke-width="2"/>
+      <text x="20" y="18" fill="#949494" font-size="11">P1.10 (on while reading)</text>
+      <line x1="20" y1="26" x2="420" y2="26" stroke="#e4e4e4" stroke-width="2"/>
       ${names.map((n, i) => { const x = 50 + i * 80, on = pressed.has(n); return `
-        <line x1="${x}" y1="26" x2="${x}" y2="38" stroke="#ece3d0" stroke-width="2"/>
-        <line x1="${x}" y1="38" x2="${x + (on ? 0 : 12)}" y2="${on ? 52 : 48}" stroke="${on ? COLOR : '#9d9384'}" stroke-width="3"/>
-        <text x="${x + 16}" y="48" fill="${on ? COLOR : '#9d9384'}" font-size="11">${n}</text>
-        <path d="M${x} 54 v6 l-7 4 l14 5 l-14 5 l14 5 l-14 5 l7 4 v6" fill="none" stroke="#ece3d0" stroke-width="1.6"/>
-        <text x="${x + 12}" y="78" fill="#6b6358" font-size="10">${rOf[n]}</text>
-        <line x1="${x}" y1="94" x2="${x}" y2="110" stroke="${on ? COLOR : '#ece3d0'}" stroke-width="2"/>`; }).join('')}
-      <line x1="50" y1="110" x2="470" y2="110" stroke="${pressed.size ? COLOR : '#ece3d0'}" stroke-width="2"/>
-      <text x="476" y="114" fill="#ece3d0" font-size="12">→ ADC</text>
-      <path d="M440 110 v8 l-7 4 l14 5 l-14 5 l14 5 l-7 4 v6 M428 148 h24" fill="none" stroke="#ece3d0" stroke-width="1.6"/>
-      <text x="456" y="134" fill="#6b6358" font-size="10">10k to ground</text>
-      <rect x="20" y="166" width="520" height="8" fill="#151311" stroke="#36302a"/>
+        <line x1="${x}" y1="26" x2="${x}" y2="38" stroke="#e4e4e4" stroke-width="2"/>
+        <line x1="${x}" y1="38" x2="${x + (on ? 0 : 12)}" y2="${on ? 52 : 48}" stroke="${on ? COLOR : '#949494'}" stroke-width="3"/>
+        <text x="${x + 16}" y="48" fill="${on ? COLOR : '#949494'}" font-size="11">${n}</text>
+        <path d="M${x} 54 v6 l-7 4 l14 5 l-14 5 l14 5 l-14 5 l7 4 v6" fill="none" stroke="#e4e4e4" stroke-width="1.6"/>
+        <text x="${x + 12}" y="78" fill="#646464" font-size="10">${rOf[n]}</text>
+        <line x1="${x}" y1="94" x2="${x}" y2="110" stroke="${on ? COLOR : '#e4e4e4'}" stroke-width="2"/>`; }).join('')}
+      <line x1="50" y1="110" x2="470" y2="110" stroke="${pressed.size ? COLOR : '#e4e4e4'}" stroke-width="2"/>
+      <text x="476" y="114" fill="#e4e4e4" font-size="12">→ ADC</text>
+      <path d="M440 110 v8 l-7 4 l14 5 l-14 5 l14 5 l-7 4 v6 M428 148 h24" fill="none" stroke="#e4e4e4" stroke-width="1.6"/>
+      <text x="456" y="134" fill="#646464" font-size="10">10k to ground</text>
+      <rect x="20" y="166" width="520" height="8" fill="#0a0a0a" stroke="#313131"/>
       <rect x="20" y="166" width="${adc / 4095 * 520}" height="8" fill="${COLOR}"/>${marks}</svg>`;
     read.innerHTML = `<span>ADC <b class="cir-big">${adc}</b></span><span>${d.pressed.length ? 'pressed: ' + d.pressed.join(' + ') : 'nothing pressed'}</span>` +
       `<span>the firmware's nearest-centre guess: <b>${d.pressed.length > 1 ? 'a chord (ignored)' : d.decoded}</b></span>`;
@@ -228,16 +228,16 @@ export const ledBench = makeSim({
   draw(view, d) {
     const glow = d.burnt ? 0 : Math.min(1, d.ma / 12), hue = LED_HUE[d.color];
     view.innerHTML = `<svg viewBox="0 0 560 190" class="cir-svg">
-      <text x="20" y="40" fill="#ece3d0" font-size="12">GPIO pin · 3.3 V</text>
-      <path d="M60 50 V70 H120" fill="none" stroke="#ece3d0" stroke-width="2"/>
-      <path d="M120 70 l5 -10 l10 20 l10 -20 l10 20 l10 -20 l10 20 l5 -10 H250" fill="none" stroke="#ece3d0" stroke-width="2"/>
-      <text x="150" y="104" fill="#9d9384" font-size="12" text-anchor="middle">${E.si(d.r, 'Ω')}</text>
+      <text x="20" y="40" fill="#e4e4e4" font-size="12">GPIO pin · 3.3 V</text>
+      <path d="M60 50 V70 H120" fill="none" stroke="#e4e4e4" stroke-width="2"/>
+      <path d="M120 70 l5 -10 l10 20 l10 -20 l10 20 l10 -20 l10 20 l5 -10 H250" fill="none" stroke="#e4e4e4" stroke-width="2"/>
+      <text x="150" y="104" fill="#949494" font-size="12" text-anchor="middle">${E.si(d.r, 'Ω')}</text>
       <circle cx="290" cy="70" r="${18 + glow * 26}" fill="${hue}" opacity="${glow * 0.35}"/>
-      <path d="M250 70 H274 M274 56 V84 L302 70 Z M302 56 V84 M302 70 H330" fill="${d.burnt ? '#333' : hue}" stroke="#ece3d0" stroke-width="2" opacity="${d.burnt ? 0.6 : 0.5 + glow / 2}"/>
+      <path d="M250 70 H274 M274 56 V84 L302 70 Z M302 56 V84 M302 70 H330" fill="${d.burnt ? '#333' : hue}" stroke="#e4e4e4" stroke-width="2" opacity="${d.burnt ? 0.6 : 0.5 + glow / 2}"/>
       ${d.burnt ? '<text x="290" y="36" fill="#ef7d6b" font-size="13" text-anchor="middle">pop. (too much current)</text>' : ''}
-      <path d="M330 70 H380 V120" fill="none" stroke="#ece3d0" stroke-width="2"/><path d="M362 122 h36 M368 129 h24 M374 136 h12" stroke="#ece3d0" stroke-width="2"/>
-      <text x="290" y="120" fill="#9d9384" font-size="12" text-anchor="middle">${d.color} LED drops ${d.vf} V</text>
-      <text x="20" y="170" fill="#6b6358" font-size="11">the resistor gets what's left: 3.3 − ${d.vf} = ${(3.3 - d.vf).toFixed(1)} V</text></svg>`;
+      <path d="M330 70 H380 V120" fill="none" stroke="#e4e4e4" stroke-width="2"/><path d="M362 122 h36 M368 129 h24 M374 136 h12" stroke="#e4e4e4" stroke-width="2"/>
+      <text x="290" y="120" fill="#949494" font-size="12" text-anchor="middle">${d.color} LED drops ${d.vf} V</text>
+      <text x="20" y="170" fill="#646464" font-size="11">the resistor gets what's left: 3.3 − ${d.vf} = ${(3.3 - d.vf).toFixed(1)} V</text></svg>`;
   },
   extra(box, api) {
     for (const c of ['red', 'green', 'blue']) box.append(api.ww.h('button', { class: 'btn ghost small cir-led-' + c, onclick: () => { api.state.color = c; api.update(true); } }, c));
@@ -278,9 +278,9 @@ export const samplerBench = makeSim({
       dots += `<line x1="${x}" y1="${H / 2}" x2="${x}" y2="${y}" stroke="${COLOR}" opacity=".35"/><circle cx="${x}" cy="${y}" r="${dot}" fill="${COLOR}"/>`;
     }
     view.innerHTML = `<svg viewBox="0 0 560 ${H}" class="cir-svg">
-      <line x1="10" y1="${H / 2}" x2="${W + 10}" y2="${H / 2}" stroke="#36302a"/>
+      <line x1="10" y1="${H / 2}" x2="${W + 10}" y2="${H / 2}" stroke="#313131"/>
       <path d="${wave}" fill="none" stroke="#7fb2e5" stroke-width="1.2" opacity=".55"/>
-      <path d="${stair}" fill="none" stroke="#ece3d0" stroke-width="1.6" opacity=".8"/>${dots}
+      <path d="${stair}" fill="none" stroke="#e4e4e4" stroke-width="1.6" opacity=".8"/>${dots}
 </svg><div class="cir-legend">blue: the real tone · dots: what the ADC wrote down · white: what the DAC plays back (${n} samples shown)</div>`;
   },
   extra(box, api) {
@@ -321,17 +321,17 @@ export const rcBench = makeSim({
     for (let i = 0; i <= 120; i++) { const f = 20 * 1000 ** (i / 120); const g = E.rcGain(f, d.fc); p += (i ? 'L' : 'M') + lx(f).toFixed(1) + ' ' + (20 + (1 - g) * H).toFixed(1); }
     const fx = lx(Math.max(20, Math.min(20000, d.fc)));
     view.innerHTML = `<svg viewBox="0 0 560 190" class="cir-svg">
-      <text x="6" y="40" fill="#9d9384" font-size="11">in</text>
-      <path d="M20 36 H40 l4 -8 l8 16 l8 -16 l8 16 l8 -16 l4 8 H110" fill="none" stroke="#ece3d0" stroke-width="2"/>
-      <text x="58" y="62" fill="#9d9384" font-size="11">R</text>
-      <circle cx="110" cy="36" r="3" fill="${COLOR}"/><text x="118" y="40" fill="#9d9384" font-size="11">out</text>
-      <path d="M110 36 V80 M96 80 h28 M96 88 h28 M110 88 V110 M98 112 h24 M103 118 h14" fill="none" stroke="#ece3d0" stroke-width="2"/>
-      <text x="76" y="88" fill="#9d9384" font-size="11">C</text>
-      <rect x="${x0}" y="20" width="${W}" height="${H}" fill="#0b0a09" stroke="#36302a"/>
-      ${[100, 1000, 10000].map(f => `<line x1="${lx(f)}" y1="20" x2="${lx(f)}" y2="${20 + H}" stroke="#26221f"/><text x="${lx(f)}" y="${H + 34}" fill="#6b6358" font-size="10" text-anchor="middle">${E.si(f, 'Hz')}</text>`).join('')}
+      <text x="6" y="40" fill="#949494" font-size="11">in</text>
+      <path d="M20 36 H40 l4 -8 l8 16 l8 -16 l8 16 l8 -16 l4 8 H110" fill="none" stroke="#e4e4e4" stroke-width="2"/>
+      <text x="58" y="62" fill="#949494" font-size="11">R</text>
+      <circle cx="110" cy="36" r="3" fill="${COLOR}"/><text x="118" y="40" fill="#949494" font-size="11">out</text>
+      <path d="M110 36 V80 M96 80 h28 M96 88 h28 M110 88 V110 M98 112 h24 M103 118 h14" fill="none" stroke="#e4e4e4" stroke-width="2"/>
+      <text x="76" y="88" fill="#949494" font-size="11">C</text>
+      <rect x="${x0}" y="20" width="${W}" height="${H}" fill="#060606" stroke="#313131"/>
+      ${[100, 1000, 10000].map(f => `<line x1="${lx(f)}" y1="20" x2="${lx(f)}" y2="${20 + H}" stroke="#131313"/><text x="${lx(f)}" y="${H + 34}" fill="#646464" font-size="10" text-anchor="middle">${E.si(f, 'Hz')}</text>`).join('')}
       <line x1="${fx}" y1="20" x2="${fx}" y2="${20 + H}" stroke="${COLOR}" stroke-dasharray="3 3"/>
       <path d="${p}" fill="none" stroke="${COLOR}" stroke-width="2.4"/>
-      <text x="${x0 + 4}" y="34" fill="#6b6358" font-size="10">all gets through</text><text x="${x0 + 4}" y="${H + 14}" fill="#6b6358" font-size="10">nothing</text></svg>`;
+      <text x="${x0 + 4}" y="34" fill="#646464" font-size="10">all gets through</text><text x="${x0 + 4}" y="${H + 14}" fill="#646464" font-size="10">nothing</text></svg>`;
   },
   extra(box, api) {
     const { h, audio } = api.ww;
@@ -358,11 +358,11 @@ export const cvBench = makeSim({
     g = `M10 150 H120 V100 H340 V150 H${W + 10}`;
     tr = `M10 70 H120 V20 H128 V70 H${W + 10}`;
     view.innerHTML = `<svg viewBox="0 0 560 190" class="cir-svg">
-      <text x="10" y="14" fill="#9d9384" font-size="11">trigger: a blip (a few ms of +5 V or more) · "now!"</text>
+      <text x="10" y="14" fill="#949494" font-size="11">trigger: a blip (a few ms of +5 V or more) · "now!"</text>
       <path d="${tr}" fill="none" stroke="${COLOR}" stroke-width="2"/>
-      <text x="10" y="94" fill="#9d9384" font-size="11">gate: high for as long as the key is held · "now, and until…"</text>
+      <text x="10" y="94" fill="#949494" font-size="11">gate: high for as long as the key is held · "now, and until…"</text>
       <path d="${g}" fill="none" stroke="#f2c46a" stroke-width="2"/>
-      <text x="10" y="180" fill="#6b6358" font-size="11">pitch CV ${d.volts.toFixed(3)} V → ${d.hz.toFixed(2)} Hz (${d.note})</text></svg>`;
+      <text x="10" y="180" fill="#646464" font-size="11">pitch CV ${d.volts.toFixed(3)} V → ${d.hz.toFixed(2)} Hz (${d.note})</text></svg>`;
   },
   extra(box, api) {
     const { h, audio } = api.ww;

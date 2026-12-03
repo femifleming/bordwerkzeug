@@ -204,7 +204,7 @@ export function gforthBench(el, ww, ctx) {
   function drawRoll(head) {
     const dpr = fit(rollC);
     const g = rollC.getContext('2d'), W = rollC.width, H = rollC.height;
-    g.fillStyle = '#0b0a09'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#060606'; g.fillRect(0, 0, W, H);
     const n = Math.max(ticks, 16, ...events.map(e => e.tick + 1));
     const cols = Math.ceil(n / 16) * 16;
     const pad = 26 * dpr, cw = (W - pad) / cols;
@@ -216,9 +216,9 @@ export function gforthBench(el, ww, ctx) {
       g.fillStyle = c % 16 === 0 ? 'rgba(255,255,255,.28)' : c % 4 === 0 ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.04)';
       g.fillRect(pad + c * cw, 0, 1, H);
     }
-    g.fillStyle = '#6b6358'; g.font = `${11 * dpr}px Plex, monospace`;
-    for (let p = lo; p <= hi; p++) if (p % 12 === 0) { g.fillText('C' + (p / 12 - 1), 0, y(p) + rh - 2); g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(pad, y(p), W, rh); g.fillStyle = '#6b6358'; }
-    if (!events.length) { g.fillStyle = '#6b6358'; g.fillText('no events yet: play .events prints them', pad + 12, H / 2); return; }
+    g.fillStyle = '#646464'; g.font = `${11 * dpr}px Plex, monospace`;
+    for (let p = lo; p <= hi; p++) if (p % 12 === 0) { g.fillText('C' + (p / 12 - 1), 0, y(p) + rh - 2); g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(pad, y(p), W, rh); g.fillStyle = '#646464'; }
+    if (!events.length) { g.fillStyle = '#646464'; g.fillText('no events yet: play .events prints them', pad + 12, H / 2); return; }
     for (const e of events) {
       const lit = head >= e.tick && head < e.tick + 2;
       g.fillStyle = lit ? '#f2c46a' : `hsl(${140 + (e.note % 12) * 9}, 45%, ${58 + (e.note % 3) * 6}%)`;

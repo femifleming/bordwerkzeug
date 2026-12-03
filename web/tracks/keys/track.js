@@ -8,7 +8,7 @@ const ok = (acc = 85) => r => !r.done ? 'Type it to the end (click the text firs
 const drill = (text, acc = 85, extra = {}) => Object.assign({ code: text, check: ok(acc), solution: text }, extra);
 
 export default {
-  id: 'keys', name: 'keys', tagline: 'type code faster and more accurately', glyph: 'Aa', color: '#c9a978', ink: '#1c150b', order: 0, hp: 8,
+  id: 'keys', name: 'keys', tagline: 'type code faster and more accurately', glyph: 'Aa', color: '#c9a978', ink: '#0c0c0c', order: 0, hp: 8,
   css: 'tracks/keys/style.css',
   about: `<p>Code is full of keys you rarely press in an email: <code>( ) [ ] { } ; : # | &gt; =</code>. Typing them
     without looking frees your head for the idea, and makes fewer mistakes for the computer to complain about.</p>

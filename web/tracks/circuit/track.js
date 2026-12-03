@@ -22,7 +22,7 @@ const formula = (fn, cases, want, tol = 1e-3) => r => {
 const decodeWant = adc => adc < 105 ? 'none' : adc < 305 ? 'T1' : adc < 560 ? 'T2' : adc < 970 ? 'T3' : adc < 1500 ? 'T4' : adc < 2000 ? 'PLAY' : 'none';
 
 export default {
-  id: 'circuit', name: 'circuit', tagline: "electricity, the SP-1's insides, modding", glyph: 'Ω', color: '#e8875f', ink: '#1b120c', order: 2, hp: 8,
+  id: 'circuit', name: 'circuit', tagline: "electricity, the SP-1's insides, modding", glyph: 'Ω', color: '#e8875f', ink: '#0a0a0a', order: 2, hp: 8,
   lang: 'js',
   css: 'tracks/circuit/style.css',
   about: `<p>Code is only half of an instrument. The other half is a few volts moving through copper:

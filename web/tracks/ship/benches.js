@@ -25,9 +25,9 @@ function drawGraph(canvas, w) {
   canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   const x = canvas.getContext('2d');
   x.setTransform(dpr, 0, 0, dpr, 0, 0);
-  x.fillStyle = '#0c0b0a'; x.fillRect(0, 0, W, H);
+  x.fillStyle = '#060606'; x.fillRect(0, 0, W, H);
   if (!g.length) {
-    x.fillStyle = '#6b6358'; x.font = '13px Plex, Menlo, monospace';
+    x.fillStyle = '#646464'; x.font = '13px Plex, Menlo, monospace';
     x.fillText(w.repo ? 'no commits yet: git add, then git commit -m "..."' : 'not a repository yet: git init', 20, H / 2);
     return;
   }
@@ -45,24 +45,24 @@ function drawGraph(canvas, w) {
   for (const c of g) {
     const [cx, cy] = pos[c.id], col = LANE[c.lane % LANE.length];
     x.beginPath(); x.arc(cx, cy, 9, 0, Math.PI * 2);
-    if (c.web) { x.fillStyle = '#0c0b0a'; x.fill(); x.strokeStyle = col; x.lineWidth = 2.5; x.stroke(); }
+    if (c.web) { x.fillStyle = '#060606'; x.fill(); x.strokeStyle = col; x.lineWidth = 2.5; x.stroke(); }
     else { x.fillStyle = col; x.fill(); }
-    x.fillStyle = '#8a8174'; x.fillText(c.short, cx - 24, cy + 21);
+    x.fillStyle = '#828282'; x.fillText(c.short, cx - 24, cy + 21);
     // labels above the dot, stacked
     let ly = cy - 22;
     for (const l of c.labels.slice().reverse()) {
       const tag = l.startsWith('tag: '), remote = l.includes('/'), text = tag ? '⌂ ' + l.slice(5) : l.replace('HEAD -> ', '● ');
       const tw = x.measureText(text).width + 10;
-      x.fillStyle = tag ? '#f2c46a' : remote ? '#2b3a46' : l.startsWith('HEAD') ? '#ece3d0' : '#36302a';
+      x.fillStyle = tag ? '#f2c46a' : remote ? '#2b3a46' : l.startsWith('HEAD') ? '#e4e4e4' : '#313131';
       x.fillRect(cx - tw / 2, ly - 9, tw, 18);
-      x.fillStyle = tag || l.startsWith('HEAD') ? '#141210' : remote ? '#9fc6ea' : '#ece3d0';
+      x.fillStyle = tag || l.startsWith('HEAD') ? '#0a0a0a' : remote ? '#9fc6ea' : '#e4e4e4';
       x.fillText(text, cx - tw / 2 + 5, ly);
       ly -= 20;
     }
   }
   // the newest commit's message, small, at the bottom
   const last = g[g.length - 1];
-  x.fillStyle = '#9d9384'; x.fillText(`newest: ${last.short} "${last.msg.slice(0, Math.floor(W / 9))}"`, 12, H - 12);
+  x.fillStyle = '#949494'; x.fillText(`newest: ${last.short} "${last.msg.slice(0, Math.floor(W / 9))}"`, 12, H - 12);
 }
 
 function folderView(h, w) {

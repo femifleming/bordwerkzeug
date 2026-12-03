@@ -17,15 +17,15 @@ const said = (r, n) => new RegExp(`(^|\\s)${n}(\\s|$)`).test(printed(r));
 
 /** the page: an svg of its corners, for the first lesson */
 const AXES = `<svg class="paper-axes" viewBox="-40 -14 300 270" width="260">
-  <rect x="0" y="0" width="220" height="220" fill="#fff" stroke="#c9bfa8"/>
+  <rect x="0" y="0" width="220" height="220" fill="#fff" stroke="#bfbfbf"/>
   <path d="M0 220 V20 M0 220 H200" stroke="#2a78c8" stroke-width="2" fill="none"/>
   <path d="M-5 26 L0 14 L5 26 M194 215 L206 220 L194 225" fill="#2a78c8"/>
   <circle cx="0" cy="220" r="5" fill="#c8402a"/>
-  <text x="6" y="238" font-size="13" fill="#9d9384" font-family="monospace">0 0</text>
-  <text x="180" y="-2" font-size="13" fill="#9d9384" font-family="monospace">400 400</text>
+  <text x="6" y="238" font-size="13" fill="#949494" font-family="monospace">0 0</text>
+  <text x="180" y="-2" font-size="13" fill="#949494" font-family="monospace">400 400</text>
   <text x="-28" y="40" font-size="13" fill="#2a78c8" font-family="monospace">y↑</text>
   <text x="196" y="252" font-size="13" fill="#2a78c8" font-family="monospace">x→</text>
-  <text x="70" y="115" font-size="12" fill="#9d9384" font-family="monospace">200 200</text><circle cx="110" cy="110" r="3" fill="#2a2620"/>
+  <text x="70" y="115" font-size="12" fill="#949494" font-family="monospace">200 200</text><circle cx="110" cy="110" r="3" fill="#151515"/>
 </svg>`;
 
 const BYTEBEAT = `%!PS
@@ -157,7 +157,7 @@ const PANEL = `% a Eurorack panel, life size: 128.5 mm tall is 364 points,
 `;
 
 export default {
-  id: 'paper', name: 'paper', tagline: 'PostScript: a language that draws (and sings)', glyph: '%', color: '#f3ecdc', ink: '#2a2620', order: 8, hp: 8,
+  id: 'paper', name: 'paper', tagline: 'PostScript: a language that draws (and sings)', glyph: '%', color: '#ececec', ink: '#151515', order: 8, hp: 8,
   lang: 'ps',
   css: 'tracks/paper/style.css',
   about: `<p>PostScript was made in 1984 to tell printers what to put on a page, and it's still

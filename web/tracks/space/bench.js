@@ -22,7 +22,7 @@ import { SR, azimuthOf, elevationOf, dist, deg, bursts, clicks, rng, schroeder, 
 import { runC } from '../iron/cbench.js';
 import { overview } from '../iron/cbench.js';
 
-const INK = '#c6b8f0', SRC = ['#f2c46a', '#8fc7e8', '#ef9a7b', '#9fd6b0', '#d68fc0', '#e8e0c8'];
+const INK = '#c6b8f0', SRC = ['#f2c46a', '#8fc7e8', '#ef9a7b', '#9fd6b0', '#d68fc0', '#e0e0e0'];
 
 // ---------------------------------------------------------------- sounds for listening
 let SOUNDS = null;
@@ -106,7 +106,7 @@ export function roomBench(el, ww, ctx) {
     map = mapping();
     const { s, X, Y } = map;
     g.clearRect(0, 0, W, H);
-    g.fillStyle = '#0b0a09'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#060606'; g.fillRect(0, 0, W, H);
     // mirrored rooms (image sources)
     const pts = step.points && last && last.ok ? safe(() => step.points(last, scene) || [], []) : [];
     if (view().images) {
@@ -115,11 +115,11 @@ export function roomBench(el, ww, ctx) {
       g.setLineDash([]);
     }
     // the room
-    g.fillStyle = '#15130f'; g.fillRect(X({ y: room.y }), Y({ x: room.x }), room.y * s, room.x * s);
+    g.fillStyle = '#0a0a0a'; g.fillRect(X({ y: room.y }), Y({ x: room.x }), room.y * s, room.x * s);
     g.fillStyle = 'rgba(255,255,255,0.09)';
     for (let x = 1; x < room.x; x++) for (let y = 1; y < room.y; y++) g.fillRect(X({ y }) - 1, Y({ x }) - 1, 2, 2);
-    g.strokeStyle = '#5d5448'; g.lineWidth = 2; g.strokeRect(X({ y: room.y }), Y({ x: room.x }), room.y * s, room.x * s); g.lineWidth = 1;
-    g.font = '15px ui-monospace, Menlo, monospace'; g.fillStyle = '#6b6358';
+    g.strokeStyle = '#555555'; g.lineWidth = 2; g.strokeRect(X({ y: room.y }), Y({ x: room.x }), room.y * s, room.x * s); g.lineWidth = 1;
+    g.font = '15px ui-monospace, Menlo, monospace'; g.fillStyle = '#646464';
     g.fillText(`room: ${room.x} m ahead × ${room.y} m wide × ${room.z} m high`, 8, H - 8);
     // image sources and their paths
     for (const p of pts) {
@@ -139,9 +139,9 @@ export function roomBench(el, ww, ctx) {
       spk.forEach((az, k) => {
         const a = az + (lis.facing || 0), p = { x: lis.x + 1.9 * Math.cos(a), y: lis.y + 1.9 * Math.sin(a) };
         const v = gains && isFinite(gains[k]) ? gains[k] : null, size = 7 + (v == null ? 0 : Math.min(1, Math.abs(v)) * 16);
-        g.fillStyle = v == null ? '#3b352d' : v >= 0 ? `rgba(198,184,240,${0.35 + 0.65 * Math.min(1, Math.abs(v))})` : 'rgba(239,125,107,0.85)';
+        g.fillStyle = v == null ? '#363636' : v >= 0 ? `rgba(198,184,240,${0.35 + 0.65 * Math.min(1, Math.abs(v))})` : 'rgba(239,125,107,0.85)';
         g.fillRect(X(p) - size / 2, Y(p) - size / 2, size, size);
-        g.fillStyle = '#9d9384'; g.fillText(v == null ? `${Math.round(deg(az))}°` : v.toFixed(2), X(p) + size / 2 + 3, Y(p) + 4);
+        g.fillStyle = '#949494'; g.fillText(v == null ? `${Math.round(deg(az))}°` : v.toFixed(2), X(p) + size / 2 + 3, Y(p) + 4);
       });
     }
     // sources
@@ -155,16 +155,16 @@ export function roomBench(el, ww, ctx) {
       g.strokeStyle = c + '66'; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(X(lis), Y(lis)); g.lineTo(X(src), Y(src)); g.stroke(); g.setLineDash([]);
       g.fillStyle = c; g.beginPath(); g.arc(X(src), Y(src), 9, 0, 7); g.fill();
       g.fillStyle = '#14101e'; g.font = 'bold 13px ui-monospace, Menlo, monospace'; g.fillText(src.name || 'abcdef'[k], X(src) - 3.5, Y(src) + 4);
-      g.font = '15px ui-monospace, Menlo, monospace'; g.fillStyle = '#9d9384';
+      g.font = '15px ui-monospace, Menlo, monospace'; g.fillStyle = '#949494';
       g.fillText(`${Math.round(deg(azimuthOf(src, lis)))}°  ${dist(src, lis).toFixed(1)} m`, X(src) + 13, Y(src) + 4);
     });
     // you
     const f = lis.facing || 0, hx = X(lis), hy = Y(lis), r = Math.max(9, 0.22 * s);
     const dir = (a, d) => [hx - Math.sin(a + f) * d, hy - Math.cos(a + f) * d];
-    g.fillStyle = '#ece3d0'; g.beginPath(); g.moveTo(...dir(0, r + 9)); g.lineTo(...dir(0.45, r)); g.lineTo(...dir(-0.45, r)); g.fill();
+    g.fillStyle = '#e4e4e4'; g.beginPath(); g.moveTo(...dir(0, r + 9)); g.lineTo(...dir(0.45, r)); g.lineTo(...dir(-0.45, r)); g.fill();
     g.beginPath(); g.arc(hx, hy, r, 0, 7); g.fill();
     g.fillStyle = INK; for (const a of [Math.PI / 2, -Math.PI / 2]) { const [ex, ey] = dir(a, r); g.beginPath(); g.arc(ex, ey, 3.5, 0, 7); g.fill(); }
-    g.fillStyle = '#6b6358'; g.fillText('you', hx + r + 4, hy + r + 8);
+    g.fillStyle = '#646464'; g.fillText('you', hx + r + 4, hy + r + 8);
   }
 
   function drawPair() {
@@ -172,12 +172,12 @@ export function roomBench(el, ww, ctx) {
     pairCanvas.style.display = p ? '' : 'none';
     if (!p) return;
     const g = pairCanvas.getContext('2d'), W = pairCanvas.width, H = pairCanvas.height;
-    g.clearRect(0, 0, W, H); g.fillStyle = '#0b0a09'; g.fillRect(0, 0, W, H);
+    g.clearRect(0, 0, W, H); g.fillStyle = '#060606'; g.fillRect(0, 0, W, H);
     const n = Math.max(p[0] ? p[0].length : 0, p[1] ? p[1].length : 0, 1), top = Math.max(1e-6, ...[...(p[0] || []), ...(p[1] || [])].map(Math.abs));
     [['left ear', 0], ['right ear', 1]].forEach(([name, e]) => {
       const mid = H * (e ? 0.8 : 0.36), amp = H * 0.2;
-      g.strokeStyle = '#2c2721'; g.beginPath(); g.moveTo(84, mid); g.lineTo(W - 10, mid); g.stroke();
-      g.fillStyle = '#6b6358'; g.font = '15px ui-monospace, Menlo, monospace'; g.fillText(name, 4, mid + 5);
+      g.strokeStyle = '#282828'; g.beginPath(); g.moveTo(84, mid); g.lineTo(W - 10, mid); g.stroke();
+      g.fillStyle = '#646464'; g.font = '15px ui-monospace, Menlo, monospace'; g.fillText(name, 4, mid + 5);
       const arr = p[e] || [];
       g.strokeStyle = e ? '#8fc7e8' : '#f2c46a';
       for (let i = 0; i < arr.length; i++) {
@@ -186,7 +186,7 @@ export function roomBench(el, ww, ctx) {
         if (Math.abs(v) > top * 0.05) { g.fillStyle = g.strokeStyle; g.beginPath(); g.arc(x, mid - v / top * amp, 2.5, 0, 7); g.fill(); }
       }
     });
-    g.fillStyle = '#6b6358'; g.fillText(`${n} samples (${(n / SR * 1000).toFixed(2)} ms)`, W - 190, H - 4);
+    g.fillStyle = '#646464'; g.fillText(`${n} samples (${(n / SR * 1000).toFixed(2)} ms)`, W - 190, H - 4);
   }
 
   function probe() {
@@ -351,7 +351,7 @@ function irPanel(h, ww) {
     g.clearRect(0, 0, W, H);
     const yOf = db => 8 + (-db / 70) * (H - 20);
     g.font = '13px ui-monospace, Menlo, monospace';
-    for (const db of [0, -20, -40, -60]) { g.strokeStyle = '#26221c'; g.beginPath(); g.moveTo(34, yOf(db)); g.lineTo(W, yOf(db)); g.stroke(); g.fillStyle = '#6b6358'; g.fillText(String(db), 4, yOf(db) + 4); }
+    for (const db of [0, -20, -40, -60]) { g.strokeStyle = '#131313'; g.beginPath(); g.moveTo(34, yOf(db)); g.lineTo(W, yOf(db)); g.stroke(); g.fillStyle = '#646464'; g.fillText(String(db), 4, yOf(db) + 4); }
     if (!s || !s.length) return;
     const n = s.length, per = Math.max(1, Math.floor(n / (W - 34)));
     // the echogram: energy per pixel, in dB under the loudest
@@ -365,7 +365,7 @@ function irPanel(h, ww) {
     g.strokeStyle = '#c6b8f0'; g.lineWidth = 2; g.beginPath();
     for (let x = 0; x < W - 34; x++) { const v = d[Math.min(n - 1, x * per)]; const y = yOf(Math.max(-70, v)); x ? g.lineTo(34 + x, y) : g.moveTo(34, y); }
     g.stroke(); g.lineWidth = 1;
-    g.fillStyle = '#6b6358'; g.fillText((n / SR).toFixed(2) + ' s', W - 50, H - 2);
+    g.fillStyle = '#646464'; g.fillText((n / SR).toFixed(2) + ' s', W - 50, H - 2);
   }
   function convolved(src) {
     if (audio.muted || !cur) return;

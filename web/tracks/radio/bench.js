@@ -67,7 +67,7 @@ export function fit(canvas) {
 }
 const mono = px => px + 'px Plex, Menlo, monospace';
 function grid(g, w, hh) {
-  g.fillStyle = '#0b0a09'; g.fillRect(0, 0, w, hh);
+  g.fillStyle = '#060606'; g.fillRect(0, 0, w, hh);
   g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1;
   for (let k = 1; k < 8; k++) { g.beginPath(); g.moveTo(k * w / 8, 0); g.lineTo(k * w / 8, hh); g.stroke(); }
   for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(0, k * hh / 4); g.lineTo(w, k * hh / 4); g.stroke(); }
@@ -85,7 +85,7 @@ export function drawSpectrum(canvas, spec, label = '') {
   }
   g.stroke();
   g.lineTo(w, hh - 16 * d); g.lineTo(0, hh - 16 * d); g.closePath(); g.fillStyle = 'rgba(184,224,160,0.08)'; g.fill();
-  g.fillStyle = '#9d9384'; g.font = mono(10 * d); g.textBaseline = 'bottom';
+  g.fillStyle = '#949494'; g.font = mono(10 * d); g.textBaseline = 'bottom';
   const a = spec.hz[0], b = spec.hz[spec.hz.length - 1];
   for (let k = 0; k <= 4; k++) { const f = a + (b - a) * k / 4; g.textAlign = k === 0 ? 'left' : k === 4 ? 'right' : 'center'; g.fillText(kHz(f) + (k === 4 ? ' kHz' : ''), k * w / 4, hh - 1); }
   if (label) { g.textAlign = 'right'; g.textBaseline = 'top'; g.fillStyle = GREEN; g.fillText(label, w - 6 * d, 5 * d); }
@@ -103,7 +103,7 @@ export function heat(v) {
 export function drawWaterfall(canvas, rowsList, floor = null, ceil = null) {
   fit(canvas);
   const g = canvas.getContext('2d'), w = canvas.width, hh = canvas.height;
-  g.fillStyle = '#060504'; g.fillRect(0, 0, w, hh);
+  g.fillStyle = '#030303'; g.fillRect(0, 0, w, hh);
   if (!rowsList.length) return;
   const n = rowsList[0].length;
   let hi = -Infinity, all = [];
@@ -125,21 +125,21 @@ export function drawWaterfall(canvas, rowsList, floor = null, ceil = null) {
 export function drawConstellation(canvas, s) {
   const d = fit(canvas);
   const g = canvas.getContext('2d'), w = canvas.width, hh = canvas.height;
-  g.fillStyle = '#0b0a09'; g.fillRect(0, 0, w, hh);
+  g.fillStyle = '#060606'; g.fillRect(0, 0, w, hh);
   g.strokeStyle = 'rgba(255,255,255,0.12)'; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, hh); g.moveTo(0, hh / 2); g.lineTo(w, hh / 2); g.stroke();
   const n = Math.min(s.i.length, 4000);
   let m = 1e-9; for (let k = 0; k < n; k++) m = Math.max(m, Math.abs(s.i[k]), Math.abs(s.q[k]));
   const sc = (w / 2 - 10) / m;
   g.fillStyle = 'rgba(184,224,160,0.55)';
   for (let k = 0; k < n; k++) g.fillRect(w / 2 + s.i[k] * sc - d, hh / 2 - s.q[k] * sc - d, 2 * d, 2 * d);
-  g.fillStyle = '#6b6358'; g.font = mono(10 * d); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText('I', w - 4 * d, hh / 2 - 8 * d);
+  g.fillStyle = '#646464'; g.font = mono(10 * d); g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText('I', w - 4 * d, hh / 2 - 8 * d);
   g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('Q', w / 2 + 4 * d, 3 * d);
 }
 function hint(canvas, text) {
   const d = fit(canvas);
   const g = canvas.getContext('2d'), w = canvas.width, hh = canvas.height;
-  g.fillStyle = '#0b0a09'; g.fillRect(0, 0, w, hh);
-  g.fillStyle = '#4d473f'; g.font = mono(11 * d); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, hh / 2);
+  g.fillStyle = '#060606'; g.fillRect(0, 0, w, hh);
+  g.fillStyle = '#484848'; g.font = mono(11 * d); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, hh / 2);
 }
 
 // ------------------------------------------------------------------ the radio bench
@@ -344,7 +344,7 @@ export function dialBench(el, ww, ctx) {
     g.fillStyle = 'rgba(242,196,106,0.18)';
     if (mode === 'usb') g.fillRect(x, 0, bw, fall.height); else if (mode === 'lsb') g.fillRect(x - bw, 0, bw, fall.height); else g.fillRect(x - bw / 2, 0, bw, fall.height);
     g.strokeStyle = '#f2c46a'; g.lineWidth = 1.5 * d; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, fall.height); g.stroke();
-    g.fillStyle = '#9d9384'; g.font = mono(10 * d); g.textBaseline = 'bottom';
+    g.fillStyle = '#949494'; g.font = mono(10 * d); g.textBaseline = 'bottom';
     for (let f = lo + 4; f < hi; f += 8) { g.textAlign = 'center'; g.fillText(String(f), (f - lo) / 48 * fall.width, fall.height - 2 * d); }
   }
   function set(k, m, user) {

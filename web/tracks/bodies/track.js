@@ -49,7 +49,7 @@ const BODY_LANG = {
 };
 
 export default {
-  id: 'bodies', name: 'bodies', tagline: 'physical modelling: strings, skins, bells, sitar', glyph: '≋', color: '#f0b88a', ink: '#1e140c', order: 16, hp: 10,
+  id: 'bodies', name: 'bodies', tagline: 'physical modelling: strings, skins, bells, sitar', glyph: '≋', color: '#f0b88a', ink: '#0c0c0c', order: 16, hp: 10,
   lang: 'bodies',
   languages: { bodies: BODY_LANG },
   css: 'tracks/bodies/style.css',

@@ -52,7 +52,7 @@ function grid(g, w, hh) {
   g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 1;
   for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, hh * i / 4 + 0.5); g.lineTo(w, hh * i / 4 + 0.5); g.stroke(); }
 }
-function label(g, text, x, y, align = 'left', color = 'rgba(236,227,208,0.75)') {
+function label(g, text, x, y, align = 'left', color = 'rgba(228,228,228,0.75)') {
   const k = g.canvas.clientWidth ? g.canvas.width / g.canvas.clientWidth : 1.4;     // about 12 screen pixels, however wide the bench is
   g.font = Math.round(Math.min(20, 12 * k)) + 'px Plex, ui-monospace, Menlo, monospace'; g.fillStyle = color; g.textAlign = align; g.fillText(text, x, y);
 }
