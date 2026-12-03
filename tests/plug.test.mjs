@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { FUZZBOX, GLOWBOX, GLOWBOX2, parseRecipe, paramLines, rigSource, rigLine, fillPlugin } from '../web/tracks/plug/examples.js';
 import { runC } from '../web/tracks/iron/cbench.js';
 import track from '../web/tracks/plug/track.js';
+import { runWindow, viewOf, designSize, refLayout, brokenHud, brokenFooter, sweepAll, refRaw, refHealth, refStale, refFit, refCompact, track as track_, STATUS, measure } from '../web/tracks/plug/window.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const inc = path.join(here, '../web/examples/c');
@@ -57,6 +58,46 @@ await t('rig errors map back to recipe lines', () => {
   assert.equal(rigLine(FUZZBOX, 'members', 1), lines.findIndex(l => l.startsWith('float lpL')) + 1);
 });
 
+// ------------------------------------------------------------------ the window lessons (JavaScript, no clang)
+await t('window maths: designSize, the reference layout sweeps clean, the broken ones don\'t', () => {
+  assert.deepEqual(designSize(1280, 800), { vw: 1280, vh: 800, scale: 1 });
+  assert.equal(designSize(800, 500).vw, 1280);
+  assert.ok(designSize(900, 1400).vh > 1900);
+  const good = (w, h) => { const o = refLayout(w, h); delete o.middle; return o; };
+  assert.deepEqual(sweepAll(good), []);
+  assert.ok(sweepAll(brokenHud).some(p => /hud/.test(p)));
+  assert.ok(sweepAll(brokenFooter).some(p => /footer/.test(p)));
+  const L = refLayout(1280, 800);
+  assert.deepEqual(L.hud, { x: 310, y: 588, w: 660, h: 182 });
+  assert.equal(L.map.y + L.map.h, L.hud.y - 10);                     // Neurosonde: bottomReserve = vh - hud.y + 10
+  assert.equal(L.cells.length, 256);
+});
+await t('health: the held word changes far less than the raw one; hysteresis stops the flicker', () => {
+  const raw = track_(refRaw), st = { shown: 'ok', calmSince: null }, held = track_(c => refHealth(st, c, c.t));
+  assert.ok(raw.changes > 15 && held.changes <= 8, `${raw.changes} ${held.changes}`);
+  let was = false; const one = track_(c => (c.age > 3 ? 's' : 'f')), two = track_(c => ((was = refStale(c.age, was)) ? 's' : 'f'));
+  assert.ok(one.changes > 6 && two.changes <= 4, `${one.changes} ${two.changes}`);
+  assert.equal(refFit(STATUS, 186, measure), STATUS[1]);
+  assert.equal(refCompact(19123), '19.1k');
+});
+await t('window lessons: every solution passes its check, starters don\'t, and the bench has something to draw', async () => {
+  const all = [...track.lessons.flatMap(l => l.steps.map((s, i) => [l.id + ' ' + (i + 1), s, l.bench])), ...track.puzzles.map(p => [p.id, p, p.bench])];
+  let count = 0;
+  for (const [where, s, lb] of all) {
+    const bench = s.bench !== undefined ? s.bench : lb;
+    if (bench !== 'window' || !s.check) continue;
+    assert.ok(s.solution !== undefined, where + ': no solution');
+    const r = await runWindow(s.solution, s);
+    assert.equal(await s.check(r), true, where + ': ' + (r.error || '') + ' ' + r.output);
+    if (s.code !== undefined) assert.notEqual(await s.check(await runWindow(s.code, s)), true, where + ': the starter already passes');
+    if (!/compact/.test(where) && !where.startsWith('plug-')) assert.ok(viewOf(r), where + ': nothing to draw');
+    count++;
+  }
+  assert.equal(count, 10);
+  const bad = await runWindow('let a = 1\nlet b = 2\nnope()\n', {});
+  assert.equal(bad.ok, false); assert.equal(bad.line, 3);
+});
+
 const hasClang = (() => { try { execFileSync('clang++', ['--version']); return true; } catch (e) { return false; } })();
 if (hasClang) {
   await t('the rig compiles both plug-ins, and a typo is found on its own line', async () => {
@@ -73,7 +114,7 @@ if (hasClang) {
     let count = 0;
     for (const [where, s, lb] of all) {
       const bench = s.bench !== undefined ? s.bench : lb;
-      if (!s.check || s.solution === undefined) continue;
+      if (!s.check || s.solution === undefined || bench === 'window') continue;   // (window steps: tested above, without clang)
       const go = async code => {
         if (bench === 'rig') { const rec = parseRecipe(code); const r = await runC(ww, rigSource(rec), { lang: 'cpp', map: (f, l) => rigLine(code, f, l) }); return { ...r, recipe: rec }; }
         return runC(ww, code, { lang: 'cpp', mode: s.mode, seconds: s.seconds || 2 });

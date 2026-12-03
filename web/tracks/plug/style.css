@@ -15,3 +15,10 @@
   max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-all; margin: 6px 0; }
 .plug-log:empty { display: none; }
 .plug-src { background: #0b0a09; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 11.5px/1.45 var(--mono); color: var(--text); max-height: 420px; overflow: auto; }
+/* plug: the window bench (rectangles, health bands, the status beside rec) */
+.plug-win { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #060606; margin: 6px 0; }
+.plug-sizes { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.plug-sizes .btn { padding: 2px 7px; font: 11px var(--mono); }
+.plug-sizes .btn.on { color: #ef7d6b; border-color: #ef7d6b; }
+.plug-probs { font: 12px/1.5 var(--mono); }
+.plug-probs .good { color: var(--good); } .plug-probs .bad { color: var(--bad); }
