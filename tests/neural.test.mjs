@@ -122,8 +122,8 @@ test('the playground starter runs', () => {
   assert.ok(r.ok, r.error);
   assert.ok(r.curves.length && r.cons && r.sounds.length >= 10 && r.plane.paths.length);
 });
-test('the track has 6-9 lessons, 3-6 puzzles, and every word in the glossary has a lesson', () => {
-  assert.ok(track.lessons.length >= 6 && track.lessons.length <= 9);
+test('the track has 6-11 lessons, 3-6 puzzles, and every word in the glossary has a lesson', () => {
+  assert.ok(track.lessons.length >= 6 && track.lessons.length <= 11);
   assert.ok(track.puzzles.length >= 3 && track.puzzles.length <= 6);
   const ids = new Set(track.lessons.map(l => l.id));
   assert.ok(GLOSSARY.length > 60);

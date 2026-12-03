@@ -24,6 +24,36 @@ const safe = check => (r, ctx) => { try { return check(r, ctx); } catch (e) { re
 const mseLine = (w, b) => S.DATA1.reduce((s, [x, y]) => s + (w * x + b - y) ** 2, 0) / S.DATA1.length;
 const cRan = r => (r.stage === 'compile' ? 'It didn\'t compile yet: the console and the red line say why.' : r.ok ? null : (r.error || 'It didn\'t run to the end.'));
 const cSound = r => (r.samples ? null : (cRan(r) || 'No sound came back: is there a float sound(long n)?'));
+// the 1.3 lessons' reference answers: one RLS frame (P as a float), the voicing score, the dream's phase and glide
+const LAMBDA = 0.9995;
+function refRls(s, x, y) {
+  const k = s.P * x / (LAMBDA + x * s.P * x);
+  s.w += k * (y - s.w * x);
+  s.P = Math.fround((s.P - k * x * s.P) / LAMBDA);
+}
+function refVoicing(f) {
+  let best = 0;
+  for (let lag = 16; lag <= 256; lag++) {
+    let ab = 0, aa = 0, bb = 0;
+    for (let i = 0; i + lag < f.length; i++) { ab += f[i] * f[i + lag]; aa += f[i] * f[i]; bb += f[i + lag] * f[i + lag]; }
+    if (aa * bb === 0) continue;
+    const r = ab / Math.sqrt(aa * bb);
+    if (r > best) best = r;
+  }
+  return best;
+}
+function refWalk(speed, hops) {
+  const tune = [0.8, -0.5, 0.2, -0.9, 0.6];
+  let phase = 0, k = 0, target = 0, cur = 0;
+  const out = [];
+  for (let n = 0; n < hops; n++) {
+    phase += speed;
+    while (phase >= 1) { target = tune[k % tune.length]; k++; phase -= 1; }
+    cur += Math.min(1, speed) * (target - cur);
+    out.push(cur);
+  }
+  return out;
+}
 
 export default {
   id: 'neural', name: 'neural', tagline: 'machine learning: networks that listen and learn', glyph: '∿', color: '#e7a6c8', ink: '#1c1018', order: 12, hp: 10,
@@ -34,9 +64,11 @@ export default {
     together: a VAE that squeezes every 10 ms of sound into 16 numbers, a GRU that dreams the next 16, a
     self-organising map you see as the constellation, and a Hopfield memory that picks grains.</p>
     <p>Here you build every one of those from arrays and loops, in JavaScript (no libraries, nothing hidden), and watch
-    them learn: a loss curve falling, points finding their places, a map folding itself over your sounds. At the end
-    a network you trained runs in C, 48000 times a second, making sound. Machine learning has its own language, so
-    every word gets a plain meaning the first time; they're all collected below.</p>`,
+    them learn: a loss curve falling, points finding their places, a map folding itself over your sounds. Two lessons
+    are about Neurosonde 1.3: the bug that killed the network after half an hour (a forgetting learner that overflowed,
+    and a NaN that never left), and the learning gates and speeds that decide when it learns and how fast it dreams. At
+    the end a network you trained runs in C, 48000 times a second, making sound. Machine learning has its own language,
+    so every word gets a plain meaning the first time; they're all collected below.</p>`,
   panel: glossaryPanel,
   benches: { lab: labBench, c: makeCBench({ lang: 'c', color: '#e7a6c8' }) },
 
@@ -833,6 +865,255 @@ export default {
 
     // ------------------------------------------------------------------ 9
     {
+      id: 'blowup', title: 'when learning blows up', minutes: 20, bench: 'lab',
+      blurb: 'the real Neurosonde 1.3 bug: a forgetting learner, a number past float\'s top, and a NaN that never leaves',
+      steps: [
+        {
+          say: `<p>A true story. Neurosonde 1.2 worked for twenty minutes, half an hour, and then went dead: the dream view
+            turned black and the models fell silent until the plug-in was reloaded. This lesson is what happened, and
+            the 1.3 fixes, built small enough to watch.</p>
+            <p>Next to the GRU, Neurosonde has a second dreamer: an <b>echo-state network</b>. It's a big recurrent
+            network (256 neurons) whose weights are random and never change: the <b>reservoir</b>. Sound goes in and rings
+            around inside it like a reverb. Only the last layer, the <b>readout</b>, learns: which mix of the 256 ringing
+            neurons predicts the next latent.</p>
+            <p>The readout doesn't learn by gradient descent. It uses <b>recursive least squares</b> (RLS): every frame it
+            works out the best weights for everything heard so far, cheaply, by keeping one extra thing besides the
+            weights: <b>P</b>, how unsure it still is about them. Big P: unsure, the next frame moves the weights a lot.
+            Small P: confident, a frame only nudges.</p>
+            <p>And it <b>forgets</b>, on purpose: every frame, the past counts a little less. The <b>forgetting
+            factor</b> λ ("lambda") is 0.9995: each frame, every older frame's say is multiplied by 0.9995. That keeps
+            it following the sound as the music changes.</p>`,
+          quiz: { q: 'λ = 0.9995 and 100 frames a second. After about how long does a frame count only half as much?',
+            options: ['half a second', 'about 14 seconds (1386 frames)', 'about an hour'], answer: 1,
+            why: 'Yes: 0.9995 multiplied by itself 1386 times is 0.5. So the readout mostly listens to the last half minute or so.',
+            wrong: { 0: '0.9995 is very close to 1: it takes many frames to halve. 0.9995 to the power 50 is still 0.975.', 2: 'Less: 0.9995 to the power 1386 is already 0.5.' } },
+        },
+        {
+          say: `<p>Here's RLS in one dimension: one input <code>x</code>, one weight <code>w</code>, learning
+            <code>y = w * x</code>. Three lines per frame: the <b>gain</b> <code>k</code> (how far this frame may move w),
+            the move, and the new P:</p>
+            <pre>P = (P - k * x * P) / lambda</pre>
+            <p>Look at that line when the input is still (<code>x = 0</code>): k is 0, and it says <code>P = P /
+            lambda</code>. Dividing by 0.9995 is multiplying by 1.0005. Every frame. Nothing new is heard, so nothing pulls
+            P back down: the learner grows more and more unsure about a direction it hears nothing in.</p>
+            <p>Neurosonde's P was a <b>float</b>: 32 bits, the type real-time audio code uses. A float can't go past about
+            <b>3.4 × 10³⁸</b>; beyond that it becomes <code>Infinity</code>. JavaScript's numbers are bigger (64 bits, a
+            <b>double</b>), so <code>Math.fround(v)</code> rounds v to the nearest float: past the top, Infinity, just
+            like the plug-in.</p>`,
+          task: `Write the P line in <code>rls</code>, wrapped in <code>Math.fround( )</code>, and run forty still minutes.`,
+          code: S.L10_RLS_START,
+          check: safe(r => {
+            const f = fnOf(r, 'rls');
+            if (!f) return ran(r) || 'Keep the function rls.';
+            const a = { w: 0, P: 100 }, b = { w: 0, P: 100 };
+            f(a, 1, 2); refRls(b, 1, 2);
+            if (!near(a.P, b.P, 1e-6) || !near(a.w, b.w, 1e-6)) return `After one frame (x = 1, y = 2) from P = 100, P should be ${f3(b.P)}; yours is ${f3(a.P)}. s.P = (s.P - k * x * s.P) / lambda.`;
+            const c = { w: 0.3, P: 1 }, d = { w: 0.3, P: 1 };
+            for (let i = 0; i < 1000; i++) { f(c, 0, 0); refRls(d, 0, 0); }
+            if (!near(c.P, d.P, 1e-4)) return `After 1000 still frames from P = 1, P should have grown to ${f3(d.P)}; yours is ${f3(c.P)}.`;
+            const e = { w: 0, P: 1 };
+            for (let i = 0; i < 200000; i++) f(e, 0, 0);
+            if (Number.isFinite(e.P)) return `After 200 000 still frames your P is ${f3(e.P)}: that's a double. Wrap the line in Math.fround( ) so it lives in a float, like the plug-in's.`;
+            return r.curves[0] ? true : 'Keep curve(story) at the end.';
+          }),
+          hints: ['<code>s.P = Math.fround((s.P - k * x * s.P) / lambda)</code>'],
+          solution: S.L10_RLS,
+        },
+        {
+          say: `<p>The curve is log10 of P: a straight climb, 0.0002 decades a frame, until about 32 still minutes in it passes
+            10³⁸, and then the curve just stops. P became <code>Infinity</code>, and on the very next frame
+            <code>Infinity * 0</code> made it <b>NaN</b>: "not a number", what you get from sums that have no answer
+            (<code>0 / 0</code>, <code>Infinity / Infinity</code>, <code>Infinity * 0</code>).</p>
+            <p>NaN is contagious. Anything added to it or multiplied by it, even by 0, gives NaN. Any comparison with it
+            (<code>&lt;</code>, <code>&gt;</code>, <code>===</code>) is false, so <code>if (x &gt; 1) x = 1</code> never
+            catches it. No error, no crash: when the sound came back, the gain k was NaN, so w was NaN, so every
+            prediction after was NaN. In the plug-in those NaNs flowed on into the dreamers, and stayed.</p>`,
+          quiz: { q: 'A clamp: <code>x = Math.min(1, Math.max(-1, x))</code>. What does it do to a NaN?',
+            options: ['makes it 1', 'makes it -1', 'gives NaN back: Math.min and Math.max pass NaN through'], answer: 2,
+            why: 'Yes. Clamps, limiters, filters: none of them notice. Only a check that asks "is this a real number?" does: the next two steps.',
+            wrong: { 0: 'Try it in the lab: print(Math.min(1, Math.max(-1, NaN))). NaN goes straight through.', 1: 'Try it in the lab: print(Math.min(1, Math.max(-1, NaN))). NaN goes straight through.' } },
+        },
+        {
+          say: `<p>The 1.3 fix has three parts. First, the update runs in <b>double</b> (64 bits, tops out at 1.8 ×
+            10³⁰⁸). That alone only buys time: P would get there after about four hours instead of half an hour.</p>
+            <p>So second, P is <b>bounded</b>. In Neurosonde P is a 257 × 257 matrix, and its <b>trace</b>, the sum of the
+            numbers on its diagonal, is its total unsureness. After each update, if the trace is over the bound, the whole
+            of P is scaled down to fit. The plug-in's own line (C++):</p>
+            <pre>if (tr &gt; kMaxTrace) { const double k = kMaxTrace / tr; for (auto&amp; v : Pd) v *= k; }</pre>
+            <p>With one dimension, the trace is just P. Third (the next step): anything that still goes wrong is caught
+            and started again.</p>`,
+          task: `Add the bound to <code>rls</code>: if <code>s.P</code> is over <code>maxP</code>, scale it by <code>maxP / s.P</code>. The sound should come back learned.`,
+          code: S.L10_BOUND_START,
+          check: safe(r => {
+            const f = fnOf(r, 'rls');
+            if (!f) return ran(r) || 'Keep the function rls.';
+            const maxP = +val(r, 'maxP');
+            if (!(maxP > 0)) return 'Keep let maxP = 150.';
+            const a = { w: 0, P: 100 }, b = { w: 0, P: 100 };
+            f(a, 1, 2); refRls(b, 1, 2);
+            if (!near(a.P, b.P, 1e-6) || !near(a.w, b.w, 1e-6)) return 'An ordinary frame should still learn as before: keep the P line, and put the bound after it.';
+            const e = { w: 0, P: 1 };
+            for (let i = 0; i < 300000; i++) f(e, 0, 0);
+            if (!Number.isFinite(e.P)) return `After 300 000 still frames P is ${e.P}: the bound should stop it at maxP. if (s.P > maxP) s.P = s.P * (maxP / s.P).`;
+            if (e.P > maxP * 1.0001) return `P got to ${f3(e.P)}, over maxP (${maxP}).`;
+            for (let i = 0; i < 300; i++) { const x = Math.sin(i * 0.1); f(e, x, 0.5 * x); }
+            return near(e.w, 0.5, 0.01) ? true : `After the stillness and then sound again, w should find 0.5; it's ${f3(e.w)}.`;
+          }),
+          hints: ['After the P line: <code>if (s.P &gt; maxP) s.P = s.P * (maxP / s.P)</code>'],
+          solution: S.L10_BOUND,
+        },
+        {
+          say: `<p>Why did 1.2 stay dead, even once the readout's numbers were fine again? Because of <b>recurrent</b>
+            state. The GRU's hidden state, the reservoir's 256 ringing neurons, the drift, the last latent: each is carried
+            from one hop to the next, and each new value is made from the old one. One NaN gets in, the next value is made
+            from a NaN, and the next. A recurrent state never forgets a NaN.</p>
+            <p>The 1.3 fix checks every carried state, every hop, and starts it again where it fails (and counts it, for the
+            health panel). <code>Number.isFinite(v)</code> is true for an ordinary number and false for NaN, Infinity and
+            -Infinity. (In C it's <code>isfinite(v)</code>, in C++ <code>std::isfinite</code>.) <code>!</code> means not.</p>`,
+          task: `Run it and watch the state vanish at hop 100. Then guard <code>carry</code>: a non-finite <code>next</code> counts a recovery and gives back 0.`,
+          code: S.L10_NAN_START,
+          check: safe(r => {
+            const f = fnOf(r, 'carry');
+            if (!f) return ran(r) || 'Keep the function carry.';
+            if (!near(f(0.5, 1), 0.45 + 0.1 * Math.tanh(1), 1e-9)) return 'For ordinary numbers carry should work as before: 0.9 * h + 0.1 * Math.tanh(x).';
+            const a = f(0, NaN), b = f(Infinity, 1), c = f(NaN, 0.5);
+            if (a !== 0 || b !== 0 || c !== 0) return `carry(0, NaN) gave ${a}, carry(Infinity, 1) ${b}, carry(NaN, 0.5) ${c}: all three should start again at 0. if (!Number.isFinite(next)) …`;
+            if (!Number.isFinite(+val(r, 'h'))) return 'h should end as a real number.';
+            return +val(r, 'recovered') >= 1 ? true : 'Count it: recovered++ (adds 1) before giving back 0.';
+          }),
+          hints: ['<code>if (!Number.isFinite(next)) {</code> then <code>recovered++</code> and <code>return 0</code>, then <code>}</code>'],
+          solution: S.L10_NAN,
+        },
+        {
+          say: `<p>The last rule is about the trainer, which runs on its own thread and hands fresh weights to the audio side
+            ten times a second (<b>publishing</b>), and saves the brain to a file now and then. In 1.3 a model with a single
+            non-finite weight is never published and never saved; a damaged brain file is set aside, never written over.
+            A broken model stays where it broke, and the sound keeps playing on the last good one.</p>`,
+          quiz: { q: 'The trainer finishes a step and finds one NaN among 80 000 weights. What should it do?',
+            options: ['publish anyway: the audio side checks its states', 'keep the last good weights, start the broken part again, and count it', 'save it to the brain file so you can look at it later'], answer: 1,
+            why: 'Yes: the audio side only ever sees finite models, and the health panel shows how often it happened. Neurosonde\'s RLS does the same in miniature: if anything goes non-finite it resets the readout and counts the reset.',
+            wrong: { 0: 'The checks are a last line, not the plan: a NaN weight would make every hop\'s state NaN, reset, NaN, reset.', 2: 'Then the next launch loads a dead brain: 1.2\'s bug, made permanent.' } },
+        },
+        { say: `<p>New words:</p>${words('blowup')}` },
+      ],
+      outro: `A forgetting learner grows unsure where it hears nothing: bound it, check every state you carry, and never hand on a NaN.`,
+    },
+
+    // ------------------------------------------------------------------ 10
+    {
+      id: 'gates', title: 'when to learn, and how fast', minutes: 20, bench: 'lab',
+      blurb: 'learning gates (loudness, voicing, activity) and the speed of the dream: a phase and a glide',
+      steps: [
+        {
+          say: `<p>A network that learns online learns from whatever it hears: the music, but also the silence between
+            songs, the room's hum, a cough, the click of a cable. In 1.3 Neurosonde got <b>learning gates</b>: rules for
+            which frames the network may learn from. Every frame still plays; only the learning is gated.</p>
+            <p>The header says why it isn't learning, in plain words: <i>under the gate</i> (too quiet), <i>not voiced</i>
+            (no pitch), <i>too still</i> (nothing changing), <i>transient rule</i>, <i>gate closed</i>. You'll build the
+            first two. The first is loudness. <b>RMS</b> ("root mean square") is the usual measure of how big a wiggle
+            is: square every sample, take the mean, take the square root. In <b>decibels</b>, <code>20 * log10(rms)</code>:
+            0 dB is full scale, every -20 dB is ten times smaller. Neurosonde's gate sits at -58 dB.</p>`,
+          task: `Finish <code>rmsDb</code>: add up the squares. The faint sine should come out 60 dB under the loud one.`,
+          code: S.L11_RMS_START,
+          check: safe(r => {
+            const f = fnOf(r, 'rmsDb');
+            if (!f) return ran(r) || 'Keep the function rmsDb.';
+            const R = rng(8), xs = Array.from({ length: 300 }, () => R.random() - 0.5);
+            const want = 20 * Math.log10(Math.sqrt(xs.reduce((s, v) => s + v * v, 0) / xs.length) + 1e-9);
+            const got = f(xs);
+            return near(got, want, 1e-6) ? true : `For a test frame I make it ${f3(want)} dB; yours says ${f3(got)}. Inside a loop: sum += frame[i] * frame[i].`;
+          }),
+          hints: ['<code>for (let i = 0; i &lt; frame.length; i++) sum += frame[i] * frame[i]</code>'],
+          solution: S.L11_RMS,
+        },
+        {
+          say: `<p>The second gate is <b>voicing</b>: does the frame have a pitch? A pitched sound repeats itself every
+            period. So slide a copy of the frame along itself by some number of samples (the <b>lag</b>) and measure how
+            well the two agree: that's <b>autocorrelation</b>. At the lag of one period a pitched sound matches itself
+            almost perfectly; noise never matches anything for long.</p>
+            <pre>r = ab / Math.sqrt(aa * bb)     // 1: the same shape, 0: nothing alike, -1: upside down</pre>
+            <p>Try every lag and keep the best <code>r</code>: that's the voicing, 0 to 1. (Neurosonde does a refined
+            version, YIN, on bigger windows; the spectra module builds it.) One trap from the last lesson: silence makes
+            <code>aa * bb</code> zero, and 0 / 0 is NaN. <code>continue</code> skips the rest of the loop's body and goes
+            straight on to the next lag.</p>`,
+          task: `Finish the loop in <code>voicing</code>: skip a lag when <code>aa * bb</code> is 0, else keep the biggest r.`,
+          code: S.L11_VOICE_START,
+          check: safe(r => {
+            const f = fnOf(r, 'voicing');
+            if (!f) return ran(r) || 'Keep the function voicing.';
+            const R = rng(4), sine = Array.from({ length: 512 }, (_, i) => Math.sin(2 * Math.PI * 200 * i / 16000));
+            const noise = Array.from({ length: 512 }, () => R.random() - 0.5), still = new Array(512).fill(0);
+            const a = f(sine), b = f(noise), c = f(still);
+            if (!Number.isFinite(c)) return `For silence voicing gave ${c}: skip the lag when aa * bb is 0 (continue), so 0 / 0 never happens.`;
+            if (!(a > 0.95)) return `A 200 Hz sine should be nearly 1; yours says ${f3(a)}. r = ab / Math.sqrt(aa * bb), and keep the biggest.`;
+            if (!near(b, refVoicing(noise), 1e-9)) return `For a noise frame I make it ${f3(refVoicing(noise))}; yours is ${f3(b)}.`;
+            return c === 0 ? true : `Silence should give 0; yours gives ${c}.`;
+          }),
+          hints: ['<code>if (aa * bb === 0) continue</code>', '<code>let r = ab / Math.sqrt(aa * bb)</code> then <code>if (r &gt; best) best = r</code>'],
+          solution: S.L11_VOICE,
+        },
+        {
+          say: `<p>Now the gate itself, the way Neurosonde writes it: a chain of rules; the first one that says no gives the
+            reason, and only if none does is it <i>learning</i>. Order matters: a faint sine is voiced, but it's too quiet
+            first. The plug-in's chain goes on past your two (C++):</p>
+            <pre>else if (params.learnActivity &gt; 0.001f &amp;&amp; raw.flux &lt; params.learnActivity * fluxAvg) why = 5;</pre>
+            <p>That's <i>too still</i>: <b>spectral flux</b> (how much the spectrum changed since the last frame) under a
+            share of its own 10-second average. Then the transient rule: learn only near note starts, or never near them.
+            Each gate set to 0 is off.</p>
+            <p><code>return</code> leaves the function at once, so the first rule that's true wins.</p>`,
+          task: `Write <code>why(frame)</code>: 'under the gate', then 'not voiced', else 'learning'.`,
+          code: S.L11_GATE_START,
+          check: safe(r => {
+            const f = fnOf(r, 'why');
+            if (!f) return ran(r) || 'Keep the function why.';
+            const sine = Array.from({ length: 512 }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 220 * i / 16000));
+            const faint = sine.map(v => v * 0.0005), still = new Array(512).fill(0);
+            const R = rng(6), noise = Array.from({ length: 512 }, () => R.random() - 0.5);
+            const got = [f(sine), f(faint), f(still), f(noise)], want = ['learning', 'under the gate', 'under the gate', 'not voiced'];
+            const bad = got.findIndex((g, i) => g !== want[i]);
+            return bad < 0 ? true : `For ${['a loud sine', 'a faint sine', 'silence', 'noise'][bad]} I want '${want[bad]}'; yours says '${got[bad]}'. Loudness first, then voicing.`;
+          }),
+          hints: ['<code>if (rmsDb(frame) &lt; gateDb) return \'under the gate\'</code>', '<code>if (voicing(frame) &lt; learnVoicing) return \'not voiced\'</code>'],
+          solution: S.L11_GATE,
+        },
+        {
+          say: `<p>The other 1.3 question is how fast. <b>Network speed</b> and <b>dream speed</b> go from ×0.001 to ×4;
+            the sound itself always runs at full rate. Dream speed works like an oscillator: a <b>phase</b> that moves on
+            by <code>speed</code> every hop (10 ms). Each time it passes 1, the dreamer takes a step to a new target, and the
+            phase goes back by 1. At ×1 that's a step every hop; at ×0.01, one every 100 hops (a second).</p>
+            <p>Between steps the dream doesn't jump: it <b>glides</b>, moving a fraction <code>g</code> of the way to the
+            target every hop, with <code>g = Math.min(1, speed)</code>. A fraction of the way, every time, is a one-pole
+            low-pass filter: the same line as a portamento, or the SOM's pull. Neurosonde's own (C++):</p>
+            <pre>zDCur[j] += g * (zDNext[j] - zDCur[j]);</pre>`,
+          task: `Write the phase line in <code>dreamWalk</code>, and compare the two paths: ×0.25 and ×0.03.`,
+          code: S.L11_GLIDE_START,
+          check: safe(r => {
+            const f = fnOf(r, 'dreamWalk');
+            if (!f) return ran(r) || 'Keep the function dreamWalk.';
+            for (const [sp, n] of [[1, 12], [0.05, 200], [0.3, 50], [2.5, 10]]) {
+              const a = f(sp, n), b = refWalk(sp, n);
+              if (!Array.isArray(a) || a.length !== n) return `dreamWalk(${sp}, ${n}) should give back ${n} points.`;
+              const bad = a.findIndex((v, i) => !near(v, b[i], 1e-9));
+              if (bad >= 0) return `dreamWalk(${sp}, ${n}) at hop ${bad} should be ${f3(b[bad])}; yours is ${f3(a[bad])}. Every hop: phase += speed.`;
+            }
+            return r.plane.paths.length >= 2 && r.sounds.length >= 2 ? true : 'Keep both paths and both sounds.';
+          }),
+          hints: ['<code>phase += speed</code>'],
+          solution: S.L11_GLIDE,
+        },
+        {
+          quiz: { q: 'Dream speed ×0.001, 100 hops a second. How often does the dreamer take a step?',
+            options: ['every 10 ms', 'every second', 'every 10 seconds'], answer: 2,
+            why: 'Yes: 1000 hops to pass 1, so 10 seconds, with a glide of a thousandth of the way every hop in between. The plug-in calls it near-geological. At ×4 it takes up to 4 steps a hop, each fed the last.',
+            wrong: { 0: 'That\'s ×1: one step every hop.', 1: 'That\'s ×0.01: 100 hops.' } },
+        },
+        { say: `<p>New words:</p>${words('gates')}` },
+      ],
+      outro: `Learn only from what matters, and let the dream move at its own speed: a phase that steps, a glide in between.`,
+    },
+
+    // ------------------------------------------------------------------ 11
+    {
       id: 'realtime', title: 'into C, in real time', minutes: 22, bench: 'c', lang: 'c',
       blurb: 'inference with no allocation: a network you trained, making sound in C',
       steps: [
@@ -989,6 +1270,21 @@ export default {
         return n.length === 3 && near(n[0], 0.5, 1e-3) && near(n[1], 3.5, 1e-3) && near(n[2], 0, 1e-3) ? true : `It printed ${n.join(' ')}; I want 0.500 3.500 0.000. z starts at b[o], adds W[o * 3 + i] * x[i], and a negative z becomes 0.`;
       },
       solution: S.P_RELU },
+    { id: 'neural-halflife', title: 'how long it remembers', bench: 'lab', lang: 'js',
+      say: '<p>A learner with a forgetting factor λ multiplies every old frame\'s say by λ, once per frame. Its <b>half-life</b> is how many frames until an old frame counts half as much: the length of its memory.</p>',
+      task: 'Write <code>halfLife(lambda)</code>: keep multiplying a weight of 1 by lambda, counting, until it is 0.5 or less.',
+      code: S.P_HALF_START,
+      check: safe(r => {
+        const f = fnOf(r, 'halfLife');
+        if (!f) return ran(r) || 'Keep the function halfLife.';
+        for (const [l, want] of [[0.5, 1], [0.9, 7], [0.99, 69], [0.9995, 1386]]) {
+          const got = f(l);
+          if (got !== want) return `halfLife(${l}) should be ${want}; yours says ${got}. Multiply first, then count, while the weight is over 0.5.`;
+        }
+        return true;
+      }),
+      hints: ['<code>while (weight &gt; 0.5) { weight *= lambda; n++ }</code>'],
+      solution: S.P_HALF },
   ],
 
   tests: [
