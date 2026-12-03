@@ -16,7 +16,7 @@ public:
     MenuBarItem (Model& m, Engine& e, std::function<void()> showWindow) : model (m), engine (e), show (std::move (showWindow))
     {
         juce::Image img (juce::Image::ARGB, 44, 44, true);
-        { juce::Graphics g (img); g.setColour (juce::Colours::black); auto r = juce::Rectangle<float> (6, 10, 32, 24); g.fillPath (fal::ui::skewRect (r, 0.4f)); g.setColour (juce::Colours::transparentBlack); }
+        { juce::Graphics g (img); g.setColour (os::kMac ? juce::Colours::black : juce::Colour (0xffff6a00)); /* (the mac tints it; a tray shows it as it is: orange, on a dark or a light bar) */ auto r = juce::Rectangle<float> (6, 10, 32, 24); g.fillPath (fal::ui::skewRect (r, 0.4f)); g.setColour (juce::Colours::transparentBlack); }
         setIconImage (img, img);
         setIconTooltip ("umleitung");
     }
