@@ -3,18 +3,20 @@
 // grammar-table cells, story lines, sound-lab words/pairs, lesson-0 words/examples, lesson titles,
 // greetings, fixed UI sentences, and every single word token (sentence-builder tiles, story tap-words).
 // Usage: osascript -l JavaScript tools/extract-strings.js web/data [lessons|dialog]
+//    or: node tools/extract-strings.js web/data [lessons|dialog]   (the same list, off the Mac)
 //   lessons = units_*.js + lesson0.js only (no stories/sound lab); dialog = dialog lines only (what speaker B says)
-ObjC.import('Foundation');
+const NODE = typeof ObjC === 'undefined';
+if (!NODE) ObjC.import('Foundation');
 function run(argv) {
   const dir = argv[0] || 'web/data'; const mode = argv[1] || 'all'; const lessonsOnly = mode === 'lessons' || mode === 'dialog';
-  const read = p => ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError($(p), $.NSUTF8StringEncoding, null));
-  const names = ObjC.unwrap($.NSFileManager.defaultManager.contentsOfDirectoryAtPathError($(dir), null)).map(ObjC.unwrap).filter(n => n.endsWith('.js') && (!lessonsOnly || /^units_|^lesson0/.test(n))).sort();
+  const read = p => NODE ? require('fs').readFileSync(p, 'utf8') : ObjC.unwrap($.NSString.stringWithContentsOfFileEncodingError($(p), $.NSUTF8StringEncoding, null));
+  const names = (NODE ? require('fs').readdirSync(dir) : ObjC.unwrap($.NSFileManager.defaultManager.contentsOfDirectoryAtPathError($(dir), null)).map(ObjC.unwrap)).filter(n => n.endsWith('.js') && (!lessonsOnly || /^units_|^lesson0/.test(n))).sort();
   const window = {}; const out = new Set();
   // grammar-table cells: the Dutch only — {English notes} are shown but never spoken (same rule as cellSay in web/app.js)
   const cellSay = c => { const t = String(c).replace(/\{[^}]*\}/g, ' ').replace(/[()]/g, '').replace(/\s*\/\s*/g, ', ').replace(/\s+/g, ' ').trim(); return /[\p{L}\p{N}]/u.test(t) ? t : ''; };
   const add = s => { if (typeof s !== 'string') return; s = s.replace(/\s*\/\s*/g, ', ').replace(/\s+/g, ' ').trim();   // '/' is spoken as a pause (as Speech.speak in web/app.js)
   if (s) out.add(s); };
-  for (const n of names) { try { (new Function('window', read(dir + '/' + n)))(window); } catch (e) { console.log('skip ' + n + ': ' + e); } }
+  for (const n of names) { try { (new Function('window', read(dir + '/' + n)))(window); } catch (e) { (NODE ? console.error : console.log)('skip ' + n + ': ' + e); } }
   const walk = (o, key) => {
     if (o == null) return;
     if (typeof o === 'string') { if (key === 'nl' || key === 'say') add(o); return; }
@@ -36,3 +38,4 @@ function run(argv) {
   for (const s of [...out]) for (const t of s.split(/\s+/)) { const w = t.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, ''); if (w && w !== s) add(w); }
   return [...out].join('\n');
 }
+if (typeof ObjC === 'undefined' && typeof require === 'function') process.stdout.write(run(process.argv.slice(2)) + '\n');

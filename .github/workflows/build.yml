@@ -8,6 +8,7 @@ on:
 
 env:
   VOSK: 0.3.45
+  TONGVAL_TEST_NO_CACHE: 1   # no rendered voices on CI runners
 
 jobs:
   mac:

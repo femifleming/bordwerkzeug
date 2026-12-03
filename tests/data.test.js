@@ -85,13 +85,19 @@ for (const s of SOUNDS) { s.words.forEach(w => add(w.nl, 'sound ' + s.id)); s.pa
 for (const p of L0.parts) { p.cards.forEach(c => c.words.forEach(([nl]) => add(nl, 'lesson 0 ' + p.id))); (p.rule.examples || []).forEach(e => e.forEach(x => add(x, 'lesson 0 rule'))); p.pairs.forEach(e => e.forEach(x => add(x, 'lesson 0 pair'))); }
 const key = s => crypto.createHash('sha1').update(s.replace(/\s+/g, ' ').trim().toLowerCase(), 'utf8').digest('hex');
 const all = new Map([...A, ...B]);
-const extracted = new Set(cp.execFileSync('osascript', ['-l', 'JavaScript', path.join(root, 'tools/extract-strings.js'), dir], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').filter(Boolean).map(key));
+// the Mac runs it as JXA (as tools/render-voice.sh does); elsewhere node runs the same file
+const extract = (...a) => process.platform === 'darwin' ? cp.execFileSync('osascript', ['-l', 'JavaScript', path.join(root, 'tools/extract-strings.js'), ...a], { encoding: 'utf8', maxBuffer: 1 << 26 })
+  : cp.execFileSync(process.execPath, [path.join(root, 'tools/extract-strings.js'), ...a], { encoding: 'utf8', maxBuffer: 1 << 26 });
+const extracted = new Set(extract(dir).split('\n').filter(Boolean).map(key));
 const notExtracted = [...all].filter(([t]) => !extracted.has(key(t)));
 ok(!notExtracted.length, 'tools/extract-strings.js lists every string the app can speak', notExtracted.slice(0, 20));
-const dialogKeys = new Set(cp.execFileSync('osascript', ['-l', 'JavaScript', path.join(root, 'tools/extract-strings.js'), dir, 'dialog'], { encoding: 'utf8' }).split('\n').filter(Boolean).map(key));
+const dialogKeys = new Set(extract(dir, 'dialog').split('\n').filter(Boolean).map(key));
 ok([...B.keys()].every(t => dialogKeys.has(key(t))), '--dialog lists everything speaker B says');
 
 /* 3. the cache on this Mac */
+// (CI has no rendered voices: TONGVAL_TEST_NO_CACHE=1 skips this part, with a note)
+if (process.env.TONGVAL_TEST_NO_CACHE) console.log('voice cache: not checked (TONGVAL_TEST_NO_CACHE)');
+else {
 const cache = process.env.TONGVAL_VOICE || path.join(process.env.HOME, 'Library/Application Support/Tongval/voice');
 const voices = fs.existsSync(cache) ? fs.readdirSync(cache).filter(n => /^(voxtral|chatterbox|xtts|piper)-/.test(n)) : [];
 ok(voices.includes('voxtral-nl_female') && voices.includes('voxtral-nl_male'), 'the two Voxtral voices are rendered', voices);
@@ -132,5 +138,6 @@ for (const v of [...pipers, ...voices.filter(v => !v.startsWith('piper-'))]) {
   report.push(`${v}: ${n}/${all.size} strings, ${(dur / 60).toFixed(1)} min of speech` + (nSkip ? `, ${nSkip} left to the next voice: ${[...all].filter(([t]) => skipped[key(t)]).map(([t]) => JSON.stringify(t)).join(' ')}` : ''));
 }
 console.log(report.join('\n'));
+}
 console.log(`data + voice cache: ${passes} passed, ${fails} failed  (${all.size} speakable strings: ${A.size} voice A, ${B.size} voice B)`);
 process.exit(fails ? 1 : 0);
