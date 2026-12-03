@@ -127,7 +127,7 @@ jobs:
           path: packages
           merge-multiple: true
       - name: Checksums
-        run: mkdir rel && find packages -type f \( -name "*.zip" -o -name "*.tar.gz" -o -name "*.exe" -o -name "*.AppImage" -o -name "*.deb" \) -exec mv {} rel/ ; && cd rel && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: mkdir rel && find packages -type f \( -name "*.zip" -o -name "*.tar.gz" -o -name "*.exe" -o -name "*.AppImage" -o -name "*.deb" \) -exec mv {} rel/ \; && cd rel && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           name: Tongval ${{ github.ref_name }}
