@@ -1,6 +1,8 @@
 // plug: make your own instruments and effects. First the sound maths in C++ (compiled by clang,
 // heard at once), then the shape of a plug-in, then real VST3 + AU builds with JUCE.
-import { cppBench, rigBench } from './benches.js';
+import { cppBench, rigBench, windowBench } from './benches.js';
+import { WINDOW_LESSONS, WINDOW_PUZZLES } from './lessons-window.js';
+import { runWindow, sweepAll, refLayout } from './window.js';
 import { FUZZBOX, GLOWBOX, GLOWBOX2, parseRecipe } from './examples.js';
 import { runC } from '../iron/cbench.js';
 import { numbers, near, measure, goertzel } from '../iron/clang.js';
@@ -201,7 +203,7 @@ export default {
       words: CPP_WORDS,
       snippets: { for: 'for (int i = 0; i < $; i++) {\n    \n}', loop: 'for (int i = 0; i < n; i++) {\n    $\n}', param: '// param: $  Name  0  1  0.5', if: 'if ($) {\n    \n}' } },
   },
-  benches: { cpp: cppBench, rig: rigBench },
+  benches: { cpp: cppBench, rig: rigBench, window: windowBench },
 
   lessons: [
     // ------------------------------------------------------------------ 1
@@ -582,6 +584,9 @@ int main()
       ],
       outro: `From y += a * (x - y) to your own VST3s. Go make something nobody else would.`,
     },
+
+    // ------------------------------------------------------------------ 9, 10: the window (lessons-window.js)
+    ...WINDOW_LESSONS,
   ],
 
   playground: {
@@ -676,9 +681,16 @@ void render(float *out, long frames)
       check: r => { if (heard(r)) return heard(r); const a = seg(r, 0, 0.04).rms, e = seg(r, 0.08, 0.12).rms, later = seg(r, 0.25, 0.3).rms; return e > 0.5 * a && later < 0.05 * a ? true : 'One echo at 0.08 s, and nothing after.'; },
       solution: DELAY.replace('        float delayed = 0;                 // read from 12000 samples ago here', '        float delayed = memory[(pos - 3840 + SIZE) % SIZE];'),
     },
+    ...WINDOW_PUZZLES,
   ],
 
   tests: [
+    { name: 'the window bench runs JavaScript, and the reference layout sweeps clean', run: async () => {
+      const r = await runWindow('function layout(w, h) { return { a: { x: 0, y: 0, w: w, h: 10 } } }\nprint("hi")', { exports: ['layout'] });
+      const good = (w, h) => { const o = refLayout(w, h); delete o.middle; return o; };
+      const p = sweepAll(good), bad = await runWindow('let x = 1\nnope()', {});
+      return r.ok && r.output === 'hi' && !p.length && !bad.ok ? true : JSON.stringify([r.error, p[0], bad.line]);
+    } },
     { name: 'C++ compiles and makes sound', run: async ww => {
       const r = await runC(ww, GAIN, { lang: 'cpp' });
       return r.samples && Math.abs(r.sound.peak - 0.8) < 0.02 ? true : JSON.stringify(r.error || r.sound);
