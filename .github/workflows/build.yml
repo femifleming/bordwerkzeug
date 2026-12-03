@@ -112,6 +112,9 @@ jobs:
           printf 'libcamera_monitor.enabled = false\nv4l2_monitor.enabled = false\n' > ~/.config/wireplumber/main.lua.d/80-off.lua
           dbus-run-session -- bash -c '
             pipewire & sleep 1; wireplumber & pipewire-pulse & sleep 3
+            # a stable "speakers" sink as the default output (WirePlumber drops its dummy sink when another appears)
+            pactl load-module module-null-sink sink_name=speakers sink_properties=device.description=Speakers
+            pactl set-default-sink speakers; sleep 1
             pactl list short sinks
             timeout 180 xvfb-run -a build/umleitung_artefacts/Release/umleitung --self-test --require-audio --log selftest.log
             code=$?; cat selftest.log; exit $code'

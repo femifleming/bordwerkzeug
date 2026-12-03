@@ -25,6 +25,8 @@ using pw::Graph;
 
 namespace
 {
+/** UMLEITUNG_DEBUG=1: what the engine does, on stderr */
+void trace (const juce::String& s) { static const bool on = getenv ("UMLEITUNG_DEBUG") != nullptr; if (on) fprintf (stderr, "[%u] pw: %s\n", juce::Time::getMillisecondCounter(), s.toRawUTF8()); }
 juce::String str (const std::string& s) { return juce::String::fromUTF8 (s.c_str()); }
 bool isOurs (const pw::Node& n) { return n.name.rfind ("umleitung_vd_", 0) == 0; }
 bool isOwnPlumbing (const pw::Node& n) { return n.name.rfind ("umleitung-", 0) == 0; }   // the engine, the silent sink
@@ -195,7 +197,9 @@ struct CoreAudioHost::Impl
             muteSink = g.makeNode ({ { "factory.name", "support.null-audio-sink" }, { "node.name", muteSinkName },
                                      { "node.description", "umleitung (captured apps, silent)" }, { "media.class", "Audio/Sink" },
                                      { "audio.position", "[ FL FR ]" }, { "node.virtual", "true" }, { "object.linger", "false" },
-                                     { "monitor.channel-volumes", "false" } });
+                                     { "monitor.channel-volumes", "false" },
+                                     // (never the default output, never the graph's clock)
+                                     { "priority.session", "0" }, { "priority.driver", "0" } });
         }
         if (muteSink != nullptr && g.nodeByName (muteSinkName) != nullptr)
             for (auto id : toMove) if (! moved.count (id)) { g.setTarget (id, muteSinkName); moved.insert (id); }
@@ -218,6 +222,7 @@ struct CoreAudioHost::Impl
 
     void lost (const juce::String& why)
     {
+        trace ("lost: " + why);
         if (! isRunning) return;
         stopEngine (true);
         if (owner.onStoppedUnexpectedly) owner.onStoppedUnexpectedly (why);
@@ -247,6 +252,7 @@ void CoreAudioHost::Impl::teardown (Graph& g)
 
 void CoreAudioHost::Impl::stopEngine (bool notify)
 {
+    trace ("stop (running " + juce::String ((int) isRunning) + ")");
     const bool was = isRunning;
     isRunning = false;
     if (auto* g = Graph::get()) { Graph::Lock l (*g); teardown (*g); }
@@ -258,6 +264,7 @@ bool CoreAudioHost::Impl::startEngine (const IOConfig& c, AudioCallback* cb, juc
 {
     auto* g = Graph::get();
     if (g == nullptr || ! g->connected()) { error = "pipewire isn't running"; return false; }
+    trace ("start: " + juce::String ((int) c.taps.size()) + " taps, " + juce::String ((int) c.inputDevices.size()) + " inputs, " + juce::String ((int) c.outputDevices.size()) + " outputs");
     cfg = c; layout = {}; loadValue = 0; seenRate = 0; filterError = false;
     if (c.inputDevices.empty() && c.outputDevices.empty() && c.taps.empty()) { error = "nothing to run"; return false; }
     {
@@ -358,7 +365,8 @@ bool CoreAudioHost::Impl::startEngine (const IOConfig& c, AudioCallback* cb, juc
     }
     bool ok;
     { Graph::Lock l (*g); ok = filterNode != SPA_ID_INVALID && ! filterError; }
-    if (! ok) { error = "the engine's node didn't start"; Graph::Lock l (*g); teardown (*g); callback = nullptr; return false; }
+    if (! ok) { error = "the engine's node didn't start"; trace (error); Graph::Lock l (*g); teardown (*g); callback = nullptr; return false; }
+    trace ("started: node " + juce::String ((int) filterNode) + ", " + juce::String (layout.totalIn) + " in, " + juce::String (layout.totalOut) + " out");
     isRunning = true;
     return true;
 }

@@ -124,7 +124,19 @@ private:
                 {
                     check (playing, "the tone app is seen playing (pid " + juce::String (tonePid) + ")");
                     if (os::kOwnVirtualDevices && ! os::kDriverNeedsInstall && DriverControl::installed()) check (vd.isNotEmpty(), "the virtual device is there");
-                    vdUid = vd; build(); next();
+                    vdUid = vd; vdInUid = vd;
+                    if (os::kWindows)
+                    {
+                        // a virtual cable (VB-CABLE: its inputs are outputs, "CABLE Output" the input they all feed)
+                        for (auto& d : CoreAudioHost::devices())
+                        {
+                            if (d.transport != "virtual") continue;
+                            if (d.outChannels > 0 && (vdUid.isEmpty() || d.name.startsWithIgnoreCase ("CABLE In"))) vdUid = d.uid;
+                            if (d.inChannels > 0 && (vdInUid.isEmpty() || d.name.startsWithIgnoreCase ("CABLE Output"))) vdInUid = d.uid;
+                        }
+                        if (vdUid.isEmpty() || vdInUid.isEmpty()) vdUid = vdInUid = {};
+                    }
+                    build(); next();
                 }
                 break;
             }
@@ -200,12 +212,13 @@ private:
         sysMeter = block (s2, BlockType::Meter); model.connect (s2, sys[ids::id], sysMeter[ids::id]);
         // a test tone → the default output (and, where umleitung makes virtual devices, → the virtual device → a meter)
         auto s3 = session ("self-test: tone"); sessions.push_back (s3);
-        auto tone = block (s3, BlockType::Tone); tone.setProperty (ids::shape, 0, nullptr); tone.setProperty (ids::freq, 1000.0f, nullptr); tone.setProperty (ids::level, -20.0f, nullptr);
+        // (Windows: -6 dB, so it stands out of the cable's mix with the tone app, which plays into the same cable)
+        auto tone = block (s3, BlockType::Tone); tone.setProperty (ids::shape, 0, nullptr); tone.setProperty (ids::freq, 1000.0f, nullptr); tone.setProperty (ids::level, os::kWindows ? -6.0f : -20.0f, nullptr);
         auto out = block (s3, BlockType::Output); out.setProperty (ids::device, vdUid, nullptr);   // (none: the default output)
         model.connect (s3, tone[ids::id], out[ids::id]);
         if (vdUid.isNotEmpty())
         {
-            auto in = block (s3, BlockType::Input); in.setProperty (ids::device, vdUid, nullptr); in.setProperty (ids::count, 2, nullptr);
+            auto in = block (s3, BlockType::Input); in.setProperty (ids::device, vdInUid, nullptr); in.setProperty (ids::count, 2, nullptr);
             vdMeter = block (s3, BlockType::Meter); model.connect (s3, in[ids::id], vdMeter[ids::id]);
         }
         // the default output's own sound (Linux: a sink taken as an input is its monitor): the app's original
@@ -232,7 +245,8 @@ private:
         if (vdMeter.isValid())
         {
             const float v = peaks[(int) vdMeter[ids::id]];
-            check (v > 0.085f && v < 0.115f, "a virtual device: the test tone played into it comes out of it (" + juce::String (db (v), 1) + " dB, expected -20)");
+            if (os::kWindows) check (v > 0.42f && v < 0.85f, "a virtual cable: the test tone played into it comes out of it, with the tone app (" + juce::String (db (v), 1) + " dB, expected -6 to -2)");
+            else check (v > 0.085f && v < 0.115f, "a virtual device: the test tone played into it comes out of it (" + juce::String (db (v), 1) + " dB, expected -20)");
         }
         if (monMeter.isValid())
         {
@@ -243,7 +257,7 @@ private:
 
     Model& model; Engine& engine; bool require; std::function<void (int)> onFinish;
     std::unique_ptr<juce::ChildProcess> child; juce::File pidFile; int tonePid = 0;
-    std::vector<VirtualDevice> before; juce::String vdUid;
+    std::vector<VirtualDevice> before; juce::String vdUid, vdInUid;
     std::vector<juce::ValueTree> sessions; juce::ValueTree app, appMeter, sysMeter, vdMeter, monMeter, rec; juce::File recFolder;
     std::map<int, float> peaks;
     int stage = 0, ticks = 0, failures = 0; bool haveOutput = false;
