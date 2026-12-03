@@ -59,7 +59,7 @@ jobs:
       - name: An audio device (VB-CABLE, a virtual cable, as the README suggests)
         uses: LABSN/sound-ci-helpers@v1
         continue-on-error: true
-      - name: Self-test (the real app on WASAPI: process loopback of a tone app, the whole system, the recorder)
+      - name: "Self-test (the real app on WASAPI: process loopback of a tone app, the whole system, the recorder)"
         shell: pwsh
         run: |
           $p = Start-Process -FilePath build/umleitung_artefacts/Release/umleitung.exe -ArgumentList '--self-test','--log','selftest.log' -PassThru -Wait
@@ -104,7 +104,7 @@ jobs:
         run: |
           build/umleitung_engine_test_artefacts/Release/umleitung_engine_test
           build/umleitung_fifo_test_artefacts/Release/umleitung_fifo_test
-      - name: Self-test (the real app in a PipeWire session: app capture, mute at the source, a virtual device, the recorder)
+      - name: "Self-test (the real app in a PipeWire session: app capture, mute at the source, a virtual device, the recorder)"
         run: |
           export XDG_RUNTIME_DIR=$(mktemp -d)
           mkdir -p ~/.config/wireplumber/bluetooth.lua.d ~/.config/wireplumber/main.lua.d
