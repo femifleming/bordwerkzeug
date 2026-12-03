@@ -8,13 +8,14 @@
 //   lab.js       runs your JavaScript with the lab's words (no page either: node runs the lessons through it)
 //   bench.js     the benches: lab (draws), leak (a window toy), c (clang on the Mac)
 //   checks.js    helpers the checks share
-//   lessons1-3.js, puzzles.js
+//   lessons1-4.js, puzzles.js (lessons4.js: Neurosonde 1.3's microsound engines and gain staging, + a puzzle)
 import { labBench, leakBench, cBench, leakage, drawGram } from './bench.js';
 import { runLab } from './lab.js';
 import * as D from './dsp.js';
 import { sines, dftLesson, fftLesson } from './lessons1.js';
 import { windows, stftLesson, mel } from './lessons2.js';
 import { partials, convolution, freezeFollow } from './lessons3.js';
+import { microsound, gainStaging, wavesetPuzzle } from './lessons4.js';
 import { puzzles } from './puzzles.js';
 
 const JS_RULES = [
@@ -51,10 +52,12 @@ export default {
     pictures you can play (your <b>Partials</b>), convolution three ways (your <b>ConvoSolution</b>, and Neurosonde's
     neural reverb, 256 samples at a time), the phase-vocoder trick inside your disting EX <b>Spectral Freeze</b>, and
     YIN, the pitch tracker behind Neurosonde's ear tones.</p>
+    <p>Then what Neurosonde 1.3 added: Curtis Roads' <b>microsound</b> (grains, FOF formants, Wishart's wavesets) and
+    <b>gain staging</b> that never jumps.</p>
     <p>No libraries: everything the lab lends you, you'll have written first.</p>`,
   benches: { lab: labBench, leak: leakBench, c: cBench },
 
-  lessons: [sines, dftLesson, fftLesson, windows, stftLesson, mel, partials, convolution, freezeFollow],
+  lessons: [sines, dftLesson, fftLesson, windows, stftLesson, mel, partials, convolution, freezeFollow, microsound, gainStaging],
 
   playground: { bench: 'lab', lang: 'spectra', file: 'spectra.js',
     about: `<p>The spectral sketchbook. Everything the lessons built is lent here: <code>fft ifft mags hann stft
@@ -92,7 +95,7 @@ play(out)
 // ir(room); play(fastConvolve(tune, room))
 ` },
 
-  puzzles,
+  puzzles: [...puzzles, wavesetPuzzle],
 
   tests: [
     { name: 'the lab runs code, keeps your names and lends its words', run: async () => {
@@ -141,6 +144,8 @@ ir(hit)\npicture(art(['#.', '.#']))\nwaterfall(stft(hit, 256, 64), hit, { hop: 6
     ['Steven W. Smith: The Scientist and Engineer\'s Guide to DSP', 'https://www.dspguide.com/pdfbook.htm'],
     ['Julius O. Smith: Spectral Audio Signal Processing', 'https://ccrma.stanford.edu/~jos/sasp/'],
     ['de Cheveigné & Kawahara: YIN (2002)', 'http://audition.ens.fr/adc/pdf/2002_JASA_YIN.pdf'],
+    ['Curtis Roads: Microsound (MIT Press, 2001)', 'https://mitpress.mit.edu/9780262681544/microsound/'],
+    ['Trevor Wishart: Audible Design', 'https://www.trevorwishart.co.uk/AuD.html'],
     ['Wefers: Partitioned convolution algorithms for real-time auralization', 'https://publications.rwth-aachen.de/record/466561/files/466561.pdf'],
   ],
 };

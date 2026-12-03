@@ -5,6 +5,7 @@ import * as D from '../web/tracks/spectra/dsp.js';
 import { runLab, declared, PHONE } from '../web/tracks/spectra/lab.js';
 import { leakage, binLines } from '../web/tracks/spectra/bench.js';
 import track from '../web/tracks/spectra/track.js';
+import * as M from '../web/tracks/spectra/lessons4.js';
 
 let n = 0;
 const test = async (name, f) => { await f(); n++; console.log('ok  ', name); };
@@ -95,6 +96,27 @@ await test('binLines reads "k value" lines', () => {
   assert.deepEqual(binLines('0 0.0000\n5 1.0000\nhello\n12 0.5000'), [[0, 0], [5, 1], [12, 0.5]]);
 });
 
+await test('microsound: grains are windowed, a FOF train has its formant, wavesets stretch and reverse', () => {
+  const g = M.grain(500, 10);
+  assert.equal(g.length, 480); assert.equal(g[0], 0);
+  const x = M.fofTrain(100, 700, 80, 0.5), h = [];
+  for (let k = 1; k <= 30; k++) h.push(D.level(x, k * 100, D.SR, 4000, x.length));
+  assert.equal(h.indexOf(Math.max(...h)) + 1, 7);
+  assert.deepEqual(M.crossings([0.5, -1, 0, 0.2, -0.3, -0.1, 0.4, 0, -2, 1]), [2, 6, 9]);
+  const s = Float64Array.from({ length: 4800 }, (_, n) => Math.sin(2 * Math.PI * 100 * n / D.SR + 0.5)), at = M.crossings(s);
+  assert.equal(at.length, 10);
+  assert.equal(M.stretch(s).length, 2 * (at[at.length - 1] - at[0]));
+  assert.deepEqual(M.reverseSets([-1, 1, 2, 3, -1, 5, 6, -2, 0]), [-1, 3, 2, 1, -2, 6, 5]);
+});
+await test('gain staging: match settles on the target, no boost on a short ring-out, safe is soft and bounded', () => {
+  const y = M.match(D.sine(220, 2 * D.SR, 0.05), 0.2);
+  assert.ok(Math.abs(D.rms(y, 1.5 * D.SR) - 0.2) < 0.01);
+  const c = M.corrections([...Array(20).fill(-20), ...Array(150).fill(-60)], -20);
+  assert.ok(Math.max(...c.slice(0, 69)) <= 0 && c[169] > 17);
+  assert.equal(M.safe(2.5), 2.5); assert.equal(M.safe(-3), -3);
+  assert.ok(M.safe(3.0001) > 3 && M.safe(1e9) <= 3.9 && M.safe(-1e9) >= -3.9 && M.safe(4) < M.safe(5));
+});
+
 // ------------------------------------------------------------------ the lab runner
 
 await test('declared finds top-level names', () => {
@@ -131,8 +153,8 @@ const steps = [];
 for (const l of track.lessons) l.steps.forEach((s, i) => steps.push({ where: `${l.id} step ${i + 1}`, bench: s.bench ?? l.bench, s }));
 for (const p of track.puzzles) steps.push({ where: 'puzzle ' + p.id, bench: p.bench, s: p });
 
-await test(`${track.lessons.length} lessons (6-9), ${track.puzzles.length} puzzles (3-6), 3-7 steps each`, () => {
-  assert.ok(track.lessons.length >= 6 && track.lessons.length <= 9);
+await test(`${track.lessons.length} lessons (6-11), ${track.puzzles.length} puzzles (3-6), 3-7 steps each`, () => {
+  assert.ok(track.lessons.length >= 6 && track.lessons.length <= 11);
   assert.ok(track.puzzles.length >= 3 && track.puzzles.length <= 6);
   for (const l of track.lessons) assert.ok(l.steps.length >= 3 && l.steps.length <= 7, l.id + ' has ' + l.steps.length);
   for (const { where, s } of steps) {
