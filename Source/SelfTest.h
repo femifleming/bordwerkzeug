@@ -128,10 +128,11 @@ private:
                     if (os::kWindows)
                     {
                         // a virtual cable (VB-CABLE: its inputs are outputs, "CABLE Output" the input they all feed)
+                        // (the default output, when it is the cable: the tone app plays there too)
                         for (auto& d : CoreAudioHost::devices())
                         {
                             if (d.transport != "virtual") continue;
-                            if (d.outChannels > 0 && (vdUid.isEmpty() || d.name.startsWithIgnoreCase ("CABLE In"))) vdUid = d.uid;
+                            if (d.outChannels > 0 && (vdUid.isEmpty() || d.isDefaultOutput)) vdUid = d.uid;
                             if (d.inChannels > 0 && (vdInUid.isEmpty() || d.name.startsWithIgnoreCase ("CABLE Output"))) vdInUid = d.uid;
                         }
                         if (vdUid.isEmpty() || vdInUid.isEmpty()) vdUid = vdInUid = {};

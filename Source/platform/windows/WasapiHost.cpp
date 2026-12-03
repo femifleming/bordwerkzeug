@@ -624,8 +624,16 @@ bool CoreAudioHost::Impl::startEngine (const IOConfig& c, AudioCallback* cb, juc
             layout.outputs.push_back (p); continue;
         }
         auto s = std::make_unique<Stream>();
-        if (! openEndpoint (*s, p.uid, true, rate, error)) return failWith (error);
         if (auto d = deviceFor (p.uid)) { Com<IPropertyStore> ps; if (SUCCEEDED (d->OpenPropertyStore (STGM_READ, ps.put()))) p.name = stringProp (ps.p, PKEY_Device_FriendlyName); }
+        juce::String why;
+        if (! openEndpoint (*s, p.uid, true, rate, why))
+        {
+            // an output that can't open (in use exclusively by another app ...) doesn't stop the rest either
+            notice = why + (why.contains ("0x8889000a") ? " (another app uses it exclusively)" : juce::String());
+            p.firstChannel = flat; p.numChannels = 0; outAt[p.uid] = (int) layout.outputs.size();
+            layout.outputs.push_back (p);
+            continue;
+        }
         p.firstChannel = flat; p.numChannels = s->channels; flat += p.numChannels;
         s->part = (int) layout.outputs.size(); outAt[p.uid] = s->part;
         if (p.uid == clockUid) clock = s.get();
@@ -633,6 +641,8 @@ bool CoreAudioHost::Impl::startEngine (const IOConfig& c, AudioCallback* cb, juc
         streams.push_back (std::move (s));
     }
     layout.totalOut = flat;
+    if (clock == nullptr) for (auto& s : streams) if (s->kind == Stream::Kind::Render) { clock = s.get(); break; }   // (the clock device didn't open: the next output)
+    if (streams.empty()) return failWith (notice.isNotEmpty() ? notice : juce::String ("nothing could start"));
     layout.bufferSize = clock != nullptr ? std::max (32, clock->period) : std::max (64, c.bufferSize);
 
     // ---- fifos: each about two of the larger period deep
