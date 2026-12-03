@@ -66,7 +66,7 @@ Then `web/core/app.js` (the lesson runner), `web/core/ww.js` (services) and `web
   css: 'tracks/<id>/style.css',                         // optional
   languages: { mylang: [[/regex/, 'k'], ...] },         // optional extra editor colouring (classes c s k n f p m v)
   benches: { name: (el, ww, ctx) => bench },
-  lessons: [ { id, title, blurb, minutes, bench, lang, steps: [...], outro } ],   // 6 to 9 lessons
+  lessons: [ { id, title, blurb, minutes, bench, lang, steps: [...], outro } ],   // 6 to 11 lessons
   playground: { bench, lang, file: 'name.ext', starter, about },
   puzzles: [ { id: '<id>-x', title, bench, lang, say, task, code, check, hints, solution } ],  // 3 to 6
   tests: [ { name, run: async ww => true | 'why not' } ],                        // in-app checks
