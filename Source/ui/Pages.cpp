@@ -354,7 +354,7 @@ void DevicesPage::mouseDown (const juce::MouseEvent& e)
 void DevicesPage::paint (juce::Graphics& g)
 {
     paintHeader (g, "virtual devices", installed ? "devices other apps can choose: what umleitung plays into one comes out of it as a microphone, and what an app plays into one, umleitung can take (" + juce::String (os::kMac ? "driver " : "") + version + ")"
-                                     : os::kWindows ? "windows needs a kernel driver for virtual devices, and umleitung doesn't install one. a virtual cable (vb-cable, voicemeeter, virtual audio cable) does the same job: it is an output and an input, and umleitung routes to and from it like any device"
+                                     : os::kWindows ? "a virtual device on windows is a kernel driver, and umleitung has none: a virtual cable (vb-cable, voicemeeter) does the job, an output and an input it routes like any device"
                                      : os::kLinux ? "umleitung makes its virtual devices in pipewire, and pipewire isn't running (or can't be reached)"
                                                  : "umleitung's virtual devices need its driver (one install, with your password). everything else works without it");
     g.setFont (mono (11.0f));
