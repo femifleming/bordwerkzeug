@@ -1,4 +1,4 @@
-// putz — a cleaner for this mac, in the faltung look.
+// putz — a cleaner for this mac, in the Luftlinie look: a header strip with the page tabs, the page, a footer strip.
 import SwiftUI
 import AppKit
 
@@ -30,24 +30,12 @@ enum Page: String, CaseIterable, Identifiable {
         case .settings: "how putz removes things, and what it never touches"
         }
     }
-    /// one colour field per page (light ground, light accent) — faltung product pairs
-    var colours: (UInt32, UInt32) {
-        switch self {
-        case .health: (0xc9b53b, 0xf4f2ec)
-        case .clean: (0x79e04a, 0x2f4a52)
-        case .apps: (0x8ec3e6, 0x6e80c8)
-        case .startup: (0x9cc788, 0x5e8f6a)
-        case .disk: (0xf4f9fb, 0x9fd3ec)
-        case .dupes: (0xf6c590, 0xee8e6e)
-        case .leftovers: (0x8d9bd6, 0xcfe6f0)
-        case .tune: (0xfbfbf8, 0x2f7fd1)
-        case .settings: (0xdfe9ed, 0x8fa9b5)
-        }
-    }
-    var solid: Int { [0, 1, 2, 3, 1, 2, 0, 3, 2][Page.allCases.firstIndex(of: self) ?? 0] }
 }
 
-final class Nav: ObservableObject { @Published var page: Page = .health }
+final class Nav: ObservableObject {
+    @Published var page: Page
+    init(page: Page = .health) { self.page = page }
+}
 
 @MainActor
 final class Store: ObservableObject {
@@ -80,28 +68,35 @@ final class Delegate: NSObject, NSApplicationDelegate {
 }
 
 struct Root: View {
-    @StateObject var nav = Nav()
-    var start: Page? = nil
-    @StateObject var store = Store()
+    @StateObject var nav: Nav
+    @StateObject var store: Store
     @ObservedObject var prefs = Prefs.shared
     @Environment(\.colorScheme) var scheme
+    // only set by --shots (offscreen pictures of every page)
+    var forceDark: Bool? = nil
+    var diskTab = 0
+    var openRules: Set<String> = []
 
-    var dark: Bool { prefs.appearance == 0 ? scheme == .dark : prefs.appearance == 2 }
+    init(start: Page? = nil, forceDark: Bool? = nil, store: Store? = nil, diskTab: Int = 0, openRules: Set<String> = [], nav: Nav? = nil) {
+        let env = ProcessInfo.processInfo.environment["PUTZ_PAGE"]
+        let first = start ?? Page.allCases.first(where: { $0.code == env }) ?? .health
+        _nav = StateObject(wrappedValue: nav ?? Nav(page: first))
+        _store = StateObject(wrappedValue: store ?? Store())
+        self.forceDark = forceDark; self.diskTab = diskTab; self.openRules = openRules
+    }
+
+    var dark: Bool { forceDark ?? (prefs.appearance == 0 ? scheme == .dark : prefs.appearance == 2) }
 
     var body: some View {
-        let (g, a) = nav.page.colours
-        let theme = Theme.of(g, a, dark: dark)
-        HStack(spacing: 0) {
-            Sidebar(dark: dark)
-            ZStack(alignment: .topLeading) {
-                theme.ground.ignoresSafeArea()
-                VStack(alignment: .leading, spacing: 0) {
-                    Header(page: nav.page, busy: busy)
-                    page.padding(.horizontal, 36).padding(.bottom, 24)
-                }
-            }
-            .environment(\.theme, theme)
-            .foregroundStyle(theme.ink)
+        let theme = Theme.of(dark: dark)
+        VStack(spacing: 0) {
+            HeaderStrip()
+            page
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(theme.b)
+                .foregroundStyle(theme.ink)
+                .environment(\.theme, theme)
+            FooterStrip()
         }
         .environmentObject(nav)
         .environmentObject(store)
@@ -114,33 +109,18 @@ struct Root: View {
         .environmentObject(store.tune)
         .ignoresSafeArea()
         .onAppear {
-            if let start { nav.page = start }
-            else if let e = ProcessInfo.processInfo.environment["PUTZ_PAGE"], let p = Page.allCases.first(where: { $0.code == e }) { nav.page = p }
             // read-only: analyse on launch (for screenshots / checking)
             if ProcessInfo.processInfo.environment["PUTZ_ANALYSE"] != nil { Task { await store.cleaner.analyse() } }
-        }
-    }
-
-    var busy: Bool {
-        switch nav.page {
-        case .health, .clean: store.cleaner.busy
-        case .apps: store.uninstaller.loading || store.uninstaller.findingLeftovers
-        case .startup: store.startup.busy
-        case .disk: store.disk.busy
-        case .dupes: store.dupes.busy
-        case .leftovers: store.orphans.busy
-        case .tune: store.tune.running != nil
-        case .settings: false
         }
     }
 
     @ViewBuilder var page: some View {
         switch nav.page {
         case .health: HealthView()
-        case .clean: CleanView()
+        case .clean: CleanView(open: openRules)
         case .apps: AppsView()
         case .startup: StartupView()
-        case .disk: DiskView()
+        case .disk: DiskView(tab: diskTab)
         case .dupes: DupesView()
         case .leftovers: LeftoversView()
         case .tune: TuneView()
@@ -149,62 +129,109 @@ struct Root: View {
     }
 }
 
-struct Sidebar: View {
-    var dark: Bool
-    @EnvironmentObject var nav: Nav
-    @EnvironmentObject var cleaner: Cleaner
-    var body: some View {
-        let side = Theme.of(0x1a242c, 0x5aaad8, dark: false)
-        VStack(alignment: .leading, spacing: 2) {
-            Spacer().frame(height: 46)
-            Text("putz").font(.sans(26, medium: true)).foregroundStyle(side.ink).padding(.leading, 22)
-            Text("a cleaner for this mac").font(.mono(10)).foregroundStyle(side.dim).padding(.leading, 22).padding(.bottom, 26)
-            ForEach(Page.allCases) { p in
-                let on = nav.page == p
-                let c = Theme.of(p.colours.0, p.colours.1, dark: false).ground
-                HStack(spacing: 10) {
-                    Text(p.code).font(.mono(10)).foregroundStyle(on ? Color(hex: 0x1d1c15) : side.dim).frame(width: 26, alignment: .leading)
-                    Text(p.title).font(.sans(13, medium: on)).foregroundStyle(on ? Color(hex: 0x1d1c15) : side.ink)
-                    Spacer()
-                    if !on { Chip(color: c) }
-                }
-                .padding(.horizontal, 14).padding(.vertical, 7)
-                .background(on ? AnyView(Skew(skew: 0.35).fill(Theme.of(p.colours.0, p.colours.1, dark: false).ground)) : AnyView(Color.clear))
-                .padding(.horizontal, 8)
-                .contentShape(Rectangle())
-                .onTapGesture { nav.page = p }
-            }
-            Spacer()
-            VStack(alignment: .leading, spacing: 3) {
-                Text("freed so far").font(.mono(9)).foregroundStyle(side.dim)
-                Text(Fmt.bytes(History.shared.total)).font(.mono(12, medium: true)).foregroundStyle(side.ink)
-            }
-            .padding(.leading, 22).padding(.bottom, 20)
+/// what the strips need to know of the page that is showing
+struct Pulse {
+    var busy: Bool
+    var status: String
+    @MainActor static func of(_ page: Page, _ s: Store) -> Pulse {
+        switch page {
+        case .health, .clean: Pulse(busy: s.cleaner.busy, status: s.cleaner.status)
+        case .apps: Pulse(busy: s.uninstaller.loading || s.uninstaller.findingLeftovers, status: s.uninstaller.status)
+        case .startup: Pulse(busy: s.startup.busy, status: s.startup.log.first ?? s.startup.status)
+        case .disk: Pulse(busy: s.disk.busy, status: s.disk.status)
+        case .dupes: Pulse(busy: s.dupes.busy, status: s.dupes.status)
+        case .leftovers: Pulse(busy: s.orphans.busy, status: s.orphans.status)
+        case .tune: Pulse(busy: s.tune.running != nil, status: "")
+        case .settings: Pulse(busy: false, status: "")
         }
-        .frame(width: 210)
-        .background(side.ground)
-        .environment(\.theme, side)
     }
 }
 
-struct Header: View {
-    var page: Page
-    var busy: Bool
-    @Environment(\.theme) var t
+/// the header strip: name, page tabs, state, what was freed so far, the page counter
+struct HeaderStrip: View {
+    @EnvironmentObject var nav: Nav
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var cleaner: Cleaner
+    @EnvironmentObject var uninstaller: Uninstaller
+    @EnvironmentObject var orphans: Orphans
+    @EnvironmentObject var startup: Startup
+    @EnvironmentObject var disk: DiskScan
+    @EnvironmentObject var dupes: Duplicates
+    @EnvironmentObject var tune: Maintenance
+    @ObservedObject var history = History.shared
+    @Environment(\.accessibilityReduceMotion) var still
+
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            if page == .disk || page == .tune || page == .settings { Chevrons().frame(height: 130).opacity(0.9) }
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(page.code).font(.mono(11)).foregroundStyle(t.dim)
-                    Text(page.title).font(.sans(32, medium: true)).tracking(-0.6)
-                    Text(page.subtitle).font(.sans(13)).foregroundStyle(t.dim)
+        let busy = Pulse.of(nav.page, store).busy
+        let idx = Page.allCases.firstIndex(of: nav.page) ?? 0
+        HStack(spacing: 0) {
+            Text("putz").font(.sans(19, medium: true)).tracking(-0.2).foregroundStyle(Theme.headInk)
+                .frame(width: 76, alignment: .leading)
+            HStack(spacing: 2) {
+                ForEach(Page.allCases) { p in
+                    Tab(text: p.title, on: nav.page == p, strip: true) { nav.page = p }
+                        .frame(maxHeight: .infinity)
+                        .overlay(alignment: .bottom) { if nav.page == p { Rectangle().fill(Theme.orange).frame(height: 2) } }
                 }
-                Spacer()
-                Polyhedron(spinning: busy, kind: page.solid).frame(width: 96, height: 96)
             }
-            .padding(.top, 34).padding(.horizontal, 36)
+            Spacer(minLength: 10)
+            HStack(spacing: 14) {
+                Text("freed so far \(Fmt.bytes(history.total))").foregroundStyle(Theme.headDim)
+                Flap(text: busy ? "working" : "ready").foregroundStyle(busy ? Theme.orange : Theme.headInk)
+                Flap(text: "\(idx + 1)/\(Page.allCases.count)").font(.mono(10.5, medium: true))
+                    .padding(.horizontal, 14).padding(.vertical, 3)
+                    .background(Capsule().fill(Theme.headHover))
+            }
+            .font(.mono(10.5)).foregroundStyle(Theme.headInk).lineLimit(1).fixedSize()
         }
-        .frame(height: 140)
+        .padding(.leading, 86).padding(.trailing, 20)      // the window's three buttons sit at the left
+        .frame(height: 44)
+        .background(Theme.head)
+        .overlay(alignment: .bottom) { if busy && !still { BusyLine() } }
+    }
+}
+
+/// while something runs, a short orange block steps along the bottom of the header
+struct BusyLine: View {
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.09)) { tl in
+            GeometryReader { g in
+                let n = 24, i = Int(tl.date.timeIntervalSinceReferenceDate / 0.09) % n
+                let w = (g.size.width / CGFloat(n)).rounded()
+                Rectangle().fill(Theme.orange).frame(width: w, height: 2).offset(x: CGFloat(i) * w)
+            }
+        }
+        .frame(height: 2)
+        .allowsHitTesting(false)
+    }
+}
+
+/// the footer strip: the page and what it is for, its status, the version
+struct FooterStrip: View {
+    @EnvironmentObject var nav: Nav
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var cleaner: Cleaner
+    @EnvironmentObject var uninstaller: Uninstaller
+    @EnvironmentObject var orphans: Orphans
+    @EnvironmentObject var startup: Startup
+    @EnvironmentObject var disk: DiskScan
+    @EnvironmentObject var dupes: Duplicates
+    @EnvironmentObject var tune: Maintenance
+
+    static let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
+
+    var body: some View {
+        let status = Pulse.of(nav.page, store).status
+        HStack(spacing: 16) {
+            Text("\(nav.page.code)  \(nav.page.subtitle)").lineLimit(1).layoutPriority(1)
+            Spacer(minLength: 0)
+            Flap(text: status).lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 0)
+            Text("putz \(FooterStrip.version)").lineLimit(1).layoutPriority(1)
+        }
+        .font(.mono(9.5)).foregroundStyle(Theme.headInk)
+        .padding(.leading, 12).padding(.trailing, 20)
+        .frame(height: 24)
+        .background(Theme.head)
     }
 }

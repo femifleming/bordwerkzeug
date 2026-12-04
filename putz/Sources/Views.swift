@@ -1,43 +1,62 @@
-// the pages
+// the pages: a side column of rows on the main field, a board or list on the second field
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
 // MARK: - shared bits
 
-struct Panel<C: View>: View {
+/// the side column (field A): actions as rows, then figures and options
+struct Side<C: View>: View {
     @ViewBuilder var content: C
     @Environment(\.theme) var t
     var body: some View {
-        content.padding(14).frame(maxWidth: .infinity, alignment: .topLeading)
-            .background(t.paper.opacity(t.dark ? 0.9 : 0.86))
-    }
-}
-
-struct Footer: View {
-    var status: String
-    var progress: Double? = nil
-    @Environment(\.theme) var t
-    var body: some View {
-        HStack(spacing: 12) {
-            Text(status).font(.mono(11)).lineLimit(1).truncationMode(.middle)
-            if let p = progress { SkewBar(value: p).frame(width: 160) }
-            Spacer()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) { content }
+                .padding(.top, 8).padding(.bottom, 20)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(width: 260)
+        .frame(maxHeight: .infinity)
+        .background(t.a)
     }
 }
 
+extension View {
+    /// a label as it sits in a column of rows
+    func capPad() -> some View { padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 4) }
+}
+
+/// a figure: small label, big mono number, an optional thin meter, a line of detail
 struct Stat: View {
     var label: String
     var value: String
     var sub: String = ""
+    var meter: Double? = nil
+    var size: CGFloat = 24
+    var live = false             // a read-out that keeps changing: no flap
     @Environment(\.theme) var t
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.mono(10)).foregroundStyle(t.dim)
-            Text(value).font(.sans(20, medium: true))
-            if !sub.isEmpty { Text(sub).font(.mono(10)).foregroundStyle(t.dim) }
+        VStack(alignment: .leading, spacing: 0) {
+            Cap(label: label).padding(.top, 14).padding(.bottom, 2)
+            Group { if live { Text(value) } else { Flap(text: value) } }
+                .font(.monoLight(size)).lineLimit(1).minimumScaleFactor(0.6)
+            if let meter { Meter(value: meter).padding(.top, 6) }
+            if !sub.isEmpty {
+                Text(sub).font(.mono(10)).foregroundStyle(t.dimInk).lineLimit(2).padding(.top, 6)
+            }
         }
+        .padding(.horizontal, 12)
+    }
+}
+
+/// what an empty board says
+struct Empty: View {
+    var text: String
+    @Environment(\.theme) var t
+    var body: some View {
+        Text(text).font(.mono(18)).lineSpacing(6).foregroundStyle(t.dim).multilineTextAlignment(.center)
+            .frame(maxWidth: 560).padding(30)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -45,11 +64,14 @@ struct Field: View {
     var placeholder: String
     @Binding var text: String
     @Environment(\.theme) var t
+    @FocusState private var focused: Bool
     var body: some View {
-        VStack(spacing: 2) {
-            TextField(placeholder, text: $text).textFieldStyle(.plain).font(.mono(11))
-            Rectangle().fill(t.ink.opacity(0.35)).frame(height: 1)
-        }
+        TextField("", text: $text, prompt: Text(placeholder).foregroundColor(t.dim))
+            .textFieldStyle(.plain).font(.mono(12)).foregroundStyle(t.ink)
+            .focused($focused)
+            .padding(.horizontal, 8).frame(height: 26)
+            .background(t.c)
+            .overlay { if focused { Rectangle().strokeBorder(Theme.orange, lineWidth: 1) } }
     }
 }
 
@@ -61,11 +83,12 @@ struct Stepper1: View {
     var zero: String? = nil
     @Environment(\.theme) var t
     var body: some View {
-        HStack(spacing: 10) {
-            Text(label).font(.mono(11)).frame(width: 190, alignment: .leading)
-            Text("‹").font(.mono(13)).onTapGesture { value = max(range.lowerBound, value - 1) }
-            Text(value == 0 && zero != nil ? zero! : "\(value) \(unit)").font(.mono(11, medium: true)).frame(width: 80)
-            Text("›").font(.mono(13)).onTapGesture { value = min(range.upperBound, value + 1) }
+        SetRow(label: label) {
+            HStack(spacing: 0) {
+                Mini(text: "‹", size: 13) { value = max(range.lowerBound, value - 1) }
+                Text(value == 0 && zero != nil ? zero! : "\(value) \(unit)").font(.mono(12)).frame(width: 74)
+                Mini(text: "›", size: 13) { value = min(range.upperBound, value + 1) }
+            }
         }
     }
 }
@@ -90,6 +113,7 @@ struct HealthView: View {
     @EnvironmentObject var cleaner: Cleaner
     @EnvironmentObject var startup: Startup
     @EnvironmentObject var nav: Nav
+    @ObservedObject var history = History.shared
     @Environment(\.theme) var t
     @State var disk = Stats.disk()
     @State var mem = Stats.memory()
@@ -97,53 +121,39 @@ struct HealthView: View {
     let timer = Timer.publish(every: 3, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                HStack(alignment: .top, spacing: 40) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Stat(label: "startup disk", value: "\(Fmt.bytes(disk.free)) free",
-                             sub: "of \(Fmt.bytes(disk.total)) · \(Fmt.bytes(max(0, disk.important - disk.free))) purgeable")
-                        SkewBar(value: 1 - Double(disk.free) / Double(max(1, disk.total)), height: 12).frame(width: 300)
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        Stat(label: "memory", value: "\(Fmt.bytes(mem.used)) in use",
-                             sub: "of \(Fmt.bytes(mem.total)) · \(Fmt.bytes(mem.compressed)) compressed")
-                        SkewBar(value: Double(mem.used) / Double(max(1, mem.total)), height: 12).frame(width: 300)
-                    }
-                    Stat(label: "up", value: Stats.uptime, sub: "\(Stats.model) · \(Stats.os)")
+        HStack(spacing: 0) {
+            Side {
+                Row(label: cleaner.busy ? "checking…" : "run health check",
+                    value: "\(cleaner.rules.filter(cleaner.isOn).count) rules", disabled: cleaner.busy) {
+                    Task { await cleaner.analyse(); await startup.load() }
                 }
-                Hairline(label: "check")
-                HStack(spacing: 14) {
-                    FLink(text: cleaner.busy ? "checking…" : "run health check", primary: true, disabled: cleaner.busy) {
-                        Task { await cleaner.analyse(); await startup.load() }
-                    }
-                    if cleaner.analysed { FLink(text: "clean \(Fmt.bytes(cleaner.totalFound))") { nav.page = .clean } }
-                    Text(cleaner.busy ? cleaner.status : "").font(.mono(11))
-                }
+                if cleaner.analysed { Row(label: "clean \(Fmt.bytes(cleaner.totalFound))", value: "→ cl1") { nav.page = .clean } }
+                Stat(label: "startup disk", value: "\(Fmt.bytes(disk.free)) free",
+                     sub: "of \(Fmt.bytes(disk.total)) · \(Fmt.bytes(max(0, disk.important - disk.free))) purgeable",
+                     meter: 1 - Double(disk.free) / Double(max(1, disk.total)), live: true)
+                Stat(label: "memory", value: "\(Fmt.bytes(mem.used)) in use",
+                     sub: "of \(Fmt.bytes(mem.total)) · \(Fmt.bytes(mem.compressed)) compressed",
+                     meter: Double(mem.used) / Double(max(1, mem.total)), live: true)
+                Stat(label: "up", value: Stats.uptime, sub: "\(Stats.model) · \(Stats.os)", live: true)
                 if !fda {
-                    Panel {
-                        HStack {
-                            Text("full disk access is off — putz can't see the bin, safari or mail. turn it on for putz in privacy & security.")
-                                .font(.mono(11))
-                            Spacer()
-                            FLink(text: "open settings") { Access.openSettings() }
-                            FLink(text: "check again") { fda = Access.fullDisk }
-                        }
-                    }
-                }
-                if cleaner.analysed { findings }
-                Hairline(label: "history", trailing: "\(Fmt.bytes(History.shared.total)) freed in \(History.shared.records.count) runs")
-                ForEach(History.shared.records.prefix(8)) { r in
-                    HStack {
-                        Text(Fmt.date(r.date)).font(.mono(11)).foregroundStyle(t.dim).frame(width: 90, alignment: .leading)
-                        Text(r.what).font(.mono(11))
-                        Spacer()
-                        Text("\(Fmt.count(r.items)) items").font(.mono(11)).foregroundStyle(t.dim)
-                        Text(Fmt.bytes(r.bytes)).font(.mono(11, medium: true)).frame(width: 80, alignment: .trailing)
-                    }
+                    Cap(label: "access").capPad()
+                    Hint(text: "full disk access is off — putz can't see the bin, safari or mail. turn it on for putz in privacy & security.")
+                        .padding(.horizontal, 12).padding(.bottom, 6)
+                    Row(label: "open settings", value: "↗") { Access.openSettings() }
+                    Row(label: "check again", value: "off") { fda = Access.fullDisk }
                 }
             }
-            .padding(.top, 8)
+            if !cleaner.analysed && history.records.isEmpty {
+                Empty(text: cleaner.busy ? cleaner.status : Page.health.subtitle)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if cleaner.analysed { findings }
+                        past
+                    }
+                    .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 24)
+                }
+            }
         }
         .onReceive(timer) { _ in disk = Stats.disk(); mem = Stats.memory() }
     }
@@ -155,27 +165,59 @@ struct HealthView: View {
         let maxB = groups.map(\.1).max() ?? 1
         let skipped = cleaner.rules.compactMap { r in cleaner.results[r.id]?.skipped.map { (r.name, $0) } }
         let missing = startup.items.filter(\.vendorMissing)
-        return VStack(alignment: .leading, spacing: 8) {
-            Hairline(label: "found", trailing: Fmt.bytes(cleaner.totalFound))
+        return VStack(alignment: .leading, spacing: 0) {
+            Cap(label: "found", trailing: Fmt.bytes(cleaner.totalFound)).padding(.bottom, 6)
             ForEach(groups, id: \.0) { g, b in
-                HStack(spacing: 12) {
-                    Text(g.rawValue).font(.mono(11)).frame(width: 90, alignment: .leading)
-                    SkewBar(value: Double(b) / Double(maxB))
-                    Text(Fmt.bytes(b)).font(.mono(11)).frame(width: 80, alignment: .trailing)
+                HStack(spacing: 18) {
+                    Text(g.rawValue).font(.mono(20)).frame(width: 150, alignment: .leading)
+                    Meter(value: Double(b) / Double(maxB))
+                    Text(Fmt.bytes(b)).font(.mono(20)).frame(width: 120, alignment: .trailing)
                 }
+                .frame(height: 32)
             }
             if !skipped.isEmpty || !missing.isEmpty || Double(disk.free) / Double(max(1, disk.total)) < 0.1 {
-                Hairline(label: "worth a look").padding(.top, 8)
+                Cap(label: "worth a look", rule: true).padding(.top, 22).padding(.bottom, 4)
                 if Double(disk.free) / Double(max(1, disk.total)) < 0.1 {
                     note("less than 10% of the disk is free — the disk page shows where it went", go: .disk)
                 }
                 ForEach(skipped.prefix(6), id: \.0) { n, why in note("\(n): \(why)", go: .clean) }
                 if !missing.isEmpty { note("\(missing.count) startup items point at programs that are gone", go: .startup) }
             }
+            Spacer().frame(height: 22)
         }
     }
+
     func note(_ s: String, go: Page) -> some View {
-        HStack { Text("· " + s).font(.mono(11)); Spacer(); Text("→ \(go.code)").font(.mono(11)).onTapGesture { nav.page = go } }
+        HStack {
+            Text(s).font(.mono(12)).lineLimit(1).truncationMode(.middle)
+            Spacer()
+            Mini(text: "→ \(go.code)") { nav.page = go }
+        }
+        .frame(height: 26)
+    }
+
+    var past: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Cap(label: "history", trailing: "\(Fmt.bytes(history.total)) freed in \(history.records.count) runs", rule: true)
+            HStack(spacing: 14) {
+                Text("date").frame(width: 124, alignment: .leading)
+                Text("what")
+                Spacer()
+                Text("items").frame(width: 110, alignment: .trailing)
+                Text("freed").frame(width: 110, alignment: .trailing)
+            }
+            .font(.mono(10)).foregroundStyle(t.dimInk).padding(.top, 8).padding(.bottom, 2)
+            ForEach(history.records.prefix(8)) { r in
+                HStack(spacing: 14) {
+                    Text(Fmt.date(r.date)).foregroundStyle(t.dimInk).frame(width: 124, alignment: .leading)
+                    Text(r.what).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Text("\(Fmt.count(r.items))").foregroundStyle(t.dimInk).frame(width: 110, alignment: .trailing)
+                    Text(Fmt.bytes(r.bytes)).frame(width: 110, alignment: .trailing)
+                }
+                .font(.mono(18)).frame(height: 30)
+            }
+        }
     }
 }
 
@@ -189,25 +231,31 @@ struct CleanView: View {
     @State var confirm = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        HStack(spacing: 0) {
+            Side {
+                Row(label: "analyse", value: "\(c.rules.filter(c.isOn).count) rules", disabled: c.busy) { Task { await c.analyse() } }
+                Row(label: c.analysed ? "clean \(Fmt.bytes(c.totalFound))" : "clean", value: prefs.useTrash ? "→ bin" : "→ erased",
+                    disabled: c.busy) { confirm = true }
+                if c.busy {
+                    Row(label: "stop", value: "×") { c.cancel() }
+                    Cells(value: c.progress).padding(.horizontal, 12).padding(.top, 12)
+                    Hint(text: c.status).padding(.horizontal, 12).padding(.top, 8)
+                }
+                if c.analysed { Stat(label: "found", value: Fmt.bytes(c.totalFound), size: 30) }
+                if !c.failures.isEmpty && !c.busy {
+                    Cap(label: "not removed").capPad()
+                    Text(c.failures.prefix(3).joined(separator: "\n")).font(.mono(10)).foregroundStyle(t.dimInk).lineLimit(3)
+                        .padding(.horizontal, 12)
+                }
+            }
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 4, pinnedViews: []) {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: []) {
                     ForEach(RuleGroup.allCases, id: \.self) { g in
                         let rules = c.rules.filter { $0.group == g }
                         if !rules.isEmpty { groupView(g, rules) }
                     }
                 }
-                .padding(.trailing, 8)
-            }
-            HStack(spacing: 12) {
-                FLink(text: "analyse", disabled: c.busy) { Task { await c.analyse() } }
-                FLink(text: c.analysed ? "clean \(Fmt.bytes(c.totalFound))" : "clean", primary: true, disabled: c.busy) { confirm = true }
-                if c.busy { FLink(text: "stop") { c.cancel() } }
-                Footer(status: c.status, progress: c.busy ? c.progress : nil)
-                Text(prefs.useTrash ? "→ bin" : "→ erased").font(.mono(10)).foregroundStyle(t.dim)
-            }
-            if !c.failures.isEmpty && !c.busy {
-                Text(c.failures.prefix(3).joined(separator: "\n")).font(.mono(10)).foregroundStyle(t.dim).lineLimit(3)
+                .padding(.horizontal, 14).padding(.bottom, 24)
             }
         }
         .alert(prefs.useTrash ? "move the found items to the bin?" : "erase the found items?", isPresented: $confirm) {
@@ -222,14 +270,15 @@ struct CleanView: View {
     func groupView(_ g: RuleGroup, _ rules: [Rule]) -> some View {
         let onCount = rules.filter(c.isOn).count
         let bytes = rules.filter(c.isOn).reduce(0) { $0 + (c.results[$1.id]?.bytes ?? 0) }
-        return VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 10) {
-                SkewCheck(on: Binding(get: { onCount == rules.count }, set: { c.setGroup(g, $0) }), mixed: onCount > 0)
-                Text(g.rawValue).font(.sans(15, medium: true))
-                Rectangle().fill(t.ink.opacity(0.25)).frame(height: 1)
-                Text(c.analysed ? Fmt.bytes(bytes) : "\(onCount) / \(rules.count)").font(.mono(11))
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Box(on: Binding(get: { onCount == rules.count }, set: { c.setGroup(g, $0) }), mixed: onCount > 0)
+                Text(g.rawValue).font(.sans(17, medium: true))
+                Spacer()
+                Text(c.analysed ? Fmt.bytes(bytes) : "\(onCount) / \(rules.count)").font(.mono(12)).foregroundStyle(t.dimInk)
             }
-            .padding(.top, 12).padding(.bottom, 4)
+            .padding(.top, 14).padding(.bottom, 5)
+            Rule1()
             ForEach(rules) { r in ruleRow(r) }
         }
     }
@@ -238,44 +287,49 @@ struct CleanView: View {
         let res = c.results[r.id]
         let isOpen = open.contains(r.id)
         let maxB = max(1, c.rules.compactMap { c.results[$0.id]?.bytes }.max() ?? 1)
-        return VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 10) {
-                SkewCheck(on: Binding(get: { c.isOn(r) }, set: { c.set(r, $0) }))
-                Text(r.name).font(.mono(12)).frame(width: 220, alignment: .leading)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Box(on: Binding(get: { c.isOn(r) }, set: { c.set(r, $0) }))
+                Text(r.name).font(.sans(14)).lineLimit(1).frame(width: 230, alignment: .leading)
+                    .contentShape(Rectangle())
                     .onTapGesture { if res?.items.isEmpty == false { if isOpen { open.remove(r.id) } else { open.insert(r.id) } } }
                 Text(r.note + (r.needsFullDisk ? " · full disk access" : "") + (r.how == .trash ? " · to bin" : ""))
-                    .font(.sans(11)).foregroundStyle(t.dim).lineLimit(1)
+                    .font(.sans(12)).foregroundStyle(t.dimInk).lineLimit(1)
                 Spacer(minLength: 8)
-                if let s = res?.skipped { Text(s).font(.mono(11)).foregroundStyle(t.dim) }
+                if let s = res?.skipped { Text(s).font(.mono(11)).foregroundStyle(t.dimInk).lineLimit(1) }
                 else if let res {
-                    SkewBar(value: Double(res.bytes) / Double(maxB), height: 7).frame(width: 90)
+                    Meter(value: Double(res.bytes) / Double(maxB)).frame(width: 90)
                     Text(res.items.first?.kind == "sql" ? res.items.first!.label : Fmt.bytes(res.bytes))
-                        .font(.mono(11, medium: true)).frame(width: 74, alignment: .trailing)
-                    Text(res.items.isEmpty ? "" : (isOpen ? "▾" : "▸")).font(.mono(10)).frame(width: 10)
+                        .font(.mono(12)).lineLimit(1).frame(width: 84, alignment: .trailing)
+                    Text(res.items.isEmpty ? "" : (isOpen ? "-" : "+")).font(.mono(12)).frame(width: 16, height: 20)
+                        .contentShape(Rectangle())
                         .onTapGesture { if isOpen { open.remove(r.id) } else { open.insert(r.id) } }
                 }
             }
-            .opacity(c.isOn(r) ? 1 : 0.55)
+            .frame(height: 28)
+            .opacity(c.isOn(r) ? 1 : 0.45)
             if isOpen, let res { items(res) }
         }
     }
 
     func items(_ res: RuleResult) -> some View {
-        Panel {
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(res.items.prefix(300)) { f in
-                    HStack(spacing: 8) {
-                        SkewCheck(on: Binding(get: { !c.unpicked.contains(f.id) },
-                                              set: { if $0 { c.unpicked.remove(f.id) } else { c.unpicked.insert(f.id) } }))
-                        Text(f.kind == "cmd" ? "runs a command" : Fmt.tilde(f.path)).font(.mono(10)).lineLimit(1).truncationMode(.middle)
-                        Spacer()
-                        Text(f.kind == "sql" ? f.label : Fmt.bytes(f.bytes)).font(.mono(10))
-                        if f.kind == "path" { Text("↗").font(.mono(10)).onTapGesture { Files.reveal(f.path) } }
-                    }
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(res.items.prefix(300)) { f in
+                HStack(spacing: 6) {
+                    Box(on: Binding(get: { !c.unpicked.contains(f.id) },
+                                    set: { if $0 { c.unpicked.remove(f.id) } else { c.unpicked.insert(f.id) } }))
+                    Text(f.kind == "cmd" ? "runs a command" : Fmt.tilde(f.path)).font(.mono(11)).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    Text(f.kind == "sql" ? f.label : Fmt.bytes(f.bytes)).font(.mono(11)).foregroundStyle(t.dimInk)
+                    if f.kind == "path" { Mini(text: "↗") { Files.reveal(f.path) } }
                 }
-                if res.items.count > 300 { Text("… \(res.items.count - 300) more").font(.mono(10)).foregroundStyle(t.dim) }
+                .frame(height: 22)
             }
+            if res.items.count > 300 { Text("… \(res.items.count - 300) more").font(.mono(11)).foregroundStyle(t.dim).padding(.top, 4) }
         }
+        .padding(.horizontal, 8).padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(t.c)
         .padding(.leading, 28).padding(.vertical, 4)
     }
 }
@@ -288,22 +342,29 @@ struct AppsView: View {
     @State var confirm = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: 24) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Field(placeholder: "filter", text: $u.filter).frame(width: 150)
-                    Spacer()
-                    Tabs(items: [(0, "name"), (1, "size"), (2, "unused")], selection: $u.sort)
-                }
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 1) {
-                        ForEach(u.shown) { a in row(a) }
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(spacing: 8) {
+                    Field(placeholder: "filter", text: $u.filter)
+                    HStack {
+                        Text("\(u.shown.count) apps").font(.mono(10)).foregroundStyle(t.dimInk)
+                        Spacer()
+                        Tabs(items: [(0, "name"), (1, "size"), (2, "unused")], selection: $u.sort)
                     }
                 }
-                Footer(status: u.status)
+                .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 6)
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        ForEach(u.shown) { a in
+                            AppRow(a: a, on: u.selected?.path == a.path) { Task { await u.select(a) } }
+                        }
+                    }
+                }
             }
             .frame(width: 430)
             detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(t.a)
         }
         .task { if u.apps.isEmpty { await u.load() } }
         .alert("uninstall \(u.selected?.name ?? "")?", isPresented: $confirm) {
@@ -314,67 +375,93 @@ struct AppsView: View {
         }
     }
 
-    func row(_ a: AppInfo) -> some View {
-        let on = u.selected?.path == a.path
-        return HStack(spacing: 8) {
-            AppIcon(path: a.path)
-            Text(a.name).font(.mono(11, medium: on)).lineLimit(1)
-            Spacer()
-            Text(Fmt.ago(a.lastUsed)).font(.mono(10)).foregroundStyle(t.dim).frame(width: 74, alignment: .trailing)
-            Text(a.size.map(Fmt.bytes) ?? "…").font(.mono(11)).frame(width: 70, alignment: .trailing)
+    struct AppRow: View {
+        var a: AppInfo
+        var on: Bool
+        var action: () -> Void
+        @Environment(\.theme) var t
+        @State private var hover = false
+        var body: some View {
+            HStack(spacing: 8) {
+                AppIcon(path: a.path)
+                Text(a.name).font(.sans(14, medium: on)).lineLimit(1)
+                Spacer()
+                Text(Fmt.ago(a.lastUsed)).font(.mono(10)).foregroundStyle(hover ? Theme.onOrange : t.dimInk).frame(width: 74, alignment: .trailing)
+                Text(a.size.map(Fmt.bytes) ?? "…").font(.mono(12)).frame(width: 74, alignment: .trailing)
+            }
+            .foregroundStyle(hover ? Theme.onOrange : t.ink)
+            .padding(.horizontal, 12).frame(height: 30)
+            .background(hover ? Theme.orange : (on ? t.c : Color.clear))
+            .overlay(alignment: .leading) { if on && !hover { Rectangle().fill(Theme.orange).frame(width: 3) } }
+            .overlay(alignment: .bottom) { Rectangle().fill(t.rule).frame(height: 1) }
+            .contentShape(Rectangle())
+            .onHover { hover = $0 }
+            .onTapGesture { action() }
         }
-        .padding(.vertical, 3).padding(.horizontal, 6)
-        .background(on ? t.paper : Color.clear)
-        .contentShape(Rectangle())
-        .onTapGesture { Task { await u.select(a) } }
     }
 
     @ViewBuilder var detail: some View {
         if let a = u.selected {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 14) {
                     Image(nsImage: NSWorkspace.shared.icon(forFile: a.path)).resizable().frame(width: 56, height: 56)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(a.name.lowercased()).font(.sans(22, medium: true))
-                        Text("\(a.version) · \(a.bundleID)").font(.mono(10)).foregroundStyle(t.dim)
-                        Text(Fmt.tilde(a.path)).font(.mono(10)).foregroundStyle(t.dim)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(a.name.lowercased()).font(.sans(27)).tracking(-0.4).lineLimit(1)
+                        Text("\(a.version) · \(a.bundleID)").font(.mono(10)).foregroundStyle(t.dimInk).lineLimit(1)
+                        Text(Fmt.tilde(a.path)).font(.mono(10)).foregroundStyle(t.dimInk).lineLimit(1).truncationMode(.middle)
                     }
                 }
+                .padding(.horizontal, 16).padding(.top, 16)
                 let lb = u.leftovers.filter(\.picked).reduce(0) { $0 + $1.bytes }
-                HStack(spacing: 30) {
+                HStack(alignment: .top, spacing: 8) {
                     Stat(label: "app", value: a.size.map(Fmt.bytes) ?? "…")
                     Stat(label: "leftovers", value: u.findingLeftovers ? "…" : Fmt.bytes(lb))
                     Stat(label: "last used", value: Fmt.ago(a.lastUsed))
+                    Spacer(minLength: 0)
                 }
-                Hairline(label: "found with it", trailing: "\(u.leftovers.count)")
+                .padding(.horizontal, 4)
+                Cap(label: "found with it", trailing: "\(u.leftovers.count)", rule: true)
+                    .padding(.horizontal, 16).padding(.top, 20)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 3) {
+                    VStack(alignment: .leading, spacing: 0) {
                         ForEach($u.leftovers) { $l in
-                            HStack(spacing: 8) {
-                                SkewCheck(on: $l.picked)
-                                Text(l.why).font(.mono(10)).foregroundStyle(t.dim).frame(width: 150, alignment: .leading)
-                                Text(Fmt.tilde(l.path)).font(.mono(10)).lineLimit(1).truncationMode(.middle)
+                            HStack(spacing: 6) {
+                                Box(on: $l.picked)
+                                Text(l.why).font(.mono(10)).foregroundStyle(t.dimInk).lineLimit(1).frame(width: 150, alignment: .leading)
+                                Text(Fmt.tilde(l.path)).font(.mono(11)).lineLimit(1).truncationMode(.middle)
                                 Spacer()
-                                if l.admin { Text("admin").font(.mono(9)).foregroundStyle(t.dim) }
-                                Text(Fmt.bytes(l.bytes)).font(.mono(10)).frame(width: 64, alignment: .trailing)
-                                Text("↗").font(.mono(10)).onTapGesture { Files.reveal(l.path) }
+                                if l.admin { Tag(text: "admin") }
+                                Text(Fmt.bytes(l.bytes)).font(.mono(11)).frame(width: 70, alignment: .trailing)
+                                Mini(text: "↗") { Files.reveal(l.path) }
                             }
+                            .frame(height: 24)
                         }
-                        if !u.findingLeftovers && u.leftovers.isEmpty { Text("nothing else found").font(.mono(11)).foregroundStyle(t.dim) }
+                        if !u.findingLeftovers && u.leftovers.isEmpty {
+                            Text("nothing else found").font(.mono(11)).foregroundStyle(t.dim).padding(.top, 8).padding(.leading, 4)
+                        }
                     }
+                    .padding(.horizontal, 12).padding(.top, 4)
                 }
-                HStack(spacing: 12) {
-                    FLink(text: "uninstall", primary: true, disabled: u.findingLeftovers) { confirm = true }
-                    FLink(text: "show in finder") { Files.reveal(a.path) }
-                    if a.system { Text("installed by a package · asks for your password").font(.mono(10)).foregroundStyle(t.dim) }
+                Rule1()
+                HStack(spacing: 2) {
+                    Row(label: "uninstall", value: "→ bin", disabled: u.findingLeftovers) { confirm = true }.frame(width: 220)
+                    Row(label: "show in finder", value: "↗") { Files.reveal(a.path) }.frame(width: 220)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 4).padding(.top, 8).padding(.bottom, a.system ? 2 : 10)
+                if a.system {
+                    Text("installed by a package · asks for your password").font(.mono(10)).foregroundStyle(t.dimInk)
+                        .padding(.horizontal, 16).padding(.bottom, 10)
                 }
             }
         } else {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("pick an app").font(.sans(18, medium: true))
+            VStack(alignment: .leading, spacing: 0) {
+                Text("pick an app").font(.sans(27)).tracking(-0.4).padding(.horizontal, 16).padding(.top, 16)
                 Text("putz looks for its caches, preferences, containers, launch agents, helpers and plug-ins of the same name, and moves all of it to the bin together.")
-                    .font(.sans(12)).foregroundStyle(t.dim).frame(maxWidth: 380, alignment: .leading)
-                FLink(text: "reload list") { Task { await u.load() } }
+                    .font(.sans(13)).lineSpacing(3).foregroundStyle(t.dimInk).frame(maxWidth: 420, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 14)
+                Row(label: "reload list", value: u.loading ? "…" : "\(u.apps.count)") { Task { await u.load() } }
+                    .frame(width: 260).padding(.horizontal, 4)
             }
         }
     }
@@ -388,24 +475,29 @@ struct StartupView: View {
     @State var confirmRemove: LaunchItem? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 0) {
+            Side {
+                Row(label: "reload", value: s.busy ? "…" : "\(s.items.count)", disabled: s.busy) { Task { await s.load() } }
+                Row(label: "login items in settings", value: "↗") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension")!)
+                }
+                if !s.items.isEmpty {
+                    Stat(label: "start with this mac", value: "\(s.items.filter { !$0.disabled }.count)", size: 30)
+                    Stat(label: "disabled", value: "\(s.items.filter(\.disabled).count)", size: 30)
+                    Stat(label: "program missing", value: "\(s.items.filter(\.vendorMissing).count)", size: 30)
+                }
+            }
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 2) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach([LaunchItem.Domain.login, .agent, .globalAgent, .daemon], id: \.self) { d in
                         let list = s.items.filter { $0.domain == d }
                         if !list.isEmpty {
-                            Hairline(label: ["login items", "agents", "agents · all users", "daemons · system"][[LaunchItem.Domain.login, .agent, .globalAgent, .daemon].firstIndex(of: d)!], trailing: "\(list.count)").padding(.top, 12).padding(.bottom, 4)
+                            Cap(label: ["login items", "agents", "agents · all users", "daemons · system"][[LaunchItem.Domain.login, .agent, .globalAgent, .daemon].firstIndex(of: d)!], trailing: "\(list.count)", rule: true).padding(.top, 14)
                             ForEach(list) { row($0) }
                         }
                     }
                 }
-            }
-            HStack(spacing: 12) {
-                FLink(text: "reload", disabled: s.busy) { Task { await s.load() } }
-                FLink(text: "login items in settings") {
-                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension")!)
-                }
-                Footer(status: s.log.first ?? s.status)
+                .padding(.horizontal, 14).padding(.bottom, 24)
             }
         }
         .task { if s.items.isEmpty { await s.load() } }
@@ -416,23 +508,29 @@ struct StartupView: View {
     }
 
     func row(_ it: LaunchItem) -> some View {
-        HStack(spacing: 10) {
-            Skew(skew: 0.6).fill(it.disabled ? Color.clear : t.ink)
-                .overlay(Skew(skew: 0.6).stroke(t.ink.opacity(0.7), lineWidth: 1))
-                .frame(width: 18, height: 10)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(it.label).font(.mono(11, medium: true)).lineLimit(1)
-                Text(Fmt.tilde(it.program)).font(.mono(10)).foregroundStyle(t.dim).lineLimit(1).truncationMode(.middle)
+        let flags = [it.loaded ? "running" : nil, it.runAtLoad ? "at load" : nil, it.keepAlive ? "keep alive" : nil,
+                     it.disabled ? "disabled" : nil].compactMap { $0 }.joined(separator: " · ")
+        return HStack(spacing: 10) {
+            ZStack {
+                Rectangle().strokeBorder(t.ink, lineWidth: 1)
+                if !it.disabled { Rectangle().fill(t.ink) }
+            }
+            .frame(width: 10, height: 10)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(it.label).font(.mono(13)).lineLimit(1)
+                Text(Fmt.tilde(it.program)).font(.mono(10)).foregroundStyle(t.dimInk).lineLimit(1).truncationMode(.middle)
             }
             Spacer()
-            Text([it.loaded ? "running" : nil, it.runAtLoad ? "at load" : nil, it.keepAlive ? "keep alive" : nil,
-                  it.vendorMissing ? "program missing" : nil, it.disabled ? "disabled" : nil].compactMap { $0 }.joined(separator: " · "))
-                .font(.mono(10)).foregroundStyle(t.dim)
-            if it.domain != .login { FLink(text: it.disabled ? "enable" : "disable", disabled: s.busy) { Task { await s.toggle(it) } } }
-            FLink(text: "remove", disabled: s.busy) { confirmRemove = it }
-            if !it.path.isEmpty { Text("↗").font(.mono(11)).onTapGesture { Files.reveal(it.path) } }
+            if it.vendorMissing { Text("program missing").font(.mono(10)).foregroundStyle(Theme.red).lineLimit(1).fixedSize() }
+            Text(flags).font(.mono(10)).foregroundStyle(t.dimInk).lineLimit(1).fixedSize()
+            HStack(spacing: 0) {
+                if it.domain != .login { Mini(text: it.disabled ? "enable" : "disable", disabled: s.busy) { Task { await s.toggle(it) } } }
+                Mini(text: "remove", disabled: s.busy) { confirmRemove = it }
+                if !it.path.isEmpty { Mini(text: "↗") { Files.reveal(it.path) } }
+            }
         }
-        .padding(.vertical, 3)
+        .frame(height: 40)
         .opacity(it.disabled ? 0.6 : 1)
+        .overlay(alignment: .bottom) { Rectangle().fill(t.rule).frame(height: 1) }
     }
 }

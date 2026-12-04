@@ -1,12 +1,11 @@
-// putz — the faltung look in SwiftUI: flat colour fields, lowercase Inter + IBM Plex Mono,
-// skewed parallelograms for every bar, wireframe polyhedra.
+// putz — the Luftlinie look in SwiftUI: three flat fields, ink type and one orange; Inter for names and
+// sentences, IBM Plex Mono for every number, label and status. Hairlines instead of borders, rows instead of
+// buttons, nothing slanted, nothing rounded but tags and the page counter. The brief is ../kit/LOOK.md.
 import SwiftUI
 import AppKit
 import CoreText
 
 // MARK: - colour
-
-struct HSL { var h, s, l: Double }
 
 extension Color {
     init(hex: UInt32) {
@@ -17,74 +16,36 @@ extension Color {
     }
 }
 
-struct RGB {
-    var r, g, b: Double
-    init(hex: UInt32) {
-        r = Double((hex >> 16) & 0xff) / 255; g = Double((hex >> 8) & 0xff) / 255; b = Double(hex & 0xff) / 255
-    }
-    init(r: Double, g: Double, b: Double) { self.r = r; self.g = g; self.b = b }
-    var color: Color { Color(.sRGB, red: r, green: g, blue: b, opacity: 1) }
-    /// JUCE's perceived brightness
-    var brightness: Double { sqrt(r * r * 0.241 + g * g * 0.691 + b * b * 0.068) }
-
-    var hsl: HSL {
-        let mx = max(r, g, b), mn = min(r, g, b), l = (mx + mn) / 2
-        if mx == mn { return HSL(h: 0, s: 0, l: l) }
-        let d = mx - mn
-        let s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn)
-        var h: Double
-        if mx == r { h = (g - b) / d + (g < b ? 6 : 0) } else if mx == g { h = (b - r) / d + 2 } else { h = (r - g) / d + 4 }
-        return HSL(h: h / 6, s: s, l: l)
-    }
-    init(hsl c: HSL) {
-        func hue(_ p: Double, _ q: Double, _ t0: Double) -> Double {
-            var t = t0; if t < 0 { t += 1 }; if t > 1 { t -= 1 }
-            if t < 1 / 6 { return p + (q - p) * 6 * t }
-            if t < 1 / 2 { return q }
-            if t < 2 / 3 { return p + (q - p) * (2 / 3 - t) * 6 }
-            return p
-        }
-        if c.s == 0 { self.init(r: c.l, g: c.l, b: c.l); return }
-        let q = c.l < 0.5 ? c.l * (1 + c.s) : c.l + c.s - c.l * c.s, p = 2 * c.l - q
-        self.init(r: hue(p, q, c.h + 1 / 3), g: hue(p, q, c.h), b: hue(p, q, c.h - 1 / 3))
-    }
-
-    /// faltung deep: the same hue printed on dark stock (port of fal::ui::darkField)
-    var darkField: RGB {
-        let c = hsl
-        let chroma = c.s * (1 - abs(2 * c.l - 1))
-        let l2 = 0.085 + 0.085 * min(1, max(0, chroma * 1.6))
-        let s2 = min(0.62, max(0, 0.10 + 0.80 * chroma + (c.l > 0.9 ? 0.12 * c.s : 0)))
-        return RGB(hsl: HSL(h: c.h, s: s2, l: l2))
-    }
-    /// a strip / line colour as it sits on a dark field (port of fal::ui::darkAccent)
-    var darkAccent: RGB {
-        let c = hsl
-        return RGB(hsl: HSL(h: c.h, s: min(1, c.s * 0.94), l: 0.47 + (c.l - 0.47) * 0.62))
-    }
-}
-
-/// one colour field per page, like one per faltung product
+/// the three fields, the ink and the dims of one theme; the orange and the strips are the same in both
 struct Theme {
-    var ground: Color, ink: Color, fill: Color, edge: Color, dim: Color, paper: Color
+    var a: Color        // main field: side columns, panels
+    var b: Color        // second field: lists, boards
+    var c: Color        // deepest: where the work happens
+    var ink: Color
+    var dim: Color      // secondary type
+    var dimInk: Color   // column heads, labels
+    var rule: Color     // hairline
     var dark: Bool
 
-    static func of(_ groundHex: UInt32, _ accentHex: UInt32, dark: Bool) -> Theme {
-        let g0 = RGB(hex: groundHex), a0 = RGB(hex: accentHex)
-        let g = dark ? g0.darkField : g0
-        var a = dark ? a0.darkAccent : a0
-        let inkRGB = g.brightness > 0.42 ? RGB(hex: 0x1d1c15) : RGB(hex: 0xf6f6f0)
-        if abs(a.brightness - g.brightness) < 0.12 { a = inkRGB }
-        let edge = g.brightness > 0.86 ? inkRGB.color : .white
-        // the pale panel that lists sit on (faltung tracklist boxes): ground pushed toward white / black
-        let paper = dark ? RGB(r: g.r * 0.7, g: g.g * 0.7, b: g.b * 0.7)
-                         : RGB(r: g.r + (1 - g.r) * 0.78, g: g.g + (1 - g.g) * 0.78, b: g.b + (1 - g.b) * 0.78)
-        return Theme(ground: g.color, ink: inkRGB.color, fill: a.color, edge: edge,
-                     dim: inkRGB.color.opacity(0.62), paper: paper.color, dark: dark)
-    }
+    static let orange = Color(hex: 0xf2a71d)
+    static let onOrange = Color(hex: 0x131311)
+    static let red = Color(hex: 0xe5484d)
+    // header and footer strips stay near-black in both themes
+    static let head = Color(hex: 0x0d0d0c)
+    static let headInk = Color(hex: 0xe9e5dc)
+    static let headDim = Color(hex: 0x8e8982)
+    static let headHover = Color(hex: 0x2a2826)
+
+    static let night = Theme(a: Color(hex: 0x252321), b: Color(hex: 0x1a1917), c: Color(hex: 0x0d0d0c),
+                             ink: Color(hex: 0xe9e5dc), dim: Color(hex: 0x716c66), dimInk: Color(hex: 0x8e8982),
+                             rule: Color(hex: 0xe9e5dc).opacity(0.13), dark: true)
+    static let day = Theme(a: Color(hex: 0xb5aea9), b: Color(hex: 0xd3cec6), c: Color(hex: 0xedeae2),
+                           ink: Color(hex: 0x131311), dim: Color(hex: 0x7a746f), dimInk: Color(hex: 0x5c5854),
+                           rule: Color(hex: 0x131311).opacity(0.16), dark: false)
+    static func of(dark: Bool) -> Theme { dark ? night : day }
 }
 
-private struct ThemeKey: EnvironmentKey { static let defaultValue = Theme.of(0xc9b53b, 0xd8c64e, dark: false) }
+private struct ThemeKey: EnvironmentKey { static let defaultValue = Theme.night }
 extension EnvironmentValues {
     var theme: Theme { get { self[ThemeKey.self] } set { self[ThemeKey.self] = newValue } }
 }
@@ -103,217 +64,284 @@ enum Fonts {
 
 extension Font {
     static func sans(_ size: CGFloat, medium: Bool = false) -> Font {
-        .custom(medium ? "Inter-Medium" : "Inter-Regular", size: size)
+        .custom(medium ? "Inter-Medium" : "Inter-Regular", fixedSize: size)
     }
     static func mono(_ size: CGFloat, medium: Bool = false) -> Font {
-        .custom(medium ? "IBMPlexMono-Medium" : "IBMPlexMono-Regular", size: size)
+        .custom(medium ? "IBMPlexMono-Medium" : "IBMPlexMono-Regular", fixedSize: size)
     }
+    /// big numbers
+    static func monoLight(_ size: CGFloat) -> Font { .custom("IBMPlexMono-Light", fixedSize: size) }
 }
 
-// MARK: - the house shape
+// MARK: - motion
 
-struct Skew: Shape {
-    var skew: CGFloat = 0.55
-    func path(in r: CGRect) -> Path {
-        let d = r.height * skew
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX + d, y: r.minY))
-        p.addLine(to: CGPoint(x: r.maxX, y: r.minY))
-        p.addLine(to: CGPoint(x: r.maxX - d, y: r.maxY))
-        p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
-        p.closeSubpath()
-        return p
-    }
-}
-
-/// thin rule · slanted fill · white edge — a size or progress bar
-struct SkewBar: View {
-    var value: Double            // 0…1
-    var height: CGFloat = 9
-    var fill: Color? = nil
-    @Environment(\.theme) var t
-    var body: some View {
-        GeometryReader { g in
-            let w = g.size.width, v = min(1, max(0, value))
-            ZStack(alignment: .leading) {
-                Rectangle().fill(t.ink.opacity(0.35)).frame(height: 1)
-                if v > 0.002 {
-                    Skew().fill(fill ?? t.fill).frame(width: max(height, w * v), height: height)
-                    Rectangle().fill(t.edge).frame(width: 2, height: height + 2).offset(x: max(0, w * v - 2))
-                }
-            }
-            .frame(height: g.size.height)
-        }
-        .frame(height: height + 2)
-    }
-}
-
-/// small parallelogram, filled when on
-struct SkewCheck: View {
-    @Binding var on: Bool
-    var mixed = false
-    @Environment(\.theme) var t
-    var body: some View {
-        ZStack {
-            Skew(skew: 0.6).stroke(t.ink.opacity(0.75), lineWidth: 1)
-            if on { Skew(skew: 0.6).fill(t.ink) }
-            else if mixed { Skew(skew: 0.6).fill(t.ink.opacity(0.4)).padding(3) }
-        }
-        .frame(width: 18, height: 10)
-        .contentShape(Rectangle())
-        .onTapGesture { on.toggle() }
-    }
-}
-
-/// faltung TextLink: mono text in a skewed outline, filled when primary / lit
-struct FLink: View {
+/// a value that changed flaps through glyphs and settles left to right (about 300 ms); a read-out that changes
+/// all the time does not flap, and nothing flaps when the mac is set to reduce motion. mono type only.
+struct Flap: View {
     var text: String
-    var primary = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var t0 = Date.distantPast       // when this flap began
+    @State private var last = Date.distantPast     // when the value last changed
+    @State private var run = false
+
+    static let pool = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+-/")
+    static func length(_ s: String) -> Double { 0.12 + 0.025 * Double(s.count) + 0.1 }
+    static func frame(_ target: String, age: Double) -> String {
+        var out = ""
+        for (i, ch) in target.enumerated() {
+            out.append(ch == " " || age >= 0.12 + 0.025 * Double(i) ? ch : pool.randomElement()!)
+        }
+        return out
+    }
+
+    var body: some View {
+        Group {
+            if run {
+                TimelineView(.periodic(from: t0, by: 1.0 / 30)) { tl in
+                    Text(Flap.frame(text, age: tl.date.timeIntervalSince(t0)))
+                }
+            } else {
+                Text(text)
+            }
+        }
+        .onChange(of: text) { _, new in
+            let now = Date(), live = now.timeIntervalSince(last) < 0.8
+            last = now
+            guard !still, !live, new.count <= 40 else { run = false; return }
+            t0 = now; run = true
+            let d = Flap.length(new)
+            DispatchQueue.main.asyncAfter(deadline: .now() + d) { if Date().timeIntervalSince(t0) >= d - 0.02 { run = false } }
+        }
+    }
+}
+
+// MARK: - rows, not buttons
+
+/// an action: name left, value right, orange under the pointer. `on` marks the selected one (orange bar).
+struct Row: View {
+    var label: String
+    var value: String = ""
     var disabled = false
+    var on = false
+    var size: CGFloat = 14
     var action: () -> Void
     @Environment(\.theme) var t
-    @State private var hover = false
+    @State var hover = false
     var body: some View {
-        Text(text)
-            .font(.mono(11, medium: primary))
-            .foregroundStyle(primary ? t.ground : t.ink)
-            .padding(.horizontal, 14).padding(.vertical, 5)
-            .background(
-                ZStack {
-                    if primary { Skew(skew: 0.5).fill(t.ink.opacity(hover ? 0.85 : 1)) }
-                    else { Skew(skew: 0.5).stroke(t.ink.opacity(hover ? 1 : 0.55), lineWidth: 1) }
-                })
-            .opacity(disabled ? 0.35 : 1)
+        let hot = hover && !disabled
+        HStack(spacing: 10) {
+            Text(label).font(.sans(size)).lineLimit(1)
+            Spacer(minLength: 6)
+            Flap(text: value).font(.mono(size - 2)).lineLimit(1).truncationMode(.middle)
+        }
+        .foregroundStyle(hot ? Theme.onOrange : t.ink)
+        .padding(.horizontal, 12)
+        .frame(minHeight: size + 14)
+        .background(hot ? Theme.orange : (on ? t.c : Color.clear), ignoresSafeAreaEdges: [])
+        .overlay(alignment: .leading) { if on && !hot { Rectangle().fill(Theme.orange).frame(width: 3) } }
+        .opacity(disabled ? 0.45 : 1)
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
+        .onTapGesture { if !disabled { action() } }
+    }
+}
+
+/// a setting that is not an action by itself: name left, a control (tabs, stepper, word) right
+struct SetRow<C: View>: View {
+    var label: String
+    var size: CGFloat = 14
+    @ViewBuilder var control: C
+    @Environment(\.theme) var t
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(label).font(.sans(size)).lineLimit(1)
+            Spacer(minLength: 6)
+            control
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: size + 14)
+    }
+}
+
+/// a small word that acts (run, remove, a reveal arrow): mono, orange under the pointer
+struct Mini: View {
+    var text: String
+    var disabled = false
+    var size: CGFloat = 11
+    var action: () -> Void
+    @Environment(\.theme) var t
+    @State var hover = false
+    var body: some View {
+        let hot = hover && !disabled
+        Text(text).font(.mono(size))
+            .foregroundStyle(hot ? Theme.onOrange : t.ink)
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .background(hot ? Theme.orange : Color.clear, ignoresSafeAreaEdges: [])
+            .opacity(disabled ? 0.45 : 1)
             .contentShape(Rectangle())
             .onHover { hover = $0 }
             .onTapGesture { if !disabled { action() } }
     }
 }
 
-/// "label  value" tabs, like ChoiceBox asTabs
+/// a small square, filled when on (the tick box)
+struct Box: View {
+    @Binding var on: Bool
+    var mixed = false
+    @Environment(\.theme) var t
+    var body: some View {
+        ZStack {
+            Rectangle().strokeBorder(t.ink, lineWidth: 1)
+            if on { Rectangle().fill(t.ink) }
+            else if mixed { Rectangle().fill(t.ink).padding(3) }
+        }
+        .frame(width: 12, height: 12)
+        .frame(width: 20, height: 20)
+        .contentShape(Rectangle())
+        .onTapGesture { on.toggle() }
+    }
+}
+
+/// page / option tabs: mono words, the chosen one a solid orange block
 struct Tabs<T: Hashable>: View {
     var items: [(T, String)]
     @Binding var selection: T
-    @Environment(\.theme) var t
+    var pad: CGFloat = 10
     var body: some View {
         HStack(spacing: 2) {
             ForEach(items, id: \.0) { item in
-                let on = item.0 == selection
-                Text(item.1).font(.mono(11))
-                    .foregroundStyle(on ? t.ground : t.ink)
-                    .padding(.horizontal, 12).padding(.vertical, 4)
-                    .background(Skew(skew: 0.5).fill(on ? t.ink : t.ink.opacity(0.08)))
-                    .contentShape(Rectangle())
-                    .onTapGesture { selection = item.0 }
+                Tab(text: item.1, on: item.0 == selection, pad: pad) { selection = item.0 }
             }
         }
     }
 }
 
-/// mono label on a hairline, the faltung section rule
-struct Hairline: View {
+struct Tab: View {
+    var text: String
+    var on: Bool
+    var pad: CGFloat = 10
+    var strip = false           // sits on the header strip
+    var action: () -> Void
+    @Environment(\.theme) var t
+    @State private var hover = false
+    var body: some View {
+        Text(text).font(.mono(11)).lineLimit(1).fixedSize()
+            .foregroundStyle(on ? Theme.onOrange : (strip ? Theme.headInk : t.ink))
+            .padding(.horizontal, pad).padding(.vertical, 5)
+            .background(on ? Theme.orange : (hover ? (strip ? Theme.headHover : t.rule) : Color.clear), ignoresSafeAreaEdges: [])
+            .contentShape(Rectangle())
+            .onHover { hover = $0 }
+            .onTapGesture { action() }
+    }
+}
+
+// MARK: - labels
+
+/// small lower-case label in dim ink, with an optional figure on the right
+struct Cap: View {
     var label: String
+    var trailing: String = ""
+    var rule = false
+    @Environment(\.theme) var t
+    var body: some View {
+        VStack(spacing: 5) {
+            HStack(spacing: 8) {
+                Text(label).font(.mono(10)).tracking(0.2).lineLimit(1)
+                Spacer(minLength: 4)
+                if !trailing.isEmpty { Text(trailing).font(.mono(10)).tracking(0.2).lineLimit(1) }
+            }
+            .foregroundStyle(t.dimInk)
+            if rule { Rectangle().fill(t.rule).frame(height: 1) }
+        }
+    }
+}
+
+/// section headline of a column
+struct Head: View {
+    var text: String
     var trailing: String = ""
     @Environment(\.theme) var t
     var body: some View {
-        HStack(spacing: 8) {
-            Text(label).font(.mono(10)).foregroundStyle(t.dim)
-            Rectangle().fill(t.ink.opacity(0.25)).frame(height: 1)
-            if !trailing.isEmpty { Text(trailing).font(.mono(10)).foregroundStyle(t.dim) }
+        HStack(alignment: .firstTextBaseline) {
+            Text(text).font(.sans(17, medium: true))
+            Spacer(minLength: 6)
+            if !trailing.isEmpty { Text(trailing).font(.mono(11)).foregroundStyle(t.dimInk) }
+        }
+        .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 4)
+    }
+}
+
+/// a sentence of explanation
+struct Hint: View {
+    var text: String
+    @Environment(\.theme) var t
+    var body: some View {
+        Text(text).font(.mono(11)).lineSpacing(3).foregroundStyle(t.dimInk)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// a tiny tag (radius 3): the only rounded thing besides the page counter
+struct Tag: View {
+    var text: String
+    @Environment(\.theme) var t
+    var body: some View {
+        Text(text).font(.mono(9, medium: true)).foregroundStyle(t.ink)
+            .padding(.horizontal, 5).padding(.vertical, 1)
+            .background(RoundedRectangle(cornerRadius: 3).fill(t.rule))
+    }
+}
+
+struct Rule1: View {
+    @Environment(\.theme) var t
+    var body: some View { Rectangle().fill(t.rule).frame(height: 1) }
+}
+
+// MARK: - meters
+
+/// a thin flat bar
+struct Meter: View {
+    var value: Double            // 0…1
+    var height: CGFloat = 3
+    var fill: Color? = nil
+    @Environment(\.theme) var t
+    var body: some View {
+        GeometryReader { g in
+            let v = min(1, max(0, value.isFinite ? value : 0))
+            ZStack(alignment: .leading) {
+                Rectangle().fill(t.rule)
+                if v > 0.002 { Rectangle().fill(fill ?? t.ink).frame(width: max(1, (g.size.width * v).rounded())) }
+            }
+        }
+        .frame(height: height)
+    }
+}
+
+/// progress as a row of small squares
+struct Cells: View {
+    var value: Double            // 0…1
+    var count = 16
+    @Environment(\.theme) var t
+    var body: some View {
+        let v = min(1, max(0, value.isFinite ? value : 0))
+        let done = Int((v * Double(count)).rounded(.down))
+        HStack(spacing: 3) {
+            ForEach(0..<count, id: \.self) { i in
+                ZStack {
+                    Rectangle().strokeBorder(t.ink, lineWidth: 1)
+                    if i < done { Rectangle().fill(t.ink) } else if i == done && v < 1 { Rectangle().fill(Theme.orange) }
+                }
+                .frame(width: 10, height: 10)
+            }
         }
     }
 }
 
-/// skewed chip of colour (legend / category swatch)
-struct Chip: View {
+/// a square of a kind's colour (legend)
+struct Swatch: View {
     var color: Color
-    var body: some View { Skew(skew: 0.6).fill(color).frame(width: 14, height: 9) }
-}
-
-// MARK: - wireframe polyhedron (Mark Fell sleeves): thin lines, one white highlight face
-
-struct Polyhedron: View {
-    var spinning: Bool
-    var kind: Int = 0            // 0 icosahedron · 1 octahedron · 2 cube · 3 tetra
-    @Environment(\.theme) var t
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !spinning)) { tl in
-            Canvas { ctx, size in
-                let time = spinning ? tl.date.timeIntervalSinceReferenceDate : 0.6
-                let (v, faces) = Polyhedron.mesh(kind)
-                let ay = time * 0.45, ax = 0.42 + sin(time * 0.21) * 0.25
-                let s = min(size.width, size.height) * 0.42
-                let c = CGPoint(x: size.width / 2, y: size.height / 2)
-                func proj(_ p: (Double, Double, Double)) -> (CGPoint, Double) {
-                    var (x, y, z) = p
-                    (x, z) = (x * cos(ay) + z * sin(ay), -x * sin(ay) + z * cos(ay))
-                    (y, z) = (y * cos(ax) - z * sin(ax), y * sin(ax) + z * cos(ax))
-                    let f = 3.2 / (3.2 + z)
-                    return (CGPoint(x: c.x + x * s * f, y: c.y + y * s * f), z)
-                }
-                let pts = v.map(proj)
-                // highlight: the face nearest the viewer
-                var best = 0, bestZ = Double.infinity
-                for (i, f) in faces.enumerated() {
-                    let z = f.map { pts[$0].1 }.reduce(0, +) / Double(f.count)
-                    if z < bestZ { bestZ = z; best = i }
-                }
-                var hl = Path()
-                for (k, i) in faces[best].enumerated() { k == 0 ? hl.move(to: pts[i].0) : hl.addLine(to: pts[i].0) }
-                hl.closeSubpath()
-                ctx.fill(hl, with: .color(t.edge.opacity(0.85)))
-                var lines = Path()
-                for f in faces {
-                    for k in 0..<f.count {
-                        lines.move(to: pts[f[k]].0); lines.addLine(to: pts[f[(k + 1) % f.count]].0)
-                    }
-                }
-                ctx.stroke(lines, with: .color(t.ink.opacity(0.7)), lineWidth: 0.8)
-            }
-        }
-    }
-
-    static func mesh(_ kind: Int) -> ([(Double, Double, Double)], [[Int]]) {
-        switch kind {
-        case 1:
-            return ([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)],
-                    [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]])
-        case 2:
-            let a = 0.62
-            return ([(-a, -a, -a), (a, -a, -a), (a, a, -a), (-a, a, -a), (-a, -a, a), (a, -a, a), (a, a, a), (-a, a, a)],
-                    [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 3, 7, 4]])
-        case 3:
-            let a = 0.75
-            return ([(a, a, a), (-a, -a, a), (-a, a, -a), (a, -a, -a)], [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]])
-        default:
-            let p = (1 + sqrt(5.0)) / 2, n = sqrt(1 + p * p)
-            let v: [(Double, Double, Double)] = [(-1, p, 0), (1, p, 0), (-1, -p, 0), (1, -p, 0), (0, -1, p), (0, 1, p),
-                                                 (0, -1, -p), (0, 1, -p), (p, 0, -1), (p, 0, 1), (-p, 0, -1), (-p, 0, 1)]
-                .map { ($0.0 / n, $0.1 / n, $0.2 / n) }
-            let f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6],
-                     [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]
-            return (v, f)
-        }
-    }
-}
-
-/// pale chevron strips (stdio sleeve) drawn behind a page header
-struct Chevrons: View {
-    @Environment(\.theme) var t
-    var body: some View {
-        Canvas { ctx, size in
-            for i in 0..<6 {
-                let x0 = size.width * 0.35 + CGFloat(i) * 70, h = size.height
-                var p = Path()
-                p.move(to: CGPoint(x: x0, y: h)); p.addLine(to: CGPoint(x: x0 + 50, y: h))
-                p.addLine(to: CGPoint(x: x0 + 50 + h * 0.5, y: h * 0.5)); p.addLine(to: CGPoint(x: x0 + 50, y: 0))
-                p.addLine(to: CGPoint(x: x0, y: 0)); p.addLine(to: CGPoint(x: x0 + h * 0.5, y: h * 0.5)); p.closeSubpath()
-                ctx.fill(p, with: .color(t.fill.opacity(i % 2 == 0 ? 0.16 : 0.24)))
-            }
-        }
-        .allowsHitTesting(false)
-    }
+    var body: some View { Rectangle().fill(color).frame(width: 9, height: 9) }
 }
 
 // MARK: - formatting
