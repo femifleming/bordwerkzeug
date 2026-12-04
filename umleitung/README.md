@@ -9,7 +9,7 @@ app, the same pages and the same engine; only the layer that talks to each syste
 
 <p align="center"><img src="docs/img/umleitung-0-sessions.png" width="760"></p>
 
-**Install** (everything is on the [releases](https://github.com/femifleming/umleitung/releases) page):
+**Install** (everything is on the [releases](https://github.com/femifleming/bordwerkzeug/releases) page, under the releases named umleitung):
 
 - **macOS:** `brew tap femifleming/tap && brew install --cask femifleming/tap/umleitung`, or download `umleitung-macOS.zip` and drag
   `umleitung.app` to Applications.
@@ -23,8 +23,8 @@ app, the same pages and the same engine; only the layer that talks to each syste
 
 **Manual:** [umleitung Manual.pdf](docs/umleitung%20Manual.pdf) (also attached to every release).
 
-Until 1.0.1 umleitung was part of the [faltung](https://github.com/femifleming/faltung) suite. Since **1.1** it has its own repository,
-with its history. Since **1.3** it wears the look of Luftlinie: three flat fields and hairlines, Inter and IBM Plex Mono, a header strip
+Until 1.0.1 umleitung was part of the [faltung](https://github.com/femifleming/faltung) suite. From **1.1** it had its own repository,
+with its history. Since **1.3** it lives in the tool kit [bordwerkzeug](https://github.com/femifleming/bordwerkzeug) (history kept) and wears the look of Luftlinie: three flat fields and hairlines, Inter and IBM Plex Mono, a header strip
 with the pages as tabs and a footer strip, rows instead of buttons, boards instead of tables, one orange for whatever is selected.
 
 ## What works where
@@ -76,8 +76,8 @@ app do with its sound:
 ## Building
 
 ```
-git clone --recursive https://github.com/femifleming/umleitung.git    # (or: git submodule update --init)
-cd umleitung
+git clone --recursive https://github.com/femifleming/bordwerkzeug.git  # (or: git submodule update --init)
+cd bordwerkzeug/umleitung
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release              # Windows: cmake -S . -B build -A x64
 cmake --build build --target umleitung                                # Windows: add --config Release
 ```
