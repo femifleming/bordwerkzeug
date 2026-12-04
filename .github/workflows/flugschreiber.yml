@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: checks (the text rules, the importer, the model: node)
+      - name: checks in node (the text rules, the importer, the model)
         run: node tests/unit.mjs
       - name: build Flugschreiber.app
         run: ./build.sh
