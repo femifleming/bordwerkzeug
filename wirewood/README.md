@@ -67,7 +67,7 @@ Everything here is run from `wirewood/`; the suite's workflow `.github/workflows
 every push and publishes the releases.
 
 ```sh
-make test                 # the engines' checks, in node (any OS)
+make test                 # the engines' checks, in node
 ```
 
 **macOS app** (Xcode command-line tools):

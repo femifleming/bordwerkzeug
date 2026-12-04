@@ -384,7 +384,9 @@ pub fn api(name: &str, a: &Map<String, Value>) -> Value {
             // M_PI and the POSIX calls the Mac's headers give without asking: glibc and Windows want a define first
             if WINDOWS { args.insert(0, "-D_USE_MATH_DEFINES".into()); } else if !MAC { args.insert(0, "-D_DEFAULT_SOURCE".into()); }
             if audio { args.insert(0, "-DWW_AUDIO=1".into()); args.insert(0, format!("-DWW_SECONDS={secs}")); }
-            let c = run(&compiler, &args, Some(&d.0), None, 30.0, &no_env());
+            // the first build after Windows starts can take a long while (the compiler looks for Visual Studio, the virus scanner reads everything)
+            let c = run(&compiler, &args, Some(&d.0), None, if WINDOWS { 120.0 } else { 30.0 }, &no_env());
+            if c.timed_out { return json!({"ok": false, "stage": "compile", "errors": "the compiler took too long and was stopped (the first build after starting up can be slow: run it again)"}); }
             if c.status != 0 { return json!({"ok": false, "stage": "compile", "errors": compiler_text(&d.0, t(&c.err) + &t(&c.out))}); }
             let wav = d.0.join("out.wav");
             let run_args: Vec<String> = if audio { vec![wav.to_string_lossy().into()] } else { strs(a, "args") };

@@ -107,6 +107,9 @@ jobs:
       - name: self-test (C with clang + pure JS)
         shell: pwsh
         run: |
+          # the runner's first clang build is slow (it finds Visual Studio, the virus scanner reads it all): do one before the app asks
+          $cl = Get-Command clang -ErrorAction SilentlyContinue
+          if ($cl) { Set-Content warm.c 'int main(void) { return 0; }'; $w = Measure-Command { & $cl.Source warm.c -o warm.exe }; Write-Host "the first clang build took $([int]$w.TotalSeconds) s" }
           $fail = 0
           foreach ($t in @('keys', 'signal', 'iron')) {
             $out = "$PWD\st-$t.txt"
