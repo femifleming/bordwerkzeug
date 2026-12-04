@@ -7,7 +7,7 @@ reads over your shoulder for spelling, grammar and the worn phrases every jury h
 Plain notes work as in any notes app. Applications get a board and a dossier. Code and Orca patches are kept exactly
 as pasted. Dark and light. Everything stays on this computer.
 
-The look is that of [Luftlinie](https://github.com/femifleming/luftlinie); the writing surface owes its calm to
+The look is that of Luftlinie; the writing surface owes its calm to
 [Left](https://wiki.xxiivv.com/site/left.html) (sections in a side column, a footer of counts), the organisation to
 Evernote (notebooks, tags, a search field over everything).
 
