@@ -1,0 +1,7 @@
+libvosk (Vosk speech recognition toolkit), https://github.com/alphacep/vosk-api
+Copyright Alpha Cephei Inc. Licensed under the Apache License, Version 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
+Bundled unmodified from the official release; Tongval loads it at run time for offline Dutch recognition.
+The Dutch model (vosk-model-small-nl-0.22) is not bundled: Tongval downloads it from alphacephei.com on first use.
+On Windows, the MinGW runtime DLLs that come with it (libgcc, libstdc++, winpthread) are GPL with the GCC Runtime
+Library Exception / MIT-style licences, as shipped in the Vosk release.
