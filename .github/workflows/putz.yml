@@ -1,0 +1,32 @@
+name: putz
+
+# putz (putz/): the Mac app (Swift). The Windows / Linux app (putz/cross, JUCE) is built by putz-cross.yml.
+# A tag putz-v1.6.0 publishes the release "putz 1.6.0" with the packages for all three systems.
+on:
+  push:
+    branches: [main]
+    paths: ['putz/**', 'kit/fonts/**', '.github/workflows/putz.yml', '.github/workflows/putz-cross.yml']
+    tags: ['putz-v*']
+  pull_request:
+    paths: ['putz/**', 'kit/fonts/**', '.github/workflows/putz.yml', '.github/workflows/putz-cross.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    name: putz · macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: putz/build.sh
+      - name: Check (read-only scan, removes nothing)
+        run: putz/build/putz.app/Contents/MacOS/putz --startup | tail -5
+      - name: Package
+        run: mkdir -p dist && ditto -c -k --keepParent putz/build/putz.app dist/putz-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: putz-macOS
+          path: dist/putz-macOS.zip

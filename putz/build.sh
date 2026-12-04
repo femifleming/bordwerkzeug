@@ -19,7 +19,7 @@ cat > $APP/Contents/Info.plist <<EOF
   <key>CFBundleIdentifier</key><string>com.faltung.putz</string>
   <key>CFBundleExecutable</key><string>putz</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleShortVersionString</key><string>1.6.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
