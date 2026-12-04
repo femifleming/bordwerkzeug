@@ -114,7 +114,7 @@ jobs:
             $p = Start-Process -FilePath desktop\target\release\wirewood.exe -ArgumentList '--selftest', $t -PassThru
             if (-not $p.WaitForExit(600000)) { $p.Kill(); Write-Host "$t timed out"; $fail = 1; continue }
             if ($p.ExitCode -ne 0) { $fail = 1 }
-            if (Test-Path $out) { $c = Get-Content $out; Write-Host "== $t $(($c | Select-String '^ok').Count) ok, $(($c | Select-String '^FAIL').Count) failed"; $c | Select-String '^FAIL' } else { Write-Host "$t wrote nothing"; $fail = 1 }
+            if (Test-Path $out) { $c = Get-Content $out; Write-Host "== $t $(($c | Select-String '^ok').Count) ok, $(($c | Select-String '^FAIL').Count) failed"; $c | Where-Object { $_ -cmatch '^FAIL' } | ForEach-Object { Write-Host $_ } } else { Write-Host "$t wrote nothing"; $fail = 1 }
           }
           exit $fail
       - uses: actions/upload-artifact@v4

@@ -56,6 +56,13 @@ impl Drop for Tmp { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0
 
 fn write(p: &Path, text: &str) { if let Some(d) = p.parent() { let _ = std::fs::create_dir_all(d); } let _ = std::fs::write(p, text); }
 fn safe_rel(n: &str) -> bool { !n.contains("..") && !Path::new(n).is_absolute() }
+/// A compiler's messages as the pages read them: on Windows the temp folder is cut off the program's own files
+/// (clang writes C:\...\main.c:4:16, and the pages look for main.c after a slash, a space or a line's start), and no \r.
+fn compiler_text(dir: &Path, raw: String) -> String {
+    if !WINDOWS { return raw; }
+    let d = dir.to_string_lossy().into_owned();
+    raw.replace(&format!("{d}\\"), "").replace(&format!("{}/", d.replace('\\', "/")), "").replace("\r\n", "\n")
+}
 fn exe_name(base: &str) -> String { if WINDOWS { format!("{base}.exe") } else { base.to_string() } }
 
 // ------------------------------------------------------------------ the tools on this computer
@@ -378,13 +385,13 @@ pub fn api(name: &str, a: &Map<String, Value>) -> Value {
             if WINDOWS { args.insert(0, "-D_USE_MATH_DEFINES".into()); } else if !MAC { args.insert(0, "-D_DEFAULT_SOURCE".into()); }
             if audio { args.insert(0, "-DWW_AUDIO=1".into()); args.insert(0, format!("-DWW_SECONDS={secs}")); }
             let c = run(&compiler, &args, Some(&d.0), None, 30.0, &no_env());
-            if c.status != 0 { return json!({"ok": false, "stage": "compile", "errors": t(&c.err) + &t(&c.out)}); }
+            if c.status != 0 { return json!({"ok": false, "stage": "compile", "errors": compiler_text(&d.0, t(&c.err) + &t(&c.out))}); }
             let wav = d.0.join("out.wav");
             let run_args: Vec<String> = if audio { vec![wav.to_string_lossy().into()] } else { strs(a, "args") };
             let stdin = s(a, "stdin").map(|x| x.as_bytes().to_vec());
             let r = run(&prog, &run_args, Some(&d.0), stdin.as_deref(), 10.0, &no_env());
             let mut res = json!({"ok": r.status == 0 && !r.timed_out, "stage": "run", "stdout": t(&r.out), "stderr": t(&r.err),
-                                 "status": r.status, "timedOut": r.timed_out, "warnings": t(&c.err)});
+                                 "status": r.status, "timedOut": r.timed_out, "warnings": compiler_text(&d.0, t(&c.err))});
             if let Ok(w) = std::fs::read(&wav) { res["wav"] = json!(b64(&w)); }
             res
         }
