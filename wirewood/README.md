@@ -32,7 +32,7 @@ Downloads for all three systems are on the suite's
 - **Windows 10/11**: run `Wirewood_<version>_x64-setup.exe` (installs for your user, no admin rights). WebView2 is
   part of Windows; the installer fetches it on the rare system without it.
 - **Linux** (x86_64): the `.AppImage` (`chmod +x Wirewood_*.AppImage` and run it) or the `.deb`
-  (`sudo apt install ./wirewood_*.deb`).
+  (`sudo apt install ./Wirewood_*.deb`).
 
 Your progress is saved in `progress.json` in the app's data folder (macOS `~/Library/Application Support/Wirewood`,
 Windows `%APPDATA%\Wirewood`, Linux `~/.local/share/Wirewood`); what you make goes in `Documents/Wirewood`.
