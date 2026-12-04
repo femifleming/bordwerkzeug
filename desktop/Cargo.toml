@@ -1,6 +1,6 @@
 [package]
 name = "tongval"
-version = "1.1.0"
+version = "1.2.0"
 description = "Tongval: learn Dutch, A0 to B1, with speech"
 edition = "2021"
 license = "MIT"

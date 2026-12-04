@@ -31,7 +31,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const today = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000); };
 const ICON = {
   play: '<svg viewBox="0 0 10 12"><path d="M0 0L10 6L0 12Z" fill="currentColor"/></svg>',
-  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M4 11a8 8 0 0 0 16 0M12 19v3"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" fill="currentColor"/><path d="M5 9v9h14V9M12 18v4M7 22h10"/></svg>',
 };
 const playBtn = (t, o = {}) => `<button class="play" data-say="${esc(t)}"${o.voice ? ` data-voice="${o.voice}"` : ''} title="Luister">${ICON.play}</button>`;
 const slowBtn = t => `<button class="play slow" data-say="${esc(t)}" data-slow title="Langzaam">½×</button>`;
@@ -212,8 +212,8 @@ const Scope = (() => {
     level += (target - level) * 0.2; wordKick *= 0.9; ph += 0.12;
     const W = cv.width, H = cv.height;
     cx.fillStyle = 'rgba(13,13,13,0.45)'; cx.fillRect(0, 0, W, H);
-    cx.strokeStyle = mode === 'listen' ? '#ff6a00' : mode === 'speak' ? '#f4c20d' : '#3a3a3a';
-    cx.lineWidth = 2; cx.beginPath();
+    cx.strokeStyle = mode === 'listen' ? '#e5484d' : mode === 'speak' ? '#f2a71d' : '#716c66';   // the look's red, orange and dim
+    cx.lineWidth = 3; cx.beginPath();
     const amp = mode === 'idle' ? 1.5 : (mode === 'speak' ? 8 + wordKick * 18 : 2 + level * 220);
     for (let x = 0; x <= W; x += 3) {
       const u = x / W;
@@ -348,7 +348,7 @@ const voiceLabel = v => `${esc(v.name)} · ${esc(v.lang)}${v.kind === 'cache' ? 
 // one-time notice (home) when only the old compact Apple voices are installed
 function voiceNotice() {
   if (!NATIVE || appleGood() || S.voiceNoticeSeen || !Speech.voices().length) return '';   // one-time, until a good Apple voice is installed
-  return `<div class="card mt" id="vnotice" style="border-left:10px solid var(--orange)"><b>${L('Je hoort nu de oude, compacte Nederlandse stem.', 'You are hearing the old, compact Dutch voice.')}</b>
+  return `<div class="card mt" id="vnotice"><b>${L('Je hoort nu de oude, compacte Nederlandse stem.', 'You are hearing the old, compact Dutch voice.')}</b>
     <div class="muted mt2">${piperOn() ? L(`De cursus zelf wordt gesproken door de neurale stem ${esc(bestCache().engineTitle)}; de Apple-stem hoor je alleen bij tekst die niet vooraf is ingesproken. Een betere Apple-stem downloaden helpt daarvoor:`, `The course itself is spoken by the neural ${esc(bestCache().engineTitle)} voice; you only hear the Apple voice for text that was not pre-rendered. Downloading a better Apple voice helps there:`) : L('Een veel natuurlijkere stem is gratis te downloaden (eenmalig, ±100–300 MB):', 'A much more natural voice is a free download (once, about 100–300 MB):')}</div>
     <div class="mt2">${VOICE_STEPS()}</div>
     <div class="row mt2"><button class="btn small" id="vnopen">${OS === 'mac' ? L('Open Systeeminstellingen', 'Open System Settings') : OS === 'windows' ? L('Open Instellingen', 'Open Settings') : L('Open de uitleg', 'Open the instructions')}</button><button class="btn small" id="vnok">${L('Begrepen', 'Got it')}</button></div></div>`;
@@ -413,12 +413,12 @@ VIEWS.home = () => {
     <div class="sub">${L(`${unitsDone()} van ${COURSE.length} lessen af · ${Object.keys(S.cards).length} woorden en zinnen in je geheugen`, `${unitsDone()} of ${COURSE.length} lessons done · ${Object.keys(S.cards).length} words and sentences in your memory`)}</div>
     <div class="hero">
       ${zero ? `<div class="card next">
-        <div class="kicker" style="color:#fff9">${L('Begin hier', 'Start here')} · ${L('nog nooit Nederlands geleerd?', 'never studied Dutch?')}</div>
+        <div class="kicker">${L('Begin hier', 'Start here')} · ${L('nog nooit Nederlands geleerd?', 'never studied Dutch?')}</div>
         <div class="row" style="align-items:flex-end;gap:16px"><span class="num">0</span><div><h2 style="font-size:28px">${esc(L0.title)}</h2><div style="opacity:.8">${esc(L0.en)} · A0</div></div></div>
         <div style="opacity:.9">${esc(L0.intro)}</div>
         <button class="btn" id="goUnit">${Object.keys(S.l0 || {}).length ? L('Ga verder', 'Continue') : L('Begin', 'Start')} →</button>
       </div>` : `<div class="card next">
-        <div class="kicker" style="color:#fff9">${L('Volgende les', 'Next lesson')} · Blok ${u.blok} ${BLOKKEN[u.blok].name}</div>
+        <div class="kicker">${L('Volgende les', 'Next lesson')} · Blok ${u.blok} ${BLOKKEN[u.blok].name}</div>
         <div class="row" style="align-items:flex-end;gap:16px"><span class="num">${u.n}</span><div><h2 style="font-size:28px">${esc(u.title)}</h2><div style="opacity:.8">${esc(u.en)} · ${u.level}</div></div></div>
         <div style="opacity:.9">${esc(u.intro || '')}</div>
         <button class="btn" id="goUnit">${unitParts(u) ? L('Ga verder', 'Continue') : L('Begin', 'Start')} →</button>
@@ -481,8 +481,8 @@ VIEWS.unit = id => {
       ${step('zinnen', 'C', L('Zinnen', 'Sentences'), L(`${u.sentences.length} zinnen bouwen, horen, zeggen`, `build, hear and say ${u.sentences.length} sentences`))}
       ${step('gesprek', 'D', L('Gesprek', 'Conversation'), L('luisteren en meespelen', 'listen, then play along'))}
     </div>
-    ${u.n === 1 && !l0Done() ? `<div class="card mt" style="border-left:10px solid var(--blue)"><b>${L('Nieuw met Nederlands?', 'New to Dutch?')}</b> ${L('Doe eerst Les 0: hoe je Nederlandse spelling uitspreekt.', 'Do Lesson 0 first: how Dutch spelling is pronounced. It makes everything here easier.')} <button class="btn small" onclick="go('lesson0')">${L('Naar les 0', 'Go to lesson 0')} →</button></div>` : ''}
-    ${u.culture ? `<div class="card mt" style="border-left:10px solid var(--yellow)"><div class="kicker">${L('Wist je dat?', 'Did you know?')}</div>${md(u.culture)}</div>` : ''}
+    ${u.n === 1 && !l0Done() ? `<div class="card mt"><b>${L('Nieuw met Nederlands?', 'New to Dutch?')}</b> ${L('Doe eerst Les 0: hoe je Nederlandse spelling uitspreekt.', 'Do Lesson 0 first: how Dutch spelling is pronounced. It makes everything here easier.')} <button class="btn small" onclick="go('lesson0')">${L('Naar les 0', 'Go to lesson 0')} →</button></div>` : ''}
+    ${u.culture ? `<div class="card mt"><div class="kicker">${L('Wist je dat?', 'Did you know?')}</div>${md(u.culture)}</div>` : ''}
     <div class="mt"><div class="kicker">${L('Woorden in deze les', 'Words in this lesson')}</div><div class="wordlist">${u.words.map(w => `<div class="wl">${playBtn(w.nl)}<span class="nl">${esc(w.nl)}</span><span class="en">${esc(w.en)}</span>${heardBadge(w)}${S.cards[ck('w', w)] ? `<span class="str"><i style="width:${strength(ck('w', w)) * 100}%"></i></span>` : ''}</div>`).join('')}</div></div>
   </div>`;
   $('#back').onclick = e => { e.preventDefault(); go('course'); };
@@ -548,6 +548,7 @@ function runSession(title, steps, opts = {}) {
   main.innerHTML = `<div class="session"><div class="s-top"><button class="x" title="Stop">✕</button><div class="s-bar"><i></i></div><span class="s-count"></span></div>
     <div class="s-body"><div class="s-inner"></div></div><div class="s-foot"><div class="fb"></div><button class="btn primary" id="go">${L('Controleer', 'Check')}</button></div></div>`;
   const body = $('.s-inner'), foot = $('.s-foot'), fb = $('.fb'), btn = $('#go');
+  $('.s-bar').style.setProperty('--n', total);   // looks only: the bar is cut into one cell per step
   $('.x').onclick = () => { if (!done || confirm(L('Stoppen? Je voortgang in deze ronde gaat verloren.', 'Stop? Your progress in this round will be lost.'))) { cleanup(); opts.onQuit ? opts.onQuit() : go('home'); } };
   const key = e => {
     if (e.key === ' ' && document.activeElement && document.activeElement.tagName === 'BUTTON') { document.activeElement.blur(); }
@@ -645,7 +646,7 @@ const EX = {
   },
   listenPick(st, ctx) {
     const c = st.c, opts = shuffle([c.en, ...distract(c, st.pool, 'en')]);
-    ctx.body.innerHTML = `<div class="kicker">${L('Wat hoor je?', 'What do you hear?')}</div><div class="row" style="justify-content:center;gap:16px"><button class="bigplay" data-say="${esc(c.nl)}">${ICON.play}</button>${slowBtn(c.nl)}</div>
+    ctx.body.innerHTML = `<div class="kicker">${L('Wat hoor je?', 'What do you hear?')}</div><div class="row hear"><button class="bigplay" data-say="${esc(c.nl)}">${ICON.play}</button>${slowBtn(c.nl)}</div>
       <div class="opts">${opts.map((o, i) => `<button class="opt"><kbd>${i + 1}</kbd>${esc(o)}</button>`).join('')}</div>`;
     say(c.nl); let sel = -1; bindOpts(ctx, '.opt', i => sel = i); replayKey(ctx, c.nl);
     return () => { $$('.opt', ctx.body).forEach((b, i) => b.classList.add(opts[i] === c.en ? 'good' : i === sel ? 'wrong' : 'x')); return { ok: opts[sel] === c.en, html: `<span class="nl">${esc(c.nl)}</span> = ${esc(c.en)}` }; };
@@ -691,7 +692,7 @@ const EX = {
   },
   dictate(st, ctx) {
     const c = st.c;
-    ctx.body.innerHTML = `<div class="kicker">${L('Schrijf wat je hoort', 'Write what you hear')}</div><div class="row" style="justify-content:center;gap:16px"><button class="bigplay" data-say="${esc(c.nl)}">${ICON.play}</button>${slowBtn(c.nl)}</div>
+    ctx.body.innerHTML = `<div class="kicker">${L('Schrijf wat je hoort', 'Write what you hear')}</div><div class="row hear"><button class="bigplay" data-say="${esc(c.nl)}">${ICON.play}</button>${slowBtn(c.nl)}</div>
       <input class="tin" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${L('typ in het Nederlands…', 'type in Dutch…')}">${accentBar()}<div class="diff"></div>`;
     say(c.nl); const inp = $('.tin', ctx.body); inp.focus(); bindAccents(ctx.body, inp);
     inp.oninput = () => ctx.ready(inp.value.trim().length > 0);
@@ -745,8 +746,8 @@ const EX = {
     let tries = 0;
     ctx.body.innerHTML = `<div class="kicker">${L('Zeg het hardop', 'Say it out loud')}</div><div class="sent">${spansHtml(c.nl)}</div><div class="muted">${esc(c.en)}</div>
       <div class="row">${playBtn(c.nl)}${slowBtn(c.nl)}<span class="muted" style="font-size:13px">${L('luister eerst, zeg het dan na', 'listen first, then repeat it')}</span></div>
-      <div class="row" style="justify-content:center;flex-direction:column;gap:10px"><button class="mic">${ICON.mic}</button><div class="heard">${L('druk op de microfoon (of spatie)', 'press the microphone (or space)')}</div></div>
-      <div style="text-align:center"><button class="skiplink">${L('Ik kan nu niet praten — sla spreken een uur over', 'I can’t talk right now — skip speaking for an hour')}</button></div>`;
+      <div class="row say"><button class="mic">${ICON.mic}</button><div class="heard">${L('druk op de microfoon (of spatie)', 'press the microphone (or space)')}</div></div>
+      <div class="skips"><button class="skiplink">${L('Ik kan nu niet praten — sla spreken een uur over', 'I can’t talk right now — skip speaking for an hour')}</button></div>`;
     const mic = $('.mic', ctx.body), heard = $('.heard', ctx.body);
     say(c.nl);
     const go_ = async () => {
@@ -832,8 +833,8 @@ EX.roleLine = (st, ctx) => {
   ctx.body.innerHTML = `<div class="kicker">${L('Jouw beurt — zeg het in het Nederlands', 'Your turn — say it in Dutch')}</div><div class="dlg">${hist}</div>
     <div class="prompt">${esc(l.en)}</div>
     <div class="row"><button class="btn small" id="hint">Hint</button><span class="nl" id="hintTxt" style="visibility:hidden">${esc(l.nl)}</span></div>
-    ${mic ? `<div class="row" style="justify-content:center;flex-direction:column;gap:10px"><button class="mic">${ICON.mic}</button><div class="heard">${L('druk op de microfoon (of spatie)', 'press the microphone (or space)')}</div></div>
-      <div style="text-align:center"><button class="skiplink" id="typeNow">${L('Typ deze zin', 'Type this line instead')}</button> · <button class="skiplink" id="typeHour">${L('Ik kan nu niet praten — typ een uur lang', 'I can’t talk right now — type for an hour')}</button></div>`
+    ${mic ? `<div class="row say"><button class="mic">${ICON.mic}</button><div class="heard">${L('druk op de microfoon (of spatie)', 'press the microphone (or space)')}</div></div>
+      <div class="skips"><button class="skiplink" id="typeNow">${L('Typ deze zin', 'Type this line instead')}</button> · <button class="skiplink" id="typeHour">${L('Ik kan nu niet praten — typ een uur lang', 'I can’t talk right now — type for an hour')}</button></div>`
       : `<input class="tin" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="${L('typ je antwoord…', 'type your answer…')}">${accentBar()}`}`;
   let hinted = false;
   $('#hint', ctx.body).onclick = () => { hinted = true; $('#hintTxt', ctx.body).style.visibility = 'visible'; say(l.nl, { voice: 'B' }); };
@@ -869,7 +870,7 @@ VIEWS.lesson0 = () => {
     <div class="kicker"><a href="#" id="back">← ${L('cursus', 'course')}</a> · A0</div>
     <div class="unit-head"><div class="n">0</div><div><div class="row"><div class="h1">${esc(L0.title)}</div>${playBtn(L0.title)}</div><div class="sub">${esc(L0.en)} — ${esc(L0.intro)}</div></div></div>
     <div class="steps" style="grid-template-columns:repeat(3,1fr)">${L0.parts.map((p, i) => `<button class="step ${p0[p.id] ? 'done' : ''}" data-p="${p.id}"><span class="k">${'ABC'[i]}</span><b>${esc(p.title)}</b><span class="muted">${esc(p.en)} · ${p.cards.length} ${L('klanken', 'sounds')}</span><span class="chk">${p0[p.id] ? L('✓ klaar', '✓ done') : L('open', 'to do')}</span></button>`).join('')}</div>
-    <div class="card mt" style="border-left:10px solid var(--yellow)"><div class="kicker">${L('Hoe het werkt', 'How it works')}</div>${L('Elke klank wordt langzaam voorgelezen met drie voorbeeldwoorden. Daarna een oortest en een paar woorden om te spellen. Wil je dieper? Het Klanklab heeft alle klanken met uitleg en meer paren.', 'Each sound is read slowly with three example words. Then an ear test and a few words to spell. Want more depth? The Sound lab has every sound with extra minimal pairs.')} <button class="btn small" onclick="go('lab')">${L('Klanklab', 'Sound lab')}</button></div>
+    <div class="card mt"><div class="kicker">${L('Hoe het werkt', 'How it works')}</div>${L('Elke klank wordt langzaam voorgelezen met drie voorbeeldwoorden. Daarna een oortest en een paar woorden om te spellen. Wil je dieper? Het Klanklab heeft alle klanken met uitleg en meer paren.', 'Each sound is read slowly with three example words. Then an ear test and a few words to spell. Want more depth? The Sound lab has every sound with extra minimal pairs.')} <button class="btn small" onclick="go('lab')">${L('Klanklab', 'Sound lab')}</button></div>
   </div>`;
   $('#back').onclick = e => { e.preventDefault(); go('course'); };
   $$('.step[data-p]').forEach(b => b.onclick = () => lesson0Part(L0.parts.find(p => p.id === b.dataset.p)));
@@ -938,7 +939,7 @@ VIEWS.review = () => {
 VIEWS.lab = () => {
   main.innerHTML = `<div class="page"><div class="kicker">${L('Klanklab', 'Sound lab')}</div><div class="h1">Klanken</div>
     <div class="sub">${L('De klanken die Engelstaligen het lastigst vinden. Luister, vergelijk de minimale paren, doe de oortest en zeg ze na.', 'The sounds English speakers find hardest. Listen, compare the minimal pairs, take the ear test and say them yourself.')}</div>
-    <div class="soundgrid">${SOUNDS.map(s => `<button class="sg ${S.sounds[s.id] ? 'done' : ''}" data-id="${s.id}"><b>${esc(s.sound)}</b><span>/${esc(s.ipa)}/</span><small>${esc(s.name)}</small></button>`).join('')}</div></div>`;
+    <div class="soundgrid"><div class="bhead"><span>${L('klank', 'sound')}</span><span>ipa</span><span>${L('wat het is', 'what it is')}</span><span>${L('oortest', 'ear test')}</span></div>${SOUNDS.map(s => `<button class="sg ${S.sounds[s.id] ? 'done' : ''}" data-id="${s.id}"><b>${esc(s.sound)}</b><span>/${esc(s.ipa)}/</span><small>${esc(s.name)}</small></button>`).join('')}</div></div>`;
   $$('.sg').forEach(b => b.onclick = () => go('sound', b.dataset.id));
 };
 VIEWS.sound = id => {
@@ -946,7 +947,7 @@ VIEWS.sound = id => {
   main.innerHTML = `<div class="page"><div class="kicker"><a href="#" id="back">← ${L('klanklab', 'sound lab')}</a></div>
     <div class="row" style="align-items:baseline;gap:18px"><span class="h1" style="font-size:72px">${esc(s.sound)}</span><span class="ipa">/${esc(s.ipa)}/</span></div>
     <div class="sub">${esc(s.name)}</div>
-    <div class="grid2 mt"><div class="card"><div class="kicker">${L('Zo maak je hem', 'How to make it')}</div>${md(s.desc)}</div><div class="card" style="border-left:10px solid var(--yellow)"><div class="kicker">Tip</div>${md(s.tip)}</div></div>
+    <div class="grid2 mt"><div class="card"><div class="kicker">${L('Zo maak je hem', 'How to make it')}</div>${md(s.desc)}</div><div class="card"><div class="kicker">Tip</div>${md(s.tip)}</div></div>
     <div class="mt"><div class="kicker">${L('Woorden', 'Words')}</div><div class="wordlist">${s.words.map(w => `<div class="wl">${playBtn(w.nl)}${slowBtn(w.nl)}<span class="nl">${esc(w.nl)}</span><span class="en">${esc(w.en)}</span></div>`).join('')}</div></div>
     <div class="mt"><div class="kicker">${L('Minimale paren — klik om te vergelijken', 'Minimal pairs — click to compare')}</div><div class="pairs">${(s.pairs || []).map(p => `<div class="pair"><button data-say="${esc(p[0])}">${esc(p[0])}</button><button data-say="${esc(p[1])}">${esc(p[1])}</button></div>`).join('')}</div></div>
     <div class="row mt"><button class="btn primary" id="ear">${L('Oortest', 'Ear test')} (10×)</button>${Speech.canListen() ? `<button class="btn" id="spk">${L('Zeg ze na', 'Say them')}</button>` : ''}</div></div>`;
@@ -959,7 +960,7 @@ VIEWS.sound = id => {
 };
 EX.earTest = (st, ctx) => {
   const w = st.pair[st.which];
-  ctx.body.innerHTML = `<div class="kicker">${L('Welk woord hoor je?', 'Which word do you hear?')}</div><div class="row" style="justify-content:center;gap:16px"><button class="bigplay" data-say="${esc(w)}">${ICON.play}</button>${slowBtn(w)}</div>
+  ctx.body.innerHTML = `<div class="kicker">${L('Welk woord hoor je?', 'Which word do you hear?')}</div><div class="row hear"><button class="bigplay" data-say="${esc(w)}">${ICON.play}</button>${slowBtn(w)}</div>
     <div class="opts">${st.pair.map((o, i) => `<button class="opt"><kbd>${i + 1}</kbd>${esc(o)}</button>`).join('')}</div>`;
   setTimeout(() => say(w), 150); let sel = -1; bindOpts(ctx, '.opt', i => sel = i); replayKey(ctx, w);
   return () => ({ ok: sel === st.which, html: `${L('Het was', 'It was')} <span class="nl">${esc(w)}</span>. <button class="btn small" data-say="${esc(st.pair[0])}">${esc(st.pair[0])}</button> <button class="btn small" data-say="${esc(st.pair[1])}">${esc(st.pair[1])}</button>` });
@@ -1035,7 +1036,7 @@ VIEWS.settings = () => {
   const lab = (nl, en) => `<label>${L(nl, en)}</label>`;
   const uiOpts = [['auto', L('automatisch — Engels tot Blok 1 af is, daarna Nederlands', 'automatic — English until Block 1 is done, then Dutch')], ['en', 'English'], ['nl', 'Nederlands']];
   main.innerHTML = `<div class="page"><div class="kicker">Instellingen</div><div class="h1">${L('Instellingen', 'Settings')}</div>
-    ${!hasGood ? `<div class="card mt" style="border-left:10px solid var(--orange)"><b>${L('Tip: download een betere Nederlandse stem.', 'Tip: download a better Dutch voice.')}</b><div class="muted mt2">${VOICE_STEPS()}</div>${piperOn() ? `<div class="muted mt2">${L(`De cursus zelf klinkt al neuraal (zie Stem-engine hieronder); de ${SYS}-stem is alleen de reserve voor tekst die niet vooraf is ingesproken.`, `The course itself already sounds neural (see Voice engine below); the ${SYS} voice is only the fallback for text that was not pre-rendered.`)}</div>` : ''}${NATIVE ? `<button class="btn small mt2" id="openv">${OS === 'mac' ? L('Open instellingen', 'Open System Settings') : OS === 'windows' ? L('Open Instellingen', 'Open Settings') : L('Open de uitleg', 'Open the instructions')}</button>` : ''}</div>` : ''}
+    ${!hasGood ? `<div class="card mt"><b>${L('Tip: download een betere Nederlandse stem.', 'Tip: download a better Dutch voice.')}</b><div class="muted mt2">${VOICE_STEPS()}</div>${piperOn() ? `<div class="muted mt2">${L(`De cursus zelf klinkt al neuraal (zie Stem-engine hieronder); de ${SYS}-stem is alleen de reserve voor tekst die niet vooraf is ingesproken.`, `The course itself already sounds neural (see Voice engine below); the ${SYS} voice is only the fallback for text that was not pre-rendered.`)}</div>` : ''}${NATIVE ? `<button class="btn small mt2" id="openv">${OS === 'mac' ? L('Open instellingen', 'Open System Settings') : OS === 'windows' ? L('Open Instellingen', 'Open Settings') : L('Open de uitleg', 'Open the instructions')}</button>` : ''}</div>` : ''}
     <div class="card mt" id="engine"><div class="kicker">${L('Stem-engine', 'Voice engine')}</div>${(() => { const c = bestCache(), a = bestApple();
       const cur = S.settings.voiceA ? vs.find(v => v.id === S.settings.voiceA) : (c || a);
       const name = v => !v ? L('geen Nederlandse stem', 'no Dutch voice') : v.kind === 'cache' ? `<b>${esc(v.engineTitle)}</b> · ${esc(v.name)} · ${v.count} ${L('clips', 'clips')} · 24 kHz` : `<b>${SYS} ${esc(v.name)}</b> (${v.q >= 3 ? 'premium' : v.q >= 2 ? L('verbeterd', 'enhanced') : 'compact'})`;
@@ -1043,7 +1044,7 @@ VIEWS.settings = () => {
       ${(() => { // one-time note after the 1.1 change of what the pickers mean (see migrateVoices)
         const was = S.voiceWas; if (!was) return '';
         const names = ['voiceA', 'voiceB'].map(k => vs.find(v => v.id === was[k])).filter(Boolean).map(v => esc(v.name)).join(' + '); if (!names) return '';
-        return `<div class="mt2" id="vwas" style="border-top:2px solid var(--line);padding-top:10px">${L(`Je had eerder ${names} gekozen. Sinds de neurale stem er is, sprak die toch de hele cursus; daarom staat de keuze nu op automatisch en hoor je wat je al hoorde. Een stem die je hieronder kiest, wordt vanaf nu echt overal gebruikt.`, `You had picked ${names} earlier. Since the neural voice arrived it spoke the whole course anyway, so the choice is now set to automatic and you hear what you have been hearing. From now on, a voice you pick below really is used everywhere.`)}
+        return `<div class="mt2 hair" id="vwas">${L(`Je had eerder ${names} gekozen. Sinds de neurale stem er is, sprak die toch de hele cursus; daarom staat de keuze nu op automatisch en hoor je wat je al hoorde. Een stem die je hieronder kiest, wordt vanaf nu echt overal gebruikt.`, `You had picked ${names} earlier. Since the neural voice arrived it spoke the whole course anyway, so the choice is now set to automatic and you hear what you have been hearing. From now on, a voice you pick below really is used everywhere.`)}
           <div class="row mt2"><button class="btn small" id="vwasUse">${L(`Gebruik toch ${names}`, `Use ${names} after all`)}</button><button class="btn small" id="vwasOk">${L('Begrepen', 'Got it')}</button></div></div>`; })()}</div>
     <div class="set">
       ${lab('Taal van de app', 'App language')}<div><select id="ui">${uiOpts.map(([v, t]) => `<option value="${v}" ${v === S.settings.ui ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -1056,7 +1057,7 @@ VIEWS.settings = () => {
       ${lab('Geluidjes', 'Sound effects')}<div><input type="checkbox" id="sfx" ${S.settings.sfx ? 'checked' : ''}></div>
       ${lab('Thema', 'Theme')}<div><select id="theme">${['auto', 'light', 'dark'].map(t => `<option ${t === S.settings.theme ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       ${lab('Alle lessen open', 'Unlock all lessons')}<div class="row"><input type="checkbox" id="ul" ${S.settings.unlockAll ? 'checked' : ''}><span class="muted">${L('voor als je al wat Nederlands kent', 'for if you already know some Dutch')}</span></div>
-      ${lab('Voortgang', 'Progress')}<div class="row"><button class="btn small" id="exp">${L('Exporteer', 'Export')}</button><label class="btn small" style="font-weight:600">${L('Importeer', 'Import')}<input type="file" id="imp" accept=".json" hidden></label><button class="btn small" id="rst">${L('Alles wissen', 'Erase everything')}</button></div>
+      ${lab('Voortgang', 'Progress')}<div class="row"><button class="btn small" id="exp">${L('Exporteer', 'Export')}</button><label class="btn small">${L('Importeer', 'Import')}<input type="file" id="imp" accept=".json" hidden></label><button class="btn small" id="rst">${L('Alles wissen', 'Erase everything')}</button></div>
     </div>
     <div class="muted mt" style="font-size:13px">${NATIVE ? L(`Je voortgang staat in ${esc(window.TV_HOME || '~/Library/Application Support/Tongval/')} (met een dagelijkse back-up).`, `Your progress is saved in ${esc(window.TV_HOME || '~/Library/Application Support/Tongval/')} (with a daily backup).`) : L('Je voortgang staat in deze browser (localStorage). Gebruik Tongval.app voor een vaste plek.', 'Your progress is stored in this browser (localStorage). Use Tongval.app for a permanent home.')} · ${L('gestart op', 'started on')} ${new Date(S.started * 86400000).toLocaleDateString(L('nl-NL', 'en-GB'), { timeZone: 'UTC' })}</div></div>`;   // day numbers are local days stored as UTC midnights
   $('#ui').onchange = e => { S.settings.ui = e.target.value; save(); header(); VIEWS.settings(); };

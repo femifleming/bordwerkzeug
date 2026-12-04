@@ -23,7 +23,7 @@ Downloads: the **build** workflow on GitHub Actions makes a Mac app (zip), a Win
 | **Verhalen** (Stories) | 15 graded stories that unlock with the lessons. Tap a word for its translation, or have the story read aloud with karaoke highlighting. |
 | **Woordenboek** | every word of the open lessons, searchable in Dutch or English, with memory strength and ♪ play counts |
 | **Instellingen** | app language (automatic: English until block 1 is done, then Dutch · English · Nederlands), voice A / voice B, speed, daily goal, speaking exercises on/off + microphone test, auto-read, sound effects, theme, unlock all, export / import / erase progress |
-| Sidebar | day streak, XP, daily goal bar, oscilloscope that moves while the app speaks (yellow) or listens (orange) |
+| Header and footer strips | the pages, an oscilloscope that moves while the app speaks (orange) or listens (red), the daily goal as the line under the header; day streak, XP and today's XP in the footer |
 | **Spreekbuis** link | words you played in your music with the Spreekbuis plug-in show a ♪ count and give listening XP (1 per 5 plays, at most 30 a day). Read at launch from `~/Library/Application Support/Spreekbuis/plays.json`. |
 
 Speaking is always optional. Every speaking exercise has a way out: "skip speaking for an hour" in the sentence
@@ -144,7 +144,9 @@ Linux first needs `sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicato
 
 Tongval (code and course) is MIT licensed (`LICENSE`).
 
-- Font: Septambres Neau by aliceffekt (Devine Lu Linvega), made with FontStruct, CC BY-SA 3.0
+- Fonts: Inter by Rasmus Andersson and IBM Plex Mono by IBM, both SIL Open Font License 1.1
+  (`web/fonts/Inter-OFL.txt`, `web/fonts/IBMPlexMono-OFL.txt`).
+- App icon glyph: Septambres Neau by aliceffekt (Devine Lu Linvega), made with FontStruct, CC BY-SA 3.0
   (`web/fonts/septambres-LICENSE.txt`).
 - Voices: no voice model and no rendered audio is included. `tools/` renders the cache on your computer with the
   engines described in `VOICES.md`; each keeps its own licence (some, like Voxtral, are non-commercial).
