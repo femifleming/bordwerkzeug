@@ -1,0 +1,13 @@
+umleitung for Linux (x86_64)
+
+Needs: PipeWire (1.0 or later) with WirePlumber, as on Ubuntu 22.10+, Fedora 34+, Debian 12+, Arch.
+       The tarball also needs: libfreetype6, libfontconfig1, libx11-6, libxext6, libxrandr2, libxinerama1,
+       libxcursor1, libxi6, libasound2 (Ubuntu/Debian:  sudo apt install libpipewire-0.3-0 libfreetype6
+       libfontconfig1 libx11-6 libxext6 libxrandr2 libxinerama1 libxcursor1 libxi6 libasound2t64).
+
+AppImage:  chmod +x umleitung-x86_64.AppImage && ./umleitung-x86_64.AppImage
+Tarball:   tar xf umleitung-Linux-x86_64.tar.gz && ./umleitung/umleitung
+           (./umleitung/install.sh puts it in ~/.local/bin with a launcher entry)
+
+Virtual devices are PipeWire nodes umleitung makes itself (no driver). They are written to
+~/.config/pipewire/pipewire.conf.d/umleitung-devices.conf, so they come back at every login.

@@ -1,0 +1,178 @@
+name: build
+
+on:
+  push:
+    branches: [main, crossplatform]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: umleitung · macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Ninja
+        run: brew install ninja || true
+      - name: Build (the app, its driver, the checks)
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DUM_WITH_HOST_CHECK=OFF
+          cmake --build build --target umleitung umleitung_engine_test umleitung_driver_test umleitung_fifo_test
+      - name: Check (the engine offline; the driver in-process, nothing installed)
+        run: |
+          build/umleitung_engine_test_artefacts/Release/umleitung_engine_test
+          build/umleitung_fifo_test_artefacts/Release/umleitung_fifo_test
+          build/driver/umleitung_driver_test | tail -3
+      - name: Package
+        run: |
+          mkdir -p dist
+          ditto -c -k --keepParent build/umleitung_artefacts/Release/umleitung.app dist/umleitung-macOS.zip
+          cp "docs/umleitung Manual.pdf" dist/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: umleitung-macOS
+          path: dist/*
+
+  windows:
+    name: umleitung · Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Build (the app, the checks)
+        run: |
+          cmake -S . -B build -A x64
+          cmake --build build --config Release --parallel --target umleitung umleitung_engine_test umleitung_fifo_test
+      - name: Check (the engine offline, the drift fifo)
+        run: |
+          build/umleitung_engine_test_artefacts/Release/umleitung_engine_test.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          build/umleitung_fifo_test_artefacts/Release/umleitung_fifo_test.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: An audio device (VB-CABLE, a virtual cable, as the README suggests)
+        uses: LABSN/sound-ci-helpers@v1
+        continue-on-error: true
+      - name: "Let desktop apps use the microphone (capture devices; off on the runner)"
+        shell: pwsh
+        run: |
+          foreach ($root in 'HKLM:', 'HKCU:') {
+            foreach ($k in 'microphone', 'microphone\NonPackaged') {
+              $p = "$root\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\$k"
+              New-Item -Path $p -Force | Out-Null
+              Set-ItemProperty -Path $p -Name Value -Value Allow
+            }
+          }
+      - name: "Self-test (the real app on WASAPI: process loopback of a tone app, the whole system, the recorder)"
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath build/umleitung_artefacts/Release/umleitung.exe -ArgumentList '--self-test','--log','selftest.log' -PassThru -Wait
+          Get-Content selftest.log
+          exit $p.ExitCode
+      - name: "Screenshots (every page, drawn on Windows)"
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath build/umleitung_artefacts/Release/umleitung.exe -ArgumentList '--screenshots','shots','--demo' -PassThru -Wait
+          Get-ChildItem shots | Measure-Object | Select-Object -ExpandProperty Count
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-Windows
+          path: shots/*
+      - name: Package (zip and installer)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist, stage/umleitung | Out-Null
+          Copy-Item build/umleitung_artefacts/Release/umleitung.exe stage/umleitung/
+          Copy-Item README.md stage/umleitung/
+          Copy-Item "docs/umleitung Manual.pdf" stage/umleitung/ -ErrorAction SilentlyContinue
+          Compress-Archive -Path stage/umleitung -DestinationPath dist/umleitung-Windows.zip
+          $v = (Select-String -Path CMakeLists.txt -Pattern 'project\(umleitung VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" /DVersion=$v "/DSourceDir=$PWD\build\umleitung_artefacts\Release" /O"$PWD\dist" packaging/windows/umleitung.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-ChildItem dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: umleitung-Windows
+          path: dist/*
+
+  linux:
+    name: umleitung · Linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build pkg-config libpipewire-0.3-dev \
+            libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
+            libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libglu1-mesa-dev mesa-common-dev \
+            pipewire pipewire-bin wireplumber pipewire-pulse pipewire-alsa pulseaudio-utils dbus-x11 xvfb
+      - name: Build (the app, the checks)
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target umleitung umleitung_engine_test umleitung_fifo_test
+      - name: Check (the engine offline, the drift fifo)
+        run: |
+          build/umleitung_engine_test_artefacts/Release/umleitung_engine_test
+          build/umleitung_fifo_test_artefacts/Release/umleitung_fifo_test
+      - name: "Self-test (the real app in a PipeWire session: app capture, mute at the source, a virtual device, the recorder)"
+        run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d)
+          mkdir -p ~/.config/wireplumber/bluetooth.lua.d ~/.config/wireplumber/main.lua.d
+          printf 'bluez_monitor.enabled = false\nbluez_midi_monitor.enabled = false\n' > ~/.config/wireplumber/bluetooth.lua.d/80-off.lua
+          printf 'libcamera_monitor.enabled = false\nv4l2_monitor.enabled = false\n' > ~/.config/wireplumber/main.lua.d/80-off.lua
+          dbus-run-session -- bash -c '
+            pipewire & sleep 1; wireplumber & pipewire-pulse & sleep 3
+            # a stable "speakers" sink as the default output (WirePlumber drops its dummy sink when another appears)
+            pactl load-module module-null-sink sink_name=speakers sink_properties=device.description=Speakers
+            pactl set-default-sink speakers; sleep 1
+            pactl list short sinks
+            timeout 180 xvfb-run -a build/umleitung_artefacts/Release/umleitung --self-test --require-audio --log selftest.log
+            code=$?; cat selftest.log; exit $code'
+      - name: Package (AppImage and tarball)
+        run: |
+          v=$(sed -n 's/^project(umleitung VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          mkdir -p dist stage/umleitung
+          cp build/umleitung_artefacts/Release/umleitung stage/umleitung/
+          cp packaging/linux/umleitung.desktop packaging/linux/install.sh packaging/linux/INSTALL.txt README.md stage/umleitung/
+          cp Resources/icon.png stage/umleitung/umleitung.png
+          cp "docs/umleitung Manual.pdf" stage/umleitung/ || true
+          tar -C stage -czf dist/umleitung-Linux-x86_64.tar.gz umleitung
+          # the AppImage: the app and its libraries, but the system's PipeWire client (it has to match the running PipeWire)
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          chmod +x linuxdeploy-x86_64.AppImage
+          mkdir -p icons && cp Resources/icon.png icons/umleitung.png
+          sudo apt-get install -y --no-install-recommends imagemagick >/dev/null && convert icons/umleitung.png -resize 256x256 icons/umleitung.png
+          VERSION=$v ./linuxdeploy-x86_64.AppImage --appimage-extract-and-run --appdir AppDir \
+            -e build/umleitung_artefacts/Release/umleitung -d packaging/linux/umleitung.desktop -i icons/umleitung.png \
+            --exclude-library 'libpipewire-0.3.so*' --output appimage
+          mv umleitung-*.AppImage dist/umleitung-x86_64.AppImage
+          cp packaging/linux/INSTALL.txt dist/umleitung-Linux-INSTALL.txt
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: umleitung-Linux
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: umleitung-*
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

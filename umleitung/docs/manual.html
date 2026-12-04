@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>umleitung Manual</title>
+<link rel="stylesheet" href="manual.css">
+<style>
+  .shot { border-color: #3a3833; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .grid2 img.shot { margin: 0; }
+  .tile { display: inline-block; font: 700 7.5pt "SF Mono", Menlo, monospace; color: #fff; border-radius: 1mm; padding: 0.4mm 1.4mm; }
+  .src { background: #3d74d6; } .fx { background: #ff6a00; color: #111; } .plug { background: #f4c20d; color: #111; } .out { background: #1f8a4c; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <img class="icon" src="../Resources/icon.png">
+  <h1>umleitung</h1>
+  <div class="sub">route, process and record your computer's sound · version 1.3</div>
+  <img class="shot" src="img/umleitung-0-sessions.png">
+  <div class="foot"><span>MACOS 14.2+ · WINDOWS 10 2004+ · LINUX (PIPEWIRE)</span><span>GITHUB.COM/FEMIFLEMING/UMLEITUNG</span></div>
+</div>
+
+<section>
+  <h2><span class="n">00</span>contents</h2>
+  <div class="toc">
+    <div><span>01</span>what it is</div>
+    <div><span>02</span>the first five minutes</div>
+    <div><span>03</span>sessions: the canvas and the library</div>
+    <div><span>04</span>the blocks</div>
+    <div><span>05</span>the system eq</div>
+    <div><span>06</span>virtual devices</div>
+    <div><span>07</span>meters</div>
+    <div><span>08</span>recordings, plug-ins, settings</div>
+    <div><span>09</span>keys</div>
+    <div><span>10</span>files, permissions, trouble</div>
+    <div><span>11</span>windows and linux</div>
+    <div><span>12</span>what changed in 1.1, 1.2 and 1.3</div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">01</span>what it is</h2>
+  <p class="lead">umleitung (German for <i>detour</i>) takes sound where it wouldn't go on its own. It captures any app, or everything the Mac plays,
+  runs it through effects and your plug-ins, and sends it to any output, to a virtual device other apps can use, or to a recorder.</p>
+  <p>It does the jobs of three apps at once:</p>
+  <table>
+    <tr><th>like</th><th>in umleitung</th></tr>
+    <tr><td>Audio Hijack</td><td><b>sessions</b>: blocks wired on a canvas. Sources (an app, the whole Mac, an input), effects (eqs, VST3 / AU plug-ins, a channel matrix, dynamics), outputs (devices, the recorder, meters).</td></tr>
+    <tr><td>Loopback</td><td><b>virtual devices</b>: umleitung's own driver publishes audio devices with any name and 1 to 256 channels, for calls, streams and DAWs.</td></tr>
+    <tr><td>eqMac</td><td>the <b>system eq</b>: everything the Mac plays through a hi-fi eq made for tuning speakers (exact filters, faders that mean what they say, room-correction imports).</td></tr>
+  </table>
+  <p>All sessions run on one clock: umleitung builds one private aggregate device of every device they use, with drift compensation, so
+  sources from different devices stay in time.</p>
+  <div class="box blue"><b>its own app now</b>Until 1.0.1 umleitung was part of the faltung suite and wore its look. From 1.1 it has its own repository; from 1.3
+  the look of Luftlinie: flat fields and hairlines, the pages as tabs in a header strip, one orange for whatever is selected.</div>
+</section>
+
+<section class="break">
+  <h2><span class="n">02</span>the first five minutes</h2>
+  <ol>
+    <li><b>Install</b>: <code>brew tap femifleming/tap &amp;&amp; brew install --cask femifleming/tap/umleitung</code>, or unzip
+      <code>umleitung-macOS.zip</code> from the releases into Applications.</li>
+    <li><b>Allow capture</b>: the first time a session takes an app's sound, macOS asks. Allow umleitung in <i>System Settings → Privacy &amp;
+      Security → Screen &amp; System Audio Recording</i> (the settings page has a button that opens it). Inputs need the microphone permission.</li>
+    <li><b>Start from a template</b>: on the sessions page click <b>templates</b>. There are seven: record an app; an app into a virtual device
+      (for a call or a stream) with a monitor; microphone + app mixed into a virtual device; an app through plug-ins to your speakers; record the whole
+      Mac; a podcast chain (microphone → gate → eq → leveler → limiter → recorder); a multichannel interface's inputs into one file.</li>
+    <li><b>Choose the app</b>: click the application block. The right side shows its controls: tick the app (Google Chrome, Music, a browser tab's
+      helper process with "show background processes too").</li>
+    <li><b>Run</b>: the <b>run</b> button switches the session on. Wires brighten with the level going through them; the tiles show a thin
+      meter per channel.</li>
+  </ol>
+  <img class="shot" src="img/umleitung-0-sessions.png">
+</section>
+
+<section class="break">
+  <h2><span class="n">03</span>sessions: the canvas and the library</h2>
+  <p>A session is blocks on a canvas, wired from left to right. Each session runs on its own (<b>run</b>), on a timer (<b>timer</b>: start
+  at a time of day, stop after some minutes), or both. The column on the left lists them: a session's square is filled while it runs (click the square to switch it), and it says <i>rec</i> in red while it records.</p>
+  <h3>the library: drag blocks in</h3>
+  <p>The right side of the page has two tabs. <b>blocks</b> is the library: every block, by group, with its tile, its name and what it does.</p>
+  <ul>
+    <li><b>Drag</b> a block onto the canvas. It lands where you drop it.</li>
+    <li>Drop an effect <b>onto a wire</b> and it goes into that wire: the wire turns orange while you hover, and the block is wired in between.
+      An output dropped on a wire listens to it.</li>
+    <li><b>Double-click</b> a block in the library to put it in the first free place.</li>
+    <li>Type in <b>filter</b> to find one ("eq", "record", "virtual"). Click a group's name to fold it.</li>
+  </ul>
+  <p><b>selected block</b> shows the controls of the block you click. Click empty canvas and the library comes back.</p>
+  <h3>the canvas</h3>
+  <table>
+    <tr><th>to</th><th>do</th></tr>
+    <tr><td>wire two blocks</td><td>drag from a block's output mark (the filled square on its right) onto another block. A wire back upstream (a loop) is refused.</td></tr>
+    <tr><td>move a block</td><td>drag it.</td></tr>
+    <tr><td>pan</td><td>drag empty canvas.</td></tr>
+    <tr><td>add a block</td><td>the library; or double-click / right-click empty canvas for a menu; or <b>+ block</b> (wired after the selected block).</td></tr>
+    <tr><td>block menu</td><td>right-click a block: rename, bypass, duplicate, open a plug-in's window, look at it on the meters page, remove.</td></tr>
+    <tr><td>remove</td><td>select a block or a wire and press <span class="kbd">delete</span>.</td></tr>
+    <tr><td>undo</td><td><span class="kbd">⌘Z</span>, redo <span class="kbd">⇧⌘Z</span>.</td></tr>
+  </table>
+  <p>A small mark tells the kinds apart: a filled square for sources, a half-filled one for effects and plug-ins, an empty one for
+  outputs. The library's tiles say the same: filled, dark, outlined.</p>
+</section>
+
+<section class="break">
+  <h2><span class="n">04</span>the blocks</h2>
+  <h3>sources</h3>
+  <table>
+    <tr><th>block</th><th>what it does</th><th>controls</th></tr>
+    <tr><td>application</td><td>one or several apps' sound, captured as it plays</td><td class="r">the apps (background processes too); dry sound: muted when routed to speakers (default), always muted, keeps playing; mono</td></tr>
+    <tr><td>system audio</td><td>everything the Mac plays, apart from the apps you tick</td><td class="r">apps left out; dry sound</td></tr>
+    <tr><td>input device</td><td>a microphone, an interface's inputs, a virtual device</td><td class="r">device, first channel, channels</td></tr>
+    <tr><td>test tone</td><td>to check a route</td><td class="r">sine, pink / white noise, sweep, pulse; frequency, level, channels</td></tr>
+    <tr><td>file player</td><td>an audio file in the session</td><td class="r">file, loop, level</td></tr>
+  </table>
+  <div class="box"><b>no doubled sound</b>An app wired on to an output that is on (and isn't a virtual device) is muted where it normally plays, so you hear only
+  the processed sound. "keeps playing" lets the original play too; "always muted" mutes it even with nothing playing it.</div>
+  <h3>effects</h3>
+  <table>
+    <tr><th>block</th><th>what it does</th><th>controls</th></tr>
+    <tr><td>volume</td><td>level and placement</td><td class="r">level, balance, mute, polarity</td></tr>
+    <tr><td>graphic eq</td><td>10 or 31 bands, exact at every fader (see 05)</td><td class="r">count, bands, preamp, flat</td></tr>
+    <tr><td>parametric eq</td><td>bells, shelves, cuts, notch, band pass, all-pass, tilt: as many as you like</td><td class="r">the curve: drag a point, wheel for q, double-click for a band, right-click for shape / off / remove; output; linear phase</td></tr>
+    <tr><td>plug-in</td><td>any VST3 or Audio Unit (effect or instrument)</td><td class="r">choose, open its window; its state is saved in the session</td></tr>
+    <tr><td>channels</td><td>a matrix: any input channel to any output channel, with a level</td><td class="r">outputs; straight, everything to everything, swapped, fold</td></tr>
+    <tr><td>delay</td><td>lines sound up with video or another source</td><td class="r">delay (ms, to a fraction of a sample)</td></tr>
+    <tr><td>leveler</td><td>quiet up, loud down, to a steady level</td><td class="r">target, at most</td></tr>
+    <tr><td>gate</td><td>silences what is below a threshold</td><td class="r">threshold, release</td></tr>
+    <tr><td>limiter</td><td>keeps peaks under a ceiling</td><td class="r">ceiling, release</td></tr>
+    <tr><td>speakers</td><td>per channel: trim, delay, polarity, mute</td><td class="r">lines speakers up (see 05)</td></tr>
+  </table>
+  <h3>outputs</h3>
+  <table>
+    <tr><th>block</th><th>what it does</th><th>controls</th></tr>
+    <tr><td>output device</td><td>speakers, headphones, an interface, a virtual device</td><td class="r">device (or the Mac's output, following it), first channel, level, mute</td></tr>
+    <tr><td>recorder</td><td>files with any number of channels</td><td class="r">wav / aiff / flac; 16 / 24 / 32-bit float; folder (Music/umleitung); name pattern; new file every n minutes; stop after; pause while silent, below a level</td></tr>
+    <tr><td>meters</td><td>a block to watch</td><td class="r">opens it on the meters page</td></tr>
+  </table>
+  <div class="grid2"><img class="shot" src="img/umleitung-block-peq.png"><img class="shot" src="img/umleitung-block-recorder.png"></div>
+</section>
+
+<section class="break">
+  <h2><span class="n">05</span>the system eq</h2>
+  <p class="lead">Everything the Mac plays, captured, the original muted, through volume, balance, an eq and a limiter, to the Mac's output (following it
+  when it changes). <b>on</b> switches it on; it remembers its eq per output device if you like.</p>
+  <img class="shot" src="img/umleitung-1-system-eq.png">
+  <h3>modes</h3>
+  <table>
+    <tr><th>mode</th><th>what you edit</th></tr>
+    <tr><td>basic</td><td>bass, mid, treble: three sliders over the ten bands (32–125 Hz, 500 Hz–1 kHz and 4–16 kHz in full; the bands between share)</td></tr>
+    <tr><td>10-band</td><td>a fader per octave, 32 Hz to 16 kHz; type a value under any fader</td></tr>
+    <tr><td>31-band</td><td>a fader per third of an octave, 20 Hz to 20 kHz</td></tr>
+    <tr><td>parametric</td><td>bands of any shape: the curve and a table of every number</td></tr>
+    <tr><td>room correction</td><td>a second parametric stage for measured corrections: import a filter file from Room EQ Wizard, Equalizer APO or AutoEQ, or paste one; its own gain</td></tr>
+    <tr><td>speakers</td><td>per speaker: level trim, delay to a fraction of a sample (shown in samples and in centimetres of air), polarity, mute</td></tr>
+  </table>
+  <h3>reading the curve</h3>
+  <p>The <b>bold</b> curve is the stage you are editing; a parametric band's points sit on it and each band's own shape is filled in lightly
+  (the selected band brighter, with its numbers beside it). The <b>thin</b> curve is everything you hear: every stage that is on plus the preamp.
+  It appears only when it differs, and the line at the top says what else is on ("graphic (10), preamp −6.00 db"). Move the mouse over the
+  plot for both values at that frequency. The spectrum of what comes out is drawn behind.</p>
+  <div class="grid2"><img class="shot" src="img/umleitung-eq-1.png"><img class="shot" src="img/umleitung-eq-3.png"></div>
+  <h3>precise</h3>
+  <ul>
+    <li><b>The faders are exact.</b> A graphic eq's bells overlap, so set naively ten faders at +6 give +8.9 dB and 31 at +3 give +4.8.
+      umleitung solves each bell's own gain so the response at every centre frequency is exactly its fader, and a fader at 0 between moved ones
+      stays at 0 there.</li>
+    <li><b>filters</b>: <i>exact, minimum phase</i> (default): one long filter made from the ideal curve, to a hundredth of a dB at every
+      frequency, no delay. <i>exact, linear phase</i>: the same magnitude with no phase shift at all, 0.7 s late. <i>light</i>: matched biquads,
+      within 0.4 dB of the ideal up to 10 kHz, the least cpu. The plot always draws what the chosen filters really do.</li>
+    <li>Every value can be typed: click a number. Drag with <span class="kbd">⇧</span> for tenths, <span class="kbd">⌘</span> for hundredths;
+      double-click to reset.</li>
+    <li><b>scale</b>: ±3, ±6, ±12 or ±24 dB.</li>
+  </ul>
+  <h3>parametric bands</h3>
+  <ul>
+    <li><b>+ band</b> adds a bell in the widest empty stretch of the spectrum, selected on the curve and in the table, ready to drag or type.</li>
+    <li><b>Double-click</b> the curve for a bell at that frequency and gain.</li>
+    <li>Drag a point for frequency and gain; the wheel over it for q. Click a row in the table to select its point.</li>
+    <li>Cuts: 6 to 48 dB / octave Butterworth, or 12, 24, 48 dB Linkwitz-Riley. Any band can be for both channels, the left or the right.</li>
+  </ul>
+  <div class="box"><b>clip protection</b>A limiter at the end keeps boosts from clipping. With everything flat (nothing boosted or cut, no gain) the eq
+  passes the sound through untouched, bit for bit.</div>
+</section>
+
+<section class="break">
+  <h2><span class="n">06</span>virtual devices</h2>
+  <p>umleitung's driver (an Audio Server plug-in) publishes audio devices other apps can choose. Whatever umleitung plays into one comes out of it
+  like a microphone; whatever an app plays into one, umleitung can take as an input.</p>
+  <ol>
+    <li><b>install the driver</b> (once; it asks for your password and restarts the Mac's audio).</li>
+    <li><b>+ device</b>: a name and 1 to 256 channels. <i>hidden</i> keeps it out of other apps' lists (only umleitung uses it).</li>
+    <li><b>its routing…</b> makes (or opens) a session that feeds the device.</li>
+  </ol>
+  <img class="shot" src="img/umleitung-2-virtual-devices.png">
+</section>
+
+<section>
+  <h2><span class="n">07</span>meters</h2>
+  <p>Any block of a running session (<b>look at…</b>, or a block's menu): a meter bridge with a bar per channel, needle vu meters, loudness
+  (EBU R128: momentary, short-term, integrated, against a target; click to reset), a spectrum, a spectrogram, the stereo field with its
+  correlation, and a scope.</p>
+  <img class="shot" src="img/umleitung-3-meters.png">
+</section>
+
+<section class="break">
+  <h2><span class="n">08</span>recordings, plug-ins, settings</h2>
+  <p><b>recordings</b> lists what the recorders wrote (Music/umleitung by default): open, show in Finder, move to the bin; <b>look again</b> refreshes the list.</p>
+  <p><b>plug-ins</b> scans your VST3 and Audio Unit plug-ins. Each file is opened in a process of its own, so one that crashes is put on a
+  blacklist and the scan goes on.</p>
+  <p><b>settings</b>: the clock device, sample rate and buffer for the engine; umleitung in the menu bar; buttons that open the capture and
+  microphone permissions; remove the driver; show umleitung's files.</p>
+  <div class="grid2"><img class="shot" src="img/umleitung-5-plug-ins.png"><img class="shot" src="img/umleitung-6-settings.png"></div>
+</section>
+
+<section>
+  <h2><span class="n">09</span>keys</h2>
+  <table>
+    <tr><th>key</th><th>does</th></tr>
+    <tr><td><span class="kbd">⌘1</span> … <span class="kbd">⌘7</span></td><td>sessions, system eq, virtual devices, meters, recordings, plug-ins, settings</td></tr>
+    <tr><td><span class="kbd">⌘N</span></td><td>a new session</td></tr>
+    <tr><td><span class="kbd">⌘Z</span> / <span class="kbd">⇧⌘Z</span></td><td>undo / redo</td></tr>
+    <tr><td><span class="kbd">delete</span></td><td>remove the selected block or wire</td></tr>
+    <tr><td><span class="kbd">esc</span></td><td>clears the library's filter</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="n">10</span>files, permissions, trouble</h2>
+  <table>
+    <tr><th>what</th><th>where</th></tr>
+    <tr><td>sessions, settings, eq</td><td class="r">~/Library/Application Support/umleitung/umleitung.xml</td></tr>
+    <tr><td>the plug-in list</td><td class="r">~/Library/Application Support/umleitung/plugins.xml (and plugins-blacklist.txt)</td></tr>
+    <tr><td>recordings</td><td class="r">~/Music/umleitung (each recorder can have its own folder)</td></tr>
+    <tr><td>the driver</td><td class="r">/Library/Audio/Plug-Ins/HAL/umleitung.driver</td></tr>
+  </table>
+  <h3>when something is silent</h3>
+  <ul>
+    <li>An app captured but silent: allow umleitung under <i>Screen &amp; System Audio Recording</i>, then switch the session off and on.</li>
+    <li>A block says "off": its session isn't running. Click <b>run</b>.</li>
+    <li>No virtual devices in other apps: install the driver (virtual devices page) and check the device isn't hidden.</li>
+    <li>Dropouts: the column on the left shows the engine's load and dropouts; a bigger buffer (settings) helps.</li>
+  </ul>
+</section>
+
+<section class="break">
+  <h2><span class="n">11</span>windows and linux</h2>
+  <p class="lead">Since 1.2 umleitung runs on Windows and Linux too: the same pages, blocks, eqs, meters and recorder. Where this manual
+  says <i>the Mac</i>, read <i>the pc</i> or <i>the computer</i>. What each system lets an app do with its sound differs:</p>
+  <table>
+    <tr><th></th><th>windows (10 2004+)</th><th>linux (pipewire)</th></tr>
+    <tr><td>capture an app</td><td>yes: process loopback of the app's process tree (Chrome's helpers are its children)</td><td>yes: its streams, linked to umleitung in the PipeWire graph</td></tr>
+    <tr><td>silence the original while it's captured</td><td><b>no</b>: the app keeps playing where it plays. Send it to a virtual cable or a device you don't listen to (settings &gt; system &gt; sound &gt; volume mixer: the app's output)</td><td>yes: the app's stream moves to a silent sink of umleitung's while it is captured, and back when it stops</td></tr>
+    <tr><td>the whole system</td><td>yes, everything but umleitung itself; other apps can't be left out</td><td>yes, every app's stream but umleitung's, apart from the apps you leave out</td></tr>
+    <tr><td>many devices on one clock</td><td>yes: the engine runs on the clock device; the others meet it through resamplers that follow the drift (bit for bit while the clocks agree)</td><td>yes: PipeWire runs everything on one clock</td></tr>
+    <tr><td>virtual devices</td><td><b>not of its own</b>: a virtual device on Windows is a kernel driver. Install a virtual cable (VB-CABLE, VoiceMeeter, Virtual Audio Cable): it is an output and an input, and umleitung routes to and from it like any device. The virtual devices page links to VB-CABLE and lists the cables it finds</td><td>yes, without a driver: PipeWire nodes umleitung makes, kept in ~/.config/pipewire/pipewire.conf.d/umleitung-devices.conf so they come back at every login (they can't be hidden from other apps)</td></tr>
+    <tr><td>the system eq</td><td>works; to hear only the eq'd sound, set Windows' output to a virtual cable or an unused device and the eq's output to your speakers</td><td>works as on the Mac</td></tr>
+    <tr><td>plug-ins</td><td>VST3</td><td>VST3, LV2</td></tr>
+    <tr><td>rate and buffer</td><td>the clock device's (Windows converts each stream to it), or chosen in settings</td><td>PipeWire's graph rate; a chosen rate is asked for</td></tr>
+    <tr><td>menu bar item</td><td>in the notification area</td><td>in the system tray, where the desktop has one</td></tr>
+    <tr><td>files</td><td>%APPDATA%\umleitung</td><td>~/.config/umleitung</td></tr>
+  </table>
+  <div class="box blue"><b>install</b>Windows: <i>umleitung-Windows-setup.exe</i> or the zip. Linux: the AppImage, or the tarball (it needs
+  PipeWire's client library and the usual X11, ALSA and FreeType libraries; <i>INSTALL.txt</i> lists them). Both on the releases page.</div>
+</section>
+
+<section>
+  <h2><span class="n">12</span>what changed in 1.1, 1.2 and 1.3</h2>
+  <ul>
+    <li>Its own repository (github.com/femifleming/umleitung), out of the faltung suite, with a look of its own.</li>
+    <li>A block library on the sessions page: drag blocks in, onto a wire to put them into it, or double-click; a filter; folding groups.</li>
+    <li>The system eq: the graphic faders are exact (the overlapping bells solved); the curve shows the stage you edit in bold with its bands
+      filled, everything you hear thin, and draws what the chosen filters really do; <b>+ band</b> places and selects the new band; the table
+      and the curve select together; basic mode's three sliders add up instead of overwriting each other.</li>
+    <li>A parametric eq block's curve in a session works like the system eq's, at the engine's own sample rate.</li>
+    <li><b>1.2</b>: Windows and Linux versions (see 11), with an installer, a zip, an AppImage and a tarball; a headless self-test
+      (<i>umleitung --self-test</i>) that CI runs on each system's real audio.</li>
+    <li><b>1.3</b>: the look of Luftlinie. The pages are tabs in a header strip (with the engine's state and a page counter), the
+      sessions keep their column on the left, a footer strip says what just happened; rows instead of buttons, boards instead of
+      tables, Inter and IBM Plex Mono, one orange for whatever is selected. Everything does what it did.</li>
+  </ul>
+  <p class="small">umleitung is free software under the GNU Affero General Public License v3. Built with JUCE.</p>
+</section>
+
+</body>
+</html>
