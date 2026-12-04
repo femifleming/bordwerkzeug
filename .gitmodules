@@ -1,4 +1,4 @@
-[submodule "JUCE"]
-	path = JUCE
+[submodule "umleitung/JUCE"]
+	path = umleitung/JUCE
 	url = https://github.com/juce-framework/JUCE.git
 	shallow = true
