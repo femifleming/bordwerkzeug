@@ -1,11 +1,13 @@
-// putz for Windows and Linux — the window, in the faltung look of the mac putz: a dark slate sidebar with the page
-// codes, one flat colour field per page, lowercase Inter and IBM Plex Mono, skewed parallelograms, a wireframe solid.
+// putz for Windows and Linux — the window, in the look of Luftlinie like the mac putz (kit/LOOK.md): a header strip with
+// the page tabs and the page counter, a side column of action rows, boards on the second field, a footer strip; flat
+// fields, hairlines, Inter and IBM Plex Mono, one orange.
 //   putz              the app
 //   putz --scan       a dry run of every rule of this system, printed (nothing is removed)
 //   putz --selftest   the safety checks in a sandbox (see Core.h); --report <file> also writes the output to a file;
 //                     --with-trash also moves a sandbox folder to the recycle bin / trash (for CI machines)
+//   putz --screenshots <dir>   a picture of every page, drawn without a window
 #include "Core.h"
-#include "Ui.h"
+#include "Controls.h"
 #include <juce_gui_extra/juce_gui_extra.h>
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -16,168 +18,285 @@
 #endif
 
 using namespace putz;
-namespace ui = fal::ui;
+namespace col = putz::ui::col;
 using juce::Colour;
 
-// ---- look --------------------------------------------------------------------------------------------------------
-struct Look
-{
-    Colour ground, ink, dim, fill, paper;
-    static Look of (juce::uint32 g, juce::uint32 a)
-    {
-        Look l; l.ground = Colour (g); l.ink = ui::inkFor (l.ground); l.fill = Colour (a);
-        if (std::abs (l.fill.getPerceivedBrightness() - l.ground.getPerceivedBrightness()) < 0.12f) l.fill = l.ink;
-        l.dim = l.ink.withAlpha (0.6f);
-        l.paper = l.ground.getPerceivedBrightness() > 0.42f ? l.ground.interpolatedWith (juce::Colours::white, 0.55f) : l.ground.interpolatedWith (juce::Colours::black, 0.3f);
-        return l;
-    }
-};
-
+// ---- pages -------------------------------------------------------------------------------------------------------
 enum class Page { health, clean, large, system };
-struct PageInfo { Page page; const char* code; const char* title; const char* subtitle; juce::uint32 ground, accent; };
+struct PageInfo { Page page; const char* code; const char* title; const char* subtitle; };
 static const PageInfo kPages[] = {
-    { Page::health, "hc0", "health", "how this computer is doing, and what there is to clean", 0xffc9b53b, 0xfff4f2ec },
-    { Page::clean, "cl1", "clean", "temp files, caches, browsers, the bin - analyse first, then clean", 0xff79e04a, 0xff2f4a52 },
-    { Page::large, "dk4", "large and old", "the biggest files you have not opened in a long time", 0xfff4f9fb, 0xff9fd3ec },
-    { Page::system, "mt7", "system", "places that need the system's permission", 0xfffbfbf8, 0xff2f7fd1 },
+    { Page::health, "hc0", "health", "how this computer is doing, and what there is to clean" },
+    { Page::clean, "cl1", "clean", "temp files, caches, browsers, the bin - analyse first, then clean" },
+    { Page::large, "dk4", "large and old", "the biggest files you have not opened in a long time" },
+    { Page::system, "mt7", "system", "places that need the system's permission" },
 };
+constexpr int kNumPages = 4, kHeaderH = 44, kFooterH = 24, kSideW = 260, kRowH = 28;
 
-// a small parallelogram button in the house style
-struct Link : juce::Component
+/** the system asks for less motion (Windows: "show animations in Windows" off): values change without flapping */
+static bool systemWantsStillness()
 {
-    juce::String text; Look look; bool lit = false, enabled = true; std::function<void()> onClick;
-    Link (juce::String t) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
-    void paint (juce::Graphics& g) override
+   #if JUCE_WINDOWS && defined (SPI_GETCLIENTAREAANIMATION)
+    BOOL animations = TRUE;
+    if (SystemParametersInfoW (SPI_GETCLIENTAREAANIMATION, 0, &animations, 0)) return animations == FALSE;
+   #endif
+    return false;
+}
+
+// ---- the header strip: the name, the page tabs, the system, the state, the page counter ----------------------------
+struct Header : juce::Component, private juce::Timer
+{
+    int current = 0; std::function<void (int)> onPage;
+    Header() { setOpaque (true); }
+    void setBusy (bool b)
     {
-        auto b = getLocalBounds().toFloat().reduced (1.0f, 2.0f);
-        const auto shape = ui::skewRect (b.withTrimmedRight (b.getHeight() * 0.35f), 0.35f);
-        g.setColour (look.ink.withAlpha (enabled ? 1.0f : 0.35f));
-        if (lit) { g.setColour (look.fill.withAlpha (enabled ? 1.0f : 0.4f)); g.fillPath (shape); g.setColour (ui::inkFor (look.fill)); }
-        else g.strokePath (shape, juce::PathStrokeType (1.0f));
-        g.setFont (ui::mono (12.0f, true));
-        g.drawText (text, b, juce::Justification::centred);
+        if (busy == b) return;
+        busy = b; step = 0;
+        if (busy && ! ui::still()) startTimer (90); else stopTimer();
+        repaint();
     }
-    void mouseDown (const juce::MouseEvent&) override { if (enabled && onClick) onClick(); }
-};
-
-// the wireframe solid of the header (turns while putz works)
-struct Solid : juce::Component, juce::Timer
-{
-    Look look; bool busy = false; float a = 0.5f;
-    Solid() { startTimerHz (30); }
-    void timerCallback() override { a += busy ? 0.05f : 0.004f; repaint(); }
-    void paint (juce::Graphics& g) override
+    juce::Rectangle<int> tab (int i) const
     {
-        const auto c = getLocalBounds().toFloat().getCentre(); const float r = (float) getHeight() * 0.36f;
-        std::array<juce::Point<float>, 8> p;
-        for (int i = 0; i < 8; ++i)
+        const auto f = ui::mono (11.0f); int x = 88;
+        for (int k = 0; k < kNumPages; ++k)
         {
-            const float x = (i & 1) ? 1.f : -1.f, y = (i & 2) ? 1.f : -1.f, z = (i & 4) ? 1.f : -1.f;
-            const float x1 = x * std::cos (a) - z * std::sin (a), z1 = x * std::sin (a) + z * std::cos (a);
-            const float y1 = y * std::cos (0.5f) - z1 * std::sin (0.5f);
-            p[(size_t) i] = { c.x + x1 * r * 0.8f, c.y + y1 * r * 0.8f };
+            const int w = juce::roundToInt (ui::width (f, kPages[k].title)) + 20;
+            if (k == i) return { x, 0, w, getHeight() };
+            x += w + 2;
         }
-        g.setColour (look.ink.withAlpha (0.8f));
-        for (int i = 0; i < 8; ++i) for (int b = 0; b < 3; ++b) { const int j = i ^ (1 << b); if (j > i) g.drawLine ({ p[(size_t) i], p[(size_t) j] }, 1.0f); }
-        juce::Path face; face.startNewSubPath (p[2]); face.lineTo (p[3]); face.lineTo (p[7]); face.lineTo (p[6]); face.closeSubPath();
-        g.setColour (juce::Colours::white.withAlpha (0.85f)); g.fillPath (face);
+        return {};
     }
+    void paint (juce::Graphics& g) override
+    {
+        const int h = getHeight();
+        g.fillAll (col::night);
+        g.setColour (col::ink); g.setFont (ui::sans (19.0f, true).withExtraKerningFactor (-0.01f));
+        g.drawText ("putz", 12, 0, 76, h, juce::Justification::centredLeft, false);
+        for (int i = 0; i < kNumPages; ++i)
+        {
+            const auto t = tab (i); const auto block = t.withSizeKeepingCentre (t.getWidth(), 24);
+            const bool on = i == current;
+            if (on) { g.setColour (col::orange); g.fillRect (block); g.fillRect (t.withTop (h - 2)); }
+            else if (i == hover) { g.setColour (col::headHover); g.fillRect (block); }
+            g.setColour (on ? col::onOrange : col::ink); g.setFont (ui::mono (11.0f));
+            g.drawText (kPages[i].title, block, juce::Justification::centred, false);
+        }
+        // from the right: the page counter (the one rounded thing), the state, the system
+        const auto cf = ui::monoMed (10.5f);
+        const int cw = juce::roundToInt (ui::width (cf, "0/0")) + 28;
+        const juce::Rectangle<int> pill (getWidth() - 20 - cw, (h - 20) / 2, cw, 20);
+        g.setColour (col::headHover); g.fillRoundedRectangle (pill.toFloat(), 10.0f);
+        g.setColour (col::ink); g.setFont (cf);
+        g.drawText (flaps.get ("page", juce::String (current + 1) + "/" + juce::String (kNumPages)), pill, juce::Justification::centred, false);
+        const auto sf = ui::mono (10.5f);
+        const juce::String state (busy ? "working" : "ready");
+        const int sw = juce::roundToInt (ui::width (sf, state)) + 2;
+        int x = pill.getX() - 14 - sw;
+        g.setColour (busy ? col::orange : col::ink); g.setFont (sf);
+        g.drawText (flaps.get ("state", state), x, 0, sw, h, juce::Justification::centredRight, false);
+        const int left = tab (kNumPages - 1).getRight() + 14; x -= 14;
+        if (x - left > 60) { g.setColour (col::dimInk); g.drawText ("a cleaner for " + systemName(), left, 0, x - left, h, juce::Justification::centredRight, true); }
+        // while putz works, a short orange block steps along the bottom of the strip
+        if (busy && ! ui::still()) { const int w = juce::jmax (1, getWidth() / 24); g.setColour (col::orange); g.fillRect ((step % 24) * w, h - 2, w, 2); }
+    }
+    int tabAt (juce::Point<int> p) const { for (int i = 0; i < kNumPages; ++i) if (tab (i).contains (p)) return i; return -1; }
+    void mouseMove (const juce::MouseEvent& e) override { const int t = tabAt (e.getPosition()); if (t != hover) { hover = t; repaint(); } }
+    void mouseExit (const juce::MouseEvent&) override { if (hover != -1) { hover = -1; repaint(); } }
+    void mouseDown (const juce::MouseEvent& e) override { const int t = tabAt (e.getPosition()); if (t >= 0 && onPage) onPage (t); }
+private:
+    void timerCallback() override { ++step; repaint (0, getHeight() - 2, getWidth(), 2); }
+    bool busy = false; int step = 0, hover = -1; ui::Flaps flaps { *this };
 };
 
-// ---- a scrolling list of rows ----------------------------------------------------------------------------------------
+// ---- the footer strip: the page and what it is for, what putz says, the version ------------------------------------
+struct Footer : juce::Component
+{
+    int current = 0; juce::String status { "nothing is removed until you confirm it" };
+    Footer() { setOpaque (true); }
+    void paint (juce::Graphics& g) override
+    {
+        const int h = getHeight();
+        g.fillAll (col::night);
+        const auto f = ui::mono (9.5f); g.setFont (f); g.setColour (col::ink);
+        const juce::String left = juce::String (kPages[current].code) + "  " + kPages[current].subtitle, right ("putz " PUTZ_VERSION);
+        const int lw = juce::roundToInt (ui::width (f, left)) + 2, rw = juce::roundToInt (ui::width (f, right)) + 2;
+        g.drawText (left, 12, 0, lw, h, juce::Justification::centredLeft, false);
+        g.drawText (right, getWidth() - 20 - rw, 0, rw, h, juce::Justification::centredRight, false);
+        const int mx = 12 + lw + 16, mw = getWidth() - 20 - rw - 16 - mx;
+        if (mw > 40) g.drawText (flaps.get ("status", status), mx, 0, mw, h, juce::Justification::centred, true);
+    }
+private:
+    ui::Flaps flaps { *this };
+};
+
+// ---- a board: rows that scroll under small column heads -------------------------------------------------------------
 struct Rows : juce::Component
 {
-    struct Row { juce::String left, mid, right; bool toggle = false, on = false, dim = false, link = false; };
-    std::vector<Row> rows; Look look; int selected = -1, rowH = 22; float leftW = 0.55f, midW = 0.27f;
+    struct Row { juce::String left, sub, mid, right; bool toggle = false, on = false, dim = false, link = false; };
+    /** rules: a tick, a name, its group, a size · items: small paths · files: a name over its folder · places: big board rows */
+    enum class Style { rules, items, files, places };
+    std::vector<Row> rows; Style style = Style::rules; bool ticks = false; Colour ground = col::paper;
+    int selected = -1, rowH = kRowH; float leftW = 0.55f, midW = 0.27f;
+    juce::String empty { "(nothing yet)" }; bool emptyBig = false;
     std::function<void (int)> onSelect, onToggle;
-    void set (std::vector<Row> r) { rows = std::move (r); setSize (getWidth(), juce::jmax (40, (int) rows.size() * rowH + 4)); repaint(); }
+
+    void use (Style s, bool withTicks, Colour field = col::paper)
+    {
+        style = s; ticks = withTicks; ground = field;
+        rowH = s == Style::rules ? kRowH : s == Style::items ? 22 : s == Style::files ? 40 : 34;
+    }
+    int contentHeight() const { return juce::jmax (40, (int) rows.size() * rowH + 4); }
+    struct Cols { int left, leftW, mid, midW, right, rightW; };
+    Cols cols() const
+    {
+        const int x = ticks ? 42 : 14, inner = juce::jmax (60, getWidth() - 14 - x);
+        const int m = x + juce::roundToInt ((float) inner * leftW), r = x + juce::roundToInt ((float) inner * (leftW + midW));
+        return { x, m - x - 10, m, r - m - 10, r, getWidth() - 14 - r };
+    }
     void paint (juce::Graphics& g) override
     {
-        for (int i = 0; i < (int) rows.size(); ++i)
+        const auto clip = g.getClipBounds(); const auto c = cols();
+        const bool big = style == Style::places, two = style == Style::files, tiny = style == Style::items;
+        const auto leftF = style == Style::rules ? ui::sans (14.0f) : ui::mono (big ? 18.0f : two ? 14.0f : 11.0f);
+        const auto subF = ui::mono (10.0f), midF = ui::mono (style == Style::rules ? 10.5f : 11.0f);
+        const auto rightF = ui::mono (big ? 18.0f : two ? 14.0f : tiny ? 11.0f : 12.0f);
+        for (int i = juce::jmax (0, clip.getY() / rowH); i < (int) rows.size() && i * rowH < clip.getBottom(); ++i)
         {
             const auto& r = rows[(size_t) i];
-            auto b = juce::Rectangle<float> (0.0f, (float) (i * rowH), (float) getWidth(), (float) rowH);
-            if (i == selected) { g.setColour (look.fill.withAlpha (0.35f)); g.fillPath (ui::skewRect (b.reduced (2.0f, 1.0f), 0.2f)); }
-            g.setColour (look.ink.withAlpha (r.dim ? 0.45f : 1.0f));
-            float x = 6.0f;
-            if (r.toggle)
+            const juce::Rectangle<int> b (0, i * rowH, getWidth(), rowH);
+            if (i == selected)   // "this one": the other dark field and the orange bar
             {
-                auto t = ui::skewRect ({ x, b.getCentreY() - 5.0f, 16.0f, 10.0f });
-                if (r.on) g.fillPath (t); else g.strokePath (t, juce::PathStrokeType (1.0f));
-                x += 28.0f;
+                g.setColour (ground == col::night ? col::paper : col::night); g.fillRect (b);
+                g.setColour (col::orange); g.fillRect (b.withWidth (3));
             }
-            g.setFont (ui::mono (11.0f, i == selected));
-            const float w = b.getWidth(), rightX = w * (leftW + midW);
-            g.drawText (r.left, juce::Rectangle<float> (x, b.getY(), w * leftW - x - 6.0f, b.getHeight()), juce::Justification::centredLeft, true);
-            g.setColour (look.ink.withAlpha (0.6f));
-            g.drawText (r.mid, juce::Rectangle<float> (w * leftW, b.getY(), w * midW, b.getHeight()), juce::Justification::centredLeft, true);
-            g.setColour (look.ink.withAlpha (r.dim ? 0.45f : 1.0f));
-            g.drawText (r.right, juce::Rectangle<float> (rightX, b.getY(), w - rightX - 6.0f, b.getHeight()), juce::Justification::centredRight, true);
+            const float a = r.dim ? 0.45f : 1.0f;
+            if (r.toggle) ui::box (g, 18, b.getCentreY(), r.on, col::ink.withAlpha (a));
+            g.setColour (col::ink.withAlpha (a)); g.setFont (leftF);
+            if (two)
+            {
+                g.drawText (ui::middle (leftF, r.left, (float) c.leftW), c.left, b.getY() + 4, c.leftW, 18, juce::Justification::centredLeft, false);
+                g.setColour (col::dimInk.withAlpha (a)); g.setFont (subF);
+                g.drawText (ui::middle (subF, r.sub, (float) c.leftW), c.left, b.getY() + 22, c.leftW, 13, juce::Justification::centredLeft, false);
+            }
+            else if (tiny) g.drawText (ui::middle (leftF, r.left, (float) c.leftW), c.left, b.getY(), c.leftW, rowH, juce::Justification::centredLeft, false);
+            else g.drawText (r.left, c.left, b.getY(), c.leftW, rowH, juce::Justification::centredLeft, true);
+            g.setColour (col::dimInk.withAlpha (a)); g.setFont (midF);
+            g.drawText (r.mid, c.mid, b.getY(), c.midW, rowH, juce::Justification::centredLeft, true);
+            g.setColour ((tiny ? col::dimInk : col::ink).withAlpha (a)); g.setFont (rightF);
+            g.drawText (r.right, c.right, b.getY(), c.rightW, rowH, juce::Justification::centredRight, false);
+            if (big || two) { g.setColour (col::rule); g.fillRect (14, b.getBottom() - 1, getWidth() - 28, 1); }
         }
-        if (rows.empty()) { g.setColour (look.dim); g.setFont (ui::mono (11.0f)); g.drawText ("(nothing yet)", getLocalBounds().reduced (6, 0), juce::Justification::topLeft); }
+        if (! rows.empty()) return;
+        g.setColour (col::dim);
+        if (emptyBig) { g.setFont (ui::mono (18.0f)); g.drawFittedText (empty, getLocalBounds().withSizeKeepingCentre (juce::jmin (560, getWidth() - 60), getHeight() - 60), juce::Justification::centred, 4, 1.0f); }
+        else { g.setFont (ui::mono (11.0f)); g.drawText (empty, 14, 0, getWidth() - 28, 22, juce::Justification::centredLeft, true); }
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
         const int i = e.y / rowH;
         if (i < 0 || i >= (int) rows.size()) return;
-        if (rows[(size_t) i].toggle && e.x < 34) { if (onToggle) onToggle (i); return; }
+        if (rows[(size_t) i].toggle && e.x < 38) { if (onToggle) onToggle (i); return; }
         selected = i; repaint();
         if (onSelect) onSelect (i);
     }
 };
 
-struct Scroll : juce::Viewport
+struct Board : juce::Component
 {
-    Rows rows;
-    Scroll() { setViewedComponent (&rows, false); setScrollBarsShown (true, false); setScrollBarThickness (8); }
-    void resized() override { juce::Viewport::resized(); rows.setSize (getMaximumVisibleWidth(), rows.getHeight()); }
+    Rows rows; juce::Viewport view; juce::StringArray heads;
+    Board() { addAndMakeVisible (view); view.setViewedComponent (&rows, false); view.setScrollBarsShown (true, false); view.setScrollBarThickness (8); }
+    void set (std::vector<Rows::Row> r) { rows.rows = std::move (r); fit(); rows.repaint(); }
+    void fit()
+    {
+        const int h = juce::jmax (rows.contentHeight(), view.getMaximumVisibleHeight());
+        rows.setSize (rows.getWidth(), h);                       // (the scroll bar comes or goes with the height …)
+        rows.setSize (view.getMaximumVisibleWidth(), h);         // (… and takes its width from the rows)
+        repaint();
+    }
+    void resized() override { view.setBounds (getLocalBounds().withTrimmedTop (heads.isEmpty() ? 0 : 20)); fit(); }
+    void paint (juce::Graphics& g) override
+    {
+        if (heads.size() < 3) return;
+        const auto c = rows.cols();
+        g.setFont (ui::mono (10.0f).withExtraKerningFactor (0.02f)); g.setColour (col::dimInk);
+        g.drawText (heads[0], c.left, 0, c.leftW, 16, juce::Justification::centredLeft, true);
+        g.drawText (heads[1], c.mid, 0, c.midW, 16, juce::Justification::centredLeft, true);
+        g.drawText (heads[2], c.right, 0, c.rightW, 16, juce::Justification::centredRight, false);
+    }
 };
 
 // ---- pages -------------------------------------------------------------------------------------------------------------
-class Pages;
+/** a page: the side column (field A) with its action rows and figures, and the board (field B) beside it */
 struct PageView : juce::Component
 {
-    Look look; std::function<void (bool)> onBusy; std::function<void (juce::String)> onStatus;
+    std::function<void (bool)> onBusy; std::function<void (juce::String)> onStatus;
+    PageView() { setOpaque (true); }
     virtual void shown() {}
+    juce::Rectangle<int> side() const { return getLocalBounds().withWidth (kSideW); }
+    juce::Rectangle<int> column() const { return side().reduced (12, 0); }
+    juce::Rectangle<int> board() const { return getLocalBounds().withTrimmedLeft (kSideW); }
+    void fields (juce::Graphics& g) { g.setColour (col::grey); g.fillRect (side()); g.setColour (col::paper); g.fillRect (board()); }
+    /** the action rows, from the top of the side column down; returns the y under them */
+    int stack (std::initializer_list<ui::Row*> actions, int y = 8)
+    {
+        for (auto* r : actions) if (r->isVisible()) { r->setBounds (0, y, kSideW, kRowH); y += kRowH; }
+        return y;
+    }
+    ui::Flaps flaps { *this };
 };
 
 static Removal gRemoval = Removal::toTrash;
 static juce::String binName() { return systemName() == "windows" ? "recycle bin" : "trash"; }
 
-/** confirm a removal: exactly what goes, how, and where to */
-static void confirm (juce::Component* parent, const juce::String& title, const std::vector<Item>& items, bool forGood, std::function<void()> go)
+/** what a removal asks: exactly what goes, how, and where to */
+static juce::String confirmText (const std::vector<Item>& items, bool forGood)
 {
     std::uintmax_t bytes = 0; for (auto& i : items) bytes += i.bytes;
     juce::String msg;
     msg << (int) items.size() << " items, " << bytesText (bytes) << (forGood ? " - removed for good, not to the " + binName() : " - moved to the " + binName() + " (you can put them back)") << ":\n\n";
     for (int i = 0; i < juce::jmin (14, (int) items.size()); ++i) msg << juce::String (items[(size_t) i].path.wstring().c_str()) << (items[(size_t) i].link ? "  (a link: only the link goes)" : "") << "\n";
     if (items.size() > 14) msg << "... and " << (int) items.size() - 14 << " more (listed on the page)\n";
-    juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::WarningIcon).withTitle (title).withMessage (msg)
-                                      .withButton (forGood ? "remove for good" : "move to the " + binName(), 1).withButton ("cancel", 0).withAssociatedComponent (parent),
-                                  [go] (int r) { if (r == 1) go(); });
+    return msg;
+}
+
+/** the box that asks before a removal */
+static juce::MessageBoxOptions confirmOptions (juce::Component* parent, const juce::String& title, const std::vector<Item>& items, bool forGood)
+{
+    return juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::WarningIcon).withTitle (title).withMessage (confirmText (items, forGood))
+               .withButton (forGood ? "remove for good" : "move to the " + binName(), 1).withButton ("cancel", 0).withAssociatedComponent (parent);
+}
+
+/** confirm a removal: exactly what goes, how, and where to */
+static void confirm (juce::Component* parent, const juce::String& title, const std::vector<Item>& items, bool forGood, std::function<void()> go)
+{
+    juce::AlertWindow::showAsync (confirmOptions (parent, title, items, forGood), [go] (int r) { if (r == 1) go(); });
 }
 
 // ---- cl1 clean ---------------------------------------------------------------------------------------------------------
 struct CleanPage : PageView, juce::Thread
 {
     std::vector<Rule> rules; std::vector<Scan> scans; std::vector<bool> on;
-    Scroll list, items; Link analyse { "analyse" }, clean { "clean..." }, how { "to the bin" };
-    int sel = -1; std::atomic<bool> cancel { false }; juce::String totalText;
+    Board list, items; ui::Row analyse { "analyse" }, clean { "clean" }, how { "removing" };
+    int sel = -1; std::atomic<bool> cancel { false }; juce::String totalText; bool looking = false;
     std::function<void (std::uintmax_t)> onTotal;
 
     CleanPage() : juce::Thread ("putz scan")
     {
         rules = rulesForThisSystem(); scans.resize (rules.size()); for (auto& r : rules) on.push_back (r.defaultOn && r.kind == Rule::Kind::contents);
         for (auto* c : std::initializer_list<juce::Component*> { &list, &items, &analyse, &clean, &how }) addAndMakeVisible (c);
-        items.rows.leftW = 0.70f; items.rows.midW = 0.14f;
+        list.rows.use (Rows::Style::rules, true); list.rows.leftW = 0.50f; list.rows.midW = 0.30f;
+        items.rows.use (Rows::Style::items, false, col::night); items.rows.leftW = 0.76f; items.rows.midW = 0.12f;
         list.rows.onToggle = [this] (int i) { if (i < (int) on.size() && rules[(size_t) i].kind != Rule::Kind::command) { on[(size_t) i] = ! on[(size_t) i]; refresh(); } };
         list.rows.onSelect = [this] (int i) { sel = i; showItems(); };
-        analyse.onClick = [this] { if (! isThreadRunning()) { cancel = false; if (onBusy) onBusy (true); startThread(); } };
+        analyse.valueText = [this] { return looking ? juce::String ("looking") : juce::String ((int) rules.size()) + (rules.size() == 1 ? " rule" : " rules"); };
+        analyse.onClick = [this] { startAnalyse(); };
+        clean.valueText = [] { return ui::dots(); };
         clean.onClick = [this] { askClean(); };
+        how.valueText = [] { return gRemoval == Removal::toTrash ? "to the " + binName() : juce::String ("for good"); };
         how.onClick = [this] { gRemoval = gRemoval == Removal::toTrash ? Removal::permanently : Removal::toTrash; refresh(); };
         refresh();
     }
     ~CleanPage() override { cancel = true; stopThread (4000); }
+    void startAnalyse() { if (! isThreadRunning()) { cancel = false; looking = true; if (onBusy) onBusy (true); startThread(); repaint(); } }
     void run() override
     {
         std::vector<Scan> out (rules.size());
@@ -190,6 +309,7 @@ struct CleanPage : PageView, juce::Thread
         juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<CleanPage> (this), out]
         {
             if (! sp) return;
+            sp->looking = false;
             sp->scans = out; sp->refresh(); sp->showItems();
             if (sp->onBusy) sp->onBusy (false);
             if (sp->onStatus) sp->onStatus ("analysed: " + sp->totalText + " can go (nothing was removed)");
@@ -213,11 +333,10 @@ struct CleanPage : PageView, juce::Thread
             row.dim = s.readOnly || rules[i].kind == Rule::Kind::command;
             r.push_back (row);
         }
-        list.rows.look = look; list.rows.set (r); list.resized();
+        list.set (r);
         totalText = bytesText (chosenBytes());
-        how.text = gRemoval == Removal::toTrash ? "to the " + binName() : "for good"; how.lit = gRemoval == Removal::permanently;
-        for (auto* l : { &analyse, &clean, &how }) l->look = look;
-        clean.text = "clean " + totalText + "...";
+        how.marked = gRemoval == Removal::permanently;
+        clean.label = "clean " + totalText;
         repaint();
     }
     void showItems()
@@ -231,7 +350,7 @@ struct CleanPage : PageView, juce::Thread
                 r.push_back (row);
                 if (r.size() >= 400) { Rows::Row more; more.left = "... (" + juce::String ((int) scans[(size_t) sel].items.size() - 400) + " more)"; r.push_back (more); break; }
             }
-        items.rows.look = look; items.rows.set (r); items.resized(); repaint();
+        items.set (r); repaint();
     }
     void askClean()
     {
@@ -253,46 +372,62 @@ struct CleanPage : PageView, juce::Thread
     }
     void paint (juce::Graphics& g) override
     {
-        g.setColour (look.paper); g.fillRect (list.getBounds().expanded (8)); g.fillRect (items.getBounds().expanded (8));
-        g.setColour (look.ink); g.setFont (ui::mono (10.0f));
-        g.drawText ("what putz looks at (tick = clean it)", list.getX(), list.getY() - 26, 300, 14, juce::Justification::left);
-        g.drawText (sel >= 0 && sel < (int) rules.size() ? rules[(size_t) sel].what : juce::String ("click a line to see exactly what it found"), items.getX(), items.getY() - 26, items.getWidth(), 14, juce::Justification::left, true);
+        fields (g);
+        int ticked = 0; for (size_t i = 0; i < on.size(); ++i) if (on[i]) ++ticked;
+        ui::stat (g, flaps, column(), how.getBottom(), "can go", totalText, juce::String (ticked) + " of " + juce::String ((int) rules.size()) + " ticked", -1.0, 30.0f);
+        const auto b = board();
+        ui::cap (g, b.reduced (14, 0).withY (14), "what putz looks at (tick = clean it)", {}, true);
+        const auto found = b.withTop (foundTop);   // what a line found lies on the darkest field, under the lines
+        g.setColour (col::night); g.fillRect (found);
+        g.setFont (ui::mono (10.0f).withExtraKerningFactor (0.02f)); g.setColour (col::dimInk);
+        g.drawFittedText (sel >= 0 && sel < (int) rules.size() ? rules[(size_t) sel].what : juce::String ("click a line to see exactly what it found"),
+                          found.getX() + 14, foundTop + 12, found.getWidth() - 28, 14, juce::Justification::centredLeft, 1, 1.0f);
     }
     void resized() override
     {
-        auto b = getLocalBounds();
-        auto bar = b.removeFromBottom (34);
-        analyse.setBounds (bar.removeFromLeft (110)); bar.removeFromLeft (10);
-        clean.setBounds (bar.removeFromLeft (190)); bar.removeFromLeft (10);
-        how.setBounds (bar.removeFromLeft (170));
-        b.removeFromBottom (14); b.removeFromTop (30);
-        list.setBounds (b.removeFromLeft (b.getWidth() * 46 / 100).reduced (8)); b.removeFromLeft (16);
-        items.setBounds (b.reduced (8));
+        stack ({ &analyse, &clean, &how });
+        const auto b = board();
+        // the lines above (as many as there are, up to half of the board), what the chosen one found below
+        const int top = juce::jlimit (3 * kRowH, juce::jmax (3 * kRowH, (b.getHeight() - 40) / 2), list.rows.contentHeight());
+        list.setBounds (b.getX(), 40, b.getWidth(), top);
+        foundTop = list.getBottom() + 10;
+        items.setBounds (b.getX(), foundTop + 36, b.getWidth(), juce::jmax (0, b.getBottom() - foundTop - 36));
     }
+private:
+    int foundTop = 0;
 };
 
 // ---- dk4 large and old ------------------------------------------------------------------------------------------------
 struct LargePage : PageView, juce::Thread
 {
     juce::File folder { juce::File::getSpecialLocation (juce::File::userHomeDirectory) };
-    Link choose { "choose a folder..." }, size { "" }, age { "" }, find { "find" }, go { "move to the bin..." };
-    Scroll list; std::vector<Item> found; std::vector<bool> on; std::atomic<bool> cancel { false };
+    ui::Row choose { "choose a folder" }, size { "size" }, age { "age" }, find { "find" }, go;
+    Board list; std::vector<Item> found; std::vector<bool> on; std::atomic<bool> cancel { false };
     int sizeStep = 2, ageStep = 2; std::unique_ptr<juce::FileChooser> chooser;
+    bool looking = false; int ticked = 0; std::uintmax_t tickedBytes = 0; juce::StringArray folderLines;
     static constexpr int kMB[] = { 10, 50, 100, 500, 1000 }; static constexpr int kDays[] = { 0, 30, 90, 180, 365 };
 
     LargePage() : juce::Thread ("putz large")
     {
         for (auto* c : std::initializer_list<juce::Component*> { &choose, &size, &age, &find, &go, &list }) addAndMakeVisible (c);
-        list.rows.leftW = 0.62f; list.rows.midW = 0.22f;
+        list.rows.use (Rows::Style::files, true); list.rows.leftW = 0.62f; list.rows.midW = 0.22f;
+        list.heads = { "file", "last changed", "size" };
+        list.rows.empty = kPages[2].subtitle; list.rows.emptyBig = true;
+        choose.valueText = [] { return ui::dots(); };
         choose.onClick = [this]
         {
             chooser = std::make_unique<juce::FileChooser> ("a folder to look in", folder);
             chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
                                   [this] (const juce::FileChooser& fc) { if (fc.getResult() != juce::File()) { folder = fc.getResult(); refresh(); } });
         };
+        size.valueText = [this] { return "at least " + juce::String (kMB[sizeStep]) + " mb"; };
         size.onClick = [this] { sizeStep = (sizeStep + 1) % 5; refresh(); };
+        age.valueText = [this] { return kDays[ageStep] == 0 ? juce::String ("any age") : "untouched " + juce::String (kDays[ageStep]) + " days"; };
         age.onClick = [this] { ageStep = (ageStep + 1) % 5; refresh(); };
-        find.onClick = [this] { if (! isThreadRunning()) { cancel = false; if (onBusy) onBusy (true); startThread(); } };
+        find.valueText = [this] { return looking ? juce::String ("looking") : juce::String(); };
+        find.onClick = [this] { if (! isThreadRunning()) { cancel = false; looking = true; if (onBusy) onBusy (true); startThread(); repaint(); } };
+        go.valueText = [this] { return ticked > 0 ? bytesText (tickedBytes) : juce::String(); };
+        go.isEnabled = [this] { return ticked > 0; };
         go.onClick = [this] { askRemove(); };
         list.rows.onToggle = [this] (int i) { if (i < (int) on.size()) { on[(size_t) i] = ! on[(size_t) i]; refresh(); } };
         refresh();
@@ -305,6 +440,7 @@ struct LargePage : PageView, juce::Thread
         juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<LargePage> (this), res]
         {
             if (! sp) return;
+            sp->looking = false;
             sp->found = res; sp->on.assign (res.size(), false); sp->refresh();
             if (sp->onBusy) sp->onBusy (false);
             if (sp->onStatus) sp->onStatus (juce::String ((int) res.size()) + " files found - tick the ones to move to the " + binName());
@@ -312,21 +448,18 @@ struct LargePage : PageView, juce::Thread
     }
     void refresh()
     {
-        for (auto* l : { &choose, &size, &age, &find, &go }) l->look = look;
-        size.text = "at least " + juce::String (kMB[sizeStep]) + " mb";
-        age.text = kDays[ageStep] == 0 ? juce::String ("any age") : "untouched " + juce::String (kDays[ageStep]) + " days";
         std::vector<Rows::Row> r; std::uintmax_t chosen = 0; int n = 0;
         for (size_t i = 0; i < found.size(); ++i)
         {
-            Rows::Row row; row.toggle = true; row.on = on[i]; row.left = juce::String (found[i].path.wstring().c_str());
-            const auto t = juce::File (row.left).getLastModificationTime();
-            row.mid = "last changed " + t.formatted ("%Y-%m-%d"); row.right = bytesText (found[i].bytes);
+            const juce::File file (juce::String (found[i].path.wstring().c_str()));
+            Rows::Row row; row.toggle = true; row.on = on[i]; row.left = file.getFileName(); row.sub = file.getParentDirectory().getFullPathName();
+            row.mid = file.getLastModificationTime().formatted ("%Y-%m-%d"); row.right = bytesText (found[i].bytes);
             r.push_back (row); if (on[i]) { chosen += found[i].bytes; ++n; }
         }
-        list.rows.look = look; list.rows.set (r); list.resized();
-        go.text = n > 0 ? "move " + juce::String (n) + " (" + bytesText (chosen) + ") to the " + binName() + "..." : "tick files to move them";
-        go.enabled = n > 0;
-        repaint();
+        list.set (r);
+        ticked = n; tickedBytes = chosen;
+        go.label = n > 0 ? "move " + juce::String (n) + " to the " + binName() : juce::String ("tick files to move them");
+        resized(); repaint();
     }
     void askRemove()
     {
@@ -343,39 +476,49 @@ struct LargePage : PageView, juce::Thread
     }
     void paint (juce::Graphics& g) override
     {
-        g.setColour (look.paper); g.fillRect (list.getBounds().expanded (8));
-        g.setColour (look.ink); g.setFont (ui::mono (11.0f, true));
-        g.drawText (folder.getFullPathName(), 0, 0, getWidth(), 18, juce::Justification::left, true);
-        g.setFont (ui::mono (10.0f)); g.setColour (look.dim);
-        g.drawText ("files only, largest first; links are never followed; nothing moves until you tick it and confirm", 0, 56, getWidth(), 14, juce::Justification::left, true);
+        fields (g);
+        ui::cap (g, column().withY (22), "folder");
+        g.setFont (ui::mono (13.0f)); g.setColour (col::ink);
+        for (int i = 0; i < folderLines.size(); ++i) g.drawText (folderLines[i], column().withY (40 + i * 18).withHeight (18), juce::Justification::centredLeft, false);
+        if (! found.empty())
+            ui::stat (g, flaps, column(), go.getBottom(), "found", juce::String ((int) found.size()) + (found.size() == 1 ? " file" : " files"),
+                      ticked > 0 ? juce::String (ticked) + " ticked, " + bytesText (tickedBytes) : juce::String ("none ticked"), -1.0, 30.0f);
+        ui::cap (g, board().reduced (14, 0).withY (14), "files only, largest first; links are never followed; nothing moves until you tick it and confirm", {}, true);
     }
     void resized() override
     {
-        auto b = getLocalBounds();
-        auto row = b.withTrimmedTop (22).removeFromTop (28);
-        choose.setBounds (row.removeFromLeft (170)); row.removeFromLeft (10);
-        size.setBounds (row.removeFromLeft (140)); row.removeFromLeft (10);
-        age.setBounds (row.removeFromLeft (170)); row.removeFromLeft (10);
-        find.setBounds (row.removeFromLeft (80));
-        auto bar = b.removeFromBottom (34); go.setBounds (bar.removeFromLeft (360));
-        b.removeFromBottom (14); b.removeFromTop (84);
-        list.setBounds (b.reduced (8));
+        // the folder, on up to three lines, keeping both of its ends
+        const auto f = ui::mono (13.0f); const float w = (float) column().getWidth();
+        folderLines.clear(); juce::String line;
+        for (auto ch : ui::middle (f, folder.getFullPathName(), w * 3.0f - 60.0f))
+        {
+            if (line.isNotEmpty() && ui::width (f, line + ch) > w) { folderLines.add (line); line.clear(); }
+            line += ch;
+        }
+        if (line.isNotEmpty()) folderLines.add (line);
+        stack ({ &choose, &size, &age, &find, &go }, 40 + folderLines.size() * 18 + 8);
+        list.setBounds (board().withTrimmedTop (44));
     }
 };
 
 // ---- mt7 system --------------------------------------------------------------------------------------------------------
 struct SystemPage : PageView, juce::Thread
 {
-    std::vector<Rule> rules; std::vector<Scan> scans; Scroll list; Link refresh { "look again" }, act { "" }, elevate { "restart as administrator" };
-    int sel = -1;
+    std::vector<Rule> rules; std::vector<Scan> scans; Board list; ui::Row refresh { "look again" }, act, elevate { "restart as administrator" };
+    int sel = -1; bool looking = false, canAct = true; juce::String actValue;
     SystemPage() : juce::Thread ("putz system")
     {
         for (auto& r : rulesForThisSystem()) if (r.admin || r.kind == Rule::Kind::trash) rules.push_back (r);
         scans.resize (rules.size());
         for (auto* c : std::initializer_list<juce::Component*> { &list, &refresh, &act, &elevate }) addAndMakeVisible (c);
+        list.rows.use (Rows::Style::places, false); list.heads = { "place", "kind", "size" };
+        act.setVisible (false);
         elevate.setVisible (systemName() == "windows" && ! isElevated());
-        refresh.onClick = [this] { if (! isThreadRunning()) { if (onBusy) onBusy (true); startThread(); } };
+        refresh.valueText = [this] { return looking ? juce::String ("looking") : juce::String(); };
+        refresh.onClick = [this] { shown(); };
         list.rows.onSelect = [this] (int i) { sel = i; update(); };
+        act.valueText = [this] { return actValue; };
+        act.isEnabled = [this] { return canAct; };
         act.onClick = [this] { doAction(); };
         elevate.onClick = []
         {
@@ -387,13 +530,15 @@ struct SystemPage : PageView, juce::Thread
         };
     }
     ~SystemPage() override { stopThread (4000); }
-    void shown() override { if (! isThreadRunning()) { if (onBusy) onBusy (true); startThread(); } }
+    void shown() override { if (! isThreadRunning()) { looking = true; if (onBusy) onBusy (true); startThread(); repaint(); } }
     void run() override
     {
         std::vector<Scan> out (rules.size());
         for (size_t i = 0; i < rules.size() && ! threadShouldExit(); ++i) out[i] = scan (rules[i]);
-        juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<SystemPage> (this), out] { if (sp) { sp->scans = out; sp->update(); if (sp->onBusy) sp->onBusy (false); } });
+        juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<SystemPage> (this), out] { if (sp) sp->looked (out); });
     }
+    /** what a look found (a dry run of these places) */
+    void looked (const std::vector<Scan>& out) { scans = out; looking = false; update(); if (onBusy) onBusy (false); }
     void update()
     {
         std::vector<Rows::Row> r;
@@ -403,16 +548,16 @@ struct SystemPage : PageView, juce::Thread
             row.mid = rules[i].kind == Rule::Kind::command ? "system tool" : rules[i].kind == Rule::Kind::trash ? binName() : (scans[i].readOnly ? "administrator: listed only" : "administrator");
             r.push_back (row);
         }
-        list.rows.look = look; list.rows.selected = sel; list.rows.set (r); list.resized();
-        for (auto* l : { &refresh, &act, &elevate }) l->look = look;
+        list.rows.selected = sel; list.set (r);
         act.setVisible (sel >= 0);
         if (sel >= 0 && sel < (int) rules.size())
         {
             const auto& rule = rules[(size_t) sel];
-            act.text = rule.kind == Rule::Kind::command ? "run it (asks for your password)" : rule.kind == Rule::Kind::trash ? "empty the " + binName() + "..." : "clean...";
-            act.enabled = rule.kind != Rule::Kind::contents || ! scans[(size_t) sel].readOnly;
+            act.label = rule.kind == Rule::Kind::command ? "run it" : rule.kind == Rule::Kind::trash ? "empty the " + binName() : "clean";
+            actValue = rule.kind == Rule::Kind::command ? juce::String ("asks for your password") : ui::dots();
+            canAct = rule.kind != Rule::Kind::contents || ! scans[(size_t) sel].readOnly;
         }
-        repaint();
+        resized(); repaint();
     }
     void doAction()
     {
@@ -443,64 +588,72 @@ struct SystemPage : PageView, juce::Thread
     }
     void paint (juce::Graphics& g) override
     {
-        g.setColour (look.paper); g.fillRect (list.getBounds().expanded (8));
-        g.setColour (look.ink); g.setFont (ui::mono (10.0f));
-        juce::String head = isElevated() ? "putz runs as administrator: these can be cleaned" : (systemName() == "windows" ? "putz runs as you: the windows places are listed only (restart as administrator to clean them)"
-                                                                                                                         : "the system's own tools clean these, through pkexec: the system asks for your password");
-        g.drawText (head, list.getX(), 0, getWidth(), 14, juce::Justification::left, true);
-        if (sel >= 0 && sel < (int) rules.size())
+        fields (g);
+        const juce::String head = isElevated() ? "putz runs as administrator: these can be cleaned" : (systemName() == "windows" ? "putz runs as you: the windows places are listed only (restart as administrator to clean them)"
+                                                                                                                               : "the system's own tools clean these, through pkexec: the system asks for your password");
+        ui::cap (g, board().reduced (14, 0).withY (14), head, {}, true);
+        if (sel >= 0 && sel < (int) rules.size())   // the chosen place: what it is, and what the look said
         {
-            g.setColour (look.dim);
-            g.drawFittedText (rules[(size_t) sel].what + (scans[(size_t) sel].note.isNotEmpty() ? "\n" + scans[(size_t) sel].note : juce::String()),
-                              list.getX(), list.getBottom() + 14, getWidth() - 20, 32, juce::Justification::topLeft, 3);
+            ui::cap (g, column().withY (below + 14), rules[(size_t) sel].name);
+            ui::sentences (g, column(), below + 34, rules[(size_t) sel].what + (scans[(size_t) sel].note.isNotEmpty() ? "\n" + scans[(size_t) sel].note : juce::String()),
+                           ui::mono (11.0f), col::dimInk, 3.0f);
         }
     }
     void resized() override
     {
-        auto b = getLocalBounds();
-        auto bar = b.removeFromBottom (34);
-        refresh.setBounds (bar.removeFromLeft (130)); bar.removeFromLeft (10);
-        act.setBounds (bar.removeFromLeft (280)); bar.removeFromLeft (10);
-        elevate.setBounds (bar.removeFromLeft (240));
-        b.removeFromBottom (60); b.removeFromTop (26);
-        list.setBounds (b.reduced (8));
+        below = stack ({ &refresh, &act, &elevate });
+        list.setBounds (board().withTrimmedTop (44));
     }
+private:
+    int below = 0;
 };
 
 // ---- hc0 health -------------------------------------------------------------------------------------------------------
 struct HealthPage : PageView
 {
-    std::uintmax_t freed = 0; Link go { "analyse on the clean page" }; std::function<void()> onGo;
-    HealthPage() { addAndMakeVisible (go); go.onClick = [this] { if (onGo) onGo(); }; }
+    std::uintmax_t freed = 0; ui::Row go { "analyse on the clean page" }; std::function<void()> onGo;
+    HealthPage()
+    {
+        addAndMakeVisible (go);
+        go.valueText = [] { return ui::arrow() + " cl1"; };
+        go.onClick = [this] { if (onGo) onGo(); };
+    }
+    /** the figures of this page (read, never changed): the disk, the recycle bin / trash */
+    void look() { disk = homeDisk(); bin = trashSize (binItems); elevated = isElevated(); repaint(); }
+    void shown() override { look(); }
     void paint (juce::Graphics& g) override
     {
-        go.look = look;
-        const auto d = homeDisk();
-        g.setColour (look.ink);
-        auto stat = [&] (int x, int y, const juce::String& label, const juce::String& value, const juce::String& sub)
+        fields (g);
+        const double used = disk.total > 0 ? (double) (disk.total - disk.free) / (double) disk.total : 0.0;
+        int y = go.getBottom();
+        y = ui::stat (g, flaps, column(), y, "disk " + disk.name, bytesText (disk.free) + " free", "of " + bytesText (disk.total), used);
+        y = ui::stat (g, flaps, column(), y, binName(), bytesText (bin), juce::String ((juce::int64) binItems) + " items");
+        ui::stat (g, flaps, column(), y, "freed this time", bytesText (freed), elevated ? "running as administrator" : "running as you");
+
+        // the disk as a board: what is used, what is free
+        const auto b = board().reduced (14, 0);
+        y = 14;
+        ui::cap (g, b.withY (y), "disk " + disk.name, juce::String (juce::roundToInt (used * 100.0)) + "% used", true); y += 26;
+        auto line = [&] (const juce::String& name, std::uintmax_t bytes)
         {
-            g.setColour (look.dim); g.setFont (ui::mono (10.0f)); g.drawText (label, x, y, 300, 14, juce::Justification::left);
-            g.setColour (look.ink); g.setFont (ui::sans (22.0f, true)); g.drawText (value, x, y + 14, 300, 28, juce::Justification::left);
-            g.setColour (look.dim); g.setFont (ui::mono (10.0f)); g.drawText (sub, x, y + 42, 300, 14, juce::Justification::left);
+            g.setFont (ui::mono (20.0f)); g.setColour (col::ink);
+            g.drawText (name, b.getX(), y, 150, 32, juce::Justification::centredLeft, false);
+            ui::meter (g, { b.getX() + 168, y + 15, juce::jmax (10, b.getWidth() - 168 - 138), 3 }, disk.total > 0 ? (double) bytes / (double) disk.total : 0.0);
+            g.setFont (ui::mono (20.0f)); g.setColour (col::ink);
+            g.drawText (flaps.get (name, bytesText (bytes)), b.getRight() - 130, y, 130, 32, juce::Justification::centredRight, false);
+            y += 32;
         };
-        stat (0, 0, "disk " + d.name, bytesText (d.free) + " free", "of " + bytesText (d.total));
-        std::uintmax_t n = 0; const auto bin = trashSize (n);
-        stat (300, 0, binName(), bytesText (bin), juce::String ((juce::int64) n) + " items");
-        stat (600, 0, "freed this time", bytesText (freed), isElevated() ? "running as administrator" : "running as you");
-        // the disk as a skewed bar
-        auto bar = juce::Rectangle<float> (0.0f, 90.0f, (float) getWidth() - 20.0f, 22.0f);
-        g.setColour (look.ink.withAlpha (0.25f)); g.strokePath (ui::skewRect (bar, 0.6f), juce::PathStrokeType (1.0f));
-        const float used = d.total > 0 ? (float) ((double) (d.total - d.free) / (double) d.total) : 0.0f;
-        g.setColour (look.fill); g.fillPath (ui::skewRect (bar.withWidth (bar.getWidth() * used), 0.6f));
-        g.setColour (look.ink); g.setFont (ui::mono (10.0f));
-        g.drawText (juce::String (juce::roundToInt (used * 100.0f)) + "% used", bar.translated (0, 26).toNearestInt(), juce::Justification::left);
-        g.setFont (ui::sans (13.0f));
-        g.drawFittedText ("putz for " + systemName() + " looks at temp files, browser and app caches, the " + binName() + " and the places that need the system's permission. "
-                          "nothing is removed by looking: every page shows exactly what it found first, removing asks again, "
-                          "and things go to the " + binName() + " unless you choose otherwise. links are never followed.",
-                          0, 160, getWidth() - 40, 80, juce::Justification::topLeft, 4);
+        line ("used", disk.total - disk.free); line ("free", disk.free);
+        y += 22; ui::cap (g, b.withY (y), "putz for " + systemName(), {}, true); y += 30;
+        ui::sentences (g, b.withWidth (juce::jmin (b.getWidth(), 620)), y,
+                       "putz for " + systemName() + " looks at temp files, browser and app caches, the " + binName() + " and the places that need the system's permission. "
+                       "nothing is removed by looking: every page shows exactly what it found first, removing asks again, "
+                       "and things go to the " + binName() + " unless you choose otherwise. links are never followed.",
+                       ui::sans (14.0f), col::ink, 5.0f);
     }
-    void resized() override { go.setBounds (0, 250, 240, 30); }
+    void resized() override { stack ({ &go }); }
+private:
+    Disk disk; std::uintmax_t bin = 0, binItems = 0; bool elevated = false;
 };
 
 // ---- the window ----------------------------------------------------------------------------------------------------------
@@ -509,69 +662,39 @@ class MainView : public juce::Component
 public:
     MainView()
     {
+        setOpaque (true);
         pages[0] = &health; pages[1] = &clean; pages[2] = &large; pages[3] = &system;
-        for (int i = 0; i < 4; ++i)
+        for (auto* p : pages)
         {
-            auto* p = pages[i];
-            p->look = Look::of (kPages[i].ground, kPages[i].accent);
-            p->onBusy = [this] (bool b) { solid.busy = b; };
-            p->onStatus = [this] (juce::String s) { status = std::move (s); repaint(); };
+            p->onBusy = [this] (bool b) { working = juce::jmax (0, working + (b ? 1 : -1)); header.setBusy (working > 0); };
+            p->onStatus = [this] (juce::String s) { footer.status = std::move (s); footer.repaint(); };
             addChildComponent (p);
         }
         clean.onTotal = [this] (std::uintmax_t b) { health.freed += b; };
-        health.onGo = [this] { show (1); clean.analyse.onClick(); };
-        clean.refresh();
-        addAndMakeVisible (solid);
+        health.onGo = [this] { show (1); clean.startAnalyse(); };
+        header.onPage = [this] (int i) { show (i); };
+        addAndMakeVisible (header); addAndMakeVisible (footer);
         show (0);
         setSize (1100, 720);
     }
     void show (int i)
     {
-        current = i;
-        for (int k = 0; k < 4; ++k) pages[k]->setVisible (k == i);
-        solid.look = pages[i]->look;
+        current = i; header.current = i; footer.current = i;
+        for (int k = 0; k < kNumPages; ++k) pages[k]->setVisible (k == i);
         pages[i]->shown();
         if (i == 1) clean.refresh();
         resized(); repaint();
     }
-    void paint (juce::Graphics& g) override
-    {
-        const auto side = Look::of (0xff1a242c, 0xff5aaad8);
-        auto b = getLocalBounds();
-        auto s = b.removeFromLeft (210);
-        g.setColour (side.ground); g.fillRect (s);
-        g.setColour (side.ink); g.setFont (ui::sans (26.0f, true)); g.drawText ("putz", 22, 40, 180, 32, juce::Justification::left);
-        g.setColour (side.dim); g.setFont (ui::mono (10.0f)); g.drawText ("a cleaner for " + systemName(), 22, 72, 180, 14, juce::Justification::left);
-        for (int i = 0; i < 4; ++i)
-        {
-            auto r = juce::Rectangle<float> (8.0f, 110.0f + (float) i * 34.0f, 194.0f, 28.0f);
-            const bool on = i == current;
-            if (on) { g.setColour (Colour (kPages[i].ground)); g.fillPath (ui::skewRect (r, 0.35f)); }
-            g.setColour (on ? Colour (0xff1d1c15) : side.dim); g.setFont (ui::mono (10.0f)); g.drawText (kPages[i].code, r.withTrimmedLeft (14.0f).withWidth (30.0f), juce::Justification::centredLeft);
-            g.setColour (on ? Colour (0xff1d1c15) : side.ink); g.setFont (ui::sans (13.0f, on)); g.drawText (kPages[i].title, r.withTrimmedLeft (50.0f), juce::Justification::centredLeft);
-            if (! on) { g.setColour (Colour (kPages[i].ground)); g.fillPath (ui::skewRect ({ r.getRight() - 26.0f, r.getCentreY() - 4.0f, 14.0f, 8.0f })); }
-        }
-        const auto& l = pages[current]->look;
-        g.setColour (l.ground); g.fillRect (b);
-        g.setColour (l.dim); g.setFont (ui::mono (11.0f)); g.drawText (kPages[current].code, b.getX() + 36, 34, 100, 14, juce::Justification::left);
-        g.setColour (l.ink); g.setFont (ui::sans (32.0f, true)); g.drawText (kPages[current].title, b.getX() + 36, 50, 600, 40, juce::Justification::left);
-        g.setColour (l.dim); g.setFont (ui::sans (13.0f)); g.drawText (kPages[current].subtitle, b.getX() + 36, 92, 700, 18, juce::Justification::left);
-        g.setColour (l.ink); g.setFont (ui::mono (11.0f));
-        g.drawText (status, b.getX() + 36, getHeight() - 30, b.getWidth() - 72, 16, juce::Justification::left, true);
-    }
-    void mouseDown (const juce::MouseEvent& e) override
-    {
-        if (e.x < 210) for (int i = 0; i < 4; ++i) if (e.y >= 110 + i * 34 && e.y < 138 + i * 34) show (i);
-    }
+    void paint (juce::Graphics& g) override { g.fillAll (col::paper); }
     void resized() override
     {
-        auto b = getLocalBounds().withTrimmedLeft (210);
-        solid.setBounds (b.getRight() - 140, 20, 110, 110);
-        pages[current]->setBounds (b.getX() + 36, 140, b.getWidth() - 72, b.getHeight() - 140 - 44);
+        auto b = getLocalBounds();
+        header.setBounds (b.removeFromTop (kHeaderH)); footer.setBounds (b.removeFromBottom (kFooterH));
+        for (auto* p : pages) p->setBounds (b);
     }
     HealthPage health; CleanPage clean; LargePage large; SystemPage system;
 private:
-    PageView* pages[4] {}; int current = 0; Solid solid; juce::String status { "nothing is removed until you confirm it" };
+    PageView* pages[kNumPages] {}; int current = 0, working = 0; Header header; Footer footer;
 };
 
 class PutzApp : public juce::JUCEApplication
@@ -596,31 +719,54 @@ public:
             emit (rep); setApplicationReturnValue (f == 0 ? 0 : 1); quit(); return;
         }
         if (args.contains ("--scan")) { emit (scanReport()); setApplicationReturnValue (0); quit(); return; }
+        look = std::make_unique<ui::Look>();
+        juce::LookAndFeel::setDefaultLookAndFeel (look.get());
         if (const int si = args.indexOf ("--screenshots"); si >= 0 && si + 1 < args.size())
-        {   // a picture of every page (for the docs): the clean page after a dry run of this system's rules
+        {   // a picture of every page (for the docs), drawn without a window: the clean page after a dry run of this system's rules
             const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile (args[si + 1].unquoted()); dir.createDirectory();
-            MainView v;
-            for (size_t i = 0; i < v.clean.rules.size(); ++i) v.clean.scans[i] = scan (v.clean.rules[i]);
-            v.clean.sel = 0; v.clean.refresh(); v.clean.showItems();
-            for (int i = 0; i < 4; ++i)
+            ui::still() = true;
+            auto save = [&dir] (juce::Component& c, const juce::String& name)
             {
-                v.show (i);
-                if (i == 3) { for (size_t k = 0; k < v.system.rules.size(); ++k) v.system.scans[k] = scan (v.system.rules[k]); v.system.update(); }
-                const auto img = v.createComponentSnapshot (v.getLocalBounds(), true, 1.0f);
-                juce::FileOutputStream os (dir.getChildFile ("putz-" + juce::String (kPages[i].code) + ".png")); os.setPosition (0); os.truncate();
+                const auto img = c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
+                juce::FileOutputStream os (dir.getChildFile ("putz-" + name + ".png")); os.setPosition (0); os.truncate();
                 juce::PNGImageFormat().writeImageToStream (img, os);
+            };
+            {
+                MainView v;
+                for (size_t i = 0; i < v.clean.rules.size(); ++i) v.clean.scans[i] = scan (v.clean.rules[i]);
+                v.clean.sel = 0; v.clean.list.rows.selected = 0; v.clean.refresh(); v.clean.showItems();
+                for (int i = 0; i < kNumPages; ++i)
+                {
+                    v.show (i);
+                    if (i == 3)
+                    {
+                        std::vector<Scan> out (v.system.rules.size());
+                        for (size_t k = 0; k < v.system.rules.size(); ++k) out[k] = scan (v.system.rules[k]);
+                        v.system.stopThread (4000);
+                        v.system.looked (out);
+                    }
+                    save (v, kPages[i].code);
+                }
             }
-            v.system.stopThread (4000);
+            {   // the box that asks before anything goes, with a made-up list
+                std::vector<Item> items (3);
+                items[0].path = fs::path ("cache") / "thumbnails" / "large"; items[0].bytes = 48200000;
+                items[1].path = fs::path ("cache") / "shaders"; items[1].bytes = 9100000;
+                items[2].path = fs::path ("cache") / "old-link"; items[2].link = true;
+                const auto box = look->createAlertWindowForOptions (confirmOptions (nullptr, "clean", items, false));
+                save (*box, "confirm");
+            }
             emit ("pictures in " + dir.getFullPathName() + "\n"); setApplicationReturnValue (0); quit(); return;
         }
+        ui::still() = systemWantsStillness();
         window = std::make_unique<Window>();
     }
-    void shutdown() override { window.reset(); }
+    void shutdown() override { window.reset(); juce::LookAndFeel::setDefaultLookAndFeel (nullptr); look.reset(); }
     void systemRequestedQuit() override { quit(); }
 private:
     struct Window : juce::DocumentWindow
     {
-        Window() : juce::DocumentWindow ("putz", Colour (0xff1a242c), juce::DocumentWindow::allButtons)
+        Window() : juce::DocumentWindow ("putz", col::night, juce::DocumentWindow::allButtons)
         {
             setUsingNativeTitleBar (true);
             setContentOwned (new MainView(), true);
@@ -630,7 +776,7 @@ private:
         }
         void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
     };
-    std::unique_ptr<Window> window;
+    std::unique_ptr<ui::Look> look; std::unique_ptr<Window> window;
 };
 
 START_JUCE_APPLICATION (PutzApp)

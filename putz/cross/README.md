@@ -1,7 +1,8 @@
 # putz for Windows and Linux
 
-The same idea as the Mac putz, for the other two systems: one window in the faltung look (a dark slate sidebar with the
-page codes, a flat colour field per page, lowercase Inter and IBM Plex Mono, skewed parallelograms, a wireframe solid),
+The same idea as the Mac putz, for the other two systems: one window in the same look, the look of Luftlinie
+([`kit/LOOK.md`](../../kit/LOOK.md): a header strip with the page tabs and a page counter, a side column of action rows,
+boards with square ticks, a footer strip; three flat dark fields, hairlines, Inter and IBM Plex Mono, one orange),
 and on each system the places worth cleaning there. It is a different cleaner per system, because the junk is different.
 Download `putz-Windows.zip` or `putz-Linux.tar.gz` from the [faltung releases](https://github.com/femifleming/faltung/releases)
 (the Mac one is `putz-macOS.zip`, or `brew install --cask femifleming/tap/putz`).
@@ -51,14 +52,23 @@ Download `putz-Windows.zip` or `putz-Linux.tar.gz` from the [faltung releases](h
 
 ## Building and checking
 
-From the faltung root: `cmake -B build && cmake --build build --target putz_cross`, then
+It is a project of its own. From the root of this repository:
+
+```
+cmake -S putz/cross -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --target putz_cross
+```
+
+JUCE 9.0.5 is taken from `-DJUCE_DIR=/path/to/JUCE` (or `-DJUCE_PATH=`), else from a checkout named `JUCE` in or next
+to this repository (or `~/faltung/JUCE`), else it is fetched. The fonts are embedded from `kit/fonts`. Then
 
 ```
 putz --selftest [--with-trash] [--report file]   # the safety checks in a throw-away sandbox (a link pointing out, old / new temp files, a big old file)
 putz --scan [--report file]                      # every rule of this system, a dry run: nothing is removed
-putz --screenshots dir                           # a picture of every page
+putz --screenshots dir                           # a picture of every page and of the box that asks, drawn without a window
 ```
 
-CI (`.github/workflows/putz.yml`) builds it on Windows and Linux, runs the self-test and the dry run on the runners and packages the
+CI (`.github/workflows/putz-cross.yml`) builds it on Windows and Linux, runs the self-test and the dry run on the runners and packages the
 zip / tarball. It also builds on macOS, to work on the shared engine; the Mac putz (Swift, `putz/Sources`) is the one that ships there.
-Source: `Source/Core.*` (rules, dry run, removal, the checks), `Source/Main.cpp` (the window).
+Source: `Source/Core.*` (rules, dry run, removal, the checks), `Source/Main.cpp` (the window), `Source/Theme.h` and
+`Source/Controls.h` (the look, taken from Luftlinie's `Source/ui`).
