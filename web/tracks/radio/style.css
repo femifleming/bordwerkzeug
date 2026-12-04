@@ -10,7 +10,7 @@ canvas.radio-wave { width: 100%; height: auto; aspect-ratio: 2; }
 .radio-live { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font: 12px/1.4 var(--mono); color: var(--dim); }
 .radio-live input { accent-color: #b8e0a0; margin-top: 2px; }
 .radio-dialrow { display: flex; gap: 14px; align-items: center; margin: 12px 0 4px; }
-.radio-freq { font: 22px var(--mono); color: #b8e0a0; min-width: 9.5ch; letter-spacing: .02em; }
+.radio-freq { font: 300 22px var(--mono); color: var(--text); min-width: 9.5ch; letter-spacing: .02em; }
 .radio-slider { flex: 1; accent-color: #b8e0a0; }
 .radio-mode { min-width: 52px; font-family: var(--mono); }
-.radio-mode.on { background: #b8e0a0; color: #121a0e; border-color: #b8e0a0; }
+.radio-mode.on { background: var(--orange); color: var(--on-orange); }

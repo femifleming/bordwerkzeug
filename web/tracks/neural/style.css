@@ -1,11 +1,11 @@
 /* neural: the lab bench's panels and the glossary */
 .nn-bench .nn-panel { margin-bottom: 14px; }
-.nn-canvas { width: 100%; height: auto; display: block; background: #0b0a09; border: 1px solid var(--line); border-radius: 8px; }
+.nn-canvas { width: 100%; height: auto; display: block; background: var(--bg); border: 0; }
 .nn-canvas.nn-square { max-width: 360px; margin: 0 auto; }
-.nn-empty { border: 1px dashed var(--line); border-radius: 8px; text-align: center; padding: 28px 14px; }
+.nn-empty { border: 0; text-align: center; padding: 28px 14px; background: var(--bg); }
 .nn-words { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 10px 0; font-size: 14px; }
 .nn-words dt { font: 13px var(--mono); color: var(--c, #e7a6c8); }
 .nn-words dd { margin: 0; color: var(--dim); }
-.nn-glossary { margin: 18px 0 6px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; max-width: 900px; }
+.nn-glossary { margin: 18px 0 6px; background: var(--bg2); border: 0; padding: 10px 16px; max-width: 900px; }
 .nn-glossary summary { cursor: pointer; color: var(--text); font: 13px var(--mono); }
 .nn-glossary[open] summary { margin-bottom: 6px; }

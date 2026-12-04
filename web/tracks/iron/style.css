@@ -1,8 +1,8 @@
 /* iron: the SP-1 dream bench (the C bench uses the shared scope and readout styles) */
 .iron-places { display: flex; flex-wrap: wrap; gap: 6px; }
-.iron-place { font: 13px var(--mono); background: #0b0a09; border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; color: var(--dim); }
+.iron-place { font: 13px var(--mono); background: var(--bg); border: 0; padding: 5px 9px; color: var(--dim); }
 .iron-place b { color: #c9d1d8; font-weight: 400; }
 .iron-wires { margin-top: 8px; font: 13px var(--mono); color: var(--dim); }
 .iron-wires div { padding: 2px 0; }
 .iron-note { font-size: 13.5px; color: var(--dim); margin: 0 0 8px; }
-.iron-log { background: #0b0a09; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 12.5px/1.5 var(--mono); color: var(--dim); white-space: pre-wrap; min-height: 60px; margin-top: 8px; }
+.iron-log { background: var(--bg); border: 0; padding: 10px 12px; font: 12.5px/1.5 var(--mono); color: var(--dim); white-space: pre-wrap; min-height: 60px; margin-top: 8px; }

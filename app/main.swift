@@ -15,6 +15,7 @@ import WebKit
 
 let fm = FileManager.default
 let e2eMode = CommandLine.arguments.contains("--e2e")      // the end-to-end test: its own progress file
+let quietRun = CommandLine.arguments.contains("--shot") || CommandLine.arguments.contains("--selftest")   // these stay in the background
 let home = fm.homeDirectoryForCurrentUser
 let support = home.appendingPathComponent("Library/Application Support/Wirewood")
 let documents = home.appendingPathComponent("Documents/Wirewood")       // what you make: yours to open and keep
@@ -829,6 +830,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     var shot: String?
     var startPage = ""
     var selftest = false
+    var awake: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         let args = CommandLine.arguments
@@ -847,7 +849,12 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         cfg.setURLSchemeHandler(pages, forURLScheme: "wirewood")
         cfg.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "api")
         cfg.mediaTypesRequiringUserActionForPlayback = []
+        let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "").filter { $0.isNumber || $0 == "." }
+        cfg.userContentController.addUserScript(WKUserScript(source: "window.WIREWOOD_VERSION = '\(version)';", injectionTime: .atDocumentStart, forMainFrameOnly: true))   // shown in the strip along the bottom
         if e2eMode { cfg.userContentController.addUserScript(WKUserScript(source: "window.WIREWOOD_E2E = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
+        if shot != nil {                 // a screenshot is silent: the page turns its own volume to nothing (see core/app.js)
+            cfg.userContentController.addUserScript(WKUserScript(source: "window.WIREWOOD_SHOT = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         if shot != nil || selftest {     // test runs never touch your progress
             cfg.userContentController.addUserScript(WKUserScript(source: "window.WIREWOOD_TEST = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
@@ -866,10 +873,17 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         window.center()
         window.setFrameAutosaveName("Wirewood")
         if shot != nil || selftest || e2eMode { window.setFrame(NSRect(x: 0, y: 0, width: 1440, height: 900), display: true) }
-        window.makeKeyAndOrderFront(nil)
+        if quietRun {
+            // a screenshot or the self-test stays behind whatever you are doing: the window goes to the back, takes no
+            // keys and no focus, and the page keeps running at full speed although nobody can see it
+            window.orderBack(nil)
+            let keepDrawing = Selector(("_setWindowOcclusionDetectionEnabled:"))
+            if web.responds(to: keepDrawing) { web.perform(keepDrawing, with: nil) }
+            awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "a test run")
+        } else { window.makeKeyAndOrderFront(nil) }
         makeMenu()
         web.load(URLRequest(url: URL(string: "wirewood://app/index.html" + startPage)!))
-        NSApp.activate(ignoringOtherApps: true)
+        if !quietRun { NSApp.activate(ignoringOtherApps: true) }
     }
 
     func webView(_ w: WKWebView, didFinish nav: WKNavigation!) {
@@ -935,5 +949,5 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
 let app = NSApplication.shared
 let delegate = App()
 app.delegate = delegate
-app.setActivationPolicy(.regular)
+app.setActivationPolicy(quietRun ? .accessory : .regular)   // no Dock icon and no menu bar for a screenshot or the self-test
 app.run()

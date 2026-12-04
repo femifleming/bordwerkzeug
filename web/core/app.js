@@ -39,7 +39,7 @@ function topbar() {
     streakEl.className = 'streak' + (n ? ' on' : ''); streakEl.textContent = (n ? '◉ ' : '○ ') + n + (n === 1 ? ' day' : ' days');
   });
   return h('header', { class: 'top' },
-    h('a', { href: '#/', class: 'brand' }, h('span', { class: 'brand-w' }, 'w'), 'wirewood'),
+    h('a', { href: '#/', class: 'brand' }, 'Wirewood'),
     h('nav', {},
       h('a', { href: '#/' }, 'the rack'),
       h('a', { href: '#/today' }, "today's patch"),
@@ -47,7 +47,33 @@ function topbar() {
       h('a', { href: '#/files' }, 'my files')),
     h('div', { class: 'meters' },
       streakEl,
-      sparks));
+      sparks,
+      h('span', { class: 'pager' }, '1/4')),
+    h('i', { class: 'hline' }));
+}
+
+// the strip along the bottom: where you are, how far you are, which Wirewood this is
+function footbar() {
+  const where = h('span', { class: 'f-left' }), counts = h('span', { class: 'f-mid' });
+  const tally = () => {
+    const total = tracks.reduce((n, t) => n + t.lessons.length, 0), done = tracks.reduce((n, t) => n + lessonsDone(t), 0);
+    counts.replaceChildren(`${tracks.length} modules  ${total} lessons  `, h('b', {}, `${done} done`));
+  };
+  progress.onChange(tally); tally();
+  const bar = h('footer', { class: 'foot' }, where, counts, h('span', { class: 'f-right' }, 'Wirewood ' + (globalThis.WIREWOOD_VERSION || '')));
+  bar.show = () => { where.textContent = (location.hash.split('?')[0] || '#/'); tally(); };
+  return bar;
+}
+
+// which tab is lit, the counter beside it, and the line under the bar that slides to it
+const TABS = { rack: 1, track: 1, learn: 1, play: 1, today: 2, warmup: 3, files: 4 };
+function chrome(page) {
+  const n = TABS[page] || 0, links = [...document.querySelectorAll('header.top nav a')];
+  links.forEach((a, i) => a.classList.toggle('on', i + 1 === n));
+  const pager = document.querySelector('header.top .pager'), line = document.querySelector('header.top .hline');
+  if (pager) pager.textContent = (n || '-') + '/' + links.length;
+  if (line) { const a = links[n - 1]; line.style.left = (a ? a.offsetLeft : 0) + 'px'; line.style.width = (a ? a.offsetWidth : 0) + 'px'; }
+  const foot = document.querySelector('footer.foot'); if (foot && foot.show) foot.show();
 }
 
 // ------------------------------------------------------------------ the rack (home)
@@ -66,13 +92,12 @@ function nextLesson() {
   return null;
 }
 
-function moduleEl(t) {
+function moduleEl(t, next) {
   const done = lessonsDone(t);
   const leds = h('div', { class: 'leds' }, t.lessons.map(l =>
     h('a', { class: 'led' + (progress.isDone(t.id, l.id) ? ' lit' : progress.stepsDone(t.id, l.id) ? ' half' : ''), href: `#/learn/${t.id}/${l.id}`, title: l.title })));
   const hp = t.hp || 8;
-  return h('section', { class: 'module' + (t.broken ? ' broken' : ''), style: { '--c': t.color, '--ink': t.ink || '#0a0a0a', '--hp': hp } },
-    h('i', { class: 'screw tl' }), h('i', { class: 'screw tr' }), h('i', { class: 'screw bl' }), h('i', { class: 'screw br' }),
+  return h('section', { class: 'module' + (t.broken ? ' broken' : '') + (next ? ' next' : ''), style: { '--c': t.color, '--ink': t.ink || '#0a0a0a', '--hp': hp } },
     h('a', { class: 'mod-head', href: `#/track/${t.id}` },
       h('div', { class: 'mod-name' }, t.name),
       h('div', { class: 'mod-tag' }, t.broken ? 'this module didn\'t load' : t.tagline || '')),
@@ -80,13 +105,14 @@ function moduleEl(t) {
     leds,
     h('div', { class: 'mod-count' }, `${done}/${t.lessons.length}`),
     h('div', { class: 'jacks' },
-      h('a', { class: 'jack', href: `#/track/${t.id}` }, h('i'), 'learn'),
-      t.playground ? h('a', { class: 'jack', href: `#/play/${t.id}` }, h('i'), 'play') : null));
+      h('a', { class: 'jack', href: `#/track/${t.id}` }, 'learn'),
+      t.playground ? h('a', { class: 'jack', href: `#/play/${t.id}` }, 'play') : null));
 }
 
 function rackPage() {
   const nx = nextLesson();
   const total = tracks.reduce((n, t) => n + t.lessons.length, 0), done = tracks.reduce((n, t) => n + lessonsDone(t), 0);
+  main.dataset.view = 'rack';
   main.replaceChildren(
     h('div', { class: 'rack-intro' },
       h('div', {},
@@ -98,7 +124,9 @@ function rackPage() {
         h('span', {}, nx[0].name + ' · ' + nx[1].title)) : h('div', { class: 'big-go' }, 'everything is lit ✦'),
       h('div', { class: 'tally' }, h('b', {}, `${done}`), ` of ${total} lessons`,
         track('keys') ? h('a', { class: 'btn ghost small warm', href: '#/warmup' }, 'warm up: type a minute') : null)),
-    h('div', { class: 'rack' }, h('div', { class: 'rail' }), h('div', { class: 'row' }, tracks.map(moduleEl)), h('div', { class: 'rail' })));
+    h('div', { class: 'rack' },
+      h('div', { class: 'rack-head' }, ['', 'module', 'what it teaches', 'lessons', 'done', ''].map(w => h('span', {}, w))),
+      h('div', { class: 'row' }, tracks.map(t => moduleEl(t, !!nx && nx[0] === t)))));
 }
 
 // ------------------------------------------------------------------ a track's page
@@ -106,23 +134,25 @@ function rackPage() {
 function trackPage(id) {
   const t = track(id);
   if (!t) return rackPage();
+  main.dataset.view = 'track';
   main.replaceChildren(h('div', { class: 'track-page', style: { '--c': t.color, '--ink': t.ink || '#0a0a0a' } },
-    h('div', { class: 'track-head' },
-      h('div', { class: 'track-glyph' }, t.glyph || t.name[0]),
-      h('div', {}, h('h1', {}, t.name), h('p', { class: 'tag' }, t.tagline || ''))),
-    t.broken ? h('pre', { class: 'broken-msg' }, t.broken) : null,
-    h('div', { class: 'track-about', html: t.about || '' }),
-    t.panel ? (() => { try { return t.panel(ww); } catch (e) { return null; } })() : null,
+    h('div', { class: 'track-side' },
+      h('div', { class: 'track-head' },
+        h('div', { class: 'track-glyph' }, t.glyph || t.name[0]),
+        h('div', {}, h('h1', {}, t.name), h('p', { class: 'tag' }, t.tagline || ''))),
+      t.broken ? h('pre', { class: 'broken-msg' }, t.broken) : null,
+      h('div', { class: 'track-about', html: t.about || '' }),
+      t.panel ? (() => { try { return t.panel(ww); } catch (e) { return null; } })() : null,
+      h('div', { class: 'track-more' },
+        t.playground ? h('a', { class: 'btn', href: `#/play/${t.id}` }, 'playground: free play') : null,
+        (t.puzzles || []).length ? h('span', { class: 'note' }, `${t.puzzles.length} puzzles turn up in today's patch`) : null,
+        (t.links || []).length ? h('div', { class: 'links' }, 'further: ', t.links.map(([text, href]) => h('a', { href }, text))) : null)),
     h('ol', { class: 'lesson-list' }, t.lessons.map((l, i) => h('li', { class: progress.isDone(t.id, l.id) ? 'done' : progress.stepsDone(t.id, l.id) ? 'half' : '' },
       h('a', { href: `#/learn/${t.id}/${l.id}` },
         h('span', { class: 'num' }, String(i + 1).padStart(2, '0')),
         h('span', { class: 'title' }, l.title),
         h('span', { class: 'blurb' }, l.blurb || ''),
-        h('span', { class: 'mins' }, (l.minutes || 10) + ' min'))))),
-    h('div', { class: 'track-more' },
-      t.playground ? h('a', { class: 'btn', href: `#/play/${t.id}` }, 'playground: free play') : null,
-      (t.puzzles || []).length ? h('span', { class: 'note' }, `${t.puzzles.length} puzzles turn up in today's patch`) : null,
-      (t.links || []).length ? h('div', { class: 'links' }, 'further: ', t.links.map(([text, href]) => h('a', { href }, text))) : null)));
+        h('span', { class: 'mins' }, (l.minutes || 10) + ' min'))))) ));
 }
 
 // ------------------------------------------------------------------ the lesson runner
@@ -154,6 +184,7 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
   const layout = h('div', { class: 'lesson', style: { '--c': t.color, '--ink': t.ink || '#0a0a0a' } },
     h('div', { class: 'crumbs' }, crumbs || [h('a', { href: '#/' }, 'rack'), ' / ', h('a', { href: `#/track/${t.id}` }, t.name), ' / ', h('b', {}, title || lesson.title)]),
     h('div', { class: 'lesson-cols' }, story, codeCol, benchEl));
+  main.dataset.view = 'lesson';
   main.replaceChildren(layout);
 
   let ed = null, bench = null, benchName = null, tries = 0, hintsShown = 0, passed = false;
@@ -352,7 +383,7 @@ function allPuzzles() {
 }
 function todayPage() {
   const all = allPuzzles();
-  if (!all.length) { main.replaceChildren(h('div', { class: 'empty' }, 'no puzzles yet')); return; }
+  if (!all.length) { main.dataset.view = 'empty'; main.replaceChildren(h('div', { class: 'empty' }, 'no puzzles yet')); return; }
   const day = Math.floor(Date.now() / 86400000);
   // prefer a module you've started, then any
   const started = all.filter(([t]) => lessonsDone(t) > 0);
@@ -410,6 +441,7 @@ async function warmupPage() {
 
 async function filesPage() {
   const r = await api('file.list'), t = await api('tools');
+  main.dataset.view = 'files';
   main.replaceChildren(h('div', { class: 'files-page' },
     h('h1', {}, 'my files'),
     h('p', {}, 'Everything you save in a playground lives in ', h('code', {}, (t.documents || '~/Documents/Wirewood').replace(/^\/Users\/[^/]+/, '~')),
@@ -426,6 +458,7 @@ async function filesPage() {
 async function selftestPage() {
   audio.muted = true;
   const lines = [], out = h('pre', { class: 'selftest' });
+  main.dataset.view = 'selftest';
   main.replaceChildren(h('h1', {}, 'self-test'), out);
   let failed = 0;
   const log = (ok, what) => { const l = (ok ? 'ok   ' : 'FAIL ') + what; lines.push(l); out.textContent += l + '\n'; if (!ok) failed++; };
@@ -473,6 +506,7 @@ function route() {
   const [, page, a, b] = (location.hash.split('?')[0] || '#/').split('/');
   window.scrollTo(0, 0);
   document.body.dataset.page = page || 'rack';
+  chrome(page || 'rack');
   if (page === 'track') return trackPage(a);
   if (page === 'learn') return lessonPage(a, b);
   if (page === 'play') return playPage(a);
@@ -487,8 +521,11 @@ function route() {
 (async function start() {
   await progress.load();
   await loadTracks();
+  if (globalThis.WIREWOOD_SHOT) audio.out.gain.value = 0;   // a screenshot (--shot) may run a lesson's code, but never out loud
   document.body.prepend(topbar());
+  document.body.append(footbar());
   addEventListener('hashchange', route);
+  if (document.fonts && document.fonts.load) document.fonts.load('11px Plex').then(() => chrome(document.body.dataset.page), () => {});   // the line under the tabs, once the type has its real width
   // the first click anywhere lets sound play (browsers start quiet)
   addEventListener('pointerdown', () => audio.ctx, { once: true });
   route();

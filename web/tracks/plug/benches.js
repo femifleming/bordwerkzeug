@@ -168,7 +168,7 @@ export function rigBench(el, ww, ctx) {
   function showRecipe(r) {
     card.replaceChildren(
       h('div', { class: 'plug-name' }, h('b', {}, r.name), h('span', { class: 'plug-kind' }, r.kind === 'synth' ? 'instrument (VST3 + AU)' : 'effect (VST3 + AU)')),
-      h('div', { class: 'plug-knobs' }, r.params.length ? r.params.map(p => h('div', { class: 'plug-knob' }, h('i', { style: { '--a': ((p[4] - p[2]) / (p[3] - p[2]) * 270 - 135) + 'deg' } }), h('span', {}, p[1]), h('small', {}, `${p[2]}…${p[3]}`))) : h('span', { class: 'note-empty' }, 'no knobs: add // param: lines')));
+      h('div', { class: 'plug-knobs' }, r.params.length ? r.params.map(p => h('div', { class: 'plug-knob' }, h('i', { style: { '--a': ((p[4] - p[2]) / (p[3] - p[2]) * 270 - 135) + 'deg', '--v': (p[4] - p[2]) / (p[3] - p[2]) } }), h('span', {}, p[1]), h('small', {}, `${p[2]}…${p[3]}`))) : h('span', { class: 'note-empty' }, 'no knobs: add // param: lines')));
   }
   async function showSource() {
     if (srcBox.style.display !== 'none') { srcBox.style.display = 'none'; return; }
