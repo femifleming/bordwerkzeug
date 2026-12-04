@@ -1,0 +1,12 @@
+( arp.nib: walk through a table of notes, 32 steps )
+
+@loop
+  ;i LDA #04 MOD ;notes ADD LDA   ( note = notes[i mod 4] )
+  #01 OUT                         ( device 1: play it )
+  #01 #02 OUT                     ( device 2: wait one tick )
+  ;i LDA #01 ADD DUP ;i STA       ( i = i + 1 )
+  #20 LTH ;loop JCN               ( if i < 32, go again )
+  BRK
+
+@i     00
+@notes 3c 3f 43 46               ( C Eb G Bb: 60 63 67 70 )

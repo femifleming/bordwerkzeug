@@ -1,0 +1,16 @@
+/* radio: the receiver's panels */
+canvas.radio-spec { height: 128px; }
+canvas.radio-fall { height: 112px; image-rendering: auto; }
+canvas.radio-dialfall { height: 190px; cursor: crosshair; }
+canvas.radio-cons { width: 100%; height: auto; aspect-ratio: 1; }
+canvas.radio-wave { width: 100%; height: auto; aspect-ratio: 2; }
+.radio-gap { margin-top: 12px; }
+.radio-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; align-items: end; }
+.radio-info { margin-top: 12px; color: var(--dim); white-space: normal; }
+.radio-live { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font: 12px/1.4 var(--mono); color: var(--dim); }
+.radio-live input { accent-color: #b8e0a0; margin-top: 2px; }
+.radio-dialrow { display: flex; gap: 14px; align-items: center; margin: 12px 0 4px; }
+.radio-freq { font: 300 22px var(--mono); color: var(--text); min-width: 9.5ch; letter-spacing: .02em; }
+.radio-slider { flex: 1; accent-color: #b8e0a0; }
+.radio-mode { min-width: 52px; font-family: var(--mono); }
+.radio-mode.on { background: var(--orange); color: var(--on-orange); }

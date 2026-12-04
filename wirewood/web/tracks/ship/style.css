@@ -1,0 +1,99 @@
+/* ship: the commit graph, GitHub's column, job cards, three-machine logs, flaky dots, devices */
+.ship-graph { width: 100%; display: block; border: 0; background: var(--bg); }
+.ship-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+.ship-list { display: flex; flex-direction: column; gap: 3px; }
+.ship-file { display: flex; justify-content: space-between; gap: 8px; font: 12px var(--mono); padding: 3px 8px; background: var(--bg); border: 0; }
+.ship-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ship-file i { font-style: normal; font-size: 10.5px; letter-spacing: .02em; }
+.ship-ok i { color: var(--good); } .ship-new i { color: var(--blue); } .ship-mod i { color: var(--lamp); }
+.ship-stg i { color: #a8c4b8; } .ship-del i { color: var(--bad); } .ship-ign { opacity: .55; } .ship-ign i { color: var(--faint); }
+.ship-gh, .ship-relcard { background: var(--bg); border: 0; padding: 8px 10px; font-size: 12.5px; }
+.ship-gh-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.ship-gh-name b { font: 500 13px var(--mono); color: var(--text); }
+.ship-gh-name small { color: var(--faint); font: 11px var(--mono); }
+.ship-gh-row { font: 11.5px var(--mono); color: var(--dim); word-break: break-word; }
+.ship-vis { font: 10px var(--mono); padding: 1px 7px; border-radius: 3px; border: 0; letter-spacing: .02em; background: var(--veil); }
+.ship-private { color: var(--lamp); } .ship-public { color: var(--good); }
+.ship-latest { font: 10px var(--mono); padding: 1px 7px; border-radius: 3px; background: #2c3f2a; color: var(--good); margin-left: 6px; }
+.ship-rel { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.ship-asset { font: 11.5px var(--mono); color: var(--blue); margin-top: 3px; }
+.ship-asset small { color: var(--faint); }
+.ship-tree { font: 11px/1.5 var(--mono); color: var(--dim); margin: 2px 0 4px 14px; }
+.ship-tree.big { font-size: 12px; margin: 0; padding: 8px 10px; background: var(--bg); border: 0; }
+
+/* workflows */
+.ship-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.ship-tab { font: 12px var(--mono); background: var(--veil); color: var(--text); border: 0; padding: 4px 11px; cursor: pointer; }
+.ship-tab.on { background: var(--orange); color: var(--on-orange); }
+.ship-why { font: 12px var(--mono); color: #a8c4b8; margin-bottom: 8px; }
+.ship-jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.ship-job { background: var(--bg); border: 0; border-left: 3px solid var(--good); padding: 8px 10px; min-width: 0; }
+.ship-job.off { border-left-color: var(--faint); opacity: .6; }
+.ship-job-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 5px; }
+.ship-job-head b { font: 500 13px var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ship-os { font: 10px var(--mono); padding: 1px 6px; background: var(--bg3); color: var(--text); white-space: nowrap; }
+.ship-macOS { background: #3a3530; } .ship-Windows { background: #23384c; } .ship-Linux { background: #3b3320; }
+.ship-steps { display: flex; flex-direction: column; gap: 2px; }
+.ship-step { font: 11px var(--mono); color: var(--good); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ship-step.off { color: var(--faint); }
+.ship-skip { font: 11.5px var(--mono); color: var(--faint); }
+.ship-arts { margin-top: 10px; }
+.ship-chip { display: inline-block; font: 11px var(--mono); padding: 2px 8px; border-radius: 3px; background: var(--bg3); color: var(--blue); margin: 0 6px 6px 0; }
+.ship-chip.gold { background: #3d3218; color: var(--lamp); }
+.ship-bad { color: var(--bad); font: 12.5px var(--mono); margin-bottom: 6px; }
+.ship-err { font: 12px/1.45 var(--mono); color: var(--text); padding: 5px 8px; border-left: 2px solid var(--bad); background: var(--bg); margin-bottom: 5px; white-space: pre-wrap; word-break: break-word; }
+.ship-err b { color: var(--bad); font-weight: 500; }
+
+/* three machines and their logs */
+.ship-oses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.ship-oscol { background: var(--bg); border: 0; padding: 8px 9px; cursor: pointer; min-width: 0; }
+.ship-oscol.on { box-shadow: inset 3px 0 0 var(--orange); }
+.ship-osname { display: flex; align-items: center; gap: 7px; font: 500 13px var(--sans); margin-bottom: 4px; }
+.ship-lamp { width: 9px; height: 9px; background: var(--bg3); display: inline-block; flex: none; }
+.ship-lamp.good { background: var(--good); }
+.ship-lamp.bad { background: var(--bad); }
+.ship-stage { font: 11px var(--mono); color: var(--faint); margin-bottom: 4px; }
+.ship-out { font: 11.5px var(--mono); color: var(--blue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ship-small { font: 11px/1.45 var(--mono); color: var(--dim); word-break: break-word; }
+.ship-small.ok { color: var(--good); } .ship-small.bad { color: var(--bad); } .ship-small.hi { color: var(--text); }
+.ship-log { background: var(--bg); border: 0; padding: 8px 10px; font: 11px/1.5 var(--mono); color: var(--dim); max-height: 480px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+.ship-log-run { color: var(--text); font-weight: 500; margin-top: 4px; }
+.ship-log-bad { color: var(--bad); } .ship-log-ok { color: var(--good); }
+.ship-log-err { color: #141210; background: var(--bad); padding: 1px 6px; margin-top: 3px; }
+
+/* flaky dots */
+.ship-grid { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.ship-grow { display: grid; grid-template-columns: 70px repeat(5, minmax(0, 1fr)); gap: 6px; align-items: center; }
+.ship-grow.head span { font: 10px var(--mono); color: var(--faint); text-align: center; letter-spacing: .02em; }
+.ship-osn { font: 12px var(--mono); color: var(--text); }
+.ship-dot { height: 34px; background: var(--bg3); display: grid; place-items: center; font: 10.5px var(--mono); color: #141210; }
+.ship-dot.good { background: var(--good); } .ship-dot.bad { background: var(--bad); }
+
+/* fingerprints */
+.ship-hashes { display: flex; flex-direction: column; gap: 10px; }
+.ship-hash { display: flex; gap: 10px; align-items: center; }
+.ship-hash code { font: 11.5px/1.5 var(--mono); color: var(--lamp); word-break: break-all; }
+.ship-print { display: grid; grid-template-columns: repeat(8, 9px); gap: 1px; flex: none; }
+.ship-print i { width: 9px; height: 9px; display: block; }
+
+/* devices */
+.ship-kindle { width: 270px; max-width: 100%; margin: 0 auto; background: var(--bg3); padding: 18px 16px 34px; position: relative; }
+.ship-eink { background: #e9e6df; color: #1a1a1a; min-height: 300px; padding: 10px 0; font: 13px/1.4 Georgia, serif; filter: contrast(1.05); }
+.ship-kual-top { font: bold 15px Georgia, serif; padding: 2px 12px 8px; border-bottom: 2px solid #1a1a1a; display: flex; flex-direction: column; }
+.ship-kual-top small { font: 10px var(--mono); font-weight: normal; color: #555; }
+.ship-kual-row { padding: 7px 12px; border-bottom: 1px solid #b9b5ac; }
+.ship-kual-row.dim { color: #777; }
+.ship-kual-foot { font: 9.5px var(--mono); color: #666; padding: 8px 12px 0; }
+.ship-kindle-btn { position: absolute; left: 50%; bottom: 11px; width: 34px; height: 8px; margin-left: -17px; background: #3c3936; }
+.ship-saver { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 12px; align-items: start; }
+.ship-tile { background: var(--bg); border: 0; padding: 8px; text-align: center; font: 12px var(--sans); }
+.ship-tile small { display: block; color: var(--faint); font: 10px var(--mono); margin-top: 2px; word-break: break-all; }
+.ship-tile-img { height: 74px; margin-bottom: 6px; background: #3a5a66; display: grid; place-items: center; color: #fff; font: 22px var(--mono); }
+.ship-fire-wrap { display: flex; flex-direction: column; gap: 8px; }
+.ship-fire { width: 300px; max-width: 100%; aspect-ratio: 16 / 10; margin: 0 auto; background: #121212; padding: 12px 16px; }
+.ship-screen { width: 100%; height: 100%; background: #2b3b4a; color: #cfe0ea; display: grid; place-items: center; font: 13px var(--sans); text-align: center; }
+.ship-screen.off { background: #050505; color: #333; font: 11px var(--mono); }
+.ship-screen.uq { background: #c8102e; color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.ship-screen.uq b { font: bold 12px var(--sans); letter-spacing: .3em; }
+.ship-uq-clock { font: 300 40px var(--sans); line-height: 1; }
+.ship-screen.uq small { font: 10px var(--sans); letter-spacing: .2em; }

@@ -1,0 +1,103 @@
+/* cmos: the breadboard bench (a green board, black chips, coloured jumper wires) */
+.cmos-bench { display: flex; flex-direction: column; gap: 10px; }
+.cmos-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.cmos-power { font: 400 12px var(--mono); padding: 6px 12px; border: 0; background: var(--bg3); color: var(--text); cursor: pointer; }
+.cmos-power.on { background: var(--orange); color: var(--on-orange); }
+.cmos-vol { display: flex; align-items: center; gap: 6px; font: 12px var(--mono); color: var(--faint); }
+.cmos-vol input { width: 90px; }
+.cmos-status { font: 12px var(--mono); color: var(--dim); }
+.cmos-boardwrap { background: var(--bg); border: 0; padding: 6px; }
+.cmos-board { width: 100%; height: auto; display: block; font-family: var(--mono); user-select: none; }
+.cmos-pcb { fill: #17271f; stroke: #2c4436; }
+.cmos-rail { stroke-width: 3; stroke-linecap: round; } .cmos-rail.vdd { stroke: #b0504a; } .cmos-rail.vss { stroke: #3d5f8a; }
+.cmos-railt { font-size: 9px; fill: #8fa496; }
+.cmos-chip { fill: #1a1918; stroke: #000; stroke-width: 1.5; }
+.cmos-notch { fill: none; stroke: #4a4540; stroke-width: 1.5; }
+.cmos-chipname { font-size: 12px; fill: #e9e2d2; text-anchor: middle; }
+.cmos-chipwhat { font-size: 8.5px; fill: #8a8378; text-anchor: middle; }
+.cmos-fn { font-size: 8px; fill: #b8b0a2; text-anchor: middle; } .cmos-fn.dim { fill: #5f5a52; }
+.cmos-leg { stroke: #b9b9b9; stroke-width: 3; }
+.cmos-pin { cursor: pointer; }
+.cmos-pin circle { fill: #222; stroke: #5d5a55; stroke-width: 1.5; transition: fill .05s; }
+.cmos-pin.out circle { stroke: #e8875f; stroke-width: 2.2; }
+.cmos-pin.in circle { stroke: #7fb2e5; stroke-width: 2.2; }
+.cmos-pin.pwr { cursor: default; } .cmos-pin.pwr circle { fill: #2a2826; stroke: #4a4640; }
+.cmos-pinn { font-size: 8px; fill: #d8d0c0; text-anchor: middle; pointer-events: none; }
+.cmos-pin:hover circle { stroke: #fff; }
+.cmos-pin.sel circle { fill: var(--orange); stroke: #fff; } .cmos-pin.sel .cmos-pinn { fill: #1b1610; }
+.cmos-pin.hi circle { fill: #ffd36e; } .cmos-pin.hi .cmos-pinn { fill: #1b1610; }
+.cmos-pin.buzz circle { fill: #c99a4a; animation: cmos-buzz .12s infinite alternate; } .cmos-pin.buzz .cmos-pinn { fill: #1b1610; }
+@keyframes cmos-buzz { to { fill: #ffd36e; } }
+.cmos-pin.tied circle { stroke: #9fd6b0; stroke-dasharray: 3 2; }
+.cmos-board.build .cmos-pin.float circle { stroke: #ef7d6b; stroke-width: 3; animation: cmos-float 1s infinite alternate; }
+@keyframes cmos-float { to { stroke: #6b3b33; } }
+.cmos-lead { fill: none; stroke: #c9c4b8; stroke-width: 1.4; }
+.cmos-res { fill: #c7a46a; stroke: #6b5530; }
+.cmos-ldr { fill: hsl(45, 70%, calc(25% + var(--light) * 45%)); stroke: #6b5530; }
+.cmos-ldrz { fill: none; stroke: #5a3a20; stroke-width: 1.2; }
+.cmos-val { font-size: 8.5px; fill: #f2d9a0; text-anchor: middle; } .cmos-val.end { text-anchor: end; }
+.cmos-bus { fill: none; stroke: #b9a6f2; stroke-width: 2; stroke-dasharray: 5 4; opacity: .8; }
+.cmos-bust { font-size: 9px; fill: #b9a6f2; }
+.cmos-wire { cursor: pointer; }
+.cmos-wire-hit { fill: none; stroke: transparent; stroke-width: 12; }
+.cmos-wire-line { fill: none; stroke-width: 3.2; stroke-linecap: round; opacity: .92; }
+.cmos-wire:hover .cmos-wire-line { stroke-width: 4.5; opacity: 1; stroke-dasharray: 7 4; }
+.cmos-partbox { fill: #1d2a23; stroke: #34483c; }
+.cmos-partt { font-size: 10px; fill: #c9d6cc; } .cmos-partt.mid { text-anchor: middle; }
+.cmos-switch { cursor: pointer; } .cmos-switch rect { fill: #2d2b28; stroke: #5d5a55; } .cmos-switch circle { fill: #8a8378; }
+.cmos-switch.on rect { fill: #4f7f8f; } .cmos-switch.on circle { fill: #eef6f7; }
+.cmos-led { fill: #3a1d1a; stroke: #6b3b33; } .cmos-led.on { fill: #ff6b57; }
+.cmos-jack { fill: #222; stroke: #888; stroke-width: 3; } .cmos-jackhole { fill: #000; }
+.cmos-hint { font: 12px var(--mono); color: var(--dim); min-height: 1.3em; } .cmos-hint.bad { color: var(--bad); }
+.cmos-parts { display: flex; flex-direction: column; gap: 10px; }
+.cmos-card { background: var(--bg3); border: 0; padding: 10px 12px; }
+.cmos-card.build { box-shadow: inset 3px 0 0 #4f7f8f; }
+.cmos-cardh { font: 12px var(--mono); color: #9fd6c8; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.cmos-cardh .cmos-freq { margin-left: auto; }
+.cmos-x { margin-left: auto; background: var(--veil); border: 0; color: var(--dim); cursor: pointer; padding: 0 7px; }
+.cmos-fitrow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+.cmos-fit { width: 26px; height: 24px; border: 0; background: var(--bg); color: var(--dim); font: 12px var(--mono); cursor: pointer; }
+.cmos-fit.on { background: var(--orange); color: var(--on-orange); }
+.cmos-cell { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 6px; }
+.cmos-cellh { font: 12px var(--mono); color: var(--text); display: flex; gap: 6px; align-items: baseline; }
+.cmos-cellh small { color: var(--faint); } .cmos-freq { margin-left: auto; color: #f2d9a0; font-weight: 400; font-family: var(--mono); }
+.cmos-knobs { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; margin-top: 6px; }
+.cmos-knob { display: flex; flex-direction: column; gap: 3px; font: 12px var(--mono); color: var(--dim); min-width: 150px; flex: 1; }
+.cmos-knob b { color: var(--text); font-weight: 400; } .cmos-knob input[type=range] { width: 100%; }
+.cmos-sel { background: var(--bg); color: var(--text); border: 0; font: 12px var(--mono); padding: 3px 6px; }
+.cmos-note { font: 12px/1.45 var(--sans); color: var(--dim); }
+.cmos-steps { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 8px; }
+.cmos-step { display: flex; flex-direction: column; align-items: center; gap: 4px; font: 10px var(--mono); color: var(--faint); }
+.cmos-step.unused { opacity: .35; }
+.cmos-step small { color: #f2d9a0; font-size: 10px; min-height: 1.2em; }
+.cmos-vslider { -webkit-appearance: none; appearance: none; writing-mode: vertical-lr; direction: rtl; width: 16px; height: 96px; margin: 0 3px; background: linear-gradient(var(--faint), var(--faint)) center / 2px 100% no-repeat; cursor: pointer; outline: 0; }   /* the core flat slider, stood upright */
+.cmos-vslider::-webkit-slider-runnable-track { -webkit-appearance: none; width: 16px; background: none; }
+.cmos-vslider::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 7px; background: var(--text); border: 0; border-radius: 0; }
+.cmos-vslider:hover::-webkit-slider-thumb, .cmos-vslider:active::-webkit-slider-thumb { background: var(--orange); }
+.cmos-addrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.cmos-ticks { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.cmos-tick { font: 13px var(--sans); color: var(--text); display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.cmos-warn { margin: 8px 0 0; padding-left: 1.2em; color: var(--bad); font-size: 13px; } .cmos-warn li { margin: 3px 0; }
+.cmos-allclear { color: var(--good); font: 13px var(--mono); margin-top: 8px; }
+.cmos-scope { height: 90px; }
+/* a little pinout table in the lessons */
+.cmos-pinout { font: 12px var(--mono); }
+.cmos-mirror { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+/* the panel view: aluminium modules in a case, banana jacks, hanging cables */
+.cmos-case { fill: #15130f; stroke: #2e2a24; }
+.cmos-mod { fill: #c9c6bd; stroke: #8d897f; }
+.cmos-screw { fill: #8d897f; }
+.cmos-modname { font-size: 11px; fill: #23201b; font-weight: 500; }
+.cmos-modwhat { font-size: 8px; fill: #5f5a50; text-anchor: end; } .cmos-modwhat.start { text-anchor: start; }
+.cmos-modnote { font-size: 9px; fill: #3b5560; }
+.cmos-arrow { font-size: 12px; fill: #6b665c; }
+.cmos-jackp circle:first-child { fill: #2b2a28; stroke-width: 4; }
+.cmos-jackp.out circle:first-child { stroke: #e8875f; } .cmos-jackp.in circle:first-child { stroke: #6fa3d9; }
+.cmos-jackp .cmos-hole { fill: #0b0a09; stroke: none; }
+.cmos-jackp.hi .cmos-hole, .cmos-jackp.buzz .cmos-hole { fill: #ffd36e; }
+.cmos-jackp.hi circle:first-child, .cmos-jackp.buzz circle:first-child { fill: #2b2a28; filter: none; animation: none; }
+.cmos-jackp.sel circle:first-child { fill: var(--orange); }
+.cmos-jackl { font-size: 8px; fill: #35312a; text-anchor: middle; pointer-events: none; }
+.cmos-wire-line.cable { stroke-width: 4; opacity: .85; }
+.cmos-plug { stroke: #111; stroke-width: 1; pointer-events: none; }
+.cmos-pcb, .cmos-case, .cmos-mod, .cmos-chip { rx: 0; ry: 0; }

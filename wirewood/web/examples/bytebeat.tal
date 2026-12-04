@@ -1,0 +1,18 @@
+( bytebeat.tal: t * ((t >> 5) | (t >> 8)), one byte per sample, to stdout
+  build:  uxnasm bytebeat.tal bytebeat.rom
+  play:   uxncli bytebeat.rom | head -c 128000 |
+          sox -t raw -r 8000 -e unsigned -b 8 -c 1 - beat.wav )
+
+|10 @Console &vector $2 &read $1 &pad $5 &write $1 &error $1
+
+|0000 @t $2                       ( a 16-bit variable in the zero page )
+
+|0100
+@loop ( -- )
+    .t LDZ2                       ( t )
+    DUP2 #05 SFT2                 ( t  t>>5 )
+    OVR2 #08 SFT2 ORA2            ( t  t>>5|t>>8 )
+    MUL2 NIP                      ( low byte of the product )
+    .Console/write DEO            ( out it goes )
+    .t LDZ2 INC2 .t STZ2          ( t = t + 1 )
+    !loop

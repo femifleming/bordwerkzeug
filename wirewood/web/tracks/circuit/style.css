@@ -1,0 +1,42 @@
+/* circuit's sims and the SP-1 map (iron's pin lesson uses the map too: these load for every page) */
+.cir-view { background: var(--bg); border: 0; padding: 8px; }
+.cir-svg { width: 100%; height: auto; display: block; font-family: var(--mono); }
+.cir-knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 18px; margin: 12px 2px; }
+.cir-knob { display: flex; flex-direction: column; gap: 4px; font: 12px var(--mono); color: var(--dim); }
+.cir-knob b { color: var(--text); font-weight: 400; }
+.cir-knob input { width: 100%; }
+.cir-extra { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+.cir-extra:empty { display: none; }
+.cir-read { display: flex; flex-wrap: wrap; gap: 6px 10px; font: 13px var(--mono); color: var(--dim); }
+.cir-read span { background: var(--bg); border: 0; padding: 5px 9px; }
+.cir-read b { color: #e8875f; font-weight: 400; }
+.cir-read .cir-warn { color: var(--bad); border-color: rgba(229,72,77,.5); }
+.cir-big { font-size: 20px; }
+.cir-flow { animation: cir-flow 1s linear infinite; }
+@keyframes cir-flow { to { stroke-dashoffset: -36; } }
+.cir-btnrow { display: flex; gap: 8px; margin: 12px 0 8px; flex-wrap: wrap; }
+.cir-btn { font: 13px var(--mono); min-width: 58px; padding: 10px 12px; border: 0; background: var(--bg3); color: var(--text); cursor: pointer; transition: transform .05s; }
+.cir-btn.on { background: var(--orange); color: var(--on-orange); }
+.cir-check { font: 12px var(--mono); color: var(--dim); display: block; margin: 4px 0 10px; }
+.cir-led-red { color: #ff8a7a !important; } .cir-led-green { color: #8fe89a !important; } .cir-led-blue { color: #8ab8ff !important; }
+
+.cir-board { background: var(--bg); border: 0; padding: 6px; }
+.cir-board svg { width: 100%; height: auto; display: block; }
+.cir-hot { cursor: pointer; }
+.cir-hot:hover { filter: brightness(1.35); }
+.cir-hot.on rect, .cir-hot.on circle, .cir-hot.on path { stroke: var(--orange); stroke-width: 2.5; }
+.cir-hot.on text { fill: var(--orange); }
+.cir-info { margin-top: 10px; font-size: 14px; color: var(--text); }
+.cir-info b { color: #e8875f; font-weight: 500; }
+.cir-info p { margin: 4px 0; color: var(--dim); }
+.cir-info:empty { display: none; }
+
+.cir-table table { border-collapse: collapse; width: 100%; font: 13px var(--mono); }
+.cir-table td, .cir-table th { border-bottom: 1px solid var(--line); padding: 5px 8px; text-align: left; color: var(--dim); }
+.cir-table th { color: var(--faint); font-weight: 400; font-size: 11px; letter-spacing: .02em; }
+.cir-table tr.ok td { color: var(--good); }
+.cir-table tr.off td:nth-child(2) { color: var(--bad); }
+.cir-legend { font: 11.5px var(--mono); color: var(--faint); padding: 4px 4px 0; }
+.cir-prints { font: 14px/1.7 var(--mono); color: var(--text); }
+.cir-prints div { border-bottom: 1px solid var(--line); padding: 3px 2px; }
+.cir-fns { font: 12px var(--mono); color: var(--faint); margin-top: 10px; }

@@ -1,0 +1,17 @@
+/* space: the room from above, the probe chips, the ear pair, the decay curve */
+canvas.space-room { width: 100%; height: auto; aspect-ratio: 1; display: block; background: var(--bg); border: 0; touch-action: none; cursor: grab; }
+canvas.space-room:active { cursor: grabbing; }
+canvas.space-pair { width: 100%; height: auto; aspect-ratio: 600 / 200; display: block; border: 0; margin-top: 10px; }
+canvas.space-decay { height: 140px; }
+.space-row { gap: 8px; }
+.space-row .btn.on { color: var(--on-orange); background: var(--orange); }
+.space-face { flex-direction: row !important; align-items: center; gap: 8px !important; margin-left: auto; }
+.space-face input { width: 120px; accent-color: #c6b8f0; }
+.space-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; }
+.space-chip { position: relative; overflow: hidden; background: var(--bg); border: 0; padding: 5px 10px 7px; font: 12px var(--mono); min-width: 92px; }
+.space-chip .l { display: block; color: var(--faint); font-size: 10.5px; letter-spacing: .04em; }
+.space-chip b { font-weight: 400; color: var(--text); }
+.space-chip.bad { color: var(--bad); }
+.space-bar { position: absolute; left: 0; bottom: 0; height: 3px; background: #c6b8f0; }
+.space-bar.neg { background: #ef7d6b; }
+.space-help { font: 12px var(--mono); color: var(--faint); margin-top: 8px; }

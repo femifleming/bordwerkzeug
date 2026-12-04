@@ -1,0 +1,12 @@
+/* spectra: the lab's panels, the leak toy */
+.spx-panel { margin-bottom: 12px; }
+.spx-panel canvas, .spx-gram { width: 100%; display: block; }
+.spx-gram { image-rendering: pixelated; }
+.spx-empty { font: 13px var(--mono); color: var(--faint); border: 0; padding: 28px 16px; text-align: center; margin-bottom: 12px; background: var(--bg); }
+.spx-readout { font: 12px var(--mono); color: var(--dim); margin: 6px 0; }
+.spx-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 10px 0 4px; font: 12px var(--mono); color: var(--dim); }
+.spx-controls b { color: #9fd3e6; font-weight: 500; display: inline-block; min-width: 3.5em; }
+.spx-slider { flex: 1 1 180px; accent-color: #9fd3e6; }
+.spx-wins { display: flex; gap: 6px; }
+.spx-wins .btn.small:not(.ghost) { background: var(--orange); color: var(--on-orange); }
+canvas.scope.spx-c { height: auto; }

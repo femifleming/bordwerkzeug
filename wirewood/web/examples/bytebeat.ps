@@ -1,0 +1,24 @@
+%!PS
+% bytebeat.ps: a whole piece of music as one formula of t, as a WAV file.
+% PostScript writes the bytes itself, header and all, to standard output.
+% run:  gs -q -dNODISPLAY -dBATCH bytebeat.ps > beat.wav && afplay beat.wav
+
+/out (%stdout) (w) file def
+/rate 8000 def  /seconds 16 def
+/n rate seconds mul def
+
+/byte { out exch 255 and write } def            % ( n -- ) low 8 bits
+/le16 { dup byte -8 bitshift byte } def         % ( n -- ) little-endian
+/le32 { dup le16 -16 bitshift le16 } def
+/str  { out exch writestring } def              % ( string -- )
+
+% ---- WAV header: 8-bit unsigned mono PCM
+(RIFF) str  n 36 add le32  (WAVE) str
+(fmt ) str  16 le32  1 le16  1 le16  rate le32  rate le32  1 le16  8 le16
+(data) str  n le32
+
+% ---- the music:  t * ((t >> 5) | (t >> 8))
+/formula { t  t -5 bitshift  t -8 bitshift  or  mul } def
+
+0 1 n 1 sub { /t exch def  formula byte } for
+out flushfile

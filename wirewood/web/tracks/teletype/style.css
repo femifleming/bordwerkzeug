@@ -1,0 +1,43 @@
+/* teletype: a dark faceplate with a little screen, jacks, lamps and meters */
+.tt-plate { --plate: var(--field-a); --ink: #d9d7cf; --dim: #8b897f; --led: #ffd36e; background: var(--plate); border: 0; padding: 14px 16px 12px; color: var(--ink); font: 11px var(--mono); max-width: 440px; margin: 0 auto; }
+.tt-brand { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.tt-brand span:first-child { font: 500 15px var(--sans); letter-spacing: .12em; }
+.tt-metro { color: var(--dim); } .tt-metro.on { color: var(--led); }
+.tt-screen { margin: 0; background: var(--field-c); color: #e9e7dc; border: 0; padding: 10px 12px; height: calc(9.6em + 8px); font: 12px/1.2 var(--mono); white-space: pre; overflow: hidden; }
+.tt-jack.in.hit i { animation: tt-hit .4s ease-out; }
+@keyframes tt-hit { from { background: var(--led); box-shadow: inset 0 0 0 4px var(--led); } }
+.tt-label { color: var(--dim); letter-spacing: .02em; font-size: 10px; margin: 4px 0 6px; }
+.tt-inputs, .tt-trs, .tt-cvs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; justify-items: center; }
+.tt-trs, .tt-cvs { grid-template-columns: repeat(4, 1fr); margin-bottom: 8px; }
+.tt-jack { display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; padding: 0; color: var(--ink); font: 11px var(--mono); }
+.tt-jack i { display: block; width: 22px; height: 22px; border-radius: 50%; background: #050505; box-shadow: inset 0 0 0 4px #8b897f; }
+.tt-jack.in { cursor: pointer; } .tt-jack.in:hover i { box-shadow: inset 0 0 0 4px var(--orange); }
+.tt-out { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tt-out > span { color: var(--dim); }
+.tt-led { width: 9px; height: 9px; background: #3a2f1c; transition: background .05s; }
+.tt-led.on { background: var(--led); }
+.tt-meter { width: 12px; height: 58px; background: var(--field-c); border: 0; position: relative; overflow: hidden; }
+.tt-meter i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #72dec2; transition: height .03s linear; }
+.tt-out.cv b { font-weight: 400; color: var(--ink); } .tt-out.cv small { color: var(--dim); font-size: 10px; margin-top: -3px; }
+.tt-foot { color: var(--dim); text-align: center; border-top: 1px solid var(--line); padding-top: 8px; font-size: 10.5px; }
+
+/* the lab (same rules as tracks/orca/style.css, so this module stands on its own) */
+.lab { display: flex; flex-direction: column; gap: 10px; }
+.lab .lab-tt { margin-top: 6px; }
+.lab-screen { background: var(--bg); color: var(--text); font: 15px/1.5 var(--mono); padding: 10px; border: 0; min-height: 60px; outline: none; overflow: auto; white-space: nowrap; }
+.lab-screen:focus { box-shadow: inset 0 0 0 1px var(--orange); }
+.lab-reels { display: flex; gap: 12px; flex-wrap: wrap; }
+.lab-reel { flex: 1; min-width: 160px; }
+.lab-cap { font: 11px var(--mono); color: var(--faint); letter-spacing: .02em; margin-bottom: 4px; }
+.lab-reel.bad .lab-cap { color: var(--bad); }
+.lab-grid { margin: 0; background: var(--bg); border: 0; padding: 6px 8px; font: 13px/1.35 var(--mono); letter-spacing: .12em; overflow: auto; }
+.lab-grid .e { color: #333; } .lab-grid .v { color: #ddd; } .lab-grid .o { background: #72dec2; color: #000; }
+.lab-grid .b { background: #fff; color: #000; } .lab-grid .m { outline: 2px solid var(--bad); outline-offset: -1px; background: rgba(229,72,77,.35); color: #fff; }
+.lab-f { font: 11px var(--mono); color: var(--faint); margin-top: 4px; }
+.lab-tests { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
+.lab-test { display: grid; grid-template-columns: 18px 1fr; gap: 2px 8px; padding: 5px 8px; background: var(--bg3); }
+.lab-test b { font-weight: 500; } .lab-test.ok b { color: var(--good); } .lab-test.no b { color: var(--bad); }
+.lab-test i { grid-column: 2; font-style: normal; color: var(--dim); font-size: 13px; }
+.lab-test i pre { margin: 4px 0; font-size: 12px; background: var(--bg); padding: 4px 6px; }
+.lab-none { color: var(--faint); font: 12px var(--mono); }
+.lab-c-out { margin: 0; background: var(--bg); color: var(--text); border: 0; padding: 10px 12px; font: 13px/1.4 var(--mono); min-height: 60px; white-space: pre-wrap; max-height: 320px; overflow: auto; }
