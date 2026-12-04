@@ -1,14 +1,10 @@
 name: putz (windows, linux)
 
 # putz for Windows and Linux (putz/cross, JUCE). The Mac putz (Swift) is built by putz/build.sh.
-# Runs for a push that changes it, for a tag, when started by hand, or when another workflow calls it.
+# Called by putz.yml (pushes that change putz, and the putz-v* tags), or started by hand.
 on:
   workflow_call:
   workflow_dispatch:
-  push:
-    branches: [ '**' ]
-    tags: [ 'v*', 'putz-*' ]   # (a tag always runs it: paths are not looked at for tags)
-    paths: [ 'putz/cross/**', 'putz/Resources/icon.png', 'kit/fonts/**', '.github/workflows/putz-cross.yml' ]
 
 jobs:
   putz:
@@ -35,14 +31,14 @@ jobs:
             libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libegl-dev \
             libgl1-mesa-dev libglu1-mesa-dev mesa-common-dev ninja-build xvfb fonts-dejavu-core libglib2.0-0
 
-      # putz/cross is a project of its own: it takes JUCE from a checkout when there is one (JUCE/ in or next to the
-      # repo, or -DJUCE_DIR=...), and fetches JUCE 9.0.5 otherwise, as here
+      # putz/cross is a project of its own: JUCE is the suite's one checkout (the submodule umleitung/JUCE, 9.0.5)
       - name: Build
         shell: bash
         run: |
           EXTRA=""
           if [ "$RUNNER_OS" = "Linux" ]; then EXTRA="-G Ninja"; else EXTRA="-A x64"; fi
-          cmake -S putz/cross -B build $EXTRA -DCMAKE_BUILD_TYPE=Release
+          ROOT="$(pwd -W 2>/dev/null || pwd)"   # (on Windows: D:/..., a path CMake reads)
+          cmake -S putz/cross -B build $EXTRA -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$ROOT/umleitung/JUCE"
           cmake --build build --config Release --parallel 4 --target putz_cross
 
       - name: Self-test and a dry run (nothing of the runner is removed)

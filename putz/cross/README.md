@@ -4,7 +4,7 @@ The same idea as the Mac putz, for the other two systems: one window in the same
 ([`kit/LOOK.md`](../../kit/LOOK.md): a header strip with the page tabs and a page counter, a side column of action rows,
 boards with square ticks, a footer strip; three flat dark fields, hairlines, Inter and IBM Plex Mono, one orange),
 and on each system the places worth cleaning there. It is a different cleaner per system, because the junk is different.
-Download `putz-Windows.zip` or `putz-Linux.tar.gz` from the [faltung releases](https://github.com/femifleming/faltung/releases)
+Download `putz-Windows.zip` or `putz-Linux.tar.gz` from the [releases](https://github.com/femifleming/bordwerkzeug/releases) (the ones named putz)
 (the Mac one is `putz-macOS.zip`, or `brew install --cask femifleming/tap/putz`).
 
 ## Pages
