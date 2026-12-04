@@ -59,8 +59,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2 file \
             xvfb clang gforth ghostscript luajit libluajit-5.1-dev
-      - name: checks (the engines, in node)
-        run: make test
+      - name: checks (the engines in node, their JavaScript parts; the compiled parts run on the Mac job and in the self-test below)
+        run: |
+          NODE=$(command -v node)
+          for t in tests/*.test.mjs; do PATH=$(dirname "$NODE") "$NODE" $t || exit 1; done
       - name: build
         working-directory: wirewood/desktop
         run: npx --yes @tauri-apps/cli@2.13.0 build
@@ -90,15 +92,15 @@ jobs:
       run:
         working-directory: wirewood
     steps:
+      - name: the lessons' files with the line endings they have in the repo
+        working-directory: ${{ github.workspace }}
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: wirewood/desktop }
-      - name: checks (the engines, in node)
-        shell: bash
-        run: for t in tests/*.test.mjs; do node $t || exit 1; done
       - name: build
         working-directory: wirewood/desktop
         run: npx --yes @tauri-apps/cli@2.13.0 build

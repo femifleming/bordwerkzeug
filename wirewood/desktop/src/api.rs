@@ -374,6 +374,8 @@ pub fn api(name: &str, a: &Map<String, Value>) -> Value {
             for extra in strs(a, "includes") { if safe_rel(&extra) { args.insert(0, p.web.join(&extra).to_string_lossy().into()); args.insert(0, "-I".into()); } }
             if cpp { args.push("-std=c++17".into()); } else { args.push("-std=c11".into()); if !tl.msvc_clang { args.push("-lm".into()); } }
             if tl.msvc_clang { args.insert(0, "-D_CRT_SECURE_NO_WARNINGS".into()); }
+            // M_PI and the POSIX calls the Mac's headers give without asking: glibc and Windows want a define first
+            if WINDOWS { args.insert(0, "-D_USE_MATH_DEFINES".into()); } else if !MAC { args.insert(0, "-D_DEFAULT_SOURCE".into()); }
             if audio { args.insert(0, "-DWW_AUDIO=1".into()); args.insert(0, format!("-DWW_SECONDS={secs}")); }
             let c = run(&compiler, &args, Some(&d.0), None, 30.0, &no_env());
             if c.status != 0 { return json!({"ok": false, "stage": "compile", "errors": t(&c.err) + &t(&c.out)}); }
