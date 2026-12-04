@@ -9,7 +9,9 @@
 // ------------------------------------------------------------------ the Mac
 
 export async function api(name, args = {}) {
-  const bridge = globalThis.webkit && globalThis.webkit.messageHandlers && globalThis.webkit.messageHandlers.api;
+  // the Mac app: a WebKit message handler; Windows and Linux (desktop/): WW_API, a POST to the app's own scheme
+  const bridge = (globalThis.webkit && globalThis.webkit.messageHandlers && globalThis.webkit.messageHandlers.api)
+    || (globalThis.WW_API && { postMessage: globalThis.WW_API });
   if (!bridge) return { ok: false, error: 'this needs the Wirewood app (it asks the Mac to run tools)' };
   try { return await bridge.postMessage({ name, args }); }
   catch (e) { return { ok: false, error: String(e) }; }

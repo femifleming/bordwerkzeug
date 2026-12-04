@@ -10,7 +10,7 @@ Luftlinie (three flat fields, ink type, one orange; Inter and IBM Plex Mono); th
 | [`umleitung/`](umleitung) | audio router: apps, devices and plug-ins wired together, virtual devices, system EQ | C++ / JUCE, CoreAudio driver |
 | [`putz/`](putz) | a cleaner: caches, leftovers, duplicates, startup items (Mac; Windows and Linux in `putz/cross`) | Swift / SwiftUI; C++ / JUCE |
 | [`tongval/`](tongval) | a Dutch course that speaks, A0 to B1 | Swift + WKWebView |
-| [`wirewood/`](wirewood) | learning to code for sound, hardware and small languages | Swift + WKWebView |
+| [`wirewood/`](wirewood) | learning to code for sound, hardware and small languages (Mac; Windows and Linux in `wirewood/desktop`) | Swift + WKWebView; Rust / Tauri |
 | [`kit/`](kit) | the look: brief, fonts, reference screenshots | |
 
 Each app builds on its own from its folder (see its README): no shared build, no shared code beyond the fonts.
@@ -32,5 +32,5 @@ The apps are signed ad hoc, not notarised; the casks clear the download quaranti
 
 ## Licences
 
-Per folder, where a `LICENSE` file says so: `tongval/` is MIT, `putz/` is AGPL-3.0 (as in the faltung suite it came
-from). The fonts in `kit/fonts` are under the SIL Open Font License (texts next to them).
+Per folder, where a `LICENSE` file says so: `tongval/` and `wirewood/` are MIT, `putz/` is AGPL-3.0 (as in the
+faltung suite it came from). The fonts in `kit/fonts` are under the SIL Open Font License (texts next to them).
