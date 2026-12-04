@@ -120,7 +120,9 @@ public:
     std::function<void (bool)> onDark, onMenuBar;
 private:
     void build();
+    int columnWidth() const;
     std::vector<std::unique_ptr<juce::Component>> owned;
-    std::vector<std::pair<juce::Component*, int>> rows;
+    std::vector<std::pair<juce::Component*, int>> rows;   // a row and the column it is in
+    juce::StringArray heads;                               // the columns' headings
 };
 } // namespace um::ui

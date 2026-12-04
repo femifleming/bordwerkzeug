@@ -46,7 +46,7 @@ if(UM_UI_SOURCES)
     target_link_libraries(umleitung PRIVATE umleitung_platform
         juce::juce_audio_utils juce::juce_audio_processors juce::juce_audio_formats juce::juce_data_structures juce::juce_gui_extra juce::juce_dsp
         juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
-    faltung_ui_add(umleitung)
+    target_link_libraries(umleitung PRIVATE umleitung_data)
     # the driver goes inside the app (Resources), so the app can install it
     if(TARGET umleitung_driver)
         add_dependencies(umleitung umleitung_driver)

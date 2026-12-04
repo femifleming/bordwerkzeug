@@ -4,7 +4,6 @@ namespace um::ui
 {
 namespace
 {
-const juce::Colour kSlate (0xff0e0e0d);   // the sidebar: a shade under the paper (the Spreekbuis look)
 /** a plug-in's own window; its state goes back into the block when it closes */
 class PluginWindow : public juce::DocumentWindow
 {
@@ -24,7 +23,7 @@ MainView::MainView (Model& m, Engine& e, PluginHost& p)
     : ctx { m, e, p, {}, {}, {}, {} }
 {
     ctx.show = [this] (int pg, int sid) { show (pg, sid); };
-    ctx.status = [this] (const juce::String& s) { statusText = s; statusAt = juce::Time::getMillisecondCounter(); repaint(); };
+    ctx.status = [this] (const juce::String& s) { statusText = s; statusAt = juce::Time::getMillisecondCounter(); repaint (0, getHeight() - kFooter, getWidth(), kFooter); };
     ctx.openPlugin = [this] (int id) { openPlugin (id); };
     ctx.watch = [this] (int id) { show (Meters); meters->watch (id); };
     sessions = std::make_unique<SessionPage> (ctx); eq = std::make_unique<EqPage> (ctx); devices = std::make_unique<DevicesPage> (ctx);
@@ -94,7 +93,7 @@ void MainView::openPlugin (int id)
 
 void MainView::timerCallback()
 {
-    if (auto* p = pageAt (page)) p->tick();
+    if (auto* p = pageAt (page)) { p->tick(); p->tickHeader(); }
     // a plug-in window whose instance went away (its session stopped) closes
     for (auto it = pluginWindows.begin(); it != pluginWindows.end();)
     {
@@ -103,77 +102,143 @@ void MainView::timerCallback()
         if (! rt || ! rt->plugin || (ed && ed->getAudioProcessor() != rt->plugin.get())) it = pluginWindows.erase (it); else ++it;
     }
     if (statusText.isNotEmpty() && juce::Time::getMillisecondCounter() - statusAt > 6000) { statusText.clear(); }
-    repaint (0, 0, kSide, getHeight());
-    repaint (kSide, getHeight() - 20, getWidth() - kSide, 20);
+    repaint (0, 0, getWidth(), kHeader);
+    repaint (0, kHeader, kSide, getHeight() - kHeader);
+    repaint (kSide, getHeight() - kFooter, getWidth() - kSide, kFooter);
+}
+
+juce::Rectangle<int> MainView::tabRect (int p) const
+{
+    // the pages, side by side after the name; "system eq" leaves room for the mark that says it is on
+    const auto f = mono (13.0f);
+    int x = 172;
+    for (int i = 0; i <= p; ++i)
+    {
+        const int w = (int) std::ceil (width (f, pageName (i))) + 20 + (i == SystemEq ? 12 : 0);
+        if (i == p) return { x, 9, w, kHeader - 18 };
+        x += w + 4;
+    }
+    return {};
+}
+int MainView::thingAt (juce::Point<int> p) const
+{
+    if (p.y < kHeader) { for (int i = 0; i < NumPages; ++i) if (tabRect (i).expanded (2, 9).contains (p)) return i; return -1; }
+    if (p.x >= kSide) return -1;
+    const int n = (int) sessionList().size();
+    for (int i = 0; i < n; ++i) if (sessionRow (i).contains (p)) return 100 + i;
+    if (sessionRow (n).translated (0, 6).contains (p)) return 99;
+    return -1;
 }
 
 void MainView::paint (juce::Graphics& g)
 {
-    // the sidebar
-    g.setColour (kSlate); g.fillRect (0, 0, kSide, getHeight());
-    const auto ink = inkFor (kSlate);
-    g.setColour (sb::soft); g.fillRect (kSide - 1, 0, 1, getHeight());
-    g.setColour (ink); g.setFont (sans (26.0f, true)); g.drawText ("umleitung", 20, 18, kSide - 30, 34, juce::Justification::centredLeft);
-    g.setColour (sb::mute); g.setFont (sans (12.0f)); g.drawText ("route, process, record " + juce::String (um::os::kMac ? "the mac's" : "your") + " sound", 20, 52, kSide - 24, 16, juce::Justification::centredLeft, true);
-    int y = 92;
-    g.setFont (mono (10.0f)); g.setColour (sb::mute); g.drawText ("SESSIONS", 20, y, 100, 14, juce::Justification::centredLeft);
-    y += 18;
-    for (auto s : sessionList())
+    const int W = getWidth(), H = getHeight();
+    // ---- the header strip: the name, the pages, the engine's state, the page counter
+    g.setColour (col::strip); g.fillRect (0, 0, W, kHeader);
+    g.setColour (col::stripInk); g.setFont (sans (22.0f, true)); g.drawText ("umleitung", 16, 0, 150, kHeader, juce::Justification::centredLeft);
+    for (int p = 0; p < NumPages; ++p)
     {
-        auto r = juce::Rectangle<float> (12.0f, (float) y, (float) kSide - 24.0f, 24.0f);
-        const bool sel = page == Sessions && (int) s[ids::id] == sessionShown;
-        if (sel) { g.setColour (sb::orange); g.fillRoundedRectangle (r, 5.0f); }
-        const auto c = sel ? sb::dark : ink;
-        const bool on = s[ids::on];
-        g.setColour (on ? juce::Colour (0xff79e04a) : c.withAlpha (0.25f)); g.fillEllipse (r.getX() + 10.0f, r.getCentreY() - 3.5f, 7.0f, 7.0f);
-        bool rec = false; for (auto b : s) if (b.hasType (ids::block) && typeFromId (b[ids::type]) == BlockType::Recorder && ctx.engine.recording (b[ids::id])) rec = true;
-        g.setColour (c); g.setFont (sans (13.0f, true)); g.drawText (s[ids::name].toString(), (int) r.getX() + 24, (int) r.getY(), (int) r.getWidth() - 50, 24, juce::Justification::centredLeft, true);
-        if (rec) { g.setColour (juce::Colour (0xffd2452c)); g.fillEllipse (r.getRight() - 22.0f, r.getCentreY() - 4.0f, 8.0f, 8.0f); }
-        y += 26;
+        const auto r = tabRect (p);
+        juce::Colour fg = col::stripInk;
+        if (p == page) { g.setColour (col::orange); g.fillRect (r); fg = col::onOrange; }
+        else if (p == hot) { g.setColour (col::stripInk.withAlpha (0.12f)); g.fillRect (r); }
+        g.setColour (fg); g.setFont (mono (13.0f));
+        g.drawText (pageName (p), r.getX() + 10, r.getY(), r.getWidth() - 20, r.getHeight(), juce::Justification::centredLeft, false);
+        if (p == SystemEq) square (g, (float) r.getRight() - 15.0f, (float) r.getCentreY() - 3.0f, 6.0f, (bool) ctx.engine.systemEqSession()[ids::on], fg.withAlpha (p == page ? 1.0f : 0.8f));
     }
-    { auto r = juce::Rectangle<float> (12.0f, (float) y + 2.0f, 110.0f, 24.0f); g.setColour (sb::card); g.fillRoundedRectangle (r, 5.0f); g.setColour (sb::soft.brighter (0.2f)); g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.4f);
-      g.setColour (ink); g.setFont (sans (12.0f, true)); g.drawText ("+ session", r, juce::Justification::centred); }
-    y += 36;
-    for (int p = 1; p < NumPages; ++p)
-    {
-        auto r = juce::Rectangle<float> (12.0f, (float) y, (float) kSide - 24.0f, 26.0f);
-        if (page == p) { g.setColour (sb::orange); g.fillRoundedRectangle (r, 5.0f); }
-        const auto c = page == p ? sb::dark : ink;
-        g.setColour (c); g.setFont (sans (13.0f, true)); g.drawText (pageName (p), (int) r.getX() + 14, (int) r.getY(), 160, 26, juce::Justification::centredLeft);
-        if (p == SystemEq) { const bool on = ctx.engine.systemEqSession()[ids::on]; g.setColour (on ? juce::Colour (0xff79e04a) : c.withAlpha (0.25f)); g.fillEllipse (r.getRight() - 52.0f, r.getCentreY() - 3.5f, 7.0f, 7.0f); }
-        y += 30;
-    }
-    // the engine
     auto& h = ctx.engine.host();
-    g.setFont (mono (10.0f)); g.setColour (sb::mute);
-    juce::String st = h.running() ? juce::String (h.layout().sampleRate / 1000.0, 1) + juce::String (juce::CharPointer_UTF8 (" khz · ")) + juce::String (h.layout().bufferSize) + " samples\n"
-                                    + juce::String (h.layout().totalIn) + juce::String (juce::CharPointer_UTF8 (" in · ")) + juce::String (h.layout().totalOut) + " out\nload " + juce::String (juce::roundToInt (h.load() * 100)) + juce::String (juce::CharPointer_UTF8 (" % · ")) + juce::String (h.overloads()) + " dropouts"
-                                  : juce::String ("nothing running");
-    if (ctx.engine.lastError().isNotEmpty()) st << "\n" << ctx.engine.lastError();
-    g.drawFittedText (st, 20, getHeight() - 78, kSide - 30, 70, juce::Justification::bottomLeft, 6);
-    // the status line
-    if (statusText.isNotEmpty()) { g.setColour (sb::mute); g.setFont (mono (10.0f)); g.drawText (statusText, kSide + 24, getHeight() - 18, getWidth() - kSide - 48, 14, juce::Justification::centredLeft, true); }
+    {
+        const auto pill = juce::Rectangle<float> ((float) W - 64.0f, 12.0f, 48.0f, (float) kHeader - 24.0f);
+        g.setColour (juce::Colour (0xff2e2c29)); g.fillRoundedRectangle (pill, 3.0f);
+        g.setColour (col::stripInk); g.setFont (mono (12.0f)); g.drawText (juce::String (page + 1) + "/" + juce::String ((int) NumPages), pill, juce::Justification::centred, false);
+        const juce::String st = ctx.engine.lastError().isNotEmpty() ? juce::String ("see the engine")
+                              : h.running() ? juce::String (h.layout().sampleRate / 1000.0, 1) + " khz   load " + juce::String (juce::roundToInt (h.load() * 100)) + " %"
+                                            : juce::String ("nothing running");
+        const int left = tabRect (NumPages - 1).getRight() + 16;
+        g.setColour (ctx.engine.lastError().isNotEmpty() ? col::red : juce::Colour (0xff8e8982)); g.setFont (mono (12.0f));
+        g.drawText (st, left, 0, W - 76 - left, kHeader, juce::Justification::centredRight, true);
+    }
+    // how far along the pages: a line under the strip
+    g.setColour (col::orange); g.fillRect (0.0f, (float) kHeader - 2.0f, progress.to ((float) W * (float) (page + 1) / (float) NumPages, 0.25f), 2.0f);
+
+    // ---- the footer strip: what just happened (or what umleitung is), the counts, the version
+    g.setColour (col::strip); g.fillRect (0, H - kFooter, W, kFooter);
+    const auto list = sessionList();
+    int running = 0, recording = 0;
+    std::vector<bool> recs;
+    for (auto s : list)
+    {
+        if ((bool) s[ids::on]) ++running;
+        bool rec = false; for (auto b : s) if (b.hasType (ids::block) && typeFromId (b[ids::type]) == BlockType::Recorder && ctx.engine.recording (b[ids::id])) rec = true;
+        recs.push_back (rec); if (rec) ++recording;
+    }
+    g.setFont (mono (11.0f));
+    g.setColour (statusText.isNotEmpty() ? col::stripInk : juce::Colour (0xff716c66));
+    g.drawText (statusText.isNotEmpty() ? statusText : "route, process, record " + juce::String (um::os::kMac ? "the mac's" : "your") + " sound", 16, H - kFooter, W / 2 - 140, kFooter, juce::Justification::centredLeft, true);
+    g.setColour (juce::Colour (0xff8e8982));
+    g.drawText (juce::String ((int) list.size()) + " sessions   " + juce::String (running) + " running   " + juce::String (recording) + " recording", W / 2 - 160, H - kFooter, 320, kFooter, juce::Justification::centred, false);
+    g.drawText ("umleitung " + juce::String (JUCE_APPLICATION_VERSION_STRING), W - 216, H - kFooter, 200, kFooter, juce::Justification::centredRight, false);
+
+    // ---- the column of sessions (the main field, a hairline on its right)
+    const int top = kHeader, bottom = H - kFooter;
+    g.setColour (col::grey); g.fillRect (0, top, kSide, bottom - top);
+    hairlineV (g, (float) kSide - 1.0f, (float) top, (float) (bottom - top));
+    label (g, "sessions", { 16, top + 12, 120, 14 });
+    for (int i = 0; i < (int) list.size(); ++i)
+    {
+        // a session: the square switches it (filled: on), its name, what it is doing; the one shown has the orange bar
+        auto s = list[(size_t) i]; const auto r = sessionRow (i);
+        const bool sel = page == Sessions && (int) s[ids::id] == sessionShown, on = s[ids::on];
+        if (sel) { g.setColour (col::night); g.fillRect (r); g.setColour (col::orange); g.fillRect (r.withWidth (3)); }
+        else if (hot == 100 + i) { g.setColour (col::ink.withAlpha (0.07f)); g.fillRect (r); }
+        square (g, 16.0f, (float) r.getCentreY() - 4.0f, 8.0f, on, on ? col::ink : col::dim);
+        g.setColour (col::ink); g.setFont (sans (13.5f)); g.drawText (s[ids::name].toString(), 34, r.getY(), kSide - 34 - 46, r.getHeight(), juce::Justification::centredLeft, true);
+        g.setColour (recs[(size_t) i] ? col::red : on ? col::dimInk : col::dim); g.setFont (mono (11.0f));
+        g.drawText (recs[(size_t) i] ? "rec" : on ? "on" : "off", kSide - 46, r.getY(), 34, r.getHeight(), juce::Justification::centredRight, false);
+    }
+    // an action: a row, its shortcut on the right; orange under the pointer
+    draw::row (g, sessionRow ((int) list.size()).translated (0, 6).toFloat().withTrimmedLeft (8.0f).withTrimmedRight (8.0f), "new session", um::os::kMac ? "cmd N" : "ctrl N",
+               hot == 99 ? draw::State::hot : draw::State::idle, 13.0f, true, 8.0f);
+    // the engine
+    {
+        std::vector<std::pair<juce::String, juce::String>> rows;
+        if (h.running())
+        {
+            rows.push_back ({ "rate", juce::String (h.layout().sampleRate / 1000.0, 1) + " khz" });
+            rows.push_back ({ "buffer", juce::String (h.layout().bufferSize) + " samples" });
+            rows.push_back ({ "in / out", juce::String (h.layout().totalIn) + " / " + juce::String (h.layout().totalOut) });
+            rows.push_back ({ "load", juce::String (juce::roundToInt (h.load() * 100)) + " %" });
+            rows.push_back ({ "dropouts", juce::String (h.overloads()) });
+        }
+        else rows.push_back ({ "nothing running", {} });
+        const auto err = ctx.engine.lastError();
+        const int errH = err.isEmpty() ? 0 : 56;
+        int y = bottom - 10 - errH - (int) rows.size() * 20;
+        hairlineH (g, 0.0f, (float) y - 28.0f, (float) kSide - 1.0f);
+        label (g, "engine", { 16, y - 22, 120, 14 });
+        for (auto& [k, v] : rows) { draw::row (g, juce::Rectangle<float> (8.0f, (float) y, (float) kSide - 17.0f, 20.0f), k, v, draw::State::idle, 12.0f, false, 8.0f); y += 20; }
+        if (err.isNotEmpty()) { g.setColour (col::red); g.setFont (mono (10.0f)); g.drawFittedText (err, 16, y + 2, kSide - 30, errH - 4, juce::Justification::topLeft, 4); }
+    }
 }
 void MainView::resized()
 {
-    for (int i = 0; i < NumPages; ++i) pageAt (i)->setBounds (kSide, 0, getWidth() - kSide, getHeight());
+    for (int i = 0; i < NumPages; ++i) pageAt (i)->setBounds (kSide, kHeader, getWidth() - kSide, getHeight() - kHeader - kFooter);
 }
+void MainView::mouseMove (const juce::MouseEvent& e) { const int t = thingAt (e.getPosition()); if (t != hot) { hot = t; repaint(); } }
+void MainView::mouseExit (const juce::MouseEvent&) { if (hot != -1) { hot = -1; repaint(); } }
 void MainView::mouseDown (const juce::MouseEvent& e)
 {
-    if (e.x >= kSide) return;
-    int y = 110;
-    for (auto s : sessionList())
+    const int t = thingAt (e.getPosition());
+    if (t >= 0 && t < NumPages) { show (t); return; }
+    if (t == 99) { newSession(); return; }
+    if (t >= 100)
     {
-        if (e.y >= y && e.y < y + 26)
-        {
-            if (e.mods.isPopupMenu() || e.x < 34) { s.setProperty (ids::on, ! (bool) s[ids::on], nullptr); return; }   // the dot switches it
-            show (Sessions, s[ids::id]); return;
-        }
-        y += 26;
+        auto list = sessionList();
+        if (t - 100 >= (int) list.size()) return;
+        auto s = list[(size_t) (t - 100)];
+        if (e.mods.isPopupMenu() || e.x < 34) { s.setProperty (ids::on, ! (bool) s[ids::on], nullptr); return; }   // the square switches it
+        show (Sessions, s[ids::id]);
     }
-    if (e.y >= y && e.y < y + 24) { newSession(); return; }
-    y += 36;
-    for (int p = 1; p < NumPages; ++p) { if (e.y >= y && e.y < y + 30) { show (p); return; } y += 30; }
 }
 bool MainView::keyPressed (const juce::KeyPress& k)
 {
@@ -182,6 +247,70 @@ bool MainView::keyPressed (const juce::KeyPress& k)
     if (k == juce::KeyPress ('n', juce::ModifierKeys::commandModifier, 0)) { newSession(); return true; }
     for (int p = 0; p < NumPages; ++p) if (k == juce::KeyPress ('1' + p, juce::ModifierKeys::commandModifier, 0)) { show (p); return true; }
     return false;
+}
+
+void MainView::snapshot (const juce::File& f)
+{
+    auto img = createComponentSnapshot (getLocalBounds(), true, 1.0f);
+    f.deleteFile();
+    juce::FileOutputStream os (f); juce::PNGImageFormat png; png.writeImageToStream (img, os);
+}
+void MainView::extraShots (const juce::File& dir, const juce::String& prefix, bool dialogs)
+{
+    dir.createDirectory();
+    for (int p : { (int) Sessions, (int) SystemEq, (int) Devices, (int) Settings })
+    {
+        show (p, p == Sessions ? sessionShown : 0);
+        for (int k = 0; k < 6; ++k) timerCallback();
+        snapshot (dir.getChildFile ("umleitung-" + prefix + "-" + juce::String (pageName (p)).replace (" ", "-") + ".png"));
+    }
+    if (! dialogs) return;
+    // what JUCE draws itself, off screen: two dialogs as the app makes them (they are never shown), and a menu's rows
+    auto write = [&dir] (const juce::Image& img, const juce::String& name)
+    {
+        auto f = dir.getChildFile (name); f.deleteFile();
+        juce::FileOutputStream os (f); juce::PNGImageFormat png; png.writeImageToStream (img, os);
+    };
+    {
+        juce::AlertWindow w ("timer", "start the session every day at a time (hh:mm, empty: never), and stop it after so many minutes (0: never)", juce::MessageBoxIconType::NoIcon);
+        w.addTextEditor ("at", "08:30", "start at"); w.addTextEditor ("for", "90", "stop after (minutes)");
+        w.addButton ("ok", 1, juce::KeyPress (juce::KeyPress::returnKey)); w.addButton ("cancel", 0);
+        write (w.createComponentSnapshot (w.getLocalBounds(), true, 1.0f), "umleitung-dialog-timer.png");
+    }
+    {
+        juce::AlertWindow w ("remove \"podcast\"?", "its blocks and wires go too (recordings stay where they are).", juce::MessageBoxIconType::QuestionIcon);
+        w.addButton ("remove", 1, juce::KeyPress (juce::KeyPress::returnKey)); w.addButton ("keep", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+        write (w.createComponentSnapshot (w.getLocalBounds(), true, 1.0f), "umleitung-dialog-remove.png");
+    }
+    {
+        auto& lf = getLookAndFeel();
+        const juce::PopupMenu::Options opts;
+        juce::PopupMenu m; m.addSectionHeader ("eq preset"); int k = 1;
+        for (auto& [n, gains] : EqPage::presets()) { juce::ignoreUnused (gains); m.addItem (k, n, true, k == 2); if (++k > 6) break; }
+        m.addSeparator(); m.addItem (800, "open umleitung"); m.addItem (801, "quit");
+        std::vector<juce::PopupMenu::Item> items; std::vector<int> hs; int w = 0, h = 2;
+        for (juce::PopupMenu::MenuItemIterator it (m); it.next();)
+        {
+            auto& item = it.getItem(); int iw = 0, ih = 0;
+            if (item.isSectionHeader) lf.getIdealPopupMenuSectionHeaderSizeWithOptions (item.text, 0, iw, ih, opts);
+            else lf.getIdealPopupMenuItemSizeWithOptions (item.text, item.isSeparator, 0, iw, ih, opts);
+            items.push_back (item); hs.push_back (ih); w = std::max (w, iw); h += ih;
+        }
+        juce::Image img (juce::Image::ARGB, w + 2, h, true);
+        {
+            juce::Graphics g (img);
+            lf.drawPopupMenuBackgroundWithOptions (g, img.getWidth(), img.getHeight(), opts);
+            int y = 1;
+            for (size_t i = 0; i < items.size(); ++i)
+            {
+                const juce::Rectangle<int> area (1, y, w, hs[i]);
+                if (items[i].isSectionHeader) lf.drawPopupMenuSectionHeaderWithOptions (g, area, items[i].text, opts);
+                else lf.drawPopupMenuItemWithOptions (g, area, i == 3, items[i], opts);
+                y += hs[i];
+            }
+        }
+        write (img, "umleitung-menu.png");
+    }
 }
 
 void MainView::screenshots (const juce::File& dir, int watchBlock)
@@ -193,9 +322,7 @@ void MainView::screenshots (const juce::File& dir, int watchBlock)
         show (p, p == Sessions ? sessionShown : 0);
         if (watchBlock && p == Meters) meters->watch (watchBlock);
         for (int k = 0; k < (watchBlock ? 40 : 6); ++k) { if (watchBlock) juce::Thread::sleep (40); timerCallback(); }
-        auto img = createComponentSnapshot (getLocalBounds(), true, 1.0f);
-        auto f = dir.getChildFile ("umleitung-" + juce::String (p) + "-" + juce::String (pageName (p)).replace (" ", "-") + ".png"); f.deleteFile();
-        juce::FileOutputStream os (f); juce::PNGImageFormat png; png.writeImageToStream (img, os);
+        snapshot (dir.getChildFile ("umleitung-" + juce::String (p) + "-" + juce::String (pageName (p)).replace (" ", "-") + ".png"));
     }
     // the system eq in each of its modes (with something set, to see it)
     {
@@ -212,9 +339,7 @@ void MainView::screenshots (const juce::File& dir, int watchBlock)
             if (m == EqPage::Ten || m == EqPage::Basic) { st ("graphic").setProperty ("count", 10, nullptr); st ("graphic").setProperty (ids::bands, "3 2 1 0 -0.5 0 0 0.75 1.5 2", nullptr); }
             show (SystemEq); eq->refresh();
             for (int k = 0; k < 8; ++k) { if (watchBlock) juce::Thread::sleep (30); timerCallback(); }
-            auto img = createComponentSnapshot (getLocalBounds(), true, 1.0f);
-            auto f = dir.getChildFile ("umleitung-eq-" + juce::String (m) + ".png"); f.deleteFile();
-            juce::FileOutputStream os (f); juce::PNGImageFormat png; png.writeImageToStream (img, os);
+            snapshot (dir.getChildFile ("umleitung-eq-" + juce::String (m) + ".png"));
         }
     }
     // every block type's controls, in a scratch session
@@ -225,9 +350,7 @@ void MainView::screenshots (const juce::File& dir, int watchBlock)
         auto b = sessions->canvas.addBlockAt ((BlockType) t, { 40.0f + 200.0f * (float) (t % 4), 40.0f + 100.0f * (float) (t / 4) });
         for (int k = 0; k < 4; ++k) timerCallback();
         sessions->resized();
-        auto img = createComponentSnapshot (getLocalBounds(), true, 1.0f);
-        auto f = dir.getChildFile ("umleitung-block-" + juce::String (typeInfo ((BlockType) t).id) + ".png"); f.deleteFile();
-        juce::FileOutputStream os (f); juce::PNGImageFormat png; png.writeImageToStream (img, os);
+        snapshot (dir.getChildFile ("umleitung-block-" + juce::String (typeInfo ((BlockType) t).id) + ".png"));
     }
     scratch.getParent().removeChild (scratch, nullptr);
 }

@@ -16,7 +16,7 @@ public:
     MenuBarItem (Model& m, Engine& e, std::function<void()> showWindow) : model (m), engine (e), show (std::move (showWindow))
     {
         juce::Image img (juce::Image::ARGB, 44, 44, true);
-        { juce::Graphics g (img); g.setColour (os::kMac ? juce::Colours::black : juce::Colour (0xffff6a00)); /* (the mac tints it; a tray shows it as it is: orange, on a dark or a light bar) */ auto r = juce::Rectangle<float> (6, 10, 32, 24); g.fillPath (fal::ui::skewRect (r, 0.4f)); g.setColour (juce::Colours::transparentBlack); }
+        { juce::Graphics g (img); g.setColour (os::kMac ? juce::Colours::black : ui::col::orange); /* (the mac tints it; a tray shows it as it is: orange, on a dark or a light bar) */ g.fillRect (6, 10, 32, 24); }
         setIconImage (img, img);
         setIconTooltip ("umleitung");
     }
@@ -102,15 +102,39 @@ public:
         dataDir().createDirectory();
         file = shots ? juce::File::createTempFile (".xml") : dataDir().getChildFile ("umleitung.xml");
         if (auto x = juce::XmlDocument::parse (file)) { auto t = juce::ValueTree::fromXml (*x); if (t.hasType (ids::umleitung)) model.root = t; }
-        fal::ui::setDark ((bool) model.settings().getProperty ("dark", true));   // dark unless set otherwise
+        ui::setDark ((bool) model.settings().getProperty ("dark", true));   // dark unless set otherwise
+        ui::motion = ! ui::systemReducesMotion();
+        // a still, off-screen run for the pictures: nothing moves, no window is shown and no dock icon either
+        // (--demo-live keeps its window: its analysers only run while they are showing)
+        const bool live = args.contains ("--demo-live");
+        ui::still = shots;
+       #if JUCE_MAC
+        if (shots && ! live) juce::Process::setDockIconVisible (false);
+       #endif
+        look = std::make_unique<ui::Look>();
+        juce::LookAndFeel::setDefaultLookAndFeel (look.get());
         plugins = std::make_unique<PluginHost> (dataDir());
         engine = std::make_unique<Engine> (model, plugins.get());
-        if (shots && (args.contains ("--demo") || args.contains ("--demo-live"))) demo (args.contains ("--demo-live"));
-        window = std::make_unique<Window> (*this);
+        if (shots && (args.contains ("--demo") || live)) demo (live);
+        window = std::make_unique<Window> (*this, ! shots || live);
         model.root.addListener (this);
         if (! shots && (bool) model.settings().getProperty ("menubar", true)) menuBar = std::make_unique<MenuBarItem> (model, *engine, [this] { showWindow(); });
         if (! shots) onAppReopen ([this] { showWindow(); });   // the dock icon, or opening the app again
-        if (shots) { auto* v = window->view(); v->screenshots (juce::File::getCurrentWorkingDirectory().getChildFile (args[shotsAt + 1].unquoted()), watchBlock); quit(); }
+        if (shots)
+        {
+            const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile (args[shotsAt + 1].unquoted());
+            window->view()->screenshots (dir, watchBlock);
+            if (! live)
+            {
+                // what JUCE draws itself (dialogs, a menu), then a few pages in the other palette
+                window->view()->extraShots (dir, ui::isDark() ? "dark" : "light", true);
+                const bool was = ui::isDark();
+                ui::setDark (! was); look->refresh(); window->rebuild();
+                window->view()->extraShots (dir, ui::isDark() ? "dark" : "light", false);
+                ui::setDark (was); look->refresh();
+            }
+            quit();
+        }
     }
     void shutdown() override
     {
@@ -118,6 +142,7 @@ public:
         if (file != juce::File()) save();
         menuBar.reset(); window.reset();
         engine.reset(); plugins.reset();
+        juce::LookAndFeel::setDefaultLookAndFeel (nullptr); look.reset();
     }
     void systemRequestedQuit() override { quit(); }
     void anotherInstanceStarted (const juce::String&) override { showWindow(); }
@@ -168,17 +193,17 @@ private:
     class Window : public juce::DocumentWindow
     {
     public:
-        explicit Window (App& a) : DocumentWindow ("umleitung", fal::ui::sb::paper, DocumentWindow::allButtons), app (a)
+        Window (App& a, bool visible) : DocumentWindow ("umleitung", ui::col::night, DocumentWindow::allButtons), app (a)
         {
             setUsingNativeTitleBar (true);
             auto* v = new ui::MainView (a.model, *a.engine, *a.plugins);
-            v->onDark = [this] (bool d) { fal::ui::setDark (d); app.save(); juce::MessageManager::callAsync ([this] { rebuild(); }); };
+            v->onDark = [this] (bool d) { ui::setDark (d); if (app.look) app.look->refresh(); setBackgroundColour (ui::col::night); app.save(); juce::MessageManager::callAsync ([this] { rebuild(); }); };
             v->onMenuBar = [this] (bool on) { if (on && ! app.menuBar) app.menuBar = std::make_unique<MenuBarItem> (app.model, *app.engine, [this] { app.showWindow(); }); else if (! on) app.menuBar.reset(); };
             v->setSize (1440, 900);
             setContentOwned (v, true);
             setResizable (true, false); setResizeLimits (1100, 700, 4000, 3000);
             centreWithSize (getWidth(), getHeight());
-            setVisible (true);
+            setVisible (visible);
         }
         ui::MainView* view() { return dynamic_cast<ui::MainView*> (getContentComponent()); }
         void rebuild() { const auto b = getBounds(); auto* v = new ui::MainView (app.model, *app.engine, *app.plugins); v->onDark = view()->onDark; v->onMenuBar = view()->onMenuBar; setContentOwned (v, false); setBounds (b); }
@@ -202,6 +227,7 @@ private:
     Model model; juce::File file;
     std::unique_ptr<PluginHost> plugins;
     std::unique_ptr<Engine> engine;
+    std::unique_ptr<ui::Look> look;
     std::unique_ptr<Window> window;
     std::unique_ptr<MenuBarItem> menuBar;
     std::unique_ptr<SelfTest> selfTest;

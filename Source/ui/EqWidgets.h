@@ -1,6 +1,6 @@
 #pragma once
-// umleitung — the system eq's controls, made for precision: straight faders and sliders (no slanted fills), every
-// value in a box you can click and type into, shift-drag for fine steps and cmd-drag for finer still, double-click
+// umleitung — the system eq's controls, made for precision: straight faders and rulers (nothing slanted), every
+// value in a flat field you can click and type into, shift-drag for fine steps and cmd-drag for finer still, double-click
 // to reset; a response plot with an exact scale and a readout under the mouse; a table of parametric bands with
 // every number typed; a table of speakers.
 #include "Widgets.h"
@@ -11,31 +11,34 @@ namespace um::ui
 class ValueBox : public juce::Component
 {
 public:
-    ValueBox (Theme t) : theme (t) { addChildComponent (ed); ed.setFont (mono (11.0f)); ed.setJustification (juce::Justification::centredRight);
-        ed.setColour (juce::TextEditor::backgroundColourId, theme.ground.brighter (0.25f)); ed.setColour (juce::TextEditor::textColourId, theme.ink); ed.setColour (juce::TextEditor::outlineColourId, theme.ink.withAlpha (0.5f));
+    ValueBox() { addChildComponent (ed); ed.setFont (mono (11.0f)); ed.setJustification (juce::Justification::centredRight);
+        ed.setColour (juce::TextEditor::outlineColourId, col::orange);
         ed.onReturnKey = [this] { commit(); }; ed.onFocusLost = [this] { commit(); }; ed.onEscapeKey = [this] { ed.setVisible (false); }; }
     void setText (const juce::String& t) { text = t; repaint(); }
     std::function<void (const juce::String&)> onTyped;
+    bool centred = false;   // (under a fader: the number in the middle; in a row or a table: on the right)
     void paint (juce::Graphics& g) override
     {
-        const auto r = getLocalBounds().toFloat().reduced (0.5f);
-        g.setColour (theme.card); g.fillRoundedRectangle (r, 4.0f);
-        g.setColour (theme.soft.brighter (0.2f)); g.drawRoundedRectangle (r, 4.0f, 1.2f);
-        g.setColour (theme.ink); g.setFont (mono (getWidth() < 46 ? 9.0f : 11.0f)); g.drawText (text, getLocalBounds().reduced (getWidth() < 46 ? 1 : 4, 0), getWidth() < 46 ? juce::Justification::centred : juce::Justification::centredRight, false);
+        // a flat deep field with the number in it; orange under the pointer (click to type)
+        const bool hot = isMouseOver();
+        g.setColour (hot ? col::orange : col::night); g.fillRect (getLocalBounds());
+        g.setColour (hot ? col::onOrange : col::ink); g.setFont (mono (getWidth() < 46 ? 9.0f : 11.0f)); g.drawText (text, getLocalBounds().reduced (getWidth() < 46 ? 1 : 5, 0), centred || getWidth() < 46 ? juce::Justification::centred : juce::Justification::centredRight, false);
     }
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
     void resized() override { ed.setBounds (getLocalBounds()); }
     void mouseDown (const juce::MouseEvent&) override { ed.setText (text.upToFirstOccurrenceOf (" ", false, false), false); ed.setVisible (true); ed.grabKeyboardFocus(); ed.selectAll(); }
 private:
     void commit() { if (! ed.isVisible()) return; ed.setVisible (false); if (onTyped) onTyped (ed.getText()); }
-    Theme theme; juce::String text; juce::TextEditor ed;
+    juce::String text; juce::TextEditor ed;
 };
 
-/** a straight horizontal slider with a typed value: label · track · value box */
+/** a straight horizontal slider with a typed value: label · a ruler with its index · the value's field */
 class PreciseSlider : public juce::Component
 {
 public:
-    PreciseSlider (Theme t, juce::String l, double lo, double hi, double def, int decimals, juce::String unit)
-        : theme (t), label (std::move (l)), min (lo), max (hi), defaultValue (def), places (decimals), units (std::move (unit)), box (t)
+    PreciseSlider (juce::String l, double lo, double hi, double def, int decimals, juce::String unit)
+        : label (std::move (l)), min (lo), max (hi), defaultValue (def), places (decimals), units (std::move (unit))
     {
         addAndMakeVisible (box);
         box.onTyped = [this] (const juce::String& s) { if (s.trim().isNotEmpty()) set (s.getDoubleValue(), true); };
@@ -55,17 +58,21 @@ public:
     float xOf (double v) const { auto t = track(); return t.getX() + t.getWidth() * (float) ((v - min) / (max - min)); }
     void paint (juce::Graphics& g) override
     {
-        g.setColour (theme.ink); g.setFont (sans (12.0f, true)); g.drawText (label, 0, 0, labelW - 6, getHeight(), juce::Justification::centredLeft, true);
-        auto t = track().expanded (0.0f, 1.0f);
-        g.setColour (theme.soft); g.fillRoundedRectangle (t, t.getHeight() * 0.5f);
+        g.setColour (col::ink); g.setFont (sans (13.0f)); g.drawText (label, 0, 0, labelW - 6, getHeight(), juce::Justification::centredLeft, true);
+        // a ruler: the base line, a tick every tenth (the origin's taller), a thin bar from the origin to the value,
+        // and the index (orange while it is dragged)
+        const auto t = track();
+        const float base = std::floor (t.getCentreY() + 4.0f);
+        g.setColour (col::ink.withAlpha (0.4f)); g.fillRect (t.getX(), base, t.getWidth(), 1.0f);
+        for (int i = 0; i <= 10; ++i) g.fillRect (std::floor (t.getX() + (t.getWidth() - 1.0f) * (float) i / 10.0f), base - 3.0f, 1.0f, 3.0f);
         const double origin = (min < 0 && max > 0) ? 0.0 : min;
         const float x0 = xOf (origin), x1 = xOf (value);
-        g.setColour (theme.accent); g.fillRoundedRectangle (juce::Rectangle<float>::leftTopRightBottom (std::min (x0, x1), t.getY(), std::max (x0, x1), t.getBottom()), t.getHeight() * 0.5f);
-        if (min < 0 && max > 0) { g.setColour (theme.ink.withAlpha (0.5f)); g.fillRect (x0 - 0.5f, t.getY() - 4.0f, 1.0f, t.getHeight() + 8.0f); }
-        g.setColour (theme.card.brighter (0.06f)); g.fillEllipse (x1 - 6.5f, t.getCentreY() - 6.5f, 13.0f, 13.0f);
-        g.setColour (theme.ink); g.drawEllipse (x1 - 6.5f, t.getCentreY() - 6.5f, 13.0f, 13.0f, 1.8f);
+        if (min < 0 && max > 0) g.fillRect (std::floor (x0), base - 7.0f, 1.0f, 7.0f);
+        g.setColour (col::ink.withAlpha (0.75f)); g.fillRect (juce::Rectangle<float>::leftTopRightBottom (std::min (x0, x1), base - 2.0f, std::max (x0, x1), base));
+        g.setColour (dragging ? col::orange : col::ink); g.fillRect (std::floor (x1) - 1.0f, base - 11.0f, 2.0f, 12.0f);
     }
-    void mouseDown (const juce::MouseEvent& e) override { dragStart = value; lastX = e.position.x; if (e.getNumberOfClicks() > 1) set (defaultValue, true); }
+    void mouseDown (const juce::MouseEvent& e) override { dragStart = value; lastX = e.position.x; dragging = true; repaint(); if (e.getNumberOfClicks() > 1) set (defaultValue, true); }
+    void mouseUp (const juce::MouseEvent&) override { dragging = false; repaint(); }
     void mouseDrag (const juce::MouseEvent& e) override
     {
         // a pixel is a step of the track; shift: a tenth of that; cmd: a hundredth
@@ -75,7 +82,7 @@ public:
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { const double step = std::pow (10.0, -places) * (e.mods.isShiftDown() ? 1.0 : 10.0); set (value + (w.deltaY > 0 ? step : -step), true); }
 private:
     juce::String format() const { return juce::String (value, places) + (units.isNotEmpty() ? " " + units : juce::String()); }
-    Theme theme; juce::String label; double min, max, defaultValue; int places; juce::String units; double value = 0, dragStart = 0; float lastX = 0;
+    juce::String label; double min, max, defaultValue; int places; juce::String units; double value = 0, dragStart = 0; float lastX = 0; bool dragging = false;
     ValueBox box;
 };
 
@@ -83,14 +90,14 @@ private:
 class FaderBank : public juce::Component
 {
 public:
-    FaderBank (Theme t, juce::ValueTree b) : theme (t), block (b) { rebuild(); }
+    explicit FaderBank (juce::ValueTree b) : block (b) { rebuild(); }
     void rebuild()
     {
         boxes.clear();
         const auto g = Model::graphicBands (block);
         for (size_t i = 0; i < g.size(); ++i)
         {
-            auto bx = std::make_unique<ValueBox> (theme); bx->setText (juce::String (g[i], 2));
+            auto bx = std::make_unique<ValueBox>(); bx->centred = true; bx->setText (juce::String (g[i], 2));
             bx->onTyped = [this, i] (const juce::String& s) { if (s.trim().isNotEmpty()) set ((int) i, (float) s.getDoubleValue()); };
             addAndMakeVisible (*bx); boxes.push_back (std::move (bx));
         }
@@ -114,23 +121,27 @@ public:
         const auto gains = Model::graphicBands (block); const auto& f = dsp::graphicCentres ((int) gains.size());
         auto l = lane();
         g.setFont (mono (9.0f));
-        for (float d = -range; d <= range + 0.01f; d += range / 4.0f) { g.setColour (theme.ink.withAlpha (d == 0 ? 0.45f : 0.12f)); g.fillRect (0.0f, yOf (d), (float) getWidth(), 1.0f); }
+        for (float d = -range; d <= range + 0.01f; d += range / 4.0f) { g.setColour (col::ink.withAlpha (d == 0 ? 0.45f : 0.12f)); g.fillRect (0.0f, std::floor (yOf (d)), (float) getWidth(), 1.0f); }
         for (size_t i = 0; i < gains.size(); ++i)
         {
-            const float x = colW() * (i + 0.5f), y = yOf (juce::jlimit (-range, range, gains[i]));
-            g.setColour (theme.ink.withAlpha (0.3f)); g.fillRect (x - 0.5f, l.getY(), 1.0f, l.getHeight());
-            g.setColour (theme.accent.withAlpha (0.85f)); g.fillRoundedRectangle (juce::Rectangle<float>::leftTopRightBottom (x - colW() * 0.16f, std::min (y, yOf (0)), x + colW() * 0.16f, std::max (y, yOf (0))), 3.0f);
-            g.setColour (theme.ink); g.fillRoundedRectangle (x - colW() * 0.28f, y - 2.0f, colW() * 0.56f, 4.0f, 2.0f);
-            g.setColour (theme.ink); g.drawText (freqLabel (f[i]), (int) (x - colW() * 0.5f), getHeight() - 38, (int) colW(), 14, juce::Justification::centred);
+            // a lane, a flat block from zero to the gain, a flat handle; the one being dragged is orange
+            const bool active = held && (int) i == band;
+            const float x = std::floor (colW() * (i + 0.5f)), y = yOf (juce::jlimit (-range, range, gains[i]));
+            const float bw = std::max (2.0f, std::floor (colW() * 0.32f)), hw = std::max (4.0f, std::floor (colW() * 0.56f));
+            hairlineV (g, x, l.getY(), l.getHeight());
+            g.setColour (active ? col::orange : col::ink.withAlpha (0.32f)); g.fillRect (juce::Rectangle<float>::leftTopRightBottom (x - bw * 0.5f, std::min (y, yOf (0)), x + bw * 0.5f, std::max (y, yOf (0))));
+            g.setColour (active ? col::orange : col::ink); g.fillRect (x - hw * 0.5f, std::floor (y) - 1.0f, hw, 3.0f);
+            g.setColour (col::dimInk); g.drawText (freqLabel (f[i]), (int) (x - colW() * 0.5f), getHeight() - 38, (int) colW(), 14, juce::Justification::centred);
         }
-        g.setColour (theme.ink.withAlpha (0.6f)); g.drawText ("+" + juce::String ((int) range) + " db", 2, 0, 60, 14, juce::Justification::centredLeft);
+        g.setColour (col::dimInk); g.drawText ("+" + juce::String ((int) range) + " db", 2, 0, 60, 14, juce::Justification::centredLeft);
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
         band = juce::jlimit (0, (int) boxes.size() - 1, (int) (e.x / colW()));
-        startDb = Model::graphicBands (block)[(size_t) band]; startY = e.position.y;
+        startDb = Model::graphicBands (block)[(size_t) band]; startY = e.position.y; held = true; repaint();
         if (e.getNumberOfClicks() > 1) set (band, 0.0f);
     }
+    void mouseUp (const juce::MouseEvent&) override { held = false; repaint(); }
     void mouseDrag (const juce::MouseEvent& e) override
     {
         if (band < 0) return;
@@ -147,7 +158,7 @@ private:
         block.setProperty (ids::bands, Model::graphicText (g), nullptr);
         boxes[(size_t) i]->setText (juce::String (g[(size_t) i], 2)); repaint(); if (onEdit) onEdit();
     }
-    Theme theme; juce::ValueTree block; std::vector<std::unique_ptr<ValueBox>> boxes; int band = -1; float startDb = 0, startY = 0;
+    juce::ValueTree block; std::vector<std::unique_ptr<ValueBox>> boxes; int band = -1; float startDb = 0, startY = 0; bool held = false;
 };
 
 /** the response. Bold: the stage this mode edits (its bands' points sit on it; each parametric band's own shape filled
@@ -157,7 +168,7 @@ private:
 class ResponsePlot : public juce::Component
 {
 public:
-    ResponsePlot (Theme t, Engine& e) : theme (t), engine (e), spectrum (t) { addAndMakeVisible (spectrum); spectrum.setInterceptsMouseClicks (false, false); spectrum.scale = false; spectrum.showPeaks = false; }
+    explicit ResponsePlot (Engine& e) : engine (e) { addAndMakeVisible (spectrum); spectrum.setInterceptsMouseClicks (false, false); spectrum.scale = false; spectrum.showPeaks = false; }
     std::vector<juce::ValueTree> stages;   // every eq stage in the chain (graphic, parametric, correction): their sum is what you hear
     juce::ValueTree own;                   // the stage this mode edits (drawn bold); none: only the sum
     juce::ValueTree editable;              // a parametric stage whose points can be dragged (own, in parametric / correction)
@@ -197,64 +208,64 @@ public:
         const float w = (float) getWidth(), h = (float) getHeight();
         g.setFont (mono (9.0f));
         for (double f : { 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 20000.0 })
-        { const float x = xOf (f); g.setColour (theme.ink.withAlpha (0.14f)); g.fillRect (x, 0.0f, 1.0f, h); g.setColour (theme.ink.withAlpha (0.6f)); g.drawText (f >= 1000 ? juce::String ((int) (f / 1000)) + "k" : juce::String ((int) f), (int) x + 3, (int) h - 13, 40, 12, juce::Justification::centredLeft); }
+        { const float x = std::floor (xOf (f)); hairlineV (g, x, 0.0f, h); g.setColour (col::dimInk); g.drawText (f >= 1000 ? juce::String ((int) (f / 1000)) + "k" : juce::String ((int) f), (int) x + 3, (int) h - 13, 40, 12, juce::Justification::centredLeft); }
         for (double d = -range; d <= range + 0.001; d += range / 4.0)
-        { const float y = yOf (d); g.setColour (theme.ink.withAlpha (std::abs (d) < 1.0e-9 ? 0.45f : 0.12f)); g.fillRect (0.0f, y, w, 1.0f); g.setColour (theme.ink.withAlpha (0.6f)); g.drawText ((d > 0 ? "+" : "") + juce::String (d, range < 6 ? 2 : 1) + " db", 3, (int) y - 12, 70, 11, juce::Justification::centredLeft); }
+        { const float y = std::floor (yOf (d)); g.setColour (col::ink.withAlpha (std::abs (d) < 1.0e-9 ? 0.45f : 0.12f)); g.fillRect (0.0f, y, w, 1.0f); g.setColour (col::dimInk); g.drawText ((d > 0 ? "+" : "") + juce::String (d, range < 6 ? 2 : 1) + " db", 3, (int) y - 12, 70, 11, juce::Justification::centredLeft); }
         auto pathOf = [&] (const std::vector<double>& v)
         {
             juce::Path p;
             for (size_t i = 0; i < v.size(); ++i) { const float x = (float) i * kStep, y = yOf (juce::jlimit (-range * 1.5, range * 1.5, v[i])); if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y); }
             return p;
         };
-        // each parametric band's own shape, lightly
+        // each parametric band's own shape, lightly; the selected one's in orange
         for (size_t k = 0; k < perBand.size(); ++k)
         {
             auto p = pathOf (perBand[k]); p.lineTo (w, yOf (0.0)); p.lineTo (0.0f, yOf (0.0)); p.closeSubPath();
-            g.setColour (theme.fill.withAlpha ((int) k == selected ? 0.42f : 0.16f)); g.fillPath (p);
+            g.setColour ((int) k == selected ? col::orange.withAlpha (0.4f) : col::ink.withAlpha (0.1f)); g.fillPath (p);
         }
         // everything you hear, when it isn't the bold curve
         const bool hasOwn = own.isValid();
         if (! hasOwn || sumDiffers)
         {
-            g.setColour (theme.ink.withAlpha (hasOwn ? 0.5f : 1.0f)); g.strokePath (pathOf (allL), juce::PathStrokeType (hasOwn ? 1.3f : 2.0f));
-            if (hasOwn) { g.setFont (mono (9.5f)); g.drawText (juce::String (juce::CharPointer_UTF8 ("thin: all you hear \xe2\x80\x94 ")) + others, (int) w - 520, 4, 514, 12, juce::Justification::centredRight); }
+            g.setColour (col::ink.withAlpha (hasOwn ? 0.5f : 1.0f)); g.strokePath (pathOf (allL), juce::PathStrokeType (hasOwn ? 1.3f : 2.0f));
+            if (hasOwn) { g.setColour (col::dimInk); g.setFont (mono (9.5f)); g.drawText (juce::String (juce::CharPointer_UTF8 ("thin: all you hear \xe2\x80\x94 ")) + others, (int) w - 520, 4, 514, 12, juce::Justification::centredRight); }
         }
         if (hasOwn)
         {
             const bool off = (bool) own[ids::bypass];
             auto p = pathOf (ownL);
-            if (off) { juce::Path d; const float dash[] = { 6.0f, 5.0f }; juce::PathStrokeType (2.0f).createDashedStroke (d, p, dash, 2); g.setColour (theme.ink.withAlpha (0.45f)); g.fillPath (d); g.setFont (mono (9.5f)); g.drawText ("this stage is off", 8, 4, 200, 12, juce::Justification::centredLeft); }
-            else { g.setColour (theme.ink); g.strokePath (p, juce::PathStrokeType (2.2f)); }
+            if (off) { juce::Path d; const float dash[] = { 6.0f, 5.0f }; juce::PathStrokeType (2.0f).createDashedStroke (d, p, dash, 2); g.setColour (col::ink.withAlpha (0.45f)); g.fillPath (d); g.setColour (col::dimInk); g.setFont (mono (9.5f)); g.drawText ("this stage is off", 8, 4, 200, 12, juce::Justification::centredLeft); }
+            else { g.setColour (col::ink); g.strokePath (p, juce::PathStrokeType (2.0f)); }
             if (ownDiffersLR)
             {
                 juce::Path d; const float dash[] = { 5.0f, 4.0f }; juce::PathStrokeType (1.6f).createDashedStroke (d, pathOf (ownR), dash, 2);
-                g.setColour (theme.ink.withAlpha (0.8f)); g.fillPath (d); g.setFont (mono (9.5f));
+                g.setColour (col::ink.withAlpha (0.8f)); g.fillPath (d); g.setColour (col::dimInk); g.setFont (mono (9.5f));
                 g.drawText (juce::CharPointer_UTF8 ("left \xe2\x80\x94  right - -"), (int) w - 150, 18, 146, 12, juce::Justification::centredRight);
             }
         }
-        // the points of the editable stage
+        // the points of the editable stage: flat squares with their number; the selected one orange, with its tag
         if (editable.isValid())
         {
             auto bands = Model::peqBands (editable);
             for (int i = 0; i < (int) bands.size(); ++i)
             {
-                const auto& b = bands[(size_t) i]; const auto pt = pointOf (b, i); const float r = i == selected ? 9.0f : 7.0f;
-                g.setColour (i == selected ? theme.accent : theme.ground); g.fillEllipse (pt.x - r, pt.y - r, r * 2, r * 2);
-                g.setColour (b.on ? theme.ink : theme.ink.withAlpha (0.4f)); g.drawEllipse (pt.x - r, pt.y - r, r * 2, r * 2, 1.5f);
-                g.setColour (i == selected ? theme.ground : theme.ink); g.setFont (mono (9.0f, true)); g.drawText (juce::String (i + 1), (int) (pt.x - r), (int) (pt.y - r), (int) (r * 2), (int) (r * 2), juce::Justification::centred);
+                const auto& b = bands[(size_t) i]; const auto pt = pointOf (b, i); const float r = i == selected ? 8.0f : 7.0f;
+                const auto box = juce::Rectangle<float> (std::floor (pt.x - r), std::floor (pt.y - r), r * 2, r * 2);
+                g.setColour (i == selected ? col::orange : col::night); g.fillRect (box);
+                if (i != selected) { g.setColour (b.on ? col::ink : col::dim); g.drawRect (box, 1.0f); }
+                g.setColour (i == selected ? col::onOrange : b.on ? col::ink : col::dim); g.setFont (monoMed (9.0f)); g.drawText (juce::String (i + 1), box, juce::Justification::centred);
                 if (i == selected)
                 {
                     const juce::String t = juce::String (i + 1) + "  " + peqShapeName (b.shape) + "  " + juce::String (b.freq, b.freq < 100 ? 1 : 0) + " hz"
                                          + (b.shape <= 2 || b.shape == 8 ? "  " + juce::String (b.db >= 0 ? "+" : "") + juce::String (b.db, 2) + " db" : juce::String()) + "  q " + juce::String (b.q, 2);
-                    g.setFont (mono (10.0f)); const int tw = juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), t) + 12;
-                    const int tx = juce::jlimit (0, std::max (0, (int) w - tw), (int) pt.x + 12), ty = juce::jlimit (0, (int) h - 18, (int) pt.y - 26);
-                    g.setColour (theme.ground.withAlpha (0.92f)); g.fillRoundedRectangle ((float) tx, (float) ty, (float) tw, 16.0f, 3.0f);
-                    g.setColour (theme.ink); g.drawText (t, tx + 6, ty, tw - 6, 16, juce::Justification::centredLeft);
+                    const float tw = width (monoMed (10.0f), t) + 10.0f;
+                    const float tx = juce::jlimit (0.0f, std::max (0.0f, w - tw), pt.x + 13.0f), ty = juce::jlimit (8.0f, h - 10.0f, pt.y - 18.0f);
+                    tag (g, t, tx, ty, col::orange, col::onOrange, 14.0f);
                 }
             }
-            if (bands.empty()) { g.setColour (theme.ink.withAlpha (0.6f)); g.setFont (mono (11.0f)); g.drawText ("double-click the curve to add a band", getLocalBounds().withTrimmedTop (getHeight() / 2 - 30).removeFromTop (20), juce::Justification::centred); }
+            if (bands.empty()) { g.setColour (col::dimInk); g.setFont (mono (11.0f)); g.drawText ("double-click the curve to add a band", getLocalBounds().withTrimmedTop (getHeight() / 2 - 30).removeFromTop (20), juce::Justification::centred); }
         }
-        // the readout under the mouse
+        // the readout under the mouse: a guide through the pointer, the values in a flat ink tag
         if (hover.x >= 0)
         {
             const double hz = hzAt ((float) hover.x);
@@ -263,10 +274,8 @@ public:
             juce::String t = juce::String (hz, hz < 100 ? 2 : hz < 1000 ? 1 : 0) + " hz   ";
             if (hasOwn && i < ownL.size()) { t << "this stage " << sdb (ownL[i]); if (sumDiffers && i < allL.size()) t << "   all " << sdb (allL[i]); }
             else if (i < allL.size()) t << sdb (allL[i]);
-            g.setFont (mono (11.0f)); const int tw = juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), t) + 14;
-            g.setColour (theme.ground.withAlpha (0.9f)); g.fillRect (6, h > 60 ? (int) h - 34 : 4, tw, 16);
-            g.setColour (theme.ink); g.drawText (t, 12, h > 60 ? (int) h - 34 : 4, tw, 16, juce::Justification::centredLeft);
-            g.setColour (theme.ink.withAlpha (0.4f)); g.fillRect ((float) hover.x, 0.0f, 1.0f, h);
+            g.setColour (col::ink.withAlpha (0.3f)); g.fillRect ((float) hover.x, 0.0f, 1.0f, h);
+            tag (g, t, 6.0f, h > 60 ? h - 26.0f : 12.0f, col::ink, col::night, 15.0f);
         }
     }
     /** the point nearest the mouse (within 12 px), the selected one first when they overlap */
@@ -372,7 +381,7 @@ private:
         if (! own.isValid()) sumDiffers = true;
     }
     void store (const std::vector<PeqBand>& v) { editable.setProperty (ids::bands, Model::peqText (v), nullptr); repaint(); if (onEdit) onEdit(); }
-    Theme theme; Engine& engine; Spectrum spectrum; juce::Point<int> hover { -1, -1 };
+    Engine& engine; Spectrum spectrum; juce::Point<int> hover { -1, -1 };
     double startHz = 1000, startDb = 0; juce::Point<float> startPos;
     juce::String cacheKey, others; std::vector<double> allL, allR, ownL, ownR; std::vector<std::vector<double>> perBand; bool sumDiffers = false, ownDiffersLR = false;
 };
@@ -383,7 +392,7 @@ private:
 class CurveEditor : public ResponsePlot
 {
 public:
-    CurveEditor (Theme t, juce::ValueTree b, Engine& e) : ResponsePlot (t, e), block (b)
+    CurveEditor (juce::ValueTree b, Engine& e) : ResponsePlot (e), block (b)
     {
         stages = { b }; own = b; editable = b; watch ((int) b[ids::id]); range = 24.0f;
     }
@@ -409,7 +418,7 @@ public:
     void paintOverChildren (juce::Graphics& g) override
     {
         ResponsePlot::paintOverChildren (g);
-        g.setColour (sb::mute); g.setFont (mono (9.0f));
+        g.setColour (col::dimInk); g.setFont (mono (9.0f));
         g.drawText (juce::String (juce::CharPointer_UTF8 ("drag a point \xc2\xb7 wheel: q \xc2\xb7 double-click: a new band \xc2\xb7 right-click a point: shape, off, remove")), 70, 4, getWidth() - 76, 12, juce::Justification::centredRight, true);
     }
 private:
@@ -420,7 +429,7 @@ private:
 class BandTable : public juce::Component
 {
 public:
-    BandTable (Theme t, juce::ValueTree b) : theme (t), block (b) { rebuild(); }
+    explicit BandTable (juce::ValueTree b) : block (b) { rebuild(); }
     std::function<void()> onEdit;
     std::function<void (int)> onSelect;    // a row was clicked or a band added: select it on the curve too
     int highlighted = -1;
@@ -452,7 +461,7 @@ public:
             const auto& b = bands[(size_t) i];
             auto num = [&] (double v, int places, std::function<void (PeqBand&, double)> fn)
             {
-                auto bx = std::make_unique<ValueBox> (theme); bx->setText (juce::String (v, places));
+                auto bx = std::make_unique<ValueBox>(); bx->setText (juce::String (v, places));
                 bx->onTyped = [this, i, fn] (const juce::String& s) { if (s.trim().isEmpty()) return; auto v2 = Model::peqBands (block); if (i < (int) v2.size()) { fn (v2[(size_t) i], s.getDoubleValue()); store (v2); } };
                 addAndMakeVisible (*bx); cells.push_back (std::move (bx));
             };
@@ -473,29 +482,32 @@ public:
             if ((size_t) (i * 3 + 2) < cells.size()) { cells[(size_t) i * 3]->setBounds (cFreq, y + 1, 92, 21); cells[(size_t) i * 3 + 1]->setBounds (cGain, y + 1, 82, 21); cells[(size_t) i * 3 + 2]->setBounds (cQ, y + 1, 82, 21); }
         }
     }
+    juce::Rectangle<int> addRow (int bands) const { return { cOn, 24 + bands * 24 + 2, 78, 22 }; }
     void paint (juce::Graphics& g) override
     {
         auto bands = Model::peqBands (block);
-        g.setFont (mono (10.0f)); g.setColour (theme.ink.withAlpha (0.62f));
-        g.drawText ("on", cOn, 4, 30, 14, juce::Justification::centredLeft); g.drawText ("type", cShape, 4, 100, 14, juce::Justification::centredLeft);
-        g.drawText ("frequency (hz)", cFreq, 4, 100, 14, juce::Justification::centredLeft); g.drawText ("gain (db)", cGain, 4, 90, 14, juce::Justification::centredLeft);
-        g.drawText ("q", cQ, 4, 90, 14, juce::Justification::centredLeft); g.drawText ("slope", cSlope, 4, 120, 14, juce::Justification::centredLeft); g.drawText ("channel", cCh, 4, 80, 14, juce::Justification::centredLeft);
+        label (g, "on", { cOn, 4, 30, 14 }); label (g, "type", { cShape, 4, 100, 14 });
+        label (g, "frequency (hz)", { cFreq, 4, 100, 14 }); label (g, "gain (db)", { cGain, 4, 90, 14 });
+        label (g, "q", { cQ, 4, 90, 14 }); label (g, "slope", { cSlope, 4, 120, 14 }); label (g, "channel", { cCh, 4, 80, 14 });
         for (int i = 0; i < (int) bands.size(); ++i)
         {
             const auto& b = bands[(size_t) i]; const int y = 24 + i * 24;
-            if (i == highlighted) { g.setColour (theme.accent.withAlpha (0.16f)); g.fillRoundedRectangle (0.0f, (float) y, (float) getWidth(), 23.0f, 4.0f); g.setColour (theme.accent); g.fillRoundedRectangle (0.0f, (float) y + 3.0f, 3.0f, 17.0f, 1.5f); }
-            g.setColour (theme.ink); g.drawRect (cOn + 4, y + 6, 12, 12, 1); if (b.on) g.fillRect (cOn + 7, y + 9, 6, 6);
-            g.setFont (mono (11.0f)); g.drawText (juce::String (i + 1) + "  " + peqShapeName (b.shape), cShape, y, 110, 23, juce::Justification::centredLeft);
+            // the selected row: a deeper field and the orange bar on its left
+            if (i == highlighted) { g.setColour (col::ink.withAlpha (0.07f)); g.fillRect (0, y, getWidth(), 23); g.setColour (col::orange); g.fillRect (0, y, 3, 23); }
+            square (g, (float) cOn + 5.0f, (float) y + 7.0f, 9.0f, b.on, b.on ? col::ink : col::dimInk);
+            g.setColour (b.on ? col::ink : col::dim); g.setFont (mono (11.5f)); g.drawText (juce::String (i + 1) + "  " + peqShapeName (b.shape), cShape, y, 110, 23, juce::Justification::centredLeft);
             const bool cut = b.shape == 3 || b.shape == 4;
-            g.setColour (theme.ink.withAlpha (cut ? 1.0f : 0.3f)); g.drawText (cut ? juce::String (b.slope) + " db/oct " + (b.kind == 1 ? "lr" : "bw") : juce::String ("-"), cSlope, y, 120, 23, juce::Justification::centredLeft);
-            g.setColour (theme.ink); g.drawText (b.ch == 0 ? "both" : b.ch == 1 ? "left" : b.ch == 2 ? "right" : "ch " + juce::String (b.ch), cCh, y, 80, 23, juce::Justification::centredLeft);
-            g.setColour (theme.ink.withAlpha (0.6f)); g.drawText ("remove", cDel, y, 60, 23, juce::Justification::centredLeft);
+            g.setColour (cut ? col::ink : col::dim); g.drawText (cut ? juce::String (b.slope) + " db/oct " + (b.kind == 1 ? "lr" : "bw") : juce::String ("-"), cSlope, y, 120, 23, juce::Justification::centredLeft);
+            g.setColour (col::ink); g.drawText (b.ch == 0 ? "both" : b.ch == 1 ? "left" : b.ch == 2 ? "right" : "ch " + juce::String (b.ch), cCh, y, 80, 23, juce::Justification::centredLeft);
+            const bool hotDel = hot.y == i && hot.x >= cDel && hot.x < cDel + 60;
+            if (hotDel) { g.setColour (col::orange); g.fillRect (cDel - 4, y + 1, 62, 21); }
+            g.setColour (hotDel ? col::onOrange : col::dim); g.drawText ("remove", cDel, y, 60, 23, juce::Justification::centredLeft);
         }
-        { auto r = juce::Rectangle<float> ((float) cOn, (float) (24 + (int) bands.size() * 24 + 4), 74.0f, 20.0f);
-          g.setColour (theme.card); g.fillRoundedRectangle (r, 5.0f); g.setColour (theme.soft.brighter (0.2f)); g.drawRoundedRectangle (r.reduced (0.5f), 5.0f, 1.4f);
-          g.setColour (theme.ink); g.setFont (sans (12.0f, true)); g.drawText ("+ band", r, juce::Justification::centred); }
-        if (bands.empty()) { g.setColour (theme.ink.withAlpha (0.6f)); g.drawText ("no bands: + band, or double-click the curve", 100, 28, 400, 18, juce::Justification::centredLeft); }
+        draw::word (g, addRow ((int) bands.size()).toFloat(), "+ band", false, hot.y == (int) bands.size() && hot.x < cOn + 80, false);
+        if (bands.empty()) { g.setColour (col::dimInk); g.setFont (mono (11.0f)); g.drawText ("no bands: + band, or double-click the curve", 100, 28, 400, 18, juce::Justification::centredLeft); }
     }
+    void mouseMove (const juce::MouseEvent& e) override { const juce::Point<int> h (e.x, e.y < 24 ? -1 : (e.y - 24) / 24); if (h.y != hot.y || (h.x >= cDel) != (hot.x >= cDel) || (h.x < cOn + 80) != (hot.x < cOn + 80)) repaint(); hot = h; }
+    void mouseExit (const juce::MouseEvent&) override { hot = { -1, -1 }; repaint(); }
     void mouseDown (const juce::MouseEvent& e) override
     {
         auto v = Model::peqBands (block);
@@ -527,21 +539,21 @@ public:
     }
 private:
     void store (const std::vector<PeqBand>& v) { block.setProperty (ids::bands, Model::peqText (v), nullptr); for (int i = 0; i < (int) v.size() && (size_t) (i * 3 + 2) < cells.size(); ++i) { cells[(size_t) i * 3]->setText (juce::String (v[(size_t) i].freq, 2)); cells[(size_t) i * 3 + 1]->setText (juce::String (v[(size_t) i].db, 2)); cells[(size_t) i * 3 + 2]->setText (juce::String (v[(size_t) i].q, 3)); } repaint(); if (onEdit) onEdit(); }
-    Theme theme; juce::ValueTree block; std::vector<std::unique_ptr<ValueBox>> cells; int rowsN = 0;
+    juce::ValueTree block; std::vector<std::unique_ptr<ValueBox>> cells; int rowsN = 0; juce::Point<int> hot { -1, -1 };
 };
 
 /** speakers: per channel trim, delay (ms, samples, distance), polarity, mute */
 class SpeakerTable : public juce::Component
 {
 public:
-    SpeakerTable (Theme t, juce::ValueTree b, int channels, double rate) : theme (t), block (b), sr (rate)
+    SpeakerTable (juce::ValueTree b, int channels, double rate) : block (b), sr (rate)
     {
         auto v = Model::speakers (b); v.resize ((size_t) std::max (2, channels));
         for (int c = 0; c < (int) v.size(); ++c)
         {
-            auto trim = std::make_unique<PreciseSlider> (theme, c == 0 ? "left" : c == 1 ? "right" : "ch " + juce::String (c + 1), -24.0, 12.0, 0.0, 2, "db");
+            auto trim = std::make_unique<PreciseSlider> (c == 0 ? "left" : c == 1 ? "right" : "ch " + juce::String (c + 1), -24.0, 12.0, 0.0, 2, "db");
             trim->set (v[(size_t) c].db, false); trim->onChange = [this, c] (double x) { auto w = all(); w[(size_t) c].db = x; store (w); };
-            auto delay = std::make_unique<PreciseSlider> (theme, "delay", 0.0, 50.0, 0.0, 3, "ms");
+            auto delay = std::make_unique<PreciseSlider> ("delay", 0.0, 50.0, 0.0, 3, "ms");
             delay->set (v[(size_t) c].ms, false); delay->onChange = [this, c] (double x) { auto w = all(); w[(size_t) c].ms = x; store (w); };
             addAndMakeVisible (*trim); addAndMakeVisible (*delay);
             trims.push_back (std::move (trim)); delays.push_back (std::move (delay));
@@ -553,18 +565,17 @@ public:
     void paint (juce::Graphics& g) override
     {
         auto v = all();
-        g.setFont (mono (10.0f)); g.setColour (theme.ink.withAlpha (0.62f));
-        g.drawText ("level trim", 0, 2, 200, 14, juce::Justification::centredLeft); g.drawText ("delay (to a fraction of a sample)", getWidth() / 2 + 10, 2, 300, 14, juce::Justification::centredLeft);
+        label (g, "level trim", { 0, 2, 200, 14 }); label (g, "delay (to a fraction of a sample)", { getWidth() / 2 + 10, 2, 300, 14 });
         for (int c = 0; c < n; ++c)
         {
             const int y = 24 + c * 60 + 28;
-            g.setColour (theme.ink); g.setFont (mono (11.0f));
-            g.drawRect (0, y + 4, 12, 12, 1); if (v[(size_t) c].invert) g.fillRect (3, y + 7, 6, 6);
-            g.drawText ("polarity inverted", 18, y, 160, 20, juce::Justification::centredLeft);
-            g.drawRect (190, y + 4, 12, 12, 1); if (v[(size_t) c].mute) g.fillRect (193, y + 7, 6, 6);
+            g.setFont (sans (12.5f));
+            square (g, 0.0f, (float) y + 5.0f, 10.0f, v[(size_t) c].invert, col::ink);
+            g.setColour (col::ink); g.drawText ("polarity inverted", 18, y, 160, 20, juce::Justification::centredLeft);
+            square (g, 190.0f, (float) y + 5.0f, 10.0f, v[(size_t) c].mute, col::ink);
             g.drawText ("mute", 208, y, 60, 20, juce::Justification::centredLeft);
             const double ms = v[(size_t) c].ms;
-            g.setColour (theme.ink.withAlpha (0.7f)); g.setFont (mono (10.0f));
+            g.setColour (col::dimInk); g.setFont (mono (10.0f));
             g.drawText (juce::String (ms * 0.001 * sr, 2) + " samples at " + juce::String (sr / 1000.0, 1) + " khz  =  " + juce::String (ms * 34.3, 1) + " cm of air", getWidth() / 2 + 10, y, getWidth() / 2 - 10, 20, juce::Justification::centredLeft);
         }
     }
@@ -580,7 +591,7 @@ public:
 private:
     std::vector<Model::Speaker> all() const { auto v = Model::speakers (block); v.resize ((size_t) n); return v; }
     void store (std::vector<Model::Speaker> v, bool notify = true) { v.resize ((size_t) std::max (n, 2)); block.setProperty (ids::align, Model::speakersText (v), nullptr); repaint(); (void) notify; }
-    Theme theme; juce::ValueTree block; double sr; int n = 2;
+    juce::ValueTree block; double sr; int n = 2;
     std::vector<std::unique_ptr<PreciseSlider>> trims, delays;
 };
 } // namespace um::ui

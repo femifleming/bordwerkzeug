@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds "umleitung Manual.pdf" from manual.html (Spreekbuis's manual look).
+"""Builds "umleitung Manual.pdf" from manual.html.
 
   python3 docs/make_manual.py [--shots]     --shots: new pictures first, from the built app (build/…/umleitung.app)
 

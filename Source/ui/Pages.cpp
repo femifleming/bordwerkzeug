@@ -27,8 +27,8 @@ const std::vector<std::pair<juce::String, std::array<float, 10>>>& EqPage::prese
     return p;
 }
 
-EqPage::EqPage (Ctx& c) : PageBase (c, SystemEq), onLink ("off", theme), savePreset ("save as a preset...", theme), presetLink ("presets", theme), flat ("flat", theme),
-    importLink ("import a filter file...", theme), pasteLink ("paste filters...", theme), clearLink ("clear", theme), levels (theme)
+EqPage::EqPage (Ctx& c) : PageBase (c, SystemEq), onLink ("off"), savePreset ("save as a preset..."), presetLink ("presets"), flat ("flat"),
+    importLink ("import a filter file..."), pasteLink ("paste filters..."), clearLink ("clear"), levels ()
 {
     for (auto* l : { &onLink, &savePreset, &presetLink, &flat, &importLink, &pasteLink, &clearLink }) addAndMakeVisible (l);
     addAndMakeVisible (levels); levels.compact = true; addChildComponent (tableView); tableView.setScrollBarsShown (true, false);
@@ -114,14 +114,14 @@ void EqPage::build()
     auto es = ctx.model.eqSettings();
     currentMode = juce::jlimit (0, NumModes - 1, (int) es.getProperty (ids::mode, 1));
     juce::StringArray names, uids; deviceLists (true, names, uids, true);
-    device = boundChoice (theme, out, ids::device, "output", names, uids); device->labelW = 70; addAndMakeVisible (*device);
-    volume = std::make_unique<PreciseSlider> (theme, "volume", -80.0, 12.0, 0.0, 2, "db"); volume->set ((float) vol[ids::db], false);
+    device = boundChoice (out, ids::device, "output", names, uids); device->labelW = 70; addAndMakeVisible (*device);
+    volume = std::make_unique<PreciseSlider> ("volume", -80.0, 12.0, 0.0, 2, "db"); volume->set ((float) vol[ids::db], false);
     volume->onChange = [vol] (double v) mutable { vol.setProperty (ids::db, v, nullptr); }; addAndMakeVisible (*volume);
-    balance = std::make_unique<PreciseSlider> (theme, "balance", -100.0, 100.0, 0.0, 1, "%"); balance->set ((float) vol[ids::balance] * 100.0, false);
+    balance = std::make_unique<PreciseSlider> ("balance", -100.0, 100.0, 0.0, 1, "%"); balance->set ((float) vol[ids::balance] * 100.0, false);
     balance->onChange = [vol] (double v) mutable { vol.setProperty (ids::balance, v / 100.0, nullptr); }; addAndMakeVisible (*balance);
-    preamp = std::make_unique<PreciseSlider> (theme, "preamp", -30.0, 12.0, 0.0, 2, "db"); preamp->set ((float) tone[ids::db], false);
+    preamp = std::make_unique<PreciseSlider> ("preamp", -30.0, 12.0, 0.0, 2, "db"); preamp->set ((float) tone[ids::db], false);
     preamp->onChange = [tone] (double v) mutable { tone.setProperty (ids::db, v, nullptr); }; addAndMakeVisible (*preamp);
-    mode = std::make_unique<ValueChoice> (theme, "mode", juce::StringArray { "basic", "10-band", "31-band", "parametric", "room correction", "speakers" }, currentMode); mode->asTabs = true; mode->labelW = 46; addAndMakeVisible (*mode);
+    mode = std::make_unique<ValueChoice> ("mode", juce::StringArray { "basic", "10-band", "31-band", "parametric", "room correction", "speakers" }, currentMode); mode->asTabs = true; addAndMakeVisible (*mode);
     mode->onChange = [this] (int i)
     {
         ctx.model.eqSettings().setProperty (ids::mode, i, nullptr);
@@ -132,19 +132,19 @@ void EqPage::build()
         juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<EqPage> (this)] { if (sp) sp->build(); });
     };
     const int ph = (bool) graphic[ids::linear] ? 1 : (bool) graphic[ids::exact] ? 0 : 2;
-    phase = std::make_unique<ValueChoice> (theme, "filters", juce::StringArray { "exact, minimum phase", "exact, linear phase (0.7 s delay)", "light (matched iir)" }, ph); phase->labelW = 56; addAndMakeVisible (*phase);
+    phase = std::make_unique<ValueChoice> ("filters", juce::StringArray { "exact, minimum phase", "exact, linear phase (0.7 s delay)", "light (matched iir)" }, ph); phase->labelW = 56; addAndMakeVisible (*phase);
     phase->setTooltip ("exact: a long filter made from the ideal curve, right to the hundredth of a db at every frequency (minimum phase: no delay; linear phase: no phase shift at all, but 0.7 s late). light: matched biquads, close to the ideal (within 0.4 db up to 10 khz), the least cpu");
     phase->onChange = [this] (int i) { for (auto r : { "graphic", "tone", "correction" }) { stage (r).setProperty (ids::linear, i == 1, nullptr); stage (r).setProperty (ids::exact, i == 0, nullptr); } };
-    scale = std::make_unique<ValueChoice> (theme, "scale", juce::StringArray { juce::String (juce::CharPointer_UTF8 ("\xc2\xb1" "3 db")), juce::String (juce::CharPointer_UTF8 ("\xc2\xb1" "6 db")), juce::String (juce::CharPointer_UTF8 ("\xc2\xb1" "12 db")), juce::String (juce::CharPointer_UTF8 ("\xc2\xb1" "24 db")) }, (int) es.getProperty ("scale", 2)); scale->labelW = 46; addAndMakeVisible (*scale);
+    scale = std::make_unique<ValueChoice> ("scale", juce::StringArray { juce::String (juce::CharPointer_UTF8 ("\xc2\xb1" "3 db")), juce::String (juce::CharPointer_UTF8 ("\xc2\xb1" "6 db")), juce::String (juce::CharPointer_UTF8 ("\xc2\xb1" "12 db")), juce::String (juce::CharPointer_UTF8 ("\xc2\xb1" "24 db")) }, (int) es.getProperty ("scale", 2)); scale->labelW = 46; addAndMakeVisible (*scale);
     scale->onChange = [this] (int i) { ctx.model.eqSettings().setProperty ("scale", i, nullptr); const float r = i == 0 ? 3.0f : i == 1 ? 6.0f : i == 2 ? 12.0f : 24.0f; if (plot) { plot->range = r; plot->repaint(); } if (faders) { faders->range = std::max (6.0f, r); faders->repaint(); } };
-    protect = std::make_unique<ValueToggle> (theme, "clip protection", ! (bool) lim[ids::bypass]); protect->onChange = [lim] (bool v) mutable { lim.setProperty (ids::bypass, ! v, nullptr); }; addAndMakeVisible (*protect);
-    perDevice = std::make_unique<ValueToggle> (theme, "per output device", (bool) es[ids::perDevice]); perDevice->onChange = [this] (bool v) { ctx.model.eqSettings().setProperty (ids::perDevice, v, nullptr); }; addAndMakeVisible (*perDevice);
+    protect = std::make_unique<ValueToggle> ("clip protection", ! (bool) lim[ids::bypass]); protect->onChange = [lim] (bool v) mutable { lim.setProperty (ids::bypass, ! v, nullptr); }; addAndMakeVisible (*protect);
+    perDevice = std::make_unique<ValueToggle> ("per output device", (bool) es[ids::perDevice]); perDevice->onChange = [this] (bool v) { ctx.model.eqSettings().setProperty (ids::perDevice, v, nullptr); }; addAndMakeVisible (*perDevice);
     // the stage this mode edits, and its on / off
     juce::ValueTree edited = currentMode == Parametric ? tone : currentMode == Correction ? corr : currentMode == Speakers ? spk : graphic;
-    stageOn = std::make_unique<ValueToggle> (theme, juce::String ("this stage on: ") + (currentMode == Parametric ? "parametric" : currentMode == Correction ? "room correction" : currentMode == Speakers ? "speakers" : "graphic"), ! (bool) edited[ids::bypass]);
+    stageOn = std::make_unique<ValueToggle> (juce::String ("this stage on: ") + (currentMode == Parametric ? "parametric" : currentMode == Correction ? "room correction" : currentMode == Speakers ? "speakers" : "graphic"), ! (bool) edited[ids::bypass]);
     stageOn->onChange = [edited] (bool v) mutable { edited.setProperty (ids::bypass, ! v, nullptr); }; addAndMakeVisible (*stageOn);
     // the response of every stage, the spectrum of what comes out
-    plot = std::make_unique<ResponsePlot> (theme, ctx.engine); addAndMakeVisible (*plot);
+    plot = std::make_unique<ResponsePlot> (ctx.engine); addAndMakeVisible (*plot);
     plot->stages = { graphic, tone, corr }; plot->watch (spk[ids::id]);
     const int sc = (int) es.getProperty ("scale", 2); plot->range = sc == 0 ? 3.0f : sc == 1 ? 6.0f : sc == 2 ? 12.0f : 24.0f;
     plot->editable = currentMode == Parametric ? tone : currentMode == Correction ? corr : juce::ValueTree();
@@ -169,7 +169,7 @@ void EqPage::build()
         }
         auto three = [this, graphic, es] (int which, const juce::String& label, float v) mutable
         {
-            auto s = std::make_unique<PreciseSlider> (theme, label, -12.0, 12.0, 0.0, 2, "db"); s->set (v, false);
+            auto s = std::make_unique<PreciseSlider> (label, -12.0, 12.0, 0.0, 2, "db"); s->set (v, false);
             s->onChange = [this, graphic, es, which] (double) mutable
             {
                 const float b3[3] = { bass ? (float) bass->get() : 0.0f, mid ? (float) mid->get() : 0.0f, treble ? (float) treble->get() : 0.0f };
@@ -182,18 +182,18 @@ void EqPage::build()
         };
         bass = three (0, "bass", now[0]); mid = three (1, "mid", now[1]); treble = three (2, "treble", now[2]);
     }
-    else if (currentMode == Ten || currentMode == ThirtyOne) { faders = std::make_unique<FaderBank> (theme, graphic); faders->range = std::max (6.0f, plot->range); faders->onEdit = [this] { if (plot) plot->repaint(); }; addAndMakeVisible (*faders); }
+    else if (currentMode == Ten || currentMode == ThirtyOne) { faders = std::make_unique<FaderBank> (graphic); faders->range = std::max (6.0f, plot->range); faders->onEdit = [this] { if (plot) plot->repaint(); }; addAndMakeVisible (*faders); }
     else if (currentMode == Parametric || currentMode == Correction)
     {
         auto b = currentMode == Parametric ? tone : corr;
-        table = std::make_unique<BandTable> (theme, b); table->onEdit = [this] { if (plot) plot->repaint(); };
+        table = std::make_unique<BandTable> (b); table->onEdit = [this] { if (plot) plot->repaint(); };
         plot->onEdit = [this] { if (table) table->sync(); };
         plot->onSelect = [this] (int i) { if (table) { table->highlighted = i; table->repaint(); } };
         table->onSelect = [this] (int i) { if (plot) plot->setSelected (i); };
         tableView.setViewedComponent (table.get(), false); tableView.setVisible (true);
-        if (currentMode == Correction) { corrGain = std::make_unique<PreciseSlider> (theme, "correction gain", -30.0, 12.0, 0.0, 2, "db"); corrGain->set ((float) corr[ids::db], false); corrGain->onChange = [corr] (double v) mutable { corr.setProperty (ids::db, v, nullptr); }; addAndMakeVisible (*corrGain); }
+        if (currentMode == Correction) { corrGain = std::make_unique<PreciseSlider> ("correction gain", -30.0, 12.0, 0.0, 2, "db"); corrGain->set ((float) corr[ids::db], false); corrGain->onChange = [corr] (double v) mutable { corr.setProperty (ids::db, v, nullptr); }; addAndMakeVisible (*corrGain); }
     }
-    else if (currentMode == Speakers) { speakers = std::make_unique<SpeakerTable> (theme, spk, 2, ctx.engine.sampleRate() > 0 ? ctx.engine.sampleRate() : 48000.0); addAndMakeVisible (*speakers); }
+    else if (currentMode == Speakers) { speakers = std::make_unique<SpeakerTable> (spk, 2, ctx.engine.sampleRate() > 0 ? ctx.engine.sampleRate() : 48000.0); addAndMakeVisible (*speakers); }
     for (auto* l : { &importLink, &pasteLink, &clearLink }) l->setVisible (currentMode == Correction);
     levels.src = { &ctx.engine, (int) out[ids::id] };
     resized(); repaint();
@@ -222,7 +222,7 @@ void EqPage::tick()
         for (auto role : { "graphic", "tone", "correction", "speakers" }) { auto b = stage (role); juce::ValueTree st ("stage"); st.setProperty (ids::role, role, nullptr); for (auto& k : keep) if (b.hasProperty (k)) st.setProperty (k, b[k], nullptr); entry.appendChild (st, nullptr); }
     }
     lastOutput = outUid;
-    repaint (0, 0, getWidth(), 100);
+    repaint (0, 0, getWidth(), kTop);
 }
 void EqPage::paint (juce::Graphics& g)
 {
@@ -233,29 +233,36 @@ void EqPage::paint (juce::Graphics& g)
     if ((bool) stage ("graphic")[ids::linear]) { int lat = 0; for (auto r : { "graphic", "tone", "correction" }) if (auto* rt = ctx.engine.runtime (stage (r)[ids::id])) lat = std::max (lat, rt->linearLatency); sub = "linear phase: " + juce::String (lat / std::max (1.0, ctx.engine.sampleRate()) * 1000.0, 0) + juce::String (juce::CharPointer_UTF8 (" ms of delay (exact magnitude, no phase shift)  ·  ")) + sub.upToFirstOccurrenceOf (":", false, false); }
     if ((bool) session[ids::on] && CoreAudioHost::capturePermission() == CoreAudioHost::Permission::Denied) sub = "umleitung may not capture " + os::machines() + " sound yet: allow it in system settings > privacy & security > screen & system audio recording";
     paintHeader (g, "system eq", sub);
+    hairlineH (g, 0.0f, (float) kTop + 102.0f, (float) getWidth());
 }
 void EqPage::resized()
 {
-    const int y = kTop + 8, w = getWidth();
-    onLink.setBounds (24, y, 60, 24);
-    if (device) device->setBounds (92, y, 340, 22);
-    presetLink.setBounds (440, y, 76, 22); flat.setBounds (520, y, 46, 22); savePreset.setBounds (570, y, 150, 22);
-    if (perDevice) perDevice->setBounds (730, y, 190, 22);
-    if (protect) protect->setBounds (930, y, 170, 22);
-    const int third = (w - 48 - 24) / 3;
-    if (volume) volume->setBounds (24, y + 32, third, 24);
-    if (balance) balance->setBounds (24 + third + 12, y + 32, third, 24);
-    if (preamp) preamp->setBounds (24 + 2 * (third + 12), y + 32, third, 24);
-    if (mode) mode->setBounds (24, y + 66, 640, 22);
-    if (phase) phase->setBounds (676, y + 66, 260, 22);
-    if (scale) scale->setBounds (946, y + 66, std::max (140, w - 946 - 24), 22);
-    auto area = juce::Rectangle<int> (24, y + 98, w - 48 - 96, getHeight() - (y + 98) - 26);
-    levels.setBounds (w - 24 - 84, y + 98, 84, area.getHeight());
-    if (stageOn) stageOn->setBounds (area.getX(), area.getY(), 300, 22);
-    for (auto* l : { &importLink, &pasteLink, &clearLink }) (void) l;
-    importLink.setBounds (area.getX() + 310, area.getY(), 180, 22); pasteLink.setBounds (area.getX() + 496, area.getY(), 130, 22); clearLink.setBounds (area.getX() + 630, area.getY(), 60, 22);
-    if (corrGain) corrGain->setBounds (area.getX() + 700, area.getY(), std::min (420, area.getWidth() - 700), 22);
-    area.removeFromTop (28);
+    const int y = kTop, w = getWidth();
+    // the switch and where it plays; the presets; the two safeguards
+    int x = kPad - 9;
+    onLink.setBounds (x, y, 44, 24); x += 52;
+    const int words = presetLink.wordWidth() + flat.wordWidth() + savePreset.wordWidth() + 8;
+    const int devW = juce::jlimit (220, 340, w - 2 * kPad - 43 - 12 - words - 16 - 190 - 8 - 170);
+    if (device) device->setBounds (x, y, devW, 24);
+    x += devW + 12;
+    for (auto* l : { &presetLink, &flat, &savePreset }) { l->setBounds (x, y, l->wordWidth(), 24); x += l->wordWidth() + 4; }
+    x += 12;
+    if (perDevice) perDevice->setBounds (x, y, 190, 24);
+    if (protect) protect->setBounds (x + 198, y, 170, 24);
+    const int third = (w - 2 * kPad - 2 * 24) / 3;
+    if (volume) volume->setBounds (kPad, y + 34, third, 26);
+    if (balance) balance->setBounds (kPad + third + 24, y + 34, third, 26);
+    if (preamp) preamp->setBounds (kPad + 2 * (third + 24), y + 34, third, 26);
+    if (mode) mode->setBounds (kPad, y + 70, 566, 24);
+    if (phase) phase->setBounds (kPad + 586, y + 70, 330, 24);
+    if (scale) scale->setBounds (kPad + 936, y + 70, juce::jlimit (130, 200, w - 2 * kPad - 936), 24);
+    auto area = juce::Rectangle<int> (kPad, y + 112, w - 2 * kPad - 96, getHeight() - (y + 112) - 16);
+    levels.setBounds (w - kPad - 84, y + 112, 84, area.getHeight());
+    if (stageOn) stageOn->setBounds (area.getX() - 6, area.getY(), 306, 24);
+    x = area.getX() + 312;
+    for (auto* l : { &importLink, &pasteLink, &clearLink }) { l->setBounds (x, area.getY(), l->wordWidth(), 24); x += l->wordWidth() + 4; }
+    if (corrGain) corrGain->setBounds (x + 12, area.getY(), std::min (420, area.getRight() - x - 12), 24);
+    area.removeFromTop (32);
     const bool tall = currentMode == Parametric || currentMode == Correction || currentMode == Speakers || currentMode == Basic;
     auto top = area.removeFromTop (tall ? area.getHeight() * 55 / 100 : area.getHeight() * 45 / 100);
     if (plot) plot->setBounds (top);
@@ -269,14 +276,21 @@ void EqPage::resized()
 // =====================================================================================================================
 //  virtual devices
 // =====================================================================================================================
-DevicesPage::DevicesPage (Ctx& c) : PageBase (c, Devices), install ("install the driver", theme), addDev ("+ device", theme), removeDev ("remove", theme), editRouting ("its routing...", theme), applyLink ("apply", theme)
+namespace
+{
+// the board of devices: where its rows begin, how tall one is, how wide the board (the same for drawing and clicking)
+constexpr int kDevTop = PageBase::kTop + 62, kDevRow = 34, kDevW = 500;
+// the boards of recordings and plug-ins
+constexpr int kRecTop = PageBase::kTop + 62, kRecRow = 32, kRecWave = 200;
+constexpr int kPlugTop = PageBase::kTop + 62, kPlugRow = 28;
+}
+DevicesPage::DevicesPage (Ctx& c) : PageBase (c, Devices), install ("install the driver"), addDev ("+ device"), removeDev ("remove"), editRouting ("its routing..."), applyLink ("apply")
 {
     for (auto* l : { &install, &addDev, &removeDev, &editRouting, &applyLink }) addAndMakeVisible (l);
-    name = std::make_unique<juce::TextEditor>(); name->setFont (mono (12.0f));
-    name->setColour (juce::TextEditor::backgroundColourId, theme.ink.withAlpha (0.06f)); name->setColour (juce::TextEditor::textColourId, theme.ink); name->setColour (juce::TextEditor::outlineColourId, theme.ink.withAlpha (0.3f));
+    name = std::make_unique<juce::TextEditor>(); name->setFont (mono (14.0f)); name->setIndents (8, 6);
     addAndMakeVisible (*name);
-    channels = std::make_unique<ValueSlider> (theme, "channels", juce::NormalisableRange<float> (1, 256, 1), 2, 2); channels->textFromValue = [] (float v) { return juce::String ((int) v) + " in / out"; }; channels->setLabelWidth (80); addAndMakeVisible (*channels);
-    hidden = std::make_unique<ValueToggle> (theme, "hidden from other apps (only umleitung uses it)", false); addAndMakeVisible (*hidden);
+    channels = std::make_unique<ValueSlider> ("channels", juce::NormalisableRange<float> (1, 256, 1), 2, 2); channels->textFromValue = [] (float v) { return juce::String ((int) v) + " in / out"; }; channels->setLabelWidth (80); addAndMakeVisible (*channels);
+    hidden = std::make_unique<ValueToggle> ("hidden from other apps (only umleitung uses it)", false); addAndMakeVisible (*hidden);
     install.onClick = [this]
     {
         if (! os::kDriverNeedsInstall)
@@ -324,7 +338,7 @@ void DevicesPage::reload()
     }
     for (auto* c : std::initializer_list<juce::Component*> { &addDev, &removeDev, &editRouting, &applyLink, name.get(), channels.get(), hidden.get() }) c->setVisible (installed);
     for (auto* c : std::initializer_list<juce::Component*> { &removeDev, &editRouting, &applyLink, name.get(), channels.get(), hidden.get() }) c->setVisible (installed && sel >= 0);
-    repaint();
+    resized(); repaint();
 }
 void DevicesPage::apply()
 {
@@ -348,8 +362,8 @@ juce::ValueTree DevicesPage::routingSession (const VirtualDevice& d, bool make)
 void DevicesPage::tick() { if (++tickCount % 60 == 0 && ! installed) reload(); }
 void DevicesPage::mouseDown (const juce::MouseEvent& e)
 {
-    const int i = (e.y - (kTop + 74)) / 26;
-    if (e.x < 460 && e.y > kTop + 74 && i >= 0 && i < (int) devs.size()) { sel = i; reload(); }
+    const int i = (e.y - kDevTop) / kDevRow;
+    if (e.x < kPad + kDevW && e.y > kDevTop && i >= 0 && i < (int) devs.size()) { sel = i; reload(); }
 }
 void DevicesPage::paint (juce::Graphics& g)
 {
@@ -357,35 +371,45 @@ void DevicesPage::paint (juce::Graphics& g)
                                      : os::kWindows ? "a virtual device on windows is a kernel driver, and umleitung has none: a virtual cable (vb-cable, voicemeeter) does the job, an output and an input it routes like any device"
                                      : os::kLinux ? "umleitung makes its virtual devices in pipewire, and pipewire isn't running (or can't be reached)"
                                                  : "umleitung's virtual devices need its driver (one install, with your password). everything else works without it");
-    g.setFont (mono (11.0f));
-    if (message.isNotEmpty()) { g.setColour (theme.ink.withAlpha (0.7f)); g.drawText (message, 24, getHeight() - 22, getWidth() - 48, 16, juce::Justification::centredLeft); }
+    if (message.isNotEmpty()) { g.setColour (col::dimInk); g.setFont (mono (11.0f)); g.drawText (message, kPad, getHeight() - 26, getWidth() - 2 * kPad, 16, juce::Justification::centredLeft); }
     if (! installed) return;
-    g.setColour (theme.ink.withAlpha (0.62f)); g.setFont (mono (10.0f));
-    g.drawText ("name", 24, kTop + 56, 200, 14, juce::Justification::centredLeft); g.drawText ("channels", 300, kTop + 56, 80, 14, juce::Justification::centredLeft); g.drawText ("routing", 380, kTop + 56, 80, 14, juce::Justification::centredLeft);
+    // the board: a row a device, big, in the monospace; the selected one on the deepest field with the orange bar
+    label (g, "name", { kPad + 14, kDevTop - 20, 200, 14 }); label (g, "channels", { kPad + 300, kDevTop - 20, 80, 14 }); label (g, "routing", { kPad + 390, kDevTop - 20, 80, 14 });
+    hairlineH (g, (float) kPad, (float) kDevTop - 2.0f, (float) kDevW);
     for (int i = 0; i < (int) devs.size(); ++i)
     {
-        auto r = juce::Rectangle<float> (24.0f, (float) (kTop + 74 + i * 26), 436.0f, 24.0f);
-        if (i == sel) { g.setColour (theme.fill); g.fillPath (skewRect (r, 0.2f)); }
-        g.setColour (i == sel ? inkFor (theme.fill) : theme.ink); g.setFont (mono (12.0f));
-        g.drawText (devs[(size_t) i].name + (devs[(size_t) i].hidden ? "  (hidden)" : ""), (int) r.getX() + 10, (int) r.getY(), 260, 24, juce::Justification::centredLeft, true);
-        g.drawText (juce::String (devs[(size_t) i].channels), (int) r.getX() + 276, (int) r.getY(), 60, 24, juce::Justification::centredLeft);
+        const auto r = juce::Rectangle<int> (kPad, kDevTop + i * kDevRow, kDevW, kDevRow - 1);
+        if (i == sel) { g.setColour (col::night); g.fillRect (r); g.setColour (col::orange); g.fillRect (r.withWidth (3)); }
+        g.setColour (col::ink); g.setFont (mono (17.0f));
+        g.drawText (devs[(size_t) i].name, r.getX() + 14, r.getY(), 280, r.getHeight(), juce::Justification::centredLeft, true);
+        g.drawText (juce::String (devs[(size_t) i].channels), r.getX() + 300, r.getY(), 80, r.getHeight(), juce::Justification::centredLeft);
         auto s = const_cast<DevicesPage*> (this)->routingSession (devs[(size_t) i], false);
-        g.drawText (s.isValid() ? ((bool) s[ids::on] ? "running" : "off") : "-", (int) r.getX() + 356, (int) r.getY(), 80, 24, juce::Justification::centredLeft);
+        const bool running = s.isValid() && (bool) s[ids::on];
+        g.setColour (running ? col::ink : col::dim);
+        g.drawText (s.isValid() ? (running ? "running" : "off") : "-", r.getX() + 390, r.getY(), 100, r.getHeight(), juce::Justification::centredLeft);
+        if (devs[(size_t) i].hidden) { g.setColour (col::dimInk); g.setFont (labelFont()); g.drawText ("hidden", r.getX() + 230, r.getY(), 60, r.getHeight(), juce::Justification::centredRight); }
+        hairlineH (g, (float) r.getX(), (float) r.getBottom(), (float) r.getWidth());
     }
-    if (devs.empty()) { g.setColour (theme.ink.withAlpha (0.6f)); g.drawText ("no virtual devices: + device", 24, kTop + 80, 400, 18, juce::Justification::centredLeft); }
+    if (devs.empty()) { g.setColour (col::dimInk); g.setFont (sans (13.0f)); g.drawText ("no virtual devices: + device", kPad + 14, kDevTop + 6, 400, 20, juce::Justification::centredLeft); }
+    if (sel >= 0)
+    {
+        const int x = kPad + kDevW + 40;
+        label (g, "the selected device", { x, kDevTop - 20, 300, 14 });
+        hairlineH (g, (float) x, (float) kDevTop - 2.0f, (float) std::min (480, getWidth() - x - kPad));
+    }
 }
 void DevicesPage::resized()
 {
-    install.setBounds (24, kTop + 10, 170, 24); addDev.setBounds (204, kTop + 10, 90, 24);
-    const int x = 500, w = std::min (520, getWidth() - x - 24);
-    name->setBounds (x, kTop + 74, w, 24); channels->setBounds (x, kTop + 106, w, 22); hidden->setBounds (x, kTop + 136, w, 22);
-    applyLink.setBounds (x, kTop + 168, 70, 24); editRouting.setBounds (x + 80, kTop + 168, 130, 24); removeDev.setBounds (x + 220, kTop + 168, 80, 24);
+    install.setBounds (kPad - 9, kTop, install.wordWidth(), 24); addDev.setBounds (install.getRight() + 4, kTop, addDev.wordWidth(), 24);
+    const int x = kPad + kDevW + 40, w = std::min (480, getWidth() - x - kPad);
+    name->setBounds (x, kDevTop + 6, w, 28); channels->setBounds (x, kDevTop + 42, w, 26); hidden->setBounds (x, kDevTop + 72, w, 26);
+    int lx = x - 9; for (auto* l : { &applyLink, &editRouting, &removeDev }) { l->setBounds (lx, kDevTop + 108, l->wordWidth(), 24); lx += l->wordWidth() + 4; }
 }
 
 // =====================================================================================================================
 //  meters
 // =====================================================================================================================
-MetersPage::MetersPage (Ctx& c) : PageBase (c, Meters), choose ("look at...", theme), bridge (theme), vuL (theme, 0), vuR (theme, 1), loud (theme), spectrum (theme), gram (theme), gonio (theme), scope (theme)
+MetersPage::MetersPage (Ctx& c) : PageBase (c, Meters), choose ("look at..."), bridge (), vuL (0), vuR (1), loud (), spectrum (), gram (), gonio (), scope ()
 {
     vuL.label = "left"; vuR.label = "right";
     for (auto* x : std::initializer_list<juce::Component*> { &choose, &bridge, &vuL, &vuR, &loud, &spectrum, &gram, &gonio, &scope }) addAndMakeVisible (x);
@@ -415,18 +439,19 @@ void MetersPage::tick()
 {
     if (auto* rt = ctx.engine.runtime (watched())) rt->analysed = true;   // (a rebuilt plan makes a new runtime)
     bridge.tick(); vuL.tick(); vuR.tick(); loud.tick(); spectrum.tick(); gonio.tick(); scope.tick();
-    repaint (0, 0, getWidth(), 100);
+    repaint (0, 0, getWidth(), kTop);
 }
 void MetersPage::paint (juce::Graphics& g)
 {
     juce::String what = "choose a block to look at (any block of a session that is running)";
     for (auto s : ctx.model.root) if (auto b = Model::blockById (s, watched()); b.isValid()) what = s[ids::name].toString() + "  >  " + b[ids::name].toString() + ((bool) s[ids::on] ? "" : "  (the session is off)");
-    paintHeader (g, "meters", what);
+    paintHeader (g, "meters", what, -1, what.contains ("  >  "));
+    hairlineH (g, 0.0f, (float) kTop + 30.0f, (float) getWidth());
 }
 void MetersPage::resized()
 {
-    choose.setBounds (24, kTop + 8, 120, 24);
-    auto r = getLocalBounds().withTrimmedTop (kTop + 40).reduced (24, 0).withTrimmedBottom (20);
+    choose.setBounds (kPad - 9, kTop, choose.wordWidth(), 24);
+    auto r = getLocalBounds().withTrimmedTop (kTop + 44).reduced (kPad, 0).withTrimmedBottom (16);
     auto left = r.removeFromLeft (std::max (260, r.getWidth() / 4)); r.removeFromLeft (16);
     bridge.setBounds (left.removeFromTop (left.getHeight() / 2)); left.removeFromTop (12);
     auto vus = left.removeFromTop (left.getHeight() / 2); vuL.setBounds (vus.removeFromLeft (vus.getWidth() / 2).reduced (2)); vuR.setBounds (vus.reduced (2));
@@ -440,7 +465,7 @@ void MetersPage::resized()
 // =====================================================================================================================
 //  recordings
 // =====================================================================================================================
-RecordingsPage::RecordingsPage (Ctx& c) : PageBase (c, Recordings), reveal (os::showInFiles(), theme), open ("open", theme), trash ("move to the bin", theme), rescan ("look again", theme)
+RecordingsPage::RecordingsPage (Ctx& c) : PageBase (c, Recordings), reveal (os::showInFiles()), open ("open"), trash ("move to the bin"), rescan ("look again")
 {
     formats.registerBasicFormats(); thumb.addChangeListener (this);
     for (auto* l : { &reveal, &open, &trash, &rescan }) addAndMakeVisible (l);
@@ -467,8 +492,8 @@ void RecordingsPage::scan()
 }
 void RecordingsPage::mouseDown (const juce::MouseEvent& e)
 {
-    const int i = (e.y - (kTop + 60) + scroll) / 24;
-    if (e.y > kTop + 60 && e.y < getHeight() - 200 && i >= 0 && i < (int) items.size())
+    const int i = (e.y - kRecTop + scroll) / kRecRow;
+    if (e.y > kRecTop && e.y < getHeight() - kRecWave && i >= 0 && i < (int) items.size())
     {
         sel = i; thumb.setSource (new juce::FileInputSource (items[(size_t) i].file));
         if (e.getNumberOfClicks() > 1) items[(size_t) i].file.startAsProcess();
@@ -477,43 +502,51 @@ void RecordingsPage::mouseDown (const juce::MouseEvent& e)
 }
 void RecordingsPage::paint (juce::Graphics& g)
 {
-    paintHeader (g, "recordings", juce::String (items.size()) + juce::String (juce::CharPointer_UTF8 (" files in the recorders' folders  ·  double-click: open")));
-    g.setColour (theme.ink.withAlpha (0.62f)); g.setFont (mono (10.0f));
-    const int y0 = kTop + 44;
-    g.drawText ("name", 24, y0, 300, 14, juce::Justification::centredLeft); g.drawText ("when", 470, y0, 160, 14, juce::Justification::centredLeft);
-    g.drawText ("length", 640, y0, 80, 14, juce::Justification::centredLeft); g.drawText ("format", 730, y0, 200, 14, juce::Justification::centredLeft); g.drawText ("size", 940, y0, 80, 14, juce::Justification::centredLeft);
-    g.saveState(); g.reduceClipRegion (0, kTop + 60, getWidth(), getHeight() - 200 - (kTop + 60));
+    paintHeader (g, "recordings", juce::String (items.size()) + juce::String (juce::CharPointer_UTF8 (" files in the recorders' folders  \xc2\xb7  double-click: open")));
+    // the board: a row a file, big, in the monospace (the columns close up in a narrow window)
+    const float f = juce::jlimit (0.7f, 1.0f, (float) (getWidth() - 2 * kPad) / 1180.0f);
+    const auto cx = [f, this] (int x) { return kPad + (int) ((float) x * f); };
+    const int cName = cx (14), cWhen = cx (470), cLen = cx (670), cFmt = cx (790), cSize = cx (1060), right = getWidth() - kPad;
+    label (g, "name", { cName, kRecTop - 20, 200, 14 }); label (g, "when", { cWhen, kRecTop - 20, 160, 14 });
+    label (g, "length", { cLen, kRecTop - 20, 80, 14 }); label (g, "format", { cFmt, kRecTop - 20, 200, 14 }); label (g, "size", { cSize, kRecTop - 20, 80, 14 });
+    hairlineH (g, (float) kPad, (float) kRecTop - 2.0f, (float) (getWidth() - 2 * kPad));
+    g.saveState(); g.reduceClipRegion (0, kRecTop, getWidth(), getHeight() - kRecWave - kRecTop);
     for (int i = 0; i < (int) items.size(); ++i)
     {
         const auto& it = items[(size_t) i];
-        auto r = juce::Rectangle<float> (24.0f, (float) (kTop + 60 + i * 24 - scroll), (float) getWidth() - 48.0f, 22.0f);
-        if (i == sel) { g.setColour (theme.fill); g.fillPath (skewRect (r, 0.15f)); }
-        g.setColour (theme.ink); g.setFont (mono (11.0f));
-        g.drawText (it.file.getFileName(), (int) r.getX() + 8, (int) r.getY(), 430, 22, juce::Justification::centredLeft, true);
-        g.drawText (it.when.formatted ("%Y-%m-%d %H:%M"), 470, (int) r.getY(), 160, 22, juce::Justification::centredLeft);
-        g.drawText (timeText (it.seconds), 640, (int) r.getY(), 80, 22, juce::Justification::centredLeft);
-        g.drawText (juce::String (it.channels) + " ch  " + juce::String (it.bits) + " bit  " + juce::String (it.rate / 1000.0, 1) + " khz", 730, (int) r.getY(), 200, 22, juce::Justification::centredLeft);
-        g.drawText (juce::File::descriptionOfSizeInBytes (it.file.getSize()), 940, (int) r.getY(), 100, 22, juce::Justification::centredLeft);
+        const auto r = juce::Rectangle<int> (kPad, kRecTop + i * kRecRow - scroll, getWidth() - 2 * kPad, kRecRow - 1);
+        if (r.getBottom() < kRecTop || r.getY() > getHeight()) continue;
+        if (i == sel) { g.setColour (col::night); g.fillRect (r); g.setColour (col::orange); g.fillRect (r.withWidth (3)); }
+        g.setColour (col::ink); g.setFont (mono (16.0f * f));
+        g.drawText (it.file.getFileName(), cName, r.getY(), cWhen - cName - 12, r.getHeight(), juce::Justification::centredLeft, true);
+        g.drawText (timeText (it.seconds), cLen, r.getY(), cFmt - cLen - 8, r.getHeight(), juce::Justification::centredLeft);
+        g.setColour (col::dimInk);
+        g.drawText (it.when.formatted ("%Y-%m-%d %H:%M"), cWhen, r.getY(), cLen - cWhen - 8, r.getHeight(), juce::Justification::centredLeft);
+        g.drawText (juce::String (it.channels) + " ch  " + juce::String (it.bits) + " bit  " + juce::String (it.rate / 1000.0, 1) + " khz", cFmt, r.getY(), cSize - cFmt - 8, r.getHeight(), juce::Justification::centredLeft);
+        g.drawText (juce::File::descriptionOfSizeInBytes (it.file.getSize()).toLowerCase(), cSize, r.getY(), right - cSize, r.getHeight(), juce::Justification::centredLeft);
+        hairlineH (g, (float) r.getX(), (float) r.getBottom(), (float) r.getWidth());
     }
     g.restoreState();
-    auto wave = juce::Rectangle<int> (24, getHeight() - 186, getWidth() - 48, 150);
-    g.setColour (theme.ink.withAlpha (0.06f)); g.fillRect (wave);
+    // the selected recording, drawn: on the deepest field
+    auto wave = juce::Rectangle<int> (kPad, getHeight() - kRecWave + 14, getWidth() - 2 * kPad, kRecWave - 30);
+    g.setColour (col::night); g.fillRect (wave);
     if (sel >= 0 && thumb.getTotalLength() > 0)
     {
         const int n = std::max (1, thumb.getNumChannels()); const int h = wave.getHeight() / n;
-        for (int c = 0; c < n; ++c) { g.setColour (theme.fill.darker (0.2f)); thumb.drawChannel (g, wave.withY (wave.getY() + c * h).withHeight (h), 0.0, thumb.getTotalLength(), c, 1.0f); }
+        for (int c = 0; c < n; ++c) { g.setColour (col::ink.withAlpha (0.85f)); thumb.drawChannel (g, wave.withY (wave.getY() + c * h).withHeight (h), 0.0, thumb.getTotalLength(), c, 1.0f); }
+        if (sel < (int) items.size()) tag (g, items[(size_t) sel].file.getFileName(), (float) wave.getX() + 6.0f, (float) wave.getY() + 13.0f, col::orange, col::onOrange, 14.0f);
     }
-    else { g.setColour (theme.ink.withAlpha (0.5f)); g.drawText ("click a recording to see it", wave, juce::Justification::centred); }
+    else { g.setColour (col::dim); g.setFont (sans (13.0f)); g.drawText ("click a recording to see it", wave, juce::Justification::centred); }
 }
 void RecordingsPage::resized()
 {
-    int x = 24; for (auto* l : { &rescan, &reveal, &open, &trash }) { l->setBounds (x, kTop + 10, l == &trash ? 140 : 120, 22); x += (l == &trash ? 140 : 120) + 8; }
+    int x = kPad - 9; for (auto* l : { &rescan, &reveal, &open, &trash }) { l->setBounds (x, kTop, l->wordWidth(), 24); x += l->wordWidth() + 4; }
 }
 
 // =====================================================================================================================
 //  plug-ins
 // =====================================================================================================================
-PluginsPage::PluginsPage (Ctx& c) : PageBase (c, Plugins), juce::Thread ("plug-in scan"), scan ("scan for plug-ins", theme), forget ("forget the left-out list", theme)
+PluginsPage::PluginsPage (Ctx& c) : PageBase (c, Plugins), juce::Thread ("plug-in scan"), scan ("scan for plug-ins"), forget ("forget the left-out list")
 {
     addAndMakeVisible (scan); addAndMakeVisible (forget);
     scan.onClick = [this] { if (! isThreadRunning()) startThread(); };
@@ -529,21 +562,40 @@ void PluginsPage::run()
 void PluginsPage::paint (juce::Graphics& g)
 {
     const auto types = ctx.plugins.known.getTypes();
-    paintHeader (g, "plug-ins", juce::String (types.size()) + " effects and instruments (" + juce::String (UM_PLUGIN_FORMATS).toLowerCase().replace (" or ", ", ").replace ("audio unit", "audio units") + juce::String (juce::CharPointer_UTF8 (") to put in a session's path  ·  scans run in a separate process, so a plug-in that crashes is left out")));
-    g.setFont (mono (11.0f)); g.setColour (theme.ink);
-    if (isThreadRunning()) { const juce::ScopedLock l (lock); g.drawText ("scanning " + juce::String (juce::roundToInt (progress * 100)) + " %  " + juce::File (current).getFileName(), 420, kTop + 12, getWidth() - 440, 18, juce::Justification::centredLeft, true); }
-    const auto black = ctx.plugins.blacklisted();
-    if (! black.isEmpty()) { g.setColour (theme.ink.withAlpha (0.62f)); g.drawText ("left out (crashed or hung while scanned): " + juce::String (black.size()), 420, kTop + 12, 400, 18, juce::Justification::centredLeft); }
-    juce::Graphics::ScopedSaveState ss (g); g.reduceClipRegion (0, kTop + 44, getWidth(), getHeight() - kTop - 44);
+    paintHeader (g, "plug-ins", juce::String (types.size()) + " effects and instruments (" + juce::String (UM_PLUGIN_FORMATS).toLowerCase().replace (" or ", ", ").replace ("audio unit", "audio units") + juce::String (juce::CharPointer_UTF8 (") to put in a session's path  \xc2\xb7  scans run in a separate process, so a plug-in that crashes is left out")));
+    const int sx = forget.getRight() + 16;
+    if (isThreadRunning())
+    {
+        // the scan's progress: a row of small squares, how far in the monospace, the file it is on
+        const juce::ScopedLock l (lock);
+        const int n = 20, lit = juce::jlimit (0, n, (int) std::floor (progress.load() * (float) n + 0.001f));
+        for (int i = 0; i < n; ++i) { g.setColour (i < lit ? col::orange : col::ink.withAlpha (0.2f)); g.fillRect (sx + i * 9, kTop + 9, 6, 6); }
+        g.setColour (col::ink); g.setFont (mono (11.0f));
+        g.drawText (juce::String (juce::roundToInt (progress * 100)) + " %  " + juce::File (current).getFileName(), sx + n * 9 + 10, kTop + 3, getWidth() - sx - n * 9 - 30, 18, juce::Justification::centredLeft, true);
+    }
+    else if (const auto black = ctx.plugins.blacklisted(); ! black.isEmpty())
+    { g.setColour (col::dimInk); g.setFont (mono (11.0f)); g.drawText ("left out (crashed or hung while scanned): " + juce::String (black.size()), sx, kTop + 3, 400, 18, juce::Justification::centredLeft); }
+    // the board
+    const float f = juce::jlimit (0.75f, 1.0f, (float) (getWidth() - 2 * kPad) / 1180.0f);
+    const auto cx = [f, this] (int x) { return kPad + (int) ((float) x * f); };
+    const int cName = cx (14), cMaker = cx (400), cKind = cx (700), cIo = cx (980), right = getWidth() - kPad;
+    label (g, "name", { cName, kPlugTop - 20, 200, 14 }); label (g, "maker", { cMaker, kPlugTop - 20, 200, 14 }); label (g, "kind", { cKind, kPlugTop - 20, 200, 14 }); label (g, "channels", { cIo, kPlugTop - 20, 200, 14 });
+    hairlineH (g, (float) kPad, (float) kPlugTop - 2.0f, (float) (getWidth() - 2 * kPad));
+    juce::Graphics::ScopedSaveState ss (g); g.reduceClipRegion (0, kPlugTop, getWidth(), getHeight() - kPlugTop);
     for (int i = 0; i < types.size(); ++i)
     {
-        const int y = kTop + 48 + i * 22 - scroll;
-        g.setColour (theme.ink); g.drawText (types[i].name, 24, y, 320, 20, juce::Justification::centredLeft, true);
-        g.setColour (theme.ink.withAlpha (0.7f)); g.drawText (types[i].manufacturerName, 350, y, 220, 20, juce::Justification::centredLeft, true);
-        g.drawText (types[i].pluginFormatName.toLowerCase() + (types[i].isInstrument ? "  instrument" : "  effect") + "  " + juce::String (types[i].numInputChannels) + " in / " + juce::String (types[i].numOutputChannels) + " out", 580, y, 400, 20, juce::Justification::centredLeft, true);
+        const int y = kPlugTop + i * kPlugRow - scroll;
+        if (y + kPlugRow < kPlugTop || y > getHeight()) continue;
+        g.setFont (mono (15.0f * f));
+        g.setColour (col::ink); g.drawText (types[i].name, cName, y, cMaker - cName - 12, kPlugRow - 1, juce::Justification::centredLeft, true);
+        g.setColour (col::dimInk); g.drawText (types[i].manufacturerName, cMaker, y, cKind - cMaker - 12, kPlugRow - 1, juce::Justification::centredLeft, true);
+        g.drawText (types[i].pluginFormatName.toLowerCase() + (types[i].isInstrument ? "  instrument" : "  effect"), cKind, y, cIo - cKind - 12, kPlugRow - 1, juce::Justification::centredLeft, true);
+        g.drawText (juce::String (types[i].numInputChannels) + " in / " + juce::String (types[i].numOutputChannels) + " out", cIo, y, right - cIo, kPlugRow - 1, juce::Justification::centredLeft, true);
+        hairlineH (g, (float) kPad, (float) (y + kPlugRow - 1), (float) (getWidth() - 2 * kPad));
     }
+    if (types.isEmpty() && ! isThreadRunning()) { g.setColour (col::dimInk); g.setFont (sans (13.0f)); g.drawText ("no plug-ins yet: scan for plug-ins", cName, kPlugTop + 6, 400, 20, juce::Justification::centredLeft); }
 }
-void PluginsPage::resized() { scan.setBounds (24, kTop + 10, 170, 22); forget.setBounds (204, kTop + 10, 200, 22); }
+void PluginsPage::resized() { scan.setBounds (kPad - 9, kTop, scan.wordWidth(), 24); forget.setBounds (scan.getRight() + 4, kTop, forget.wordWidth(), 24); }
 
 // =====================================================================================================================
 //  settings
@@ -551,57 +603,87 @@ void PluginsPage::resized() { scan.setBounds (24, kTop + 10, 170, 22); forget.se
 SettingsPage::SettingsPage (Ctx& c) : PageBase (c, Settings) { build(); }
 void SettingsPage::build()
 {
-    rows.clear(); owned.clear();
+    rows.clear(); owned.clear(); heads.clear();
     auto st = ctx.model.settings();
-    auto addRow = [this] (std::unique_ptr<juce::Component> c, int h) { addAndMakeVisible (*c); rows.push_back ({ c.get(), h }); owned.push_back (std::move (c)); };
+    // columns of rows, each under its heading; read down the first column, then the next: the order they always had
+    int column = -1;
+    auto head = [this, &column] (const juce::String& h) { heads.add (h); ++column; };
+    auto addRow = [this, &column] (std::unique_ptr<juce::Component> c, int h)
+    {
+        if (auto* l = dynamic_cast<TextLink*> (c.get())) l->asRow = true;
+        juce::ignoreUnused (h); addAndMakeVisible (*c); rows.push_back ({ c.get(), column }); owned.push_back (std::move (c));
+    };
+    head ("engine");
     juce::StringArray names { "automatic (the first output)" }, uids { "" };
     for (auto& d : CoreAudioHost::devices()) if (! d.isAggregate && ! d.isHidden) { names.add (d.name); uids.add (d.uid); }
-    addRow (boundChoice (theme, st, ids::device, "clock", names, uids), 24);
-    addRow (boundChoice (theme, st, "rate", "sample rate", { "the clock device's", "44.1 khz", "48 khz", "88.2 khz", "96 khz", "192 khz" }, { "0", "44100", "48000", "88200", "96000", "192000" }), 24);
-    addRow (boundChoice (theme, st, "buffer", "buffer", { "64", "128", "256", "512", "1024", "2048" }, { "64", "128", "256", "512", "1024", "2048" }), 24);
-    { auto t = std::make_unique<ValueToggle> (theme, os::trayName(), (bool) st.getProperty ("menubar", true)); t->onChange = [this, st] (bool v) mutable { st.setProperty ("menubar", v, nullptr); if (onMenuBar) onMenuBar (v); }; addRow (std::move (t), 24); }
+    addRow (boundChoice (st, ids::device, "clock", names, uids), 24);
+    addRow (boundChoice (st, "rate", "sample rate", { "the clock device's", "44.1 khz", "48 khz", "88.2 khz", "96 khz", "192 khz" }, { "0", "44100", "48000", "88200", "96000", "192000" }), 24);
+    addRow (boundChoice (st, "buffer", "buffer", { "64", "128", "256", "512", "1024", "2048" }, { "64", "128", "256", "512", "1024", "2048" }), 24);
+    { auto t = std::make_unique<ValueToggle> (os::trayName(), (bool) st.getProperty ("menubar", true)); t->onChange = [this, st] (bool v) mutable { st.setProperty ("menubar", v, nullptr); if (onMenuBar) onMenuBar (v); }; addRow (std::move (t), 24); }
+    head (os::kMac ? "permissions and the driver" : os::kWindows ? "permissions and devices" : "devices and files");
     if (os::kMac)
     {
-        { auto l = std::make_unique<TextLink> ("allow capturing other apps' sound (system settings)...", theme); l->onClick = [] { juce::URL ("x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
-        { auto l = std::make_unique<TextLink> ("allow the microphone (system settings)...", theme); l->onClick = [] { juce::URL ("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
-        { auto l = std::make_unique<TextLink> ("remove the driver (virtual devices)...", theme); l->onClick = [this] { juce::String e; if (DriverControl::uninstall (e)) ctx.status ("the driver is removed"); else ctx.status (e); }; addRow (std::move (l), 24); }
+        { auto l = std::make_unique<TextLink> ("allow capturing other apps' sound (system settings)..."); l->onClick = [] { juce::URL ("x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
+        { auto l = std::make_unique<TextLink> ("allow the microphone (system settings)..."); l->onClick = [] { juce::URL ("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
+        { auto l = std::make_unique<TextLink> ("remove the driver (virtual devices)..."); l->onClick = [this] { juce::String e; if (DriverControl::uninstall (e)) ctx.status ("the driver is removed"); else ctx.status (e); }; addRow (std::move (l), 24); }
     }
     if (os::kWindows)
     {
-        { auto l = std::make_unique<TextLink> ("allow the microphone (windows settings)...", theme); l->onClick = [] { juce::URL ("ms-settings:privacy-microphone").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
-        { auto l = std::make_unique<TextLink> ("each app's output device (windows settings)...", theme); l->onClick = [] { juce::URL ("ms-settings:apps-volume").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
+        { auto l = std::make_unique<TextLink> ("allow the microphone (windows settings)..."); l->onClick = [] { juce::URL ("ms-settings:privacy-microphone").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
+        { auto l = std::make_unique<TextLink> ("each app's output device (windows settings)..."); l->onClick = [] { juce::URL ("ms-settings:apps-volume").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
     }
     if (os::kLinux)
     {
-        { auto l = std::make_unique<TextLink> ("remove the virtual devices...", theme); l->onClick = [this] { juce::String e; if (DriverControl::uninstall (e)) ctx.status ("the virtual devices are removed"); else ctx.status (e); }; addRow (std::move (l), 24); }
+        { auto l = std::make_unique<TextLink> ("remove the virtual devices..."); l->onClick = [this] { juce::String e; if (DriverControl::uninstall (e)) ctx.status ("the virtual devices are removed"); else ctx.status (e); }; addRow (std::move (l), 24); }
     }
-    { auto l = std::make_unique<TextLink> ("show umleitung's files", theme); l->onClick = [] { os::dataDir().revealToUser(); }; addRow (std::move (l), 24); }
+    { auto l = std::make_unique<TextLink> ("show umleitung's files"); l->onClick = [] { os::dataDir().revealToUser(); }; addRow (std::move (l), 24); }
     resized();
 }
+namespace { constexpr int kSetRow = 28, kSetGap = 44; }
+int SettingsPage::columnWidth() const { return juce::jlimit (240, 400, (getWidth() - 2 * kPad - 2 * kSetGap) / 3); }
 void SettingsPage::paint (juce::Graphics& g)
 {
     paintHeader (g, "settings", "the clock and rate every session runs at, the look, permissions, the driver");
-    g.setColour (theme.ink.withAlpha (0.62f)); g.setFont (mono (10.0f));
-    const auto dot = juce::String (juce::CharPointer_UTF8 ("  ·  "));
-    juce::String info = os::kMac
-        ? "taps (capturing apps): " + juce::String (CoreAudioHost::tapsSupported() ? "yes" : "this mac is too old (macos 14.2 is needed)")
-          + dot + "capture permission: " + (CoreAudioHost::capturePermission() == CoreAudioHost::Permission::Granted ? "allowed" : CoreAudioHost::capturePermission() == CoreAudioHost::Permission::Denied ? "not allowed" : "not asked yet")
-          + dot + "driver: " + (DriverControl::installed() ? DriverControl::installedVersion() : juce::String ("not installed"))
-        : os::kWindows
-        ? "capturing apps (process loopback): " + juce::String (CoreAudioHost::tapsSupported() ? "yes" : "no (windows 10 2004 or later is needed)") + dot + "virtual devices: a virtual cable (vb-cable ...)"
-        : "pipewire: " + (DriverControl::installed() ? DriverControl::installedVersion() : juce::String ("not running"));
-    info = info
-                      + juce::String (juce::CharPointer_UTF8 ("  ·  umleitung ")) + juce::String (JUCE_APPLICATION_VERSION_STRING);
-    g.drawText (info, 24, getHeight() - 26, getWidth() - 48, 16, juce::Justification::centredLeft, true);
+    const int cw = columnWidth();
+    auto heading = [&] (int column, const juce::String& h)
+    {
+        const int x = kPad + column * (cw + kSetGap);
+        g.setColour (col::ink); g.setFont (sans (20.0f)); g.drawText (h, x, kTop + 4, cw, 26, juce::Justification::centredLeft, true);
+        hairlineH (g, (float) x, (float) kTop + 38.0f, (float) cw);
+    };
+    for (int i = 0; i < heads.size(); ++i) heading (i, heads[i]);
+    // what this computer allows, the driver, the version: rows to read
+    std::vector<std::pair<juce::String, juce::String>> info;
+    if (os::kMac)
+    {
+        info.push_back ({ "taps (capturing apps)", CoreAudioHost::tapsSupported() ? "yes" : "this mac is too old (macos 14.2 is needed)" });
+        info.push_back ({ "capture permission", CoreAudioHost::capturePermission() == CoreAudioHost::Permission::Granted ? "allowed" : CoreAudioHost::capturePermission() == CoreAudioHost::Permission::Denied ? "not allowed" : "not asked yet" });
+        info.push_back ({ "driver", DriverControl::installed() ? DriverControl::installedVersion() : juce::String ("not installed") });
+    }
+    else if (os::kWindows)
+    {
+        info.push_back ({ "capturing apps (process loopback)", CoreAudioHost::tapsSupported() ? "yes" : "no (windows 10 2004 or later is needed)" });
+        info.push_back ({ "virtual devices", "a virtual cable (vb-cable ...)" });
+    }
+    else info.push_back ({ "pipewire", DriverControl::installed() ? DriverControl::installedVersion() : juce::String ("not running") });
+    info.push_back ({ "umleitung", JUCE_APPLICATION_VERSION_STRING });
+    const int column = heads.size();
+    heading (column, "this computer");
+    int y = kTop + 48;
+    for (auto& [k, v] : info)
+    {
+        draw::row (g, juce::Rectangle<float> ((float) (kPad + column * (cw + kSetGap)) - 6.0f, (float) y, (float) cw + 12.0f, (float) kSetRow - 2.0f), k, v, draw::State::idle, 13.0f, true);
+        y += kSetRow;
+    }
 }
 void SettingsPage::resized()
 {
-    int y = kTop + 14;
-    for (auto& [c, h] : rows)
+    const int cw = columnWidth();
+    std::map<int, int> ys;
+    for (auto& [c, column] : rows)
     {
-        int w = std::min (620, getWidth() - 48);
-        if (auto* l = dynamic_cast<TextLink*> (c)) w = 16 + (int) (l->text.length() * 6.8f);   // (links as wide as their words)
-        c->setBounds (24, y, w, h); y += h + 8;
+        int& y = ys.try_emplace (column, kTop + 48).first->second;
+        c->setBounds (kPad + column * (cw + kSetGap) - 6, y, cw + 12, kSetRow - 2); y += kSetRow;   // (a row keeps 6 px of its own: its type starts under the heading)
     }
 }
 } // namespace um::ui

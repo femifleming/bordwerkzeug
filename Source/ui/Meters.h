@@ -1,5 +1,6 @@
 #pragma once
-// umleitung — seeing the sound: a meter bridge (any number of channels, peak + rms + hold + clip), needle vu meters,
+// umleitung — seeing the sound: a meter bridge (any number of channels, peak + rms + hold + clip), vu meters (a ruler
+// and its index, with a needle's ballistics),
 // loudness (momentary, short-term, integrated against a target), a spectrum (fft, log frequency, peak hold), a
 // spectrogram, a stereo field (goniometer + correlation) and a scope. They all read a block's running state
 // (BlockRt: its LevelTap, ScopeFifo, Loudness) and repaint from the page's tick.
@@ -19,7 +20,7 @@ struct Watched
 class MeterBridge : public juce::Component
 {
 public:
-    explicit MeterBridge (Theme t) : theme (t) {}
+    MeterBridge() = default;
     Watched src; bool vertical = true, labels = true, compact = false;
     void tick()
     {
@@ -41,39 +42,41 @@ public:
     {
         const int n = (int) pk.size();
         auto r = getLocalBounds().toFloat();
-        if (n == 0) { g.setColour (theme.ink.withAlpha (0.4f)); g.setFont (mono (10.0f)); g.drawText ("no signal here (the session is off)", r, juce::Justification::centred); return; }
+        if (n == 0) { g.setColour (col::dim); g.setFont (mono (10.0f)); g.drawFittedText ("no signal here (the session is off)", getLocalBounds().reduced (2, 0), juce::Justification::centred, 4, 1.0f); return; }
         const float scaleW = labels && ! compact ? 26.0f : 0.0f;
         auto area = r.withTrimmedLeft (scaleW).withTrimmedBottom (labels ? 14.0f : 0.0f);
-        const float gap = n > 32 ? 1.0f : 2.0f, w = (area.getWidth() - gap * (n - 1)) / (float) n;
+        // thin bars: as wide as the room allows, never wider than 14 (a few channels stand at the left, by the scale)
+        const float gap = n > 32 ? 1.0f : 2.0f, w = std::min (compact ? 12.0f : 14.0f, (area.getWidth() - gap * (n - 1)) / (float) n);
         // the scale
         if (scaleW > 0)
         {
-            g.setFont (mono (9.0f)); g.setColour (theme.ink.withAlpha (0.55f));
+            g.setFont (mono (9.0f));
             for (float d : { 6.0f, 0.0f, -6.0f, -12.0f, -18.0f, -24.0f, -36.0f, -48.0f, -60.0f })
-            { const float y = area.getBottom() - area.getHeight() * meterPos (dsp::dbToGain (d)); g.drawText (juce::String ((int) d), 0, (int) y - 6, (int) scaleW - 4, 12, juce::Justification::centredRight); g.setColour (theme.ink.withAlpha (0.12f)); g.fillRect (area.getX(), y, area.getWidth(), 1.0f); g.setColour (theme.ink.withAlpha (0.55f)); }
+            { const float y = area.getBottom() - area.getHeight() * meterPos (dsp::dbToGain (d)); g.setColour (col::dimInk); g.drawText (juce::String ((int) d), 0, (int) y - 6, (int) scaleW - 4, 12, juce::Justification::centredRight); hairlineH (g, area.getX(), y, area.getWidth()); }
         }
         for (int c = 0; c < n; ++c)
         {
+            // flat bars: the peak faint, the rms full, a line where the peak was held, red at the top once it clipped
             auto bar = juce::Rectangle<float> (area.getX() + c * (w + gap), area.getY(), std::max (1.0f, w), area.getHeight());
-            g.setColour (theme.ink.withAlpha (0.08f)); g.fillRect (bar);
+            g.setColour (col::ink.withAlpha (0.08f)); g.fillRect (bar);
             const float hp = meterPos (pk[(size_t) c]), hr = meterPos (rm[(size_t) c]);
-            g.setColour (meterColour (dsp::gainToDb (pk[(size_t) c]), theme.fill).withAlpha (0.55f)); g.fillRect (bar.withTop (bar.getBottom() - bar.getHeight() * hp));
-            g.setColour (meterColour (dsp::gainToDb (rm[(size_t) c]), theme.fill)); g.fillRect (bar.withTop (bar.getBottom() - bar.getHeight() * hr));
+            g.setColour (meterColour (dsp::gainToDb (pk[(size_t) c]), col::ink).withMultipliedAlpha (0.45f)); g.fillRect (bar.withTop (bar.getBottom() - bar.getHeight() * hp));
+            g.setColour (meterColour (dsp::gainToDb (rm[(size_t) c]), col::ink)); g.fillRect (bar.withTop (bar.getBottom() - bar.getHeight() * hr));
             const float hy = bar.getBottom() - bar.getHeight() * meterPos (hold[(size_t) c]);
-            g.setColour (theme.ink); g.fillRect (bar.getX(), hy, bar.getWidth(), 1.5f);
-            if (clip[(size_t) c]) { g.setColour (juce::Colour (0xffee5a3e)); g.fillRect (bar.withHeight (4.0f)); }
-            if (labels && (n <= 32 || c % 4 == 0)) { g.setColour (theme.ink.withAlpha (0.7f)); g.setFont (mono (9.0f)); g.drawText (juce::String (c + 1), (int) bar.getX() - 6, (int) area.getBottom() + 1, (int) bar.getWidth() + 12, 12, juce::Justification::centred); }
+            g.setColour (col::ink); g.fillRect (bar.getX(), hy, bar.getWidth(), 1.0f);
+            if (clip[(size_t) c]) { g.setColour (col::red); g.fillRect (bar.withHeight (4.0f)); }
+            if (labels && (n <= 32 || c % 4 == 0)) { g.setColour (col::dimInk); g.setFont (mono (9.0f)); g.drawText (juce::String (c + 1), (int) bar.getX() - 6, (int) area.getBottom() + 1, (int) bar.getWidth() + 12, 12, juce::Justification::centred); }
         }
     }
 private:
-    Theme theme; std::vector<float> pk, rm, hold; std::vector<int> holdAge; std::vector<bool> clip;
+    std::vector<float> pk, rm, hold; std::vector<int> holdAge; std::vector<bool> clip;
 };
 
-// ---- a needle vu (300 ms, -20 … +3 vu, 0 vu = -18 dbfs) ---------------------------------------------------------
+// ---- a vu (300 ms, -20 … +3 vu, 0 vu = -18 dbfs): the vu scale as a ruler, the needle its index ------------------
 class VuMeter : public juce::Component
 {
 public:
-    VuMeter (Theme t, int ch) : theme (t), channel (ch) {}
+    explicit VuMeter (int ch) : channel (ch) {}
     Watched src;
     void tick()
     {
@@ -87,35 +90,44 @@ public:
     }
     void paint (juce::Graphics& g) override
     {
-        auto r = getLocalBounds().toFloat().reduced (6.0f);
-        g.setColour (juce::Colour (0xfff4ead2)); g.fillRect (r);
-        g.setColour (juce::Colour (0xff1d1c15).withAlpha (0.3f)); g.drawRect (r, 1.0f);
-        const auto pivot = juce::Point<float> (r.getCentreX(), r.getBottom() + r.getHeight() * 0.35f);
-        const float rad = r.getHeight() * 1.05f;
-        auto ang = [] (float vu) { const float t = juce::jlimit (0.0f, 1.0f, (std::pow (10.0f, vu / 20.0f) - 0.1f) / (std::pow (10.0f, 0.15f) - 0.1f)); return juce::degreesToRadians (-48.0f + 96.0f * t); };
+        auto r = getLocalBounds().toFloat().reduced (6.0f, 4.0f);
+        // the vu scale's own spacing (linear in voltage: wide at the top, crowded at the bottom), laid out flat
+        auto at = [] (float vu) { return juce::jlimit (0.0f, 1.0f, (std::pow (10.0f, vu / 20.0f) - 0.1f) / (std::pow (10.0f, 0.15f) - 0.1f)); };
+        // the name and the reading
+        label_ (g, r.removeFromTop (14.0f));
+        const bool over = pos > 0.0f;
+        g.setColour (over ? col::red : col::ink); g.setFont (mono (std::min (30.0f, r.getHeight() * 0.42f), true));
+        g.drawText (pos <= -24.5f ? juce::String ("--") : (pos > 0 ? "+" : "") + juce::String (pos, 1), r.removeFromTop (r.getHeight() * 0.5f), juce::Justification::centredLeft, false);
+        // the ruler: a base line, a tick for every mark of a vu meter (red from 0 up), the index above it
+        const float base = r.getBottom() - 14.0f, x0 = r.getX(), w = r.getWidth() - 1.0f;
+        g.setColour (col::ink.withAlpha (0.55f)); g.fillRect (x0, base, w * at (0.0f), 1.0f);
+        g.setColour (col::red); g.fillRect (x0 + w * at (0.0f), base, w - w * at (0.0f) + 1.0f, 1.0f);
         g.setFont (mono (9.0f));
         for (float vu : { -20.0f, -10.0f, -7.0f, -5.0f, -3.0f, -2.0f, -1.0f, 0.0f, 1.0f, 2.0f, 3.0f })
         {
-            const float a = ang (vu); const auto p1 = pivot + juce::Point<float> (std::sin (a), -std::cos (a)) * rad, p2 = pivot + juce::Point<float> (std::sin (a), -std::cos (a)) * (rad - 8.0f);
-            g.setColour (vu >= 0 ? juce::Colour (0xffd2452c) : juce::Colour (0xff1d1c15)); g.drawLine ({ p1, p2 }, 1.2f);
-            const auto pt = pivot + juce::Point<float> (std::sin (a), -std::cos (a)) * (rad - 18.0f);
-            g.drawText (juce::String ((int) std::abs (vu)), (int) pt.x - 10, (int) pt.y - 6, 20, 12, juce::Justification::centred);
+            const float x = std::floor (x0 + w * at (vu));
+            g.setColour (vu >= 0 ? col::red : col::ink.withAlpha (0.55f)); g.fillRect (x, base - 6.0f, 1.0f, 6.0f);
+            g.setColour (vu >= 0 ? col::red : col::dimInk);
+            g.drawText (juce::String ((int) std::abs (vu)), (int) x - 10, (int) base + 2, 20, 12, juce::Justification::centred);
         }
-        g.setColour (juce::Colour (0xff1d1c15)); g.setFont (mono (11.0f, true)); g.drawText ("vu", r.withTrimmedTop (r.getHeight() * 0.55f).toNearestInt(), juce::Justification::centredTop);
-        g.setFont (mono (9.0f)); g.drawText (label, r.reduced (6.0f).toNearestInt(), juce::Justification::bottomLeft);
-        const float a = ang (pos);
-        g.setColour (juce::Colour (0xff1d1c15)); g.drawLine ({ pivot, pivot + juce::Point<float> (std::sin (a), -std::cos (a)) * (rad - 2.0f) }, 1.6f);
+        const float ix = std::floor (x0 + w * at (pos));
+        g.setColour (over ? col::red : col::ink); g.fillRect (ix, base - std::min (22.0f, r.getHeight() - 16.0f), 2.0f, std::min (22.0f, r.getHeight() - 16.0f) + 1.0f);
     }
     juce::String label;
 private:
-    Theme theme; int channel; float pos = -25.0f, vel = 0;
+    void label_ (juce::Graphics& g, juce::Rectangle<float> r) const
+    {
+        ui::label (g, label, r.toNearestInt());
+        ui::label (g, "vu", r.toNearestInt(), juce::Justification::centredRight);
+    }
+    int channel; float pos = -25.0f, vel = 0;
 };
 
 // ---- loudness -------------------------------------------------------------------------------------------------------
 class LoudnessView : public juce::Component
 {
 public:
-    explicit LoudnessView (Theme t) : theme (t) {}
+    LoudnessView() = default;
     Watched src; float target = -16.0f;   // podcasts / streaming
     void tick() { repaint(); }
     void mouseDown (const juce::MouseEvent&) override { if (auto rt = src.rt()) rt->loudness.reset(); }
@@ -124,31 +136,30 @@ public:
         auto rt = src.rt();
         const float m = rt ? rt->loudness.momentary.load() : -120, s = rt ? rt->loudness.shortTerm.load() : -120, i = rt ? rt->loudness.integrated.load() : -120;
         auto r = getLocalBounds().toFloat();
-        g.setColour (theme.ink.withAlpha (0.62f)); g.setFont (mono (10.0f)); g.drawText (juce::String (juce::CharPointer_UTF8 ("loudness (lufs) · target ")) + juce::String (target, 0) + juce::String (juce::CharPointer_UTF8 (" · click: reset")), r.removeFromTop (16.0f), juce::Justification::centredLeft);
+        ui::label (g, juce::String (juce::CharPointer_UTF8 ("loudness (lufs) \xc2\xb7 target ")) + juce::String (target, 0) + juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 click: reset")), r.removeFromTop (16.0f).toNearestInt());
         auto row = [&] (const juce::String& name, float v, juce::Rectangle<float> rr)
         {
-            g.setColour (theme.ink.withAlpha (0.62f)); g.setFont (mono (10.0f)); g.drawText (name, rr.removeFromLeft (90.0f), juce::Justification::centredLeft);
+            ui::label (g, name, rr.removeFromLeft (90.0f).toNearestInt());
             auto val = rr.removeFromRight (70.0f);
-            g.setColour (theme.ink); g.setFont (mono (13.0f, true)); g.drawText (v <= -119 ? juce::String ("--") : juce::String (v, 1), val, juce::Justification::centredRight);
-            rr = rr.reduced (6.0f, 6.0f);
-            g.setColour (theme.ink.withAlpha (0.1f)); g.fillRect (rr);
+            g.setColour (col::ink); g.setFont (mono (std::min (18.0f, rr.getHeight() * 0.7f), true)); g.drawText (v <= -119 ? juce::String ("--") : juce::String (v, 1), val, juce::Justification::centredRight);
+            // a thin flat bar; orange when it sits on the target (within 1 lu), fainter below it
+            rr = rr.withSizeKeepingCentre (rr.getWidth() - 12.0f, std::min (6.0f, rr.getHeight() - 4.0f));
+            g.setColour (col::ink.withAlpha (0.1f)); g.fillRect (rr);
             const float t = juce::jlimit (0.0f, 1.0f, (v + 50.0f) / 50.0f);
-            g.setColour (std::abs (v - target) < 1.0f ? theme.fill : v > target ? juce::Colour (0xffe3bf5f) : theme.fill.withAlpha (0.6f));
-            g.fillPath (skewRect (rr.withWidth (rr.getWidth() * t), 0.4f));
-            const float tx = rr.getX() + rr.getWidth() * (target + 50.0f) / 50.0f; g.setColour (theme.ink); g.fillRect (tx, rr.getY() - 3.0f, 1.5f, rr.getHeight() + 6.0f);
+            g.setColour (std::abs (v - target) < 1.0f ? col::orange : v > target ? col::ink : col::ink.withAlpha (0.55f));
+            g.fillRect (rr.withWidth (rr.getWidth() * t));
+            const float tx = rr.getX() + rr.getWidth() * (target + 50.0f) / 50.0f; g.setColour (col::ink); g.fillRect (tx, rr.getY() - 4.0f, 1.0f, rr.getHeight() + 8.0f);
         };
         const float h = r.getHeight() / 3.0f;
         row ("momentary", m, r.removeFromTop (h)); row ("short-term", s, r.removeFromTop (h)); row ("integrated", i, r);
     }
-private:
-    Theme theme;
 };
 
 // ---- the spectrum (and the spectrogram below it shares its fft) ------------------------------------------------------
 class Spectrum : public juce::Component
 {
 public:
-    explicit Spectrum (Theme t) : theme (t), fft (kOrder), window ((size_t) kN, juce::dsp::WindowingFunction<float>::blackmanHarris) { mag.assign (kN / 2, -120.0f); peak.assign (kN / 2, -120.0f); }
+    Spectrum() : fft (kOrder), window ((size_t) kN, juce::dsp::WindowingFunction<float>::blackmanHarris) { mag.assign (kN / 2, -120.0f); peak.assign (kN / 2, -120.0f); }
     Watched src; bool showPeaks = true;
     std::vector<std::pair<float, float>> overlay;   // a curve (hz, db) drawn over it: the eq's
     static constexpr int kOrder = 13, kN = 1 << kOrder;
@@ -181,12 +192,12 @@ public:
     void paint (juce::Graphics& g) override
     {
         auto r = getLocalBounds().toFloat();
-        g.setColour (theme.ink.withAlpha (0.05f)); g.fillRect (r);
+        g.setColour (col::night); g.fillRect (r);
         g.setFont (mono (9.0f));
         if (scale)
         for (double f : { 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 20000.0 })
-        { const float x = xOf (f); g.setColour (theme.ink.withAlpha (0.12f)); g.fillRect (x, 0.0f, 1.0f, r.getHeight()); g.setColour (theme.ink.withAlpha (0.5f)); g.drawText (f >= 1000 ? juce::String (f / 1000, 0) + "k" : juce::String ((int) f), (int) x + 2, (int) r.getHeight() - 12, 30, 12, juce::Justification::centredLeft); }
-        if (scale) for (float d = hi - 6.0f; d > lo; d -= 12.0f) { const float y = yOf (d); g.setColour (theme.ink.withAlpha (0.08f)); g.fillRect (0.0f, y, r.getWidth(), 1.0f); g.setColour (theme.ink.withAlpha (0.45f)); g.drawText (juce::String ((int) d), 2, (int) y, 30, 11, juce::Justification::centredLeft); }
+        { const float x = xOf (f); hairlineV (g, x, 0.0f, r.getHeight()); g.setColour (col::dimInk); g.drawText (f >= 1000 ? juce::String (f / 1000, 0) + "k" : juce::String ((int) f), (int) x + 2, (int) r.getHeight() - 12, 30, 12, juce::Justification::centredLeft); }
+        if (scale) for (float d = hi - 6.0f; d > lo; d -= 12.0f) { const float y = yOf (d); g.setColour (col::ink.withAlpha (0.08f)); g.fillRect (0.0f, y, r.getWidth(), 1.0f); g.setColour (col::dimInk); g.drawText (juce::String ((int) d), 2, (int) y, 30, 11, juce::Justification::centredLeft); }
         const double sr = sampleRate();
         auto path = [&] (const std::vector<float>& v)
         {
@@ -203,29 +214,29 @@ public:
         };
         auto pm = path (mag);
         juce::Path fill = pm; fill.lineTo (r.getRight(), r.getBottom()); fill.lineTo (0.0f, r.getBottom()); fill.closeSubPath();
-        g.setColour (theme.fill.withAlpha (0.25f)); g.fillPath (fill);
-        g.setColour (theme.fill); g.strokePath (pm, juce::PathStrokeType (1.3f));
-        if (showPeaks) { g.setColour (theme.ink.withAlpha (0.35f)); g.strokePath (path (peak), juce::PathStrokeType (0.8f)); }
+        g.setColour (col::ink.withAlpha (0.14f)); g.fillPath (fill);
+        g.setColour (col::ink.withAlpha (0.85f)); g.strokePath (pm, juce::PathStrokeType (1.2f));
+        if (showPeaks) { g.setColour (col::dim); g.strokePath (path (peak), juce::PathStrokeType (0.8f)); }
         if (! overlay.empty())
         {
             juce::Path c; bool st = false;
             for (auto& [hz, db] : overlay) { const float x = xOf (hz), y = (float) getHeight() * (0.5f - db / 48.0f); if (! st) { c.startNewSubPath (x, y); st = true; } else c.lineTo (x, y); }
-            g.setColour (theme.ink); g.strokePath (c, juce::PathStrokeType (2.0f));
+            g.setColour (col::ink); g.strokePath (c, juce::PathStrokeType (2.0f));
         }
     }
 private:
-    Theme theme; juce::dsp::FFT fft; juce::dsp::WindowingFunction<float> window; std::vector<float> mag, peak;
+    juce::dsp::FFT fft; juce::dsp::WindowingFunction<float> window; std::vector<float> mag, peak;
 };
 
 class Spectrogram : public juce::Component
 {
 public:
-    explicit Spectrogram (Theme t) : theme (t) {}
+    Spectrogram() = default;
     double sampleRate = 48000;
     void push (const std::vector<float>& mag)
     {
         if (getWidth() <= 0 || getHeight() <= 0) return;
-        if (img.getWidth() != getWidth() || img.getHeight() != getHeight()) { img = juce::Image (juce::Image::RGB, getWidth(), getHeight(), true); juce::Graphics (img).fillAll (juce::Colours::black); }
+        if (img.getWidth() != getWidth() || img.getHeight() != getHeight()) { img = juce::Image (juce::Image::RGB, getWidth(), getHeight(), true); juce::Graphics (img).fillAll (heat (0.0f)); }
         img.moveImageSection (0, 0, 1, 0, img.getWidth() - 1, img.getHeight());
         const int x = img.getWidth() - 1, n = (int) mag.size();
         for (int y = 0; y < img.getHeight(); ++y)
@@ -239,21 +250,21 @@ public:
     }
     static juce::Colour heat (float t)
     {
-        // paper → navy → blue → orange → yellow → cream: the Spreekbuis colours
-        const juce::Colour stops[] = { juce::Colour (0xff141413), juce::Colour (0xff1b2a6b), juce::Colour (0xff3d74d6), juce::Colour (0xffff6a00), juce::Colour (0xfff4c20d), juce::Colour (0xfff1ede4) };
+        // the deepest field for silence, up through the greys to ink; only the loudest turns orange
+        const juce::Colour stops[] = { juce::Colour (0xff0d0d0c), juce::Colour (0xff252321), juce::Colour (0xff716c66), juce::Colour (0xffb9b4ab), juce::Colour (0xffe9e5dc), juce::Colour (0xfff2a71d) };
         const float p = t * 5.0f; const int i = juce::jlimit (0, 4, (int) p);
         return stops[i].interpolatedWith (stops[i + 1], p - (float) i);
     }
-    void paint (juce::Graphics& g) override { g.drawImageAt (img, 0, 0); g.setColour (theme.ink.withAlpha (0.4f)); g.setFont (mono (9.0f)); g.drawText ("spectrogram", 4, 2, 120, 12, juce::Justification::centredLeft); }
+    void paint (juce::Graphics& g) override { g.drawImageAt (img, 0, 0); g.setColour (col::stripInk.withAlpha (0.55f)); g.setFont (labelFont (9.0f)); g.drawText ("spectrogram", 4, 2, 120, 12, juce::Justification::centredLeft); }
 private:
-    Theme theme; juce::Image img;
+    juce::Image img;
 };
 
 // ---- stereo field: goniometer (mid up, side across) and correlation --------------------------------------------------
 class Goniometer : public juce::Component
 {
 public:
-    explicit Goniometer (Theme t) : theme (t) {}
+    Goniometer() = default;
     Watched src;
     void tick()
     {
@@ -274,28 +285,29 @@ public:
         auto r = getLocalBounds().toFloat();
         auto bar = r.removeFromBottom (18.0f);
         const float s = std::min (r.getWidth(), r.getHeight()) * 0.5f - 4.0f; const auto c = r.getCentre();
-        g.setColour (theme.ink.withAlpha (0.12f)); g.drawLine (c.x - s, c.y, c.x + s, c.y); g.drawLine (c.x, c.y - s, c.x, c.y + s);
+        g.setColour (col::line); g.drawLine (c.x - s, c.y, c.x + s, c.y); g.drawLine (c.x, c.y - s, c.x, c.y + s);
         g.drawLine (c.x - s * 0.7071f, c.y - s * 0.7071f, c.x + s * 0.7071f, c.y + s * 0.7071f); g.drawLine (c.x + s * 0.7071f, c.y - s * 0.7071f, c.x - s * 0.7071f, c.y + s * 0.7071f);
-        g.setFont (mono (9.0f)); g.setColour (theme.ink.withAlpha (0.5f)); g.drawText ("l", (int) (c.x - s * 0.72f) - 10, (int) (c.y - s * 0.72f) - 12, 10, 10, juce::Justification::centred); g.drawText ("r", (int) (c.x + s * 0.72f), (int) (c.y - s * 0.72f) - 12, 10, 10, juce::Justification::centred);
-        g.setColour (theme.fill.withAlpha (0.55f));
+        g.setFont (mono (9.0f)); g.setColour (col::dimInk); g.drawText ("l", (int) (c.x - s * 0.72f) - 10, (int) (c.y - s * 0.72f) - 12, 10, 10, juce::Justification::centred); g.drawText ("r", (int) (c.x + s * 0.72f), (int) (c.y - s * 0.72f) - 12, 10, 10, juce::Justification::centred);
+        g.setColour (col::ink.withAlpha (0.6f));
         for (auto& p : pts) { const float x = c.x + juce::jlimit (-1.0f, 1.0f, p.x) * s, y = c.y - juce::jlimit (-1.0f, 1.0f, p.y) * s; g.fillRect (x, y, 1.5f, 1.5f); }
-        // correlation: -1 (out of phase) … +1 (mono)
-        bar = bar.reduced (4.0f, 3.0f);
-        g.setColour (theme.ink.withAlpha (0.1f)); g.fillRect (bar);
+        // correlation: -1 (out of phase, red) … +1 (mono): its name and number, then a thin bar from the middle
+        ui::label (g, "correlation " + juce::String (corr, 2), bar.removeFromLeft (118.0f).toNearestInt());
+        bar = bar.withSizeKeepingCentre (bar.getWidth() - 8.0f, 4.0f);
+        g.setColour (col::ink.withAlpha (0.1f)); g.fillRect (bar);
         const float cx = bar.getCentreX(), x = cx + bar.getWidth() * 0.5f * corr;
-        g.setColour (corr < 0 ? juce::Colour (0xffee5a3e) : theme.fill); g.fillRect (juce::Rectangle<float>::leftTopRightBottom (std::min (cx, x), bar.getY(), std::max (cx, x), bar.getBottom()));
-        g.setColour (theme.ink); g.setFont (mono (9.0f)); g.drawText ("correlation " + juce::String (corr, 2), bar.toNearestInt(), juce::Justification::centred);
+        g.setColour (corr < 0 ? col::red : col::ink); g.fillRect (juce::Rectangle<float>::leftTopRightBottom (std::min (cx, x), bar.getY(), std::max (cx, x), bar.getBottom()));
+        g.setColour (col::ink); g.fillRect (cx, bar.getY() - 3.0f, 1.0f, bar.getHeight() + 6.0f);
     }
     float corr = 0;
 private:
-    Theme theme; std::vector<juce::Point<float>> pts;
+    std::vector<juce::Point<float>> pts;
 };
 
 // ---- scope: the waveform, triggered on a rising zero crossing ------------------------------------------------------
 class Scope : public juce::Component
 {
 public:
-    explicit Scope (Theme t) : theme (t) {}
+    Scope() = default;
     Watched src; int span = 1024;
     void tick()
     {
@@ -312,17 +324,16 @@ public:
     void paint (juce::Graphics& g) override
     {
         auto r = getLocalBounds().toFloat();
-        g.setColour (theme.ink.withAlpha (0.05f)); g.fillRect (r);
-        g.setColour (theme.ink.withAlpha (0.15f)); g.fillRect (r.getX(), r.getCentreY(), r.getWidth(), 1.0f);
+        hairlineH (g, r.getX(), r.getCentreY(), r.getWidth());
         auto draw = [&] (const std::vector<float>& v, juce::Colour c)
         {
             juce::Path p; for (int i = 0; i < (int) v.size(); ++i) { const float x = r.getX() + r.getWidth() * i / (float) std::max (1, (int) v.size() - 1), y = r.getCentreY() - juce::jlimit (-1.0f, 1.0f, v[(size_t) i]) * r.getHeight() * 0.45f; if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y); }
             g.setColour (c); g.strokePath (p, juce::PathStrokeType (1.2f));
         };
-        draw (R, theme.ink.withAlpha (0.45f)); draw (L, theme.fill);
-        g.setColour (theme.ink.withAlpha (0.5f)); g.setFont (mono (9.0f)); g.drawText (juce::String (juce::CharPointer_UTF8 ("scope · l (bright) r (dim)")), 4, 2, 200, 12, juce::Justification::centredLeft);
+        draw (R, col::dim); draw (L, col::ink);
+        ui::label (g, juce::String (juce::CharPointer_UTF8 ("scope \xc2\xb7 l (bright) r (dim)")), { 4, 2, 200, 12 });
     }
 private:
-    Theme theme; std::vector<float> L, R;
+    std::vector<float> L, R;
 };
 } // namespace um::ui

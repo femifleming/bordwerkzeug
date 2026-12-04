@@ -9,14 +9,14 @@ namespace um::ui
 void Inspector::addLabel (const juce::String& text)
 {
     auto l = std::make_unique<juce::Label> (juce::String(), text);
-    l->setFont (mono (10.0f)); l->setColour (juce::Label::textColourId, theme.ink.withAlpha (0.62f)); l->setMinimumHorizontalScale (1.0f);
+    l->setFont (mono (10.0f)); l->setColour (juce::Label::textColourId, col::dimInk); l->setMinimumHorizontalScale (1.0f);
     l->setJustificationType (juce::Justification::topLeft);
     const int lines = std::max (1, (int) std::ceil (text.length() * 6.4 / 280.0)) + text.retainCharacters ("\n").length();
     add (std::move (l), 14 * lines + 4);
 }
 void Inspector::addLink (const juce::String& text, std::function<void()> fn, bool lit)
 {
-    auto l = std::make_unique<TextLink> (text, theme); l->onClick = std::move (fn); l->setLit (lit); add (std::move (l), 22);
+    auto l = std::make_unique<TextLink> (text); l->asRow = true; l->onClick = std::move (fn); l->setLit (lit); add (std::move (l), 22);
 }
 
 void Inspector::show (juce::ValueTree b)
@@ -30,40 +30,40 @@ void Inspector::show (juce::ValueTree b)
     auto db = [] (float v) { return dbText (v) + " db"; };
     addLabel (typeInfo (t).blurb);
     {
-        auto bp = boundToggle (theme, b, ids::bypass, isSource (t) ? "silent" : isSink (t) ? "off" : "bypass"); add (std::move (bp), 22);
+        auto bp = boundToggle (b, ids::bypass, isSource (t) ? "silent" : isSink (t) ? "off" : "bypass"); add (std::move (bp), 22);
     }
     switch (t)
     {
         case BlockType::App:
         {
-            addLabel (juce::String (juce::CharPointer_UTF8 ("apps (a dot: playing now) — tick one or several; they are found again when they restart")));
-            auto p = std::make_unique<AppPicker> (theme, b, ids::bundles); auto* pp = p.get(); p->setSize (280, 40); p->reload(); const int h = p->getHeight(); add (std::move (p), h);
+            addLabel (juce::String (juce::CharPointer_UTF8 ("apps (the ones playing now are marked) — tick one or several; they are found again when they restart")));
+            auto p = std::make_unique<AppPicker> (b, ids::bundles); auto* pp = p.get(); p->setSize (280, 40); p->reload(); const int h = p->getHeight(); add (std::move (p), h);
             addLink ("show background processes too", [this, pp, b] { pp->showAll = ! pp->showAll; pp->reload(); });
             if (! b.hasProperty (ids::dry)) b.setProperty (ids::dry, Model::sourceDry (b), nullptr);
-            add (boundChoice (theme, b, ids::dry, "dry sound", { "muted when routed to speakers", "always muted", "keeps playing (dry too)" }, { "auto", "mute", "play" }), 22);
-            add (boundToggle (theme, b, ids::mono, "mono"), 22);
+            add (boundChoice (b, ids::dry, "dry sound", { "muted when routed to speakers", "always muted", "keeps playing (dry too)" }, { "auto", "mute", "play" }), 22);
+            add (boundToggle (b, ids::mono, "mono"), 22);
             break;
         }
         case BlockType::System:
             addLabel (os::kCanExcludeApps ? "everything " + os::machine() + " plays, apart from the apps ticked here:" : "everything " + os::machine() + " plays (windows can't leave out other apps: only umleitung itself)");
-            { auto p = std::make_unique<AppPicker> (theme, b, ids::exclude); p->setSize (280, 40); p->reload(); const int h = p->getHeight(); add (std::move (p), std::min (260, h)); }
+            { auto p = std::make_unique<AppPicker> (b, ids::exclude); p->setSize (280, 40); p->reload(); const int h = p->getHeight(); add (std::move (p), std::min (260, h)); }
             if (! b.hasProperty (ids::dry)) b.setProperty (ids::dry, Model::sourceDry (b), nullptr);
-            add (boundChoice (theme, b, ids::dry, "dry sound", { "muted when routed to speakers", "always muted", "keeps playing (dry too)" }, { "auto", "mute", "play" }), 22);
+            add (boundChoice (b, ids::dry, "dry sound", { "muted when routed to speakers", "always muted", "keeps playing (dry too)" }, { "auto", "mute", "play" }), 22);
             break;
         case BlockType::Input:
         {
             juce::StringArray names, uids; deviceLists (false, names, uids, false);
             names.insert (0, "choose a device"); uids.insert (0, "");
-            add (boundChoice (theme, b, ids::device, "device", names, uids), 22);
-            add (boundSlider (theme, b, ids::first, "first channel", { 0, 255, 1 }, 0, [] (float v) { return juce::String ((int) v + 1); }), 22);
-            add (boundSlider (theme, b, ids::count, "channels", { 1, 256, 1 }, 2, [] (float v) { return juce::String ((int) v); }), 22);
+            add (boundChoice (b, ids::device, "device", names, uids), 22);
+            add (boundSlider (b, ids::first, "first channel", { 0, 255, 1 }, 0, [] (float v) { return juce::String ((int) v + 1); }), 22);
+            add (boundSlider (b, ids::count, "channels", { 1, 256, 1 }, 2, [] (float v) { return juce::String ((int) v); }), 22);
             break;
         }
         case BlockType::Tone:
-            add (boundChoice (theme, b, ids::shape, "signal", { "sine", "pink noise", "white noise", "sweep", "pulse" }, { "0", "1", "2", "3", "4" }), 22);
-            add (boundSlider (theme, b, ids::freq, "frequency", { 20, 20000, 0.0f, 0.3f }, 440, [] (float v) { return juce::String (v, 0) + " hz"; }), 22);
-            add (boundSlider (theme, b, ids::level, "level", { -60, 0, 0.1f }, -18, db), 22);
-            add (boundSlider (theme, b, ids::channels, "channels", { 1, 64, 1 }, 2, [] (float v) { return juce::String ((int) v); }), 22);
+            add (boundChoice (b, ids::shape, "signal", { "sine", "pink noise", "white noise", "sweep", "pulse" }, { "0", "1", "2", "3", "4" }), 22);
+            add (boundSlider (b, ids::freq, "frequency", { 20, 20000, 0.0f, 0.3f }, 440, [] (float v) { return juce::String (v, 0) + " hz"; }), 22);
+            add (boundSlider (b, ids::level, "level", { -60, 0, 0.1f }, -18, db), 22);
+            add (boundSlider (b, ids::channels, "channels", { 1, 64, 1 }, 2, [] (float v) { return juce::String ((int) v); }), 22);
             break;
         case BlockType::File:
             addLink ("choose a file...  " + juce::File (b[ids::file].toString()).getFileName(), [this, b]
@@ -71,30 +71,30 @@ void Inspector::show (juce::ValueTree b)
                 auto fc = std::make_shared<juce::FileChooser> ("a file to play", juce::File::getSpecialLocation (juce::File::userMusicDirectory), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.m4a;*.caf;*.ogg");
                 fc->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, b, fc] (const juce::FileChooser& c) mutable { if (c.getResult().existsAsFile()) { b.setProperty (ids::file, c.getResult().getFullPathName(), nullptr); b.setProperty (ids::name, c.getResult().getFileNameWithoutExtension(), nullptr); show (b); } });
             });
-            add (boundToggle (theme, b, ids::loop, "loop"), 22);
-            add (boundSlider (theme, b, ids::level, "level", { -60, 12, 0.1f }, 0, db), 22);
+            add (boundToggle (b, ids::loop, "loop"), 22);
+            add (boundSlider (b, ids::level, "level", { -60, 12, 0.1f }, 0, db), 22);
             break;
         case BlockType::Volume:
-            add (boundSlider (theme, b, ids::db, "level", { -60, 24, 0.1f }, 0, db), 22);
-            add (boundSlider (theme, b, ids::balance, "balance", { -1, 1, 0.01f }, 0, [] (float v) { return std::abs (v) < 0.005f ? juce::String ("centre") : (v < 0 ? "l " : "r ") + juce::String ((int) std::lround (std::abs (v) * 100)); }), 22);
-            add (boundToggle (theme, b, ids::mute, "mute"), 22);
-            add (boundToggle (theme, b, ids::invert, "polarity inverted"), 22);
+            add (boundSlider (b, ids::db, "level", { -60, 24, 0.1f }, 0, db), 22);
+            add (boundSlider (b, ids::balance, "balance", { -1, 1, 0.01f }, 0, [] (float v) { return std::abs (v) < 0.005f ? juce::String ("centre") : (v < 0 ? "l " : "r ") + juce::String ((int) std::lround (std::abs (v) * 100)); }), 22);
+            add (boundToggle (b, ids::mute, "mute"), 22);
+            add (boundToggle (b, ids::invert, "polarity inverted"), 22);
             break;
         case BlockType::Eq:
         {
-            add (boundChoice (theme, b, "count", "bands", { "10 (octaves)", "31 (thirds of an octave)" }, { "10", "31" }), 22);
-            auto fb = std::make_unique<FaderBank> (theme, b); fb->range = 12.0f; add (std::move (fb), 200);
-            add (boundSlider (theme, b, ids::db, "preamp", { -24, 24, 0.01f }, 0, db), 22);
+            add (boundChoice (b, "count", "bands", { "10 (octaves)", "31 (thirds of an octave)" }, { "10", "31" }), 22);
+            auto fb = std::make_unique<FaderBank> (b); fb->range = 12.0f; add (std::move (fb), 200);
+            add (boundSlider (b, ids::db, "preamp", { -24, 24, 0.01f }, 0, db), 22);
             addLink ("flat", [this, b] () mutable { b.setProperty (ids::bands, "0 0 0 0 0 0 0 0 0 0", nullptr); show (b); });
             break;
         }
         case BlockType::Peq:
         {
-            auto ce = std::make_unique<CurveEditor> (theme, b, eng); curve = ce.get(); add (std::move (ce), 200);
-            add (boundSlider (theme, b, ids::db, "output", { -24, 24, 0.1f }, 0, db), 22);
+            auto ce = std::make_unique<CurveEditor> (b, eng); curve = ce.get(); add (std::move (ce), 200);
+            add (boundSlider (b, ids::db, "output", { -24, 24, 0.1f }, 0, db), 22);
             addLink ("+ band", [this, b] () mutable { auto v = Model::peqBands (b); v.push_back (PeqBand()); b.setProperty (ids::bands, Model::peqText (v), nullptr); show (b); });
             addLabel ("exact values: the system eq page's parametric table, or right-click a point");
-            add (boundToggle (theme, b, ids::linear, "linear phase (a delay of about 0.7 s)"), 22);
+            add (boundToggle (b, ids::linear, "linear phase (a delay of about 0.7 s)"), 22);
             break;
         }
         case BlockType::Plugin:
@@ -126,42 +126,42 @@ void Inspector::show (juce::ValueTree b)
         {
             auto* rt = eng.runtime (id);
             const int ins = rt ? rt->inChannels : 2;
-            add (boundSlider (theme, b, ids::outs, "outputs", { 1, 256, 1 }, 2, [] (float v) { return juce::String ((int) v) + " ch"; }), 22);
+            add (boundSlider (b, ids::outs, "outputs", { 1, 256, 1 }, 2, [] (float v) { return juce::String ((int) v) + " ch"; }), 22);
             addLabel (juce::String (juce::CharPointer_UTF8 ("click: connect · again: off · drag up/down: level · right-click: inverted. ")) + juce::String (ins) + " in (what is wired in)");
-            auto mg = std::make_unique<MatrixGrid> (theme, b, ins); auto* mgp = mg.get();
+            auto mg = std::make_unique<MatrixGrid> (b, ins); auto* mgp = mg.get();
             add (std::move (mg), juce::jlimit (60, 420, 26 + ins * 18));
             addLink ("straight", [mgp] { mgp->preset (0); }); addLink ("everything to every output (mixed)", [mgp] { mgp->preset (1); }); addLink ("left / right swapped", [mgp] { mgp->preset (2); }); addLink ("fold inputs onto the outputs", [mgp] { mgp->preset (3); });
             break;
         }
-        case BlockType::Delay: add (boundSlider (theme, b, ids::ms, "delay", { 0, 5000, 0.1f, 0.4f }, 0, [] (float v) { return juce::String (v, 1) + " ms"; }), 22); break;
+        case BlockType::Delay: add (boundSlider (b, ids::ms, "delay", { 0, 5000, 0.1f, 0.4f }, 0, [] (float v) { return juce::String (v, 1) + " ms"; }), 22); break;
         case BlockType::Leveler:
-            add (boundSlider (theme, b, ids::target, "target", { -36, -6, 0.5f }, -18, db), 22);
-            add (boundSlider (theme, b, ids::db, "at most", { 0, 30, 0.5f }, 12, db), 22);
+            add (boundSlider (b, ids::target, "target", { -36, -6, 0.5f }, -18, db), 22);
+            add (boundSlider (b, ids::db, "at most", { 0, 30, 0.5f }, 12, db), 22);
             break;
         case BlockType::Gate:
-            add (boundSlider (theme, b, ids::threshold, "threshold", { -90, 0, 0.5f }, -50, db), 22);
-            add (boundSlider (theme, b, ids::release, "release", { 10, 2000, 1, 0.4f }, 150, [] (float v) { return juce::String ((int) v) + " ms"; }), 22);
+            add (boundSlider (b, ids::threshold, "threshold", { -90, 0, 0.5f }, -50, db), 22);
+            add (boundSlider (b, ids::release, "release", { 10, 2000, 1, 0.4f }, 150, [] (float v) { return juce::String ((int) v) + " ms"; }), 22);
             break;
         case BlockType::Limiter:
-            add (boundSlider (theme, b, ids::ceiling, "ceiling", { -24, 0, 0.1f }, -1, db), 22);
-            add (boundSlider (theme, b, ids::release, "release", { 5, 1000, 1, 0.4f }, 80, [] (float v) { return juce::String ((int) v) + " ms"; }), 22);
+            add (boundSlider (b, ids::ceiling, "ceiling", { -24, 0, 0.1f }, -1, db), 22);
+            add (boundSlider (b, ids::release, "release", { 5, 1000, 1, 0.4f }, 80, [] (float v) { return juce::String ((int) v) + " ms"; }), 22);
             break;
         case BlockType::Output:
         {
             juce::StringArray names, uids; deviceLists (true, names, uids, true);
-            add (boundChoice (theme, b, ids::device, "device", names, uids), 22);
-            add (boundSlider (theme, b, ids::first, "first channel", { 0, 255, 1 }, 0, [] (float v) { return juce::String ((int) v + 1); }), 22);
-            add (boundSlider (theme, b, ids::level, "level", { -60, 12, 0.1f }, 0, db), 22);
-            add (boundToggle (theme, b, ids::mute, "mute"), 22);
+            add (boundChoice (b, ids::device, "device", names, uids), 22);
+            add (boundSlider (b, ids::first, "first channel", { 0, 255, 1 }, 0, [] (float v) { return juce::String ((int) v + 1); }), 22);
+            add (boundSlider (b, ids::level, "level", { -60, 12, 0.1f }, 0, db), 22);
+            add (boundToggle (b, ids::mute, "mute"), 22);
             addLabel ("a virtual device here sends the sound to other apps: they choose it as their microphone");
             break;
         }
         case BlockType::Recorder:
         {
-            auto rl = std::make_unique<TextLink> ("record", theme); recLink = rl.get();
+            auto rl = std::make_unique<TextLink> ("record"); recLink = rl.get(); rl->asRow = true;
             recLink->onClick = [this, id] { if (ctx.engine.recording (id) || (bool) block[ids::armed]) ctx.engine.stopRecording (id); else ctx.engine.startRecording (id); };
             add (std::move (rl), 26);
-            auto info = std::make_unique<juce::Label>(); recInfo = info.get(); info->setFont (mono (10.0f)); info->setColour (juce::Label::textColourId, theme.ink); info->setJustificationType (juce::Justification::topLeft); add (std::move (info), 46);
+            auto info = std::make_unique<juce::Label>(); recInfo = info.get(); info->setFont (mono (10.0f)); info->setColour (juce::Label::textColourId, col::ink); info->setJustificationType (juce::Justification::topLeft); add (std::move (info), 46);
             addLink ("folder: " + Engine::recordingFolder (b).getFullPathName().replace (juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName(), "~"), [this, b] () mutable
             {
                 auto fc = std::make_shared<juce::FileChooser> ("where recordings go", Engine::recordingFolder (b));
@@ -170,17 +170,17 @@ void Inspector::show (juce::ValueTree b)
             addLink (os::showInFiles(), [b] { Engine::recordingFolder (b).createDirectory(); Engine::recordingFolder (b).revealToUser(); });
             {
                 auto te = std::make_unique<juce::TextEditor>(); te->setText (b[ids::pattern].toString(), false); te->setFont (mono (11.0f));
-                te->setColour (juce::TextEditor::backgroundColourId, theme.ink.withAlpha (0.06f)); te->setColour (juce::TextEditor::textColourId, theme.ink); te->setColour (juce::TextEditor::outlineColourId, theme.ink.withAlpha (0.25f));
+                te->setIndents (6, 5);
                 auto* tp = te.get(); te->onTextChange = [tp, b] () mutable { b.setProperty (ids::pattern, tp->getText(), nullptr); };
                 addLabel ("file name: {session} {block} {date} {time} {n} {year} {month} {day}");
                 add (std::move (te), 24);
             }
-            add (boundChoice (theme, b, ids::format, "format", { "wav", "aiff", "flac" }, { "wav", "aiff", "flac" }), 22);
-            add (boundChoice (theme, b, ids::bits, "bits", { "16", "24", "32 (float)" }, { "16", "24", "32" }), 22);
-            add (boundSlider (theme, b, ids::splitMin, "new file every", { 0, 240, 1 }, 0, [] (float v) { return v < 0.5f ? juce::String ("never") : juce::String ((int) v) + " min"; }), 22);
-            add (boundSlider (theme, b, ids::maxMin, "stop after", { 0, 600, 1 }, 0, [] (float v) { return v < 0.5f ? juce::String ("never") : juce::String ((int) v) + " min"; }), 22);
-            add (boundToggle (theme, b, ids::pauseSilence, "pause while it is silent"), 22);
-            add (boundSlider (theme, b, ids::silenceDb, "silence below", { -90, -20, 0.5f }, -60, db), 22);
+            add (boundChoice (b, ids::format, "format", { "wav", "aiff", "flac" }, { "wav", "aiff", "flac" }), 22);
+            add (boundChoice (b, ids::bits, "bits", { "16", "24", "32 (float)" }, { "16", "24", "32" }), 22);
+            add (boundSlider (b, ids::splitMin, "new file every", { 0, 240, 1 }, 0, [] (float v) { return v < 0.5f ? juce::String ("never") : juce::String ((int) v) + " min"; }), 22);
+            add (boundSlider (b, ids::maxMin, "stop after", { 0, 600, 1 }, 0, [] (float v) { return v < 0.5f ? juce::String ("never") : juce::String ((int) v) + " min"; }), 22);
+            add (boundToggle (b, ids::pauseSilence, "pause while it is silent"), 22);
+            add (boundSlider (b, ids::silenceDb, "silence below", { -90, -20, 0.5f }, -60, db), 22);
             break;
         }
         case BlockType::Meter:
@@ -189,7 +189,7 @@ void Inspector::show (juce::ValueTree b)
         default: break;
     }
     addLabel ("levels");
-    auto mb = std::make_unique<MeterBridge> (theme); meters = mb.get(); meters->src = { &ctx.engine, id }; add (std::move (mb), 120);
+    auto mb = std::make_unique<MeterBridge> (); meters = mb.get(); meters->src = { &ctx.engine, id }; add (std::move (mb), 120);
     addLink ("look at it on the meters page", [this, id] { if (ctx.watch) ctx.watch (id); });
     contentHeight = 40; for (auto& r : rows) contentHeight += r.h + 4;
     setSize (getWidth(), contentHeight + 20);
@@ -222,15 +222,16 @@ void Inspector::timerCallback()
 
 void Inspector::paint (juce::Graphics& g)
 {
-    g.fillAll (theme.ink.withAlpha (0.05f));
-    if (! block.isValid()) { g.setColour (theme.ink.withAlpha (0.6f)); g.setFont (mono (11.0f)); g.drawFittedText ("click a block to see its controls.\ndrag from a block's dot on the right onto another block to wire them.", getLocalBounds().reduced (14), juce::Justification::topLeft, 4); return; }
-    g.setColour (theme.ink.withAlpha (0.62f)); g.setFont (mono (10.0f)); g.drawText (typeInfo (typeFromId (block[ids::type])).name, 14, 8, getWidth() - 28, 12, juce::Justification::centredLeft);
-    g.setColour (theme.ink); g.setFont (sans (17.0f, true)); g.drawText (block[ids::name].toString(), 14, 20, getWidth() - 28, 22, juce::Justification::centredLeft, true);
+    if (! block.isValid()) { g.setColour (col::dimInk); g.setFont (sans (12.5f)); g.drawFittedText ("click a block to see its controls.\ndrag from a block's mark on the right onto another block to wire them.", getLocalBounds().reduced (14), juce::Justification::topLeft, 4); return; }
+    const auto t = typeFromId (block[ids::type]);
+    kindMark (g, { 14.0f, 10.0f, 7.0f, 7.0f }, kindOf (t), col::dimInk);
+    label (g, typeInfo (t).name, { 27, 7, getWidth() - 41, 13 });
+    g.setColour (col::ink); g.setFont (sans (18.0f, true)); g.drawText (block[ids::name].toString(), 14, 20, getWidth() - 28, 24, juce::Justification::centredLeft, true);
 }
 void Inspector::resized()
 {
     int y = 46;
-    for (auto& r : rows) { r.c->setBounds (14, y, getWidth() - 28, r.h); y += r.h + 4; }
+    for (auto& r : rows) { r.c->setBounds (8, y, getWidth() - 16, r.h); y += r.h + 4; }   // (rows and labels keep 6 px of their own: the type starts at 14)
 }
 
 // =====================================================================================================================
@@ -243,9 +244,20 @@ juce::ValueTree BlockCanvas::blockAt (juce::Point<float> p) const
 }
 juce::Path BlockCanvas::wirePath (juce::Point<float> a, juce::Point<float> b)
 {
+    // straight runs and right angles: out, across (half way), in; a wire that goes back runs round under its blocks
+    a = { std::floor (a.x) + 0.5f, std::floor (a.y) + 0.5f }; b = { std::floor (b.x) + 0.5f, std::floor (b.y) + 0.5f };
     juce::Path p; p.startNewSubPath (a);
-    const float dx = std::max (40.0f, std::abs (b.x - a.x) * 0.5f);
-    p.cubicTo (a.x + dx, a.y, b.x - dx, b.y, b.x, b.y);
+    if (b.x >= a.x + 24.0f)
+    {
+        const float mx = std::floor ((a.x + b.x) * 0.5f) + 0.5f;
+        p.lineTo (mx, a.y); p.lineTo (mx, b.y);
+    }
+    else
+    {
+        const float my = std::abs (b.y - a.y) > kH + 20.0f ? std::floor ((a.y + b.y) * 0.5f) + 0.5f : std::max (a.y, b.y) + kH * 0.5f + 12.0f;
+        p.lineTo (a.x + 16.0f, a.y); p.lineTo (a.x + 16.0f, my); p.lineTo (b.x - 16.0f, my); p.lineTo (b.x - 16.0f, b.y);
+    }
+    p.lineTo (b);
     return p;
 }
 juce::Point<int> BlockCanvas::wireAt (juce::Point<float> p) const
@@ -282,11 +294,13 @@ void BlockCanvas::timerCallback()
 
 void BlockCanvas::paint (juce::Graphics& g)
 {
-    g.setColour (theme.ink.withAlpha (0.05f));
-    for (float x = std::fmod (origin.x, 40.0f); x < getWidth(); x += 40.0f) for (float y = std::fmod (origin.y, 40.0f); y < getHeight(); y += 40.0f) g.fillRect (x, y, 1.5f, 1.5f);
+    // the grid: a point every 40
+    g.setColour (col::ink.withAlpha (0.14f));
+    for (float x = std::fmod (origin.x, 40.0f); x < getWidth(); x += 40.0f) for (float y = std::fmod (origin.y, 40.0f); y < getHeight(); y += 40.0f) g.fillRect (std::floor (x), std::floor (y), 1.0f, 1.0f);
     if (! session.isValid()) return;
     const bool on = (bool) session[ids::on];
-    // wires (brighter when sound goes through them)
+    const auto stroke = [] (float w) { return juce::PathStrokeType (w, juce::PathStrokeType::mitered, juce::PathStrokeType::butt); };
+    // wires (brighter and thicker when sound goes through them; the selected one orange)
     for (auto w : session)
     {
         if (! w.hasType (ids::wire)) continue;
@@ -294,60 +308,79 @@ void BlockCanvas::paint (juce::Graphics& g)
         if (! a.isValid() || ! b.isValid()) continue;
         float lv = 0; for (float x : levels[(int) w[ids::from]]) lv = std::max (lv, x);
         const bool sel = selectedWire == juce::Point<int> ((int) w[ids::from], (int) w[ids::to]);
-        g.setColour (sel ? theme.ink : theme.ink.withAlpha (on ? 0.35f + 0.6f * meterPos (lv) : 0.3f));
-        g.strokePath (wirePath (outPort (a), inPort (b)), juce::PathStrokeType (sel ? 3.0f : 1.6f + 2.0f * meterPos (lv)));
+        g.setColour (sel ? col::orange : col::ink.withAlpha (on ? 0.35f + 0.6f * meterPos (lv) : 0.3f));
+        g.strokePath (wirePath (outPort (a), inPort (b)), stroke (sel ? 2.0f : 1.0f + 2.0f * meterPos (lv)));
     }
-    if (wireFrom) { auto a = Model::blockById (session, wireFrom); if (a.isValid()) { g.setColour (theme.ink); g.strokePath (wirePath (outPort (a), wireEnd), juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); } }
-    // blocks
+    if (wireFrom) { auto a = Model::blockById (session, wireFrom); if (a.isValid()) { g.setColour (col::orange); g.strokePath (wirePath (outPort (a), wireEnd), stroke (1.0f)); } }
+    // blocks: a flat field on the deep canvas; the mark of its kind, its type, its name, what it is doing, its levels
+    juce::Rectangle<float> frame; juce::String frameTag;
     for (auto b : session)
     {
         if (! b.hasType (ids::block)) continue;
         const auto t = typeFromId (b[ids::type]); const int id = b[ids::id];
         auto r = boxOf (b);
-        const auto col = groupColour (t);
         const bool bypassed = (bool) b[ids::bypass];
         auto* rt = ctx.engine.runtime (id);
-        g.setColour (col.withAlpha (bypassed ? 0.35f : 1.0f)); g.fillPath (skewRect (r, 0.12f));
-        if (id == selected) { g.setColour (theme.ink); g.strokePath (skewRect (r.expanded (3.0f), 0.12f), juce::PathStrokeType (2.0f)); }
-        const auto ink = inkFor (col);
-        g.setColour (ink.withAlpha (0.65f)); g.setFont (mono (9.0f)); g.drawText (juce::String (typeInfo (t).id) + (bypassed ? juce::String (juce::CharPointer_UTF8 ("  · bypassed")) : ""), (int) r.getX() + 14, (int) r.getY() + 6, (int) r.getWidth() - 20, 11, juce::Justification::centredLeft);
-        g.setColour (ink); g.setFont (sans (13.0f, true)); g.drawText (b[ids::name].toString(), (int) r.getX() + 14, (int) r.getY() + 18, (int) r.getWidth() - 24, 18, juce::Justification::centredLeft, true);
+        const auto ink = col::ink.withAlpha (bypassed ? 0.45f : 1.0f);
+        g.setColour (col::grey); g.fillRect (r);
+        if (id == selected) { g.setColour (col::orange); g.fillRect (r.withWidth (3.0f)); }
+        kindMark (g, { r.getX() + 14.0f, r.getY() + 9.0f, 7.0f, 7.0f }, kindOf (t), ink.withMultipliedAlpha (0.8f));
+        g.setColour (col::dimInk); g.setFont (labelFont (9.5f)); g.drawText (juce::String (typeInfo (t).id) + (bypassed ? juce::String ("  bypassed") : juce::String()), (int) r.getX() + 27, (int) r.getY() + 6, (int) r.getWidth() - 50, 13, juce::Justification::centredLeft);
+        g.setColour (ink); g.setFont (sans (14.0f, true)); g.drawText (b[ids::name].toString(), (int) r.getX() + 14, (int) r.getY() + 20, (int) r.getWidth() - 24, 20, juce::Justification::centredLeft, true);
         juce::String sub;
         if (rt && rt->status.isNotEmpty()) sub = rt->status;
         else if (rt) sub = juce::String (rt->channels) + " ch";
         else sub = on ? "" : "off";
-        if (t == BlockType::Recorder && rt && rt->writer.load()) { sub = "rec " + timeText ((double) rt->recorded.load() / std::max (1.0, ctx.engine.sampleRate())); g.setColour (juce::Colour (0xffd2452c)); g.fillEllipse (r.getRight() - 26.0f, r.getY() + 7.0f, 10.0f, 10.0f); }
-        g.setColour (ink.withAlpha (0.75f)); g.setFont (mono (9.5f)); g.drawText (sub, (int) r.getX() + 14, (int) r.getY() + 37, (int) r.getWidth() - 24, 12, juce::Justification::centredLeft, true);
-        // the levels: a thin bar per channel along the bottom
+        const bool recording = t == BlockType::Recorder && rt && rt->writer.load();
+        if (recording) { sub = "rec " + timeText ((double) rt->recorded.load() / std::max (1.0, ctx.engine.sampleRate())); g.setColour (col::red); g.fillRect (r.getRight() - 22.0f, r.getY() + 9.0f, 8.0f, 8.0f); }
+        g.setColour (recording ? col::red : col::dim.withMultipliedAlpha (bypassed ? 0.6f : 1.0f)); g.setFont (mono (10.0f)); g.drawText (sub, (int) r.getX() + 14, (int) r.getY() + 41, (int) r.getWidth() - 24, 13, juce::Justification::centredLeft, true);
+        // the levels: one or two channels as thin bars that grow to the right; more of them as a row of small columns
         const auto& lv = levels[id];
-        if (! lv.empty())
+        if (! lv.empty() && lv.size() <= 2)
         {
-            const float w = (r.getWidth() - 34.0f) / (float) lv.size();
             for (size_t c = 0; c < lv.size(); ++c)
             {
-                auto bar = juce::Rectangle<float> (r.getX() + 16.0f + c * w, r.getBottom() - 22.0f, std::max (1.0f, w - 1.5f), 14.0f);
-                g.setColour (ink.withAlpha (0.15f)); g.fillRect (bar);
-                g.setColour (meterColour (dsp::gainToDb (lv[c]), ink)); g.fillRect (bar.withTop (bar.getBottom() - bar.getHeight() * meterPos (lv[c])));
+                auto bar = juce::Rectangle<float> (r.getX() + 14.0f, r.getBottom() - (lv.size() == 1 ? 13.0f : 16.0f) + (float) c * 5.0f, r.getWidth() - 28.0f, 3.0f);
+                g.setColour (col::ink.withAlpha (0.12f)); g.fillRect (bar);
+                g.setColour (meterColour (dsp::gainToDb (lv[c]), col::ink)); g.fillRect (bar.withWidth (bar.getWidth() * meterPos (lv[c])));
             }
         }
-        // the dots: in (left), out (right)
-        if (! isSource (t)) { g.setColour (theme.ground); g.fillEllipse (juce::Rectangle<float> (8, 8).withCentre (inPort (b))); g.setColour (ink); g.drawEllipse (juce::Rectangle<float> (8, 8).withCentre (inPort (b)), 1.5f); }
-        if (! isSink (t)) { g.setColour (ink); g.fillEllipse (juce::Rectangle<float> (10, 10).withCentre (outPort (b))); }
+        else if (! lv.empty())
+        {
+            const float w = (r.getWidth() - 28.0f) / (float) lv.size();
+            for (size_t c = 0; c < lv.size(); ++c)
+            {
+                auto bar = juce::Rectangle<float> (r.getX() + 14.0f + c * w, r.getBottom() - 16.0f, std::max (1.0f, w - 1.0f), 8.0f);
+                g.setColour (col::ink.withAlpha (0.12f)); g.fillRect (bar);
+                g.setColour (meterColour (dsp::gainToDb (lv[c]), col::ink)); g.fillRect (bar.withTop (bar.getBottom() - bar.getHeight() * meterPos (lv[c])));
+            }
+        }
+        // the marks: in (left, empty), out (right, filled)
+        if (! isSource (t)) { const auto m = juce::Rectangle<float> (7, 7).withCentre (inPort (b)).translated (-4.0f, 0.0f); g.setColour (col::night); g.fillRect (m); g.setColour (ink); g.drawRect (m, 1.0f); }
+        if (! isSink (t)) { g.setColour (ink); g.fillRect (juce::Rectangle<float> (8, 8).withCentre (outPort (b))); }
+        if (id == (hover ? hover : selected)) { frame = r.expanded (5.0f); frameTag = juce::String (typeInfo (t).id) + (rt ? "  " + juce::String (rt->channels) + " ch" : juce::String()); }
     }
+    // the measuring frame glides to the block under the pointer; with no pointer it sits on the selected one
+    if (! frame.isEmpty())
+    {
+        const auto r = overlay.to (frame, 0.35f);
+        measure (g, r, {});
+        tag (g, frameTag, r.getX(), r.getY() - 9.0f, col::orange, col::onOrange);
+    }
+    else overlay.init = false;
     // a block being dragged in from the library: where it lands, and the wire it would go into
     if (dropAt.x >= 0)
     {
         if (dropWire.x >= 0)
             if (auto a = Model::blockById (session, dropWire.x), b = Model::blockById (session, dropWire.y); a.isValid() && b.isValid())
-            { g.setColour (sb::orange); g.strokePath (wirePath (outPort (a), inPort (b)), juce::PathStrokeType (3.5f)); }
+            { g.setColour (col::orange); g.strokePath (wirePath (outPort (a), inPort (b)), stroke (2.0f)); }
         auto r = juce::Rectangle<float> (kW, kH).withCentre (dropAt);
-        g.setColour (groupColour (dropType).withAlpha (0.35f)); g.fillRoundedRectangle (r, 8.0f);
-        g.setColour (groupColour (dropType)); g.drawRoundedRectangle (r, 8.0f, 2.0f);
-        g.setColour (sb::ink); g.setFont (sans (13.0f, true)); g.drawText (typeInfo (dropType).name, r.reduced (14.0f, 0.0f), juce::Justification::centredLeft, true);
+        g.setColour (col::ink.withAlpha (0.08f)); g.fillRect (r);
+        measure (g, r, typeInfo (dropType).name);
     }
     if (session.getNumChildren() == 0 && dropAt.x < 0)
     {
-        g.setColour (theme.mute); g.setFont (sans (14.0f));
+        g.setColour (col::dim); g.setFont (sans (14.0f));
         g.drawFittedText ("an empty session.\ndrag blocks in from the right, double-click here, or start from a template (above).", getLocalBounds().reduced (40), juce::Justification::centred, 3);
     }
 }
@@ -509,15 +542,15 @@ bool BlockCanvas::keyPressed (const juce::KeyPress& k)
 // =====================================================================================================================
 //  the page
 // =====================================================================================================================
-SessionPage::SessionPage (Ctx& c) : PageBase (c, Sessions), canvas (c, theme), inspector (c, theme), library (theme),
-    blocksTab ("blocks", theme), inspectorTab ("selected block", theme),
-    run ("run", theme), add ("+ block", theme), tmpl ("templates", theme), timer ("timer", theme), rename ("rename", theme), remove ("remove session", theme)
+SessionPage::SessionPage (Ctx& c) : PageBase (c, Sessions), canvas (c), inspector (c), library (),
+    blocksTab ("blocks"), inspectorTab ("selected block"),
+    run ("run"), add ("+ block"), tmpl ("templates"), timer ("timer"), rename ("rename"), remove ("remove session")
 {
     addAndMakeVisible (canvas);
     inspectorView.setViewedComponent (&inspector, false); inspectorView.setScrollBarsShown (true, false); addChildComponent (inspectorView);
     libraryView.setViewedComponent (&library, false); libraryView.setScrollBarsShown (true, false); addAndMakeVisible (libraryView);
     library.onAdd = [this] (BlockType t) { canvas.dropBlock (t, {}, true); };
-    for (auto* l : { &blocksTab, &inspectorTab }) addAndMakeVisible (l);
+    for (auto* l : { &blocksTab, &inspectorTab }) { l->asTab = true; addAndMakeVisible (l); }
     blocksTab.onClick = [this] { showLibrary (true); };
     inspectorTab.onClick = [this] { if (canvas.selected) showLibrary (false); else ctx.status ("select a block on the canvas to see its controls"); };
     for (auto* l : { &run, &add, &tmpl, &timer, &rename, &remove }) addAndMakeVisible (l);
@@ -540,6 +573,7 @@ SessionPage::SessionPage (Ctx& c) : PageBase (c, Sessions), canvas (c, theme), i
             juce::ModalCallbackFunction::create ([this, s] (int r) { if (r == 1) { s.getParent().removeChild (s, &ctx.model.undo); if (ctx.show) ctx.show (Sessions, 0); } }));
     };
     canvas.onSelect = [this] (juce::ValueTree b) { inspector.setSize (inspectorView.getWidth() - 10, 200); inspector.show (b); showLibrary (! b.isValid()); };
+    inspectorView.setScrollBarThickness (8); libraryView.setScrollBarThickness (8);
     showLibrary (true);
     ctx.model.root.addListener (this);
 }
@@ -551,25 +585,29 @@ void SessionPage::setSession (int id)
     repaint(); canvas.repaint();
 }
 void SessionPage::refresh() { if (canvas.session.isValid() && ! canvas.session.getParent().isValid()) setSession (0); repaint(); }
-void SessionPage::tick() { run.setLit ((bool) canvas.session[ids::on]); run.setText ((bool) canvas.session[ids::on] ? "running" : "run"); }
+void SessionPage::tick() { run.setLit ((bool) canvas.session[ids::on]); run.setText ((bool) canvas.session[ids::on] ? "running" : "run"); if (run.getWidth() != run.wordWidth()) resized(); }
 void SessionPage::paint (juce::Graphics& g)
 {
     auto s = canvas.session;
     juce::String sub;
+    const juce::String gap ("   ");
     if (s.isValid())
     {
         int nb = 0; for (auto c : s) if (c.hasType (ids::block)) ++nb;
-        sub << nb << juce::String (juce::CharPointer_UTF8 (" blocks  ·  ")) << ((bool) s[ids::on] ? "running" : "off");
-        if ((bool) s[ids::on] && ctx.engine.running()) sub << juce::String (juce::CharPointer_UTF8 ("  ·  ")) << juce::String (ctx.engine.sampleRate() / 1000.0, 1) << juce::String (juce::CharPointer_UTF8 (" khz  ·  load ")) << juce::String (juce::roundToInt (ctx.engine.host().load() * 100)) << " %";
-        if (s[ids::startAt].toString().isNotEmpty()) sub << juce::String (juce::CharPointer_UTF8 ("  ·  starts at ")) << s[ids::startAt].toString();
-        if ((double) s.getProperty (ids::stopAfter, 0.0) > 0) sub << juce::String (juce::CharPointer_UTF8 ("  ·  stops after ")) << (int) (double) s[ids::stopAfter] << " min";
-        if (ctx.engine.lastError().isNotEmpty() && (bool) s[ids::on]) sub << juce::String (juce::CharPointer_UTF8 ("  ·  ")) << ctx.engine.lastError();
+        sub << nb << " blocks" << gap << ((bool) s[ids::on] ? "running" : "off");
+        if ((bool) s[ids::on] && ctx.engine.running()) sub << gap << juce::String (ctx.engine.sampleRate() / 1000.0, 1) << " khz" << gap << "load " << juce::String (juce::roundToInt (ctx.engine.host().load() * 100)) << " %";
+        if (s[ids::startAt].toString().isNotEmpty()) sub << gap << "starts at " << s[ids::startAt].toString();
+        if ((double) s.getProperty (ids::stopAfter, 0.0) > 0) sub << gap << "stops after " << (int) (double) s[ids::stopAfter] << " min";
+        if (ctx.engine.lastError().isNotEmpty() && (bool) s[ids::on]) sub << gap << ctx.engine.lastError();
     }
-    paintHeader (g, s.isValid() ? s[ids::name].toString() : "sessions", s.isValid() ? sub : "make a session in the sidebar (+ session)");
-    // the canvas and the side panel sit on cards
-    card (g, canvas.getBounds().toFloat().expanded (1.0f), sb::paper.brighter (0.02f));
-    const int iw = 340, top = kTop + 40;
-    card (g, juce::Rectangle<float> ((float) (getWidth() - 24 - iw), (float) top, (float) iw, (float) (getHeight() - top - 20)));
+    // the canvas on the deepest field with the session's headline over it; beside it the panel (blocks, or the selected
+    // block's controls) on the main field; hairlines between
+    const int px = getWidth() - kPanel;
+    paintHeader (g, s.isValid() ? s[ids::name].toString() : "sessions", s.isValid() ? sub : "make a session in the column on the left (new session)", px, s.isValid());
+    hairlineH (g, 0.0f, (float) canvas.getY() - 1.0f, (float) px);
+    g.setColour (col::grey); g.fillRect (px, 0, kPanel, getHeight());
+    hairlineV (g, (float) px, 0.0f, (float) getHeight());
+    hairlineH (g, (float) px, 47.0f, (float) kPanel);
 }
 void SessionPage::showLibrary (bool lib)
 {
@@ -580,13 +618,13 @@ void SessionPage::showLibrary (bool lib)
 }
 void SessionPage::resized()
 {
-    int x = 24; for (auto* l : { &run, &add, &tmpl, &timer, &rename }) { l->setBounds (x, kTop + 6, l == &run ? 76 : 86, 24); x += (l == &run ? 76 : 86) + 6; }
-    remove.setBounds (getWidth() - 24 - 130, kTop + 6, 130, 24);
-    const int iw = 340, top = kTop + 40, h = getHeight() - top - 20;
-    canvas.setBounds (24, top, getWidth() - 48 - iw - 14, h);
-    const int px = getWidth() - 24 - iw;
-    blocksTab.setBounds (px + 10, top + 10, 110, 26); inspectorTab.setBounds (px + 126, top + 10, 150, 26);
-    const auto inner = juce::Rectangle<int> (px + 4, top + 44, iw - 8, h - 50);
+    // the session's actions: a line of words under its headline
+    int x = kPad - 9; for (auto* l : { &run, &add, &tmpl, &timer, &rename }) { const int w = l->wordWidth(); l->setBounds (x, kTop, w, 24); x += w + 4; }
+    const int px = getWidth() - kPanel, top = kTop + 32;
+    remove.setBounds (px - kPad + 9 - remove.wordWidth(), kTop, remove.wordWidth(), 24);
+    canvas.setBounds (0, top, px, getHeight() - top);
+    blocksTab.setBounds (px + 12, 12, blocksTab.wordWidth(), 24); inspectorTab.setBounds (blocksTab.getRight() + 4, 12, inspectorTab.wordWidth(), 24);
+    const auto inner = juce::Rectangle<int> (px + 1, 48, kPanel - 1, getHeight() - 48);
     libraryView.setBounds (inner); inspectorView.setBounds (inner);
     library.setSize (inner.getWidth() - 10, std::max (library.heightNeeded(), inner.getHeight()));
     inspector.setSize (inner.getWidth() - 10, std::max (inspector.contentHeight + 20, inner.getHeight()));
@@ -644,7 +682,7 @@ void SessionPage::templates (juce::Component* near)
 namespace
 {
 const char* kGroups[] = { "sources", "effects", "outputs" };
-constexpr int kFilterH = 30, kHeaderH = 30, kRowH = 58;
+constexpr int kFilterH = 30, kHeaderH = 30, kRowH = 58;   // (a row's height is also where a block is picked up: unchanged)
 bool matches (BlockType t, const juce::String& f)
 {
     if (f.isEmpty()) return true;
@@ -654,15 +692,10 @@ bool matches (BlockType t, const juce::String& f)
     return true;
 }
 }
-BlockLibrary::BlockLibrary (Theme t) : theme (t)
+BlockLibrary::BlockLibrary()
 {
-    filter.setTextToShowWhenEmpty ("filter", theme.mute);
-    filter.setFont (sans (13.0f));
-    filter.setColour (juce::TextEditor::backgroundColourId, theme.card.brighter (0.04f));
-    filter.setColour (juce::TextEditor::textColourId, theme.ink);
-    filter.setColour (juce::TextEditor::outlineColourId, theme.soft.brighter (0.2f));
-    filter.setColour (juce::TextEditor::focusedOutlineColourId, theme.accent);
-    filter.setColour (juce::CaretComponent::caretColourId, theme.accent);
+    filter.setTextToShowWhenEmpty ("filter", col::dim);
+    filter.setFont (mono (13.0f));
     filter.setIndents (10, 7);
     filter.onTextChange = [this] { layoutRows(); if (auto* p = getParentComponent()) if (auto* sp = p->getParentComponent()) sp->resized(); repaint(); };
     filter.onEscapeKey = [this] { filter.clear(); filter.onTextChange(); };
@@ -672,7 +705,7 @@ BlockLibrary::BlockLibrary (Theme t) : theme (t)
 void BlockLibrary::layoutRows()
 {
     rows.clear();
-    int y = kFilterH + 12;
+    int y = kFilterH + 16;
     const auto f = filter.getText().trim();
     for (auto* grp : kGroups)
     {
@@ -686,14 +719,18 @@ void BlockLibrary::layoutRows()
 }
 int BlockLibrary::heightNeeded() const { return rows.empty() ? kFilterH + 60 : rows.back().y + rows.back().h + 12; }
 int BlockLibrary::rowAt (int y) const { for (int i = 0; i < (int) rows.size(); ++i) if (y >= rows[(size_t) i].y && y < rows[(size_t) i].y + rows[(size_t) i].h) return i; return -1; }
-void BlockLibrary::resized() { filter.setBounds (6, 4, getWidth() - 12, kFilterH); }
+void BlockLibrary::resized() { filter.setBounds (12, 8, getWidth() - 16, kFilterH); }
 void BlockLibrary::paintTile (juce::Graphics& g, juce::Rectangle<float> r, BlockType t)
 {
-    const auto c = groupColour (t);
-    g.setColour (c); g.fillRoundedRectangle (r, 7.0f);
+    // a flat square with the block's code: a source filled with ink, an effect on the deepest field, an output empty
+    // (a hairline round it): the same three kinds as the marks on the canvas
+    const auto k = kindOf (t);
+    if (k == Kind::source) { g.setColour (col::ink); g.fillRect (r); }
+    else if (k == Kind::effect) { g.setColour (col::night); g.fillRect (r); }
+    else { g.setColour (col::ink.withAlpha (0.55f)); g.drawRect (r, 1.0f); }
     juce::String code (typeInfo (t).id);
     if (code.length() > 4) code = code.substring (0, 3);
-    g.setColour (inkFor (c)); g.setFont (mono (r.getHeight() * 0.3f, true));
+    g.setColour (k == Kind::source ? col::night : col::ink); g.setFont (monoMed (r.getHeight() * 0.3f));
     g.drawText (code.toUpperCase(), r, juce::Justification::centred, false);
 }
 void BlockLibrary::paint (juce::Graphics& g)
@@ -703,22 +740,21 @@ void BlockLibrary::paint (juce::Graphics& g)
         const auto& r = rows[(size_t) i];
         if (r.header)
         {
+            // a group: its name as a small label, a hairline over it, and whether it is folded (+ opens it)
             const bool fold = folded.count (r.group) && filter.getText().trim().isEmpty();
-            juce::Path tri; const float cx = 16.0f, cy = (float) r.y + r.h * 0.5f;
-            if (fold) tri.addTriangle (cx - 3.0f, cy - 5.0f, cx - 3.0f, cy + 5.0f, cx + 4.0f, cy); else tri.addTriangle (cx - 5.0f, cy - 3.0f, cx + 5.0f, cy - 3.0f, cx, cy + 4.0f);
-            g.setColour (theme.ink); g.fillPath (tri);
-            g.setFont (sans (15.0f, true)); g.drawText (r.group, 30, r.y, getWidth() - 40, r.h, juce::Justification::centredLeft);
+            if (i > 0) hairlineH (g, 0.0f, (float) r.y, (float) getWidth());
+            label (g, r.group, { 14, r.y + 4, getWidth() - 60, r.h - 4 });
+            g.setColour (i == hot ? col::ink : col::dimInk); g.setFont (mono (12.0f)); g.drawText (fold ? "+" : "-", getWidth() - 40, r.y + 4, 28, r.h - 4, juce::Justification::centredRight);
             continue;
         }
-        auto box = juce::Rectangle<float> (4.0f, (float) r.y + 2.0f, (float) getWidth() - 8.0f, (float) r.h - 4.0f);
-        if (i == hot || i == pressed) { g.setColour (sb::hover); g.fillRoundedRectangle (box, 6.0f); }
-        paintTile (g, juce::Rectangle<float> (12.0f, (float) r.y + 8.0f, 42.0f, 42.0f), r.type);
+        if (i == hot || i == pressed) { g.setColour (col::ink.withAlpha (i == pressed ? 0.14f : 0.07f)); g.fillRect (0, r.y, getWidth(), r.h); }
+        paintTile (g, juce::Rectangle<float> (14.0f, (float) r.y + 8.0f, 42.0f, 42.0f), r.type);
         const auto& info = typeInfo (r.type);
-        g.setColour (theme.ink); g.setFont (sans (14.0f, true)); g.drawText (info.name, 64, r.y + 7, getWidth() - 72, 18, juce::Justification::centredLeft, true);
-        g.setColour (theme.mute); g.setFont (sans (11.5f));
-        g.drawFittedText (info.blurb, 64, r.y + 25, getWidth() - 72, 28, juce::Justification::topLeft, 2, 0.9f);
+        g.setColour (col::ink); g.setFont (sans (14.0f, true)); g.drawText (info.name, 68, r.y + 7, getWidth() - 76, 18, juce::Justification::centredLeft, true);
+        g.setColour (col::dimInk); g.setFont (sans (11.5f));
+        g.drawFittedText (info.blurb, 68, r.y + 25, getWidth() - 76, 28, juce::Justification::topLeft, 2, 0.9f);
     }
-    if (rows.empty()) { g.setColour (theme.mute); g.setFont (sans (13.0f)); g.drawText ("no block matches \"" + filter.getText().trim() + "\"", 10, kFilterH + 16, getWidth() - 20, 20, juce::Justification::centredLeft); }
+    if (rows.empty()) { g.setColour (col::dimInk); g.setFont (sans (13.0f)); g.drawText ("no block matches \"" + filter.getText().trim() + "\"", 14, kFilterH + 20, getWidth() - 24, 20, juce::Justification::centredLeft); }
 }
 void BlockLibrary::mouseDown (const juce::MouseEvent& e)
 {
@@ -740,8 +776,10 @@ void BlockLibrary::mouseDrag (const juce::MouseEvent& e)
         dragStarted = true;
         const auto t = rows[(size_t) pressed].type;
         juce::Image img (juce::Image::ARGB, 176, 78, true);
-        { juce::Graphics g (img); g.setColour (groupColour (t).withAlpha (0.9f)); g.fillRoundedRectangle (0.0f, 0.0f, 176.0f, 78.0f, 8.0f);
-          g.setColour (inkFor (groupColour (t))); g.setFont (sans (13.0f, true)); g.drawText (typeInfo (t).name, 14, 0, 150, 78, juce::Justification::centredLeft); }
+        { juce::Graphics g (img); g.setColour (col::grey.withAlpha (0.92f)); g.fillRect (0, 0, 176, 78);
+          kindMark (g, { 14.0f, 9.0f, 7.0f, 7.0f }, kindOf (t), col::ink.withAlpha (0.8f));
+          g.setColour (col::dimInk); g.setFont (labelFont (9.5f)); g.drawText (typeInfo (t).id, 27, 6, 120, 13, juce::Justification::centredLeft);
+          g.setColour (col::ink); g.setFont (sans (14.0f, true)); g.drawText (typeInfo (t).name, 14, 20, 150, 20, juce::Justification::centredLeft); }
         dc->startDragging (juce::String (kDragPrefix) + typeInfo (t).id, this, juce::ScaledImage (img), true, nullptr, &e.source);
     }
 }

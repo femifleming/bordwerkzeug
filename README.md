@@ -24,8 +24,8 @@ app, the same pages and the same engine; only the layer that talks to each syste
 **Manual:** [umleitung Manual.pdf](docs/umleitung%20Manual.pdf) (also attached to every release).
 
 Until 1.0.1 umleitung was part of the [faltung](https://github.com/femifleming/faltung) suite. Since **1.1** it has its own repository,
-with its history, and the look of [Spreekbuis](https://github.com/femifleming/spreek): dark paper, rounded cards, orange for whatever is
-on or selected.
+with its history. Since **1.3** it wears the look of Luftlinie: three flat fields and hairlines, Inter and IBM Plex Mono, a header strip
+with the pages as tabs and a footer strip, rows instead of buttons, boards instead of tables, one orange for whatever is selected.
 
 ## What works where
 
@@ -96,7 +96,8 @@ libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxr
 - `umleitung_live_check`: the engine on the Mac's real CoreAudio, through BlackHole (silent).
 - `umleitung_host_check`: devices, aggregates, rates, taps (needs BlackHole).
 - `driver/umleitung_driver_test`: the driver, loaded in-process with a fake host (nothing installed).
-- `umleitung.app/Contents/MacOS/umleitung --screenshots <dir> [--demo | --demo-live]`: a picture of every page.
+- `umleitung.app/Contents/MacOS/umleitung --screenshots <dir> [--demo | --demo-live]`: a picture of every page (drawn off screen: no
+  window is shown, except with `--demo-live`).
 
 GitHub Actions builds and checks every push on macOS, Windows and Linux. A `v*` tag publishes a release with `umleitung-macOS.zip`,
 `umleitung-Windows-setup.exe`, `umleitung-Windows.zip`, `umleitung-x86_64.AppImage`, `umleitung-Linux-x86_64.tar.gz` and the manual. To make the manual
@@ -113,7 +114,8 @@ again, run `python3 docs/make_manual.py --shots`: it takes new pictures from the
 - `packaging/`: the Windows installer (Inno Setup) and the Linux launcher entry.
 - `Source/ui`: the pages.
 - `driver/`: the AudioServerPlugIn.
-- `third_party/faltung_ui`: umleitung's own copy of the controls, drawn in the Spreekbuis look (its `sb` palette).
+- `Source/ui/Theme.h`, `Source/ui/Controls.h`: the look (Luftlinie's): the palette, the two typefaces (`Resources/fonts`, both OFL),
+  the motion, the controls, and what JUCE draws itself (menus, dialogs, text fields).
 
 ## Licence
 

@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 # umleitung — an app for routing, capturing, processing and recording sound: virtual devices (like Loopback),
 # app / system capture with effects, plug-ins and a recorder (like Audio Hijack), a system-wide eq (like eqMac),
-# in the Spreekbuis look. macOS 14.2 or later (process taps); since 1.2 also Windows 10 2004+ (WASAPI process
+# in the Luftlinie look. macOS 14.2 or later (process taps); since 1.2 also Windows 10 2004+ (WASAPI process
 # loopback) and Linux (PipeWire). Its own repository (it was part of the faltung suite until 1.1).
-project(umleitung VERSION 1.2.0 LANGUAGES C CXX)
+project(umleitung VERSION 1.3.0 LANGUAGES C CXX)
 if(APPLE)
     enable_language(OBJC)
     enable_language(OBJCXX)
@@ -22,7 +22,12 @@ if(NOT EXISTS "${UMLEITUNG_JUCE}/CMakeLists.txt")
     message(FATAL_ERROR "JUCE not found at ${UMLEITUNG_JUCE}: run  git submodule update --init  (or pass -DUMLEITUNG_JUCE=path)")
 endif()
 add_subdirectory(${UMLEITUNG_JUCE} JUCE)
-include(third_party/faltung_ui.cmake)
+
+# the look's two typefaces (Inter, IBM Plex Mono; both OFL), inside the program
+juce_add_binary_data(umleitung_data SOURCES
+    Resources/fonts/Inter-Regular.ttf Resources/fonts/Inter-Medium.ttf
+    Resources/fonts/IBMPlexMono-Light.ttf Resources/fonts/IBMPlexMono-Regular.ttf Resources/fonts/IBMPlexMono-Medium.ttf)
+set_target_properties(umleitung_data PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # ---- the platform layer, one per system (an INTERFACE library: its sources are compiled into each program that
 #  links it, next to that program's own JUCE modules, so JUCE is never built twice into one binary) ----

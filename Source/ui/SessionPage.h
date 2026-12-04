@@ -1,5 +1,5 @@
 #pragma once
-// umleitung — a session: blocks on a canvas, wired together (drag from a block's output dot onto another block),
+// umleitung — a session: blocks on a canvas, wired together (drag from a block's output mark onto another block),
 // the selected block's controls on the right, and the session's own switch, timer and templates on top.
 #include "Widgets.h"
 
@@ -9,7 +9,7 @@ namespace um::ui
 class Inspector : public juce::Component, private juce::Timer
 {
 public:
-    Inspector (Ctx& c, Theme t) : ctx (c), theme (t) { startTimerHz (20); }
+    explicit Inspector (Ctx& c) : ctx (c) { startTimerHz (20); }
     void show (juce::ValueTree b);
     juce::ValueTree block;
     void paint (juce::Graphics& g) override;
@@ -20,7 +20,7 @@ private:
     void add (std::unique_ptr<juce::Component> c, int h) { rows.push_back ({ c.get(), h }); addAndMakeVisible (*c); owned.push_back (std::move (c)); }
     void addLabel (const juce::String& text);
     void addLink (const juce::String& text, std::function<void()> fn, bool lit = false);
-    Ctx& ctx; Theme theme;
+    Ctx& ctx;
     struct Row { juce::Component* c; int h; };
     std::vector<Row> rows; std::vector<std::unique_ptr<juce::Component>> owned;
     MeterBridge* meters = nullptr; TextLink* recLink = nullptr; CurveEditor* curve = nullptr; juce::Label* recInfo = nullptr;
@@ -32,7 +32,7 @@ private:
 class BlockLibrary : public juce::Component
 {
 public:
-    explicit BlockLibrary (Theme t);
+    BlockLibrary();
     std::function<void (BlockType)> onAdd;   // double-click: into the session at a free place
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -48,7 +48,7 @@ private:
     struct Row { bool header = false; juce::String group; BlockType type = BlockType::Volume; int y = 0, h = 0; };
     void layoutRows();
     int rowAt (int y) const;
-    Theme theme; juce::TextEditor filter;
+    juce::TextEditor filter;
     std::vector<Row> rows; std::set<juce::String> folded;
     int hot = -1, pressed = -1; bool dragStarted = false;
 };
@@ -57,7 +57,7 @@ private:
 class BlockCanvas : public juce::Component, public juce::DragAndDropTarget, private juce::Timer
 {
 public:
-    BlockCanvas (Ctx& c, Theme t) : ctx (c), theme (t) { setWantsKeyboardFocus (true); startTimerHz (30); }
+    explicit BlockCanvas (Ctx& c) : ctx (c) { setWantsKeyboardFocus (true); startTimerHz (30); }
     juce::ValueTree session;
     std::function<void (juce::ValueTree)> onSelect;
     int selected = 0; juce::Point<int> selectedWire { -1, -1 };
@@ -71,6 +71,8 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent& e) override { auto b = blockAt (e.position); hover = b.isValid() ? (int) b[ids::id] : 0; }
+    void mouseExit (const juce::MouseEvent&) override { hover = 0; }
     bool keyPressed (const juce::KeyPress&) override;
     void addMenu (juce::Point<float> at);
     void blockMenu (juce::ValueTree b);
@@ -91,7 +93,8 @@ private:
     bool hitOut (const juce::ValueTree& b, juce::Point<float> p) const { return ! isSink (typeFromId (b[ids::type])) && outPort (b).getDistanceFrom (p) < 11.0f; }
     juce::Point<int> wireAt (juce::Point<float> p) const;
     static juce::Path wirePath (juce::Point<float> a, juce::Point<float> b);
-    Ctx& ctx; Theme theme;
+    Ctx& ctx;
+    int hover = 0; RectGlide overlay;   // the measuring frame: on the block under the pointer, else on the selected one
     juce::Point<float> origin { 20, 20 };
     int dragBlock = 0, wireFrom = 0; juce::Point<float> dragOff, wireEnd; bool panning = false; juce::Point<float> panStart;
     std::map<int, std::vector<float>> levels;   // per block: smoothed peak per channel (for the tiles and the wires)
@@ -117,6 +120,7 @@ public:
     BlockLibrary library;
     /** the right side: the library (nothing selected) or the selected block's controls */
     void showLibrary (bool lib);
+    static constexpr int kPanel = 340;   // the panel on the right: the blocks to drag in, or the selected block's controls
 private:
     bool libraryShown = true;
     TextLink blocksTab, inspectorTab;

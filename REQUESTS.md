@@ -37,3 +37,7 @@ What was asked for, in the asker's words.
 ## 2026-12-03 — Windows and Linux versions
 
 > port both  *(Windows and Linux versions of umleitung, as much of the same feature set as each system allows, the same UI)*
+
+## 2026-12-03 — umleitung 1.3: the Luftlinie look
+
+> redesing buth putz and umeiltung to also be in the aesthetic of luftlinie ... make sure these changes dont change the funtionality of the apps and plugins. make sure they all still work.

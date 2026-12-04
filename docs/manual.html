@@ -17,7 +17,7 @@
 <div class="cover">
   <img class="icon" src="../Resources/icon.png">
   <h1>umleitung</h1>
-  <div class="sub">route, process and record your computer's sound · version 1.2</div>
+  <div class="sub">route, process and record your computer's sound · version 1.3</div>
   <img class="shot" src="img/umleitung-0-sessions.png">
   <div class="foot"><span>MACOS 14.2+ · WINDOWS 10 2004+ · LINUX (PIPEWIRE)</span><span>GITHUB.COM/FEMIFLEMING/UMLEITUNG</span></div>
 </div>
@@ -36,7 +36,7 @@
     <div><span>09</span>keys</div>
     <div><span>10</span>files, permissions, trouble</div>
     <div><span>11</span>windows and linux</div>
-    <div><span>12</span>what changed in 1.1 and 1.2</div>
+    <div><span>12</span>what changed in 1.1, 1.2 and 1.3</div>
   </div>
 </section>
 
@@ -53,8 +53,8 @@
   </table>
   <p>All sessions run on one clock: umleitung builds one private aggregate device of every device they use, with drift compensation, so
   sources from different devices stay in time.</p>
-  <div class="box blue"><b>its own app now</b>Until 1.0.1 umleitung was part of the faltung suite and wore its look. From 1.1 it has its own repository and
-  the look of Spreekbuis: dark paper, rounded cards, orange for whatever is on or selected.</div>
+  <div class="box blue"><b>its own app now</b>Until 1.0.1 umleitung was part of the faltung suite and wore its look. From 1.1 it has its own repository; from 1.3
+  the look of Luftlinie: flat fields and hairlines, the pages as tabs in a header strip, one orange for whatever is selected.</div>
 </section>
 
 <section class="break">
@@ -78,7 +78,7 @@
 <section class="break">
   <h2><span class="n">03</span>sessions: the canvas and the library</h2>
   <p>A session is blocks on a canvas, wired from left to right. Each session runs on its own (<b>run</b>), on a timer (<b>timer</b>: start
-  at a time of day, stop after some minutes), or both. The sidebar lists them, with a dot when one is running and a red dot while it records.</p>
+  at a time of day, stop after some minutes), or both. The column on the left lists them: a session's square is filled while it runs (click the square to switch it), and it says <i>rec</i> in red while it records.</p>
   <h3>the library: drag blocks in</h3>
   <p>The right side of the page has two tabs. <b>blocks</b> is the library: every block, by group, with its tile, its name and what it does.</p>
   <ul>
@@ -92,7 +92,7 @@
   <h3>the canvas</h3>
   <table>
     <tr><th>to</th><th>do</th></tr>
-    <tr><td>wire two blocks</td><td>drag from a block's output dot (right) onto another block. A wire back upstream (a loop) is refused.</td></tr>
+    <tr><td>wire two blocks</td><td>drag from a block's output mark (the filled square on its right) onto another block. A wire back upstream (a loop) is refused.</td></tr>
     <tr><td>move a block</td><td>drag it.</td></tr>
     <tr><td>pan</td><td>drag empty canvas.</td></tr>
     <tr><td>add a block</td><td>the library; or double-click / right-click empty canvas for a menu; or <b>+ block</b> (wired after the selected block).</td></tr>
@@ -100,8 +100,8 @@
     <tr><td>remove</td><td>select a block or a wire and press <span class="kbd">delete</span>.</td></tr>
     <tr><td>undo</td><td><span class="kbd">⌘Z</span>, redo <span class="kbd">⇧⌘Z</span>.</td></tr>
   </table>
-  <p>Tile colours tell the groups apart: <span class="tile src">SOURCES</span> blue, <span class="tile fx">EFFECTS</span> orange,
-  <span class="tile plug">PLUG-INS</span> yellow, <span class="tile out">OUTPUTS</span> green.</p>
+  <p>A small mark tells the kinds apart: a filled square for sources, a half-filled one for effects and plug-ins, an empty one for
+  outputs. The library's tiles say the same: filled, dark, outlined.</p>
 </section>
 
 <section class="break">
@@ -241,7 +241,7 @@
     <li>An app captured but silent: allow umleitung under <i>Screen &amp; System Audio Recording</i>, then switch the session off and on.</li>
     <li>A block says "off": its session isn't running. Click <b>run</b>.</li>
     <li>No virtual devices in other apps: install the driver (virtual devices page) and check the device isn't hidden.</li>
-    <li>Dropouts: the sidebar shows the engine's load and dropouts; a bigger buffer (settings) helps.</li>
+    <li>Dropouts: the column on the left shows the engine's load and dropouts; a bigger buffer (settings) helps.</li>
   </ul>
 </section>
 
@@ -267,9 +267,9 @@
 </section>
 
 <section>
-  <h2><span class="n">12</span>what changed in 1.1 and 1.2</h2>
+  <h2><span class="n">12</span>what changed in 1.1, 1.2 and 1.3</h2>
   <ul>
-    <li>Its own repository (github.com/femifleming/umleitung), out of the faltung suite; the look of Spreekbuis instead of faltung's.</li>
+    <li>Its own repository (github.com/femifleming/umleitung), out of the faltung suite, with a look of its own.</li>
     <li>A block library on the sessions page: drag blocks in, onto a wire to put them into it, or double-click; a filter; folding groups.</li>
     <li>The system eq: the graphic faders are exact (the overlapping bells solved); the curve shows the stage you edit in bold with its bands
       filled, everything you hear thin, and draws what the chosen filters really do; <b>+ band</b> places and selects the new band; the table
@@ -277,6 +277,9 @@
     <li>A parametric eq block's curve in a session works like the system eq's, at the engine's own sample rate.</li>
     <li><b>1.2</b>: Windows and Linux versions (see 11), with an installer, a zip, an AppImage and a tarball; a headless self-test
       (<i>umleitung --self-test</i>) that CI runs on each system's real audio.</li>
+    <li><b>1.3</b>: the look of Luftlinie. The pages are tabs in a header strip (with the engine's state and a page counter), the
+      sessions keep their column on the left, a footer strip says what just happened; rows instead of buttons, boards instead of
+      tables, Inter and IBM Plex Mono, one orange for whatever is selected. Everything does what it did.</li>
   </ul>
   <p class="small">umleitung is free software under the GNU Affero General Public License v3. Built with JUCE.</p>
 </section>

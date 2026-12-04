@@ -1,6 +1,6 @@
 #pragma once
-// umleitung — editors used on several pages: the graphic eq's ten sliders, the parametric eq's curve (drag the
-// points), the channel matrix (any input to any output), the app picker, and controls bound to the model.
+// umleitung — editors used on several pages: the channel matrix (any input to any output), the app picker, and
+// controls bound to the model.
 #include "Look.h"
 #include "Meters.h"
 #include "../platform/Apps.h"
@@ -8,26 +8,26 @@
 namespace um::ui
 {
 // ---- controls bound to a block's property ---------------------------------------------------------------------
-inline std::unique_ptr<ValueSlider> boundSlider (Theme t, juce::ValueTree b, const juce::Identifier& prop, const juce::String& label,
+inline std::unique_ptr<ValueSlider> boundSlider (juce::ValueTree b, const juce::Identifier& prop, const juce::String& label,
                                                  juce::NormalisableRange<float> range, float def, std::function<juce::String (float)> text)
 {
-    auto s = std::make_unique<ValueSlider> (t, label, range, (float) b.getProperty (prop, def), def);
+    auto s = std::make_unique<ValueSlider> (label, range, (float) b.getProperty (prop, def), def);
     s->textFromValue = std::move (text);
     s->onChange = [b, prop] (float v) mutable { b.setProperty (prop, v, nullptr); };
     s->setLabelWidth (92);
     return s;
 }
-inline std::unique_ptr<ValueChoice> boundChoice (Theme t, juce::ValueTree b, const juce::Identifier& prop, const juce::String& label, juce::StringArray items, juce::StringArray values)
+inline std::unique_ptr<ValueChoice> boundChoice (juce::ValueTree b, const juce::Identifier& prop, const juce::String& label, juce::StringArray items, juce::StringArray values)
 {
     int idx = values.indexOf (b[prop].toString()); if (idx < 0) idx = 0;
-    auto c = std::make_unique<ValueChoice> (t, label, items, idx);
+    auto c = std::make_unique<ValueChoice> (label, items, idx);
     c->labelW = 92;
     c->onChange = [b, prop, values] (int i) mutable { if (i >= 0 && i < values.size()) b.setProperty (prop, values[i], nullptr); };
     return c;
 }
-inline std::unique_ptr<ValueToggle> boundToggle (Theme t, juce::ValueTree b, const juce::Identifier& prop, const juce::String& label)
+inline std::unique_ptr<ValueToggle> boundToggle (juce::ValueTree b, const juce::Identifier& prop, const juce::String& label)
 {
-    auto c = std::make_unique<ValueToggle> (t, label, (bool) b[prop]);
+    auto c = std::make_unique<ValueToggle> (label, (bool) b[prop]);
     c->onChange = [b, prop] (bool v) mutable { b.setProperty (prop, v, nullptr); };
     return c;
 }
@@ -52,7 +52,7 @@ class CurveEditor;
 class MatrixGrid : public juce::Component
 {
 public:
-    MatrixGrid (Theme t, juce::ValueTree b, int ins) : theme (t), block (b), inputs (std::max (1, ins)) {}
+    MatrixGrid (juce::ValueTree b, int ins) : block (b), inputs (std::max (1, ins)) {}
     int outputs() const { return juce::jlimit (1, 256, (int) block[ids::outs]); }
     juce::Rectangle<float> cell (int i, int o) const { const float s = cellSize(); return { 30.0f + o * s, 18.0f + i * s, s - 2.0f, s - 2.0f }; }
     float cellSize() const { return juce::jlimit (6.0f, 26.0f, std::min ((getWidth() - 34.0f) / (float) outputs(), (getHeight() - 22.0f) / (float) inputs)); }
@@ -61,21 +61,22 @@ public:
         auto cells = Model::matrixCells (block); const bool empty = cells.empty();
         const int outs = outputs();
         g.setFont (mono (8.0f));
-        for (int o = 0; o < outs; ++o) if (outs <= 32 || o % 4 == 0) { g.setColour (theme.ink.withAlpha (0.6f)); auto c = cell (0, o); g.drawText (juce::String (o + 1), (int) c.getX(), 2, (int) c.getWidth(), 14, juce::Justification::centred); }
+        for (int o = 0; o < outs; ++o) if (outs <= 32 || o % 4 == 0) { g.setColour (col::dimInk); auto c = cell (0, o); g.drawText (juce::String (o + 1), (int) c.getX(), 2, (int) c.getWidth(), 14, juce::Justification::centred); }
         for (int i = 0; i < inputs; ++i)
         {
-            if (inputs <= 32 || i % 4 == 0) { g.setColour (theme.ink.withAlpha (0.6f)); auto c = cell (i, 0); g.drawText ("in " + juce::String (i + 1), 0, (int) c.getY(), 28, (int) c.getHeight(), juce::Justification::centredRight); }
+            if (inputs <= 32 || i % 4 == 0) { g.setColour (col::dimInk); auto c = cell (i, 0); g.drawText ("in " + juce::String (i + 1), 0, (int) c.getY(), 28, (int) c.getHeight(), juce::Justification::centredRight); }
             for (int o = 0; o < outs; ++o)
             {
                 auto c = cell (i, o);
                 float gain = empty && o % inputs == i ? 1.0f : 0.0f;
                 for (auto& x : cells) if (x.in == i && x.out == o) gain = x.gain;
-                g.setColour (theme.ink.withAlpha (0.08f)); g.fillRect (c);
+                g.setColour (col::ink.withAlpha (0.08f)); g.fillRect (c);
                 if (gain != 0.0f)
                 {
-                    g.setColour ((gain < 0 ? juce::Colour (0xffee8e6e) : theme.fill).withAlpha (juce::jlimit (0.25f, 1.0f, std::abs (gain))));
-                    g.fillPath (skewRect (c.reduced (1.0f), 0.3f));
-                    if (c.getWidth() > 18) { g.setColour (ui::inkFor (theme.fill)); g.drawText (std::abs (gain - 1.0f) < 1.0e-3f ? juce::String() : juce::String (gain, 1), c.toNearestInt(), juce::Justification::centred); }
+                    // a flat square: ink (inverted: red), fainter for a lower level
+                    g.setColour ((gain < 0 ? col::red : col::ink).withAlpha (juce::jlimit (0.25f, 1.0f, std::abs (gain))));
+                    g.fillRect (c.reduced (1.0f));
+                    if (c.getWidth() > 18) { g.setColour (gain < 0 ? col::ink : col::night); g.drawText (std::abs (gain - 1.0f) < 1.0e-3f ? juce::String() : juce::String (gain, 1), c.toNearestInt(), juce::Justification::centred); }
                 }
             }
         }
@@ -117,14 +118,14 @@ private:
     juce::Point<int> at (juce::Point<int> p) const { for (int i = 0; i < inputs; ++i) for (int o = 0; o < outputs(); ++o) if (cell (i, o).contains (p.toFloat())) return { i, o }; return { -1, -1 }; }
     std::vector<Model::Cell> materialise() { auto c = Model::matrixCells (block); if (c.empty()) for (int o = 0; o < outputs(); ++o) c.push_back ({ o % inputs, o, 1.0f }); c.erase (std::remove_if (c.begin(), c.end(), [] (auto& x) { return x.gain == 0.0f; }), c.end()); return c; }
     void store (const std::vector<Model::Cell>& v) { block.setProperty (ids::matrix, Model::matrixText (v), nullptr); repaint(); if (onEdit) onEdit(); }
-    Theme theme; juce::ValueTree block; int inputs; juce::Point<int> downCell { -1, -1 }; float startGain = 1; bool toggledOff = false;
+    juce::ValueTree block; int inputs; juce::Point<int> downCell { -1, -1 }; float startGain = 1; bool toggledOff = false;
 };
 
 // ---- choose apps: the running apps that use audio (playing ones marked), ticked into the block -------------------------
 class AppPicker : public juce::Component
 {
 public:
-    AppPicker (Theme t, juce::ValueTree b, const juce::Identifier& p) : theme (t), block (b), prop (p) { reload(); }
+    AppPicker (juce::ValueTree b, const juce::Identifier& p) : block (b), prop (p) { reload(); }
     void reload()
     {
         rows.clear();
@@ -153,16 +154,17 @@ public:
     void paint (juce::Graphics& g) override
     {
         const auto chosen = juce::StringArray::fromTokens (block[keys()].toString(), " ", "");
-        g.setFont (mono (11.0f));
         for (int i = 0; i < (int) rows.size(); ++i)
         {
+            // a row: the square (filled: chosen), the app's name, and "playing" when it is
             auto r = juce::Rectangle<float> (0.0f, i * 20.0f + 2.0f, (float) getWidth(), 18.0f);
             const bool on = chosen.contains (rows[(size_t) i].key);
-            skewBox (g, r.removeFromLeft (16.0f).reduced (2.0f, 3.0f), theme.ink, on, 0.6f);
-            g.setColour (rows[(size_t) i].playing ? theme.fill : theme.ink.withAlpha (0.2f)); g.fillEllipse (r.getX() + 4.0f, r.getCentreY() - 3.0f, 6.0f, 6.0f);
-            g.setColour (theme.ink); g.drawText (rows[(size_t) i].name.toLowerCase(), r.withTrimmedLeft (16.0f).toNearestInt(), juce::Justification::centredLeft, true);
+            square (g, r.getX() + 3.0f, r.getCentreY() - 4.0f, 8.0f, on, on ? col::ink : col::dimInk);
+            g.setColour (on ? col::ink : col::ink.withAlpha (0.82f)); g.setFont (sans (12.5f));
+            g.drawText (rows[(size_t) i].name.toLowerCase(), r.withTrimmedLeft (18.0f).withTrimmedRight (rows[(size_t) i].playing ? 52.0f : 0.0f).toNearestInt(), juce::Justification::centredLeft, true);
+            if (rows[(size_t) i].playing) { g.setColour (col::dimInk); g.setFont (mono (10.0f)); g.drawText ("playing", r.toNearestInt(), juce::Justification::centredRight, false); }
         }
-        if (rows.empty()) { g.setColour (theme.ink.withAlpha (0.6f)); g.drawText ("no app is using audio right now", getLocalBounds(), juce::Justification::centred); }
+        if (rows.empty()) { g.setColour (col::dimInk); g.setFont (mono (11.0f)); g.drawText ("no app is using audio right now", getLocalBounds(), juce::Justification::centred); }
     }
     void mouseDown (const juce::MouseEvent& e) override
     {
@@ -184,6 +186,6 @@ public:
     bool showAll = false;
 private:
     struct Row { juce::String key, name; bool playing = false; };
-    Theme theme; juce::ValueTree block; juce::Identifier prop; std::vector<Row> rows;
+    juce::ValueTree block; juce::Identifier prop; std::vector<Row> rows;
 };
 } // namespace um::ui
