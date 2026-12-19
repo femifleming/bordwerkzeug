@@ -107,6 +107,9 @@ public:
     std::function<void()> onRebuilt;    // the ui refreshes its block states
     static constexpr int kMaxBlock = 4096;
 
+    /** save all running plug-ins' state into the model (called on quit and periodic saves) */
+    void savePluginStates();
+
 private:
     struct Step
     {

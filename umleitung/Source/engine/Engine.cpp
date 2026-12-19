@@ -424,16 +424,34 @@ void Engine::compile()
         const juce::SpinLock::ScopedLockType l (planLock);
         std::swap (plan, next);
     }
-    // blocks that are gone: their recorders close, their plug-ins' states go back into the model
+    // blocks that are gone or replaced: their recorders close, their plug-ins' states go back into the model
     for (auto& [id, rt] : rts)
         if (! keep.count (id) || keep[id] != rt)
         {
+            // save plug-in state before it's destroyed
+            if (rt->plugin)
+            {
+                if (auto b = [&] { for (auto s : model.root) { auto x = Model::blockById (s, id); if (x.isValid()) return x; } return juce::ValueTree(); }(); b.isValid())
+                {
+                    juce::MemoryBlock mb; rt->plugin->getStateInformation (mb); b.setProperty (ids::state, mb.toBase64Encoding(), nullptr);
+                }
+            }
             if (! keep.count (id)) { rt->writer.store (nullptr); rt->writerOwned.reset(); }
             else if (rt->writerOwned) { keep[id]->writerOwned = std::move (rt->writerOwned); keep[id]->writer.store (keep[id]->writerOwned.get()); keep[id]->currentFile = rt->currentFile; keep[id]->fileIndex = rt->fileIndex; keep[id]->fileStarted = rt->fileStarted; }
         }
     next.reset();   // the old plan (its last user, the io thread, has let go: the swap took its lock)
     rts = std::move (keep);
     if (onRebuilt) onRebuilt();
+}
+
+void Engine::savePluginStates()
+{
+    for (auto& [id, rt] : rts)
+        if (rt->plugin)
+            if (auto b = [&] { for (auto s : model.root) { auto x = Model::blockById (s, id); if (x.isValid()) return x; } return juce::ValueTree(); }(); b.isValid())
+            {
+                juce::MemoryBlock mb; rt->plugin->getStateInformation (mb); b.setProperty (ids::state, mb.toBase64Encoding(), nullptr);
+            }
 }
 
 void Engine::process (const float* const* in, int numIn, float* const* out, int numOut, int numSamples)

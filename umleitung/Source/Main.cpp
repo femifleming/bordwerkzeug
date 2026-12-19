@@ -139,6 +139,7 @@ public:
     void shutdown() override
     {
         selfTest.reset(); tone.reset();
+        if (engine) engine->savePluginStates();
         if (file != juce::File()) save();
         menuBar.reset(); window.reset();
         engine.reset(); plugins.reset();
@@ -221,6 +222,7 @@ private:
     void timerCallback() override
     {
         if (tone) { if (tone->finished()) { stopTimer(); quit(); } return; }
+        if (engine) engine->savePluginStates();
         stopTimer(); save();
     }
 

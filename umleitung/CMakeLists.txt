@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 # app / system capture with effects, plug-ins and a recorder (like Audio Hijack), a system-wide eq (like eqMac),
 # in the Luftlinie look. macOS 14.2 or later (process taps); since 1.2 also Windows 10 2004+ (WASAPI process
 # loopback) and Linux (PipeWire). Its own repository (it was part of the faltung suite until 1.1).
-project(umleitung VERSION 1.3.0 LANGUAGES C CXX)
+project(umleitung VERSION 1.4.0 LANGUAGES C CXX)
 if(APPLE)
     enable_language(OBJC)
     enable_language(OBJCXX)
