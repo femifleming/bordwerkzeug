@@ -66,7 +66,8 @@ Then `web/core/app.js` (the lesson runner), `web/core/ww.js` (services) and `web
   css: 'tracks/<id>/style.css',                         // optional
   languages: { mylang: [[/regex/, 'k'], ...] },         // optional extra editor colouring (classes c s k n f p m v)
   benches: { name: (el, ww, ctx) => bench },
-  lessons: [ { id, title, blurb, minutes, bench, lang, steps: [...], outro } ],   // 6 to 11 lessons
+  lessons: [ { id, title, blurb, minutes, bench, lang, steps: [...], outro,      // 6 to 18 lessons
+               chapter, chapterNote } ],                                       // optional: this lesson opens a new part of the module (a heading on the module's page)
   playground: { bench, lang, file: 'name.ext', starter, about },
   puzzles: [ { id: '<id>-x', title, bench, lang, say, task, code, check, hints, solution } ],  // 3 to 6
   tests: [ { name, run: async ww => true | 'why not' } ],                        // in-app checks
@@ -149,7 +150,7 @@ No AudioWorklet (the app's custom scheme isn't a secure context): schedule nodes
 ## Testing (do all of these before you report)
 
 ```sh
-cd ~/wirewood
+cd /Users/femishonugafleming/wirewood-path/wirewood
 node tests/<id>.test.mjs                                          # your pure logic
 WIREWOOD_WEB=$PWD/web build/Wirewood.app/Contents/MacOS/Wirewood --selftest <id>   # every solution passes its check
 WIREWOOD_WEB=$PWD/web build/Wirewood.app/Contents/MacOS/Wirewood --shot /tmp/x.png '#/learn/<id>/<lesson>'
@@ -166,3 +167,36 @@ lead merges. Don't plug into or open serial ports, and don't start plug-in build
 
 A short list: lessons (titles), puzzles, what each bench does, test results (counts), anything you
 couldn't do, and any core change you'd ask for.
+
+## Going deep: the second chapter of a module (0.4.0)
+
+Each module's first lessons take the learner from nothing to a first real thing. The **deep chapter** takes them
+from there to the point where they could do the work alone: read other people's code in the subject, find their
+own bugs, choose between approaches and say why, and build something of their own without a lesson holding
+their hand. The learner asked for it in these words: "by the time im done with each lesson i am an expert and
+extremely proficient in that subject."
+
+- The first new lesson carries `chapter: 'going deep'` (or a better two or three words) and a `chapterNote`
+  (one short line). Lessons before it are untouched: never renumber, rename or remove an existing lesson id
+  (progress is saved by id).
+- Put new lessons in their own file (`web/tracks/<id>/lessons-deep.js`, more files if it grows) and add them to
+  `lessons` in track.js with a spread; same for new puzzles. New pure logic goes in its own DOM-free module
+  with a node test `tests/<id>-deep.test.mjs` (or added to the existing test file).
+- Same voice as the first chapter: plain, concrete, warm, short paragraphs, every new symbol explained once.
+  Deep does not mean dense. It means: the real technique, the real numbers, the failure you will actually meet
+  and how to see it, then the learner does it. One idea per step. Still HTML/CSS-fluent, still no Python.
+- What makes a lesson expert-level here: (1) it teaches a technique professionals use, by name, with the reason
+  it exists; (2) the learner writes or completes the working core themselves, and the check measures the result
+  (a number, a spectrum, a decoded byte, a passing test), not the text of the code; (3) at least one step is a
+  bug hunt or a "which of these and why" quiz with real trade-offs; (4) it ends by pointing at the learner's own
+  projects or a real codebase where this exact thing lives. Prefer measured truths over hand-waving: if you
+  say a filter is 12 dB per octave, a step should measure it.
+- A capstone is welcome as the last lesson: a small whole thing built from the chapter's parts, with a check
+  loose enough to allow the learner's own choices.
+- Keep to what the benches and `ww.api` can already run. Reuse the module's benches; add a bench only when the
+  new material truly needs one. Checks must stay fast (a few seconds) and must not need hardware, the network,
+  a plug-in build, or sound coming out of the speakers.
+- Node tests run in CI on Linux with no tools on the PATH: anything that needs clang, gforth, gs, luajit, uxnasm
+  or the ARM/AVR compilers must be skipped (with a printed note) when the tool isn't found, the way the existing
+  tests do it.
+- Several writers work in this folder at the same time, one module each. Run only your own node test and

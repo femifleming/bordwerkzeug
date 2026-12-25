@@ -6,6 +6,11 @@
  * to out.wav (left and right) and ends the program, so the lines after StartAudio never run.
  *
  * Knobs on the ADC come in on stdin:  K0 0.5   or   K0 ramp 0 1   (turned over the run)
+ *
+ * With WW_DAISY_LOOP defined (the bench does it for steps that ask), StartAudio comes back, as on the
+ * real board, and the audio runs whenever main waits: System::Delay(ms) plays that many milliseconds.
+ * hw.dac writes are noted (a 12-bit number, 0..4095, is 0..3.3 V on the pin), and CpuLoadMeter times
+ * the callback (on your Mac: the per cent is your Mac's, not a Seed's).
  */
 #ifndef WW_DAISY_SEED_H
 #define WW_DAISY_SEED_H
@@ -15,6 +20,15 @@
 #include <cstring>
 #include <cmath>
 #include <cstdarg>
+#include <ctime>
+
+/* big buffers go in the 64 MB SDRAM chip next to the processor: on the real board this puts them in the linker section .sdram_bss */
+#ifdef __APPLE__
+#define DSY_SDRAM_BSS __attribute__((section("__DATA,sdram_bss")))
+#else
+#define DSY_SDRAM_BSS
+#endif
+#define DSY_SDRAM_DATA
 
 #ifndef WW_SECONDS
 #define WW_SECONDS 2
@@ -60,12 +74,63 @@ public:
   uint16_t Get(uint8_t ch) const { return (uint16_t)(GetFloat(ch) * 65535); }
 };
 
+static void ww_daisy_play(double seconds);          /* loop mode: let the audio run for a while */
+static long ww_calls_mtof = 0;                      /* how often the costly maths ran (the bench shows it) */
+
 class System {
 public:
-  static void Delay(uint32_t ms) { ww_now_s += ms / 1000.0; }
+  static void Delay(uint32_t ms) { ww_daisy_play(ms / 1000.0); }
   static uint32_t GetNow() { return (uint32_t)(ww_now_s * 1000); }
   static uint32_t GetUs() { return (uint32_t)(ww_now_s * 1e6); }
 };
+
+/* the two 12-bit DAC pins (D23 and D22 on the Seed): 0..4095 comes out as 0..3.3 V */
+class DacHandle {
+public:
+  enum class Result { OK, ERR };
+  enum class Channel { ONE, TWO, BOTH };
+  enum class Mode { POLLING, DMA };
+  enum class BitDepth { BITS_8, BITS_12 };
+  enum class BufferState { ENABLED, DISABLED };
+  struct Config { uint32_t target_samplerate = 48000; Channel chn = Channel::BOTH; Mode mode = Mode::POLLING; BitDepth bitdepth = BitDepth::BITS_12; BufferState buff_state = BufferState::ENABLED; };
+  Result Init(const Config &c) { cfg = c; ready = true; return Result::OK; }
+  Result WriteValue(Channel chn, uint16_t val) {
+    if (!ready) { if (!warned) { warned = true; fprintf(stderr, "note: hw.dac.WriteValue before hw.dac.Init(config): the DAC pins stay at 0 V\n"); } return Result::ERR; }
+    uint16_t top = cfg.bitdepth == BitDepth::BITS_12 ? 4095 : 255;
+    if (val > top) val = top;
+    for (int c = 0; c < 2; c++) if (chn == Channel::BOTH || (int)chn == c) {
+      if (writes++ < 2000) fprintf(stderr, "@@ dac %.3f %d %u %.4f\n", ww_now_s * 1000, c + 1, val, val * 3.3 / top);
+    }
+    return Result::OK;
+  }
+private:
+  Config cfg; bool ready = false, warned = false; long writes = 0;
+};
+
+/* how much of each block's time the callback uses: OnBlockStart() first thing in the callback, OnBlockEnd() last */
+class CpuLoadMeter {
+  double period = 0.001, avg = 0, mn = 1e9, mx = 0, began = 0; long starts = 0, ends = 0;
+  static double now() { timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
+public:
+  void Init(float sampleRateInHz, int blockSizeInSamples, float smoothingFilterCutoffHz = 1.0f) { (void)smoothingFilterCutoffHz; period = blockSizeInSamples / (double)sampleRateInHz; Reset(); }
+  void Reset() { avg = 0; mn = 1e9; mx = 0; starts = ends = 0; }
+  void OnBlockStart() { began = now(); starts++; }
+  void OnBlockEnd() {
+    double load = (now() - began) / period;
+    ends++;
+    avg += (load - avg) / (ends < 200 ? ends : 200);
+    if (load < mn) mn = load;
+    if (load > mx) mx = load;
+    if (ends == starts) fprintf(stderr, "%s", "");
+  }
+  float GetAvgCpuLoad() const { return (float)avg; }
+  float GetMinCpuLoad() const { return (float)(mn > 1e8 ? 0 : mn); }
+  float GetMaxCpuLoad() const { return (float)mx; }
+  long ww_starts() const { return starts; }
+  long ww_ends() const { return ends; }
+  ~CpuLoadMeter() {}
+};
+static long ww_meter_starts = 0, ww_meter_ends = 0;
 
 static void ww_dput16(FILE *f, unsigned v) { fputc(v & 255, f); fputc((v >> 8) & 255, f); }
 static void ww_dput32(FILE *f, unsigned long v) { ww_dput16(f, (unsigned)(v & 65535)); ww_dput16(f, (unsigned)(v >> 16)); }

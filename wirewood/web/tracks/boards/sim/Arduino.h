@@ -110,7 +110,28 @@ static WwInput ww_in[20];
 static bool ww_inset[20];
 
 static void ww_finish();
-static inline void ww_tick(uint64_t us) { ww_us += us; if (ww_us >= ww_limit) ww_finish(); }
+/* one tick of the Uno's 16 MHz clock is a sixteenth of a microsecond: ww_sub counts those.
+ * ww_hw goes true once a sketch touches a timer, the ADC or the UART by register: from then on time
+ * moves through ww_hw_advance, which runs any interrupt (ISR) that comes due on the way. */
+static uint32_t ww_sub = 0;
+static bool ww_hw = false;
+static void ww_hw_advance(uint64_t cycles);
+static void ww_oc_refresh();
+/* the pretend ESP32 (ww_rtos.h) has tasks: there, time a task spends working or waiting goes through these */
+static void (*ww_busy_hook)(uint64_t us) = nullptr;
+static void (*ww_block_hook)(uint64_t us) = nullptr;
+static void (*ww_report_hook[4])();
+static int ww_nreport = 0;
+static bool ww_wifi_on = false;
+struct WwUdp { long ms; int len; uint8_t data[512]; };
+static WwUdp ww_udp[32];                         /* "UDP <ms> <hex bytes>": packets on their way to the board */
+static int ww_nudp = 0;
+static inline void ww_tick(uint64_t us) { if (ww_busy_hook) { ww_busy_hook(us); return; } if (ww_hw) { ww_hw_advance(us * 16); return; } ww_us += us; if (ww_us >= ww_limit) ww_finish(); }
+static inline void ww_cycles(uint32_t n) {
+  if (ww_hw) { ww_hw_advance(n); return; }
+  ww_sub += n;
+  if (ww_sub >= 16) { ww_us += ww_sub >> 4; ww_sub &= 15; if (ww_us >= ww_limit) ww_finish(); }
+}
 
 static void ww_trace(const char *kind, int pin, double v) {
   if (ww_traced < ww_trace_max) { fprintf(stderr, "@@ %s %.3f %d %g\n", kind, ww_us / 1000.0, pin, v); ww_traced++; }
@@ -126,7 +147,7 @@ static int ww_pinno(int pin) { return pin >= 0 && pin < 20 ? pin : -1; }
 /* ------------------------------------------------------------------ time */
 static inline unsigned long micros() { ww_tick(1); return (unsigned long)ww_us; }
 static inline unsigned long millis() { ww_tick(1); return (unsigned long)(ww_us / 1000); }
-static inline void delay(unsigned long ms) { ww_tick((uint64_t)ms * 1000); }
+static inline void delay(unsigned long ms) { if (ww_block_hook) { ww_block_hook((uint64_t)ms * 1000); return; } ww_tick((uint64_t)ms * 1000); }
 static inline void delayMicroseconds(unsigned int us) { ww_tick(us); }
 static inline void yield() { ww_tick(1); }
 
@@ -135,6 +156,7 @@ static void pinMode(int pin, int mode) {
   int p = ww_pinno(pin); if (p < 0) return;
   ww_mode[p] = (uint8_t)mode;
   if (ww_traced < ww_trace_max) { fprintf(stderr, "@@ mode %.3f %d %d\n", ww_us / 1000.0, p, mode); ww_traced++; }
+  if (ww_hw) ww_oc_refresh();
   ww_tick(2);
 }
 static void digitalWrite(int pin, int v) {
@@ -144,9 +166,22 @@ static void digitalWrite(int pin, int v) {
   if (v != ww_level[p]) { ww_toggles[p]++; ww_level[p] = (uint8_t)v; ww_event(p, 0, (float)v); ww_trace("pin", p, v); }
   ww_tick(4);
 }
+struct WwSeq { int n; long t[64]; int v[64]; };
+static WwSeq ww_seq[20];                       /* "A0 seq 0 1023 300 205 ...": the value from each time on */
+static int ww_mux_pin = -1, ww_mux_sel[3], ww_mux_val[8];   /* "MUX A0 2 3 4 v0..v7": a 4051 in front of an analog pin */
+static int ww_noise = 0;                       /* "NOISE 3": every ADC reading wobbles by up to 3 either way */
+static uint32_t ww_noise_seed = 12345;
+static int ww_noisy(int v) {
+  if (ww_noise <= 0) return v;
+  ww_noise_seed = ww_noise_seed * 1664525u + 1013904223u;
+  v += (int)((ww_noise_seed >> 16) % (unsigned)(2 * ww_noise + 1)) - ww_noise;
+  return v < 0 ? 0 : v > 1023 ? 1023 : v;
+}
 static int ww_inputValue(int p) {
   WwInput &in = ww_in[p];
   long ms = (long)(ww_us / 1000);
+  if (p == ww_mux_pin) return ww_mux_val[(ww_level[ww_mux_sel[0]] ? 1 : 0) | (ww_level[ww_mux_sel[1]] ? 2 : 0) | (ww_level[ww_mux_sel[2]] ? 4 : 0)];
+  if (ww_seq[p].n) { int v = ww_seq[p].v[0]; for (int i = 0; i < ww_seq[p].n; i++) if (ms >= ww_seq[p].t[i]) v = ww_seq[p].v[i]; return v; }
   if (in.ramp) return in.a + (int)((in.b - in.a) * (double)ww_us / (double)ww_limit);
   if (in.to > in.from && (ms < in.from || ms >= in.to)) return -1;
   return in.value;
@@ -163,7 +198,7 @@ static int analogRead(int pin) {
   int p = pin < 14 ? pin + 14 : pin;
   ww_tick(112);
   if (p < 14 || p > 19) return 0;
-  if (ww_inset[p]) { int v = ww_inputValue(p); if (v >= 0) return v < 0 ? 0 : v > 1023 ? 1023 : v; }
+  if (ww_inset[p]) { int v = ww_inputValue(p); if (v >= 0) return ww_noisy(v < 0 ? 0 : v > 1023 ? 1023 : v); }
   return 0;
 }
 static void analogWrite(int pin, int v) {
@@ -195,9 +230,7 @@ static void tone(int pin, unsigned int freq, unsigned long duration = 0) {
   ww_tick(10);
 }
 
-/* the timer registers: on a real Uno, writing them changes how fast PWM runs; here they're just bytes */
-static volatile uint8_t TCCR0A, TCCR0B = 3, TCCR1A, TCCR1B = 3, TCCR2A, TCCR2B = 4, TIMSK0, TIMSK1, TIMSK2, OCR0A, OCR0B, OCR2A, OCR2B;
-static volatile uint16_t OCR1A, OCR1B;
+#include "ww_avr.h"   /* the ATmega328P underneath: ports, timers, the ADC, the UART, interrupts */
 
 /* ------------------------------------------------------------------ random */
 static inline long random(long hi) { ww_tick(10); return hi > 0 ? (long)(rand() % hi) : 0; }
@@ -258,13 +291,15 @@ class WwSerial {
     out(b + i + 1);
   }
 public:
-  void begin(long) {}
+  void begin(long baud) { ww_uart_begin(baud); }
   void end() {}
   operator bool() const { return true; }
-  int available() { return 0; }
-  int read() { return -1; }
+  int available() { return ww_uart_available(63); }
+  int read() { return ww_uart_read(63); }
+  int peek() { return ww_uart_peek(63); }
   void flush() { fflush(stdout); }
-  size_t write(uint8_t c) { char t[2] = {(char)c, 0}; out(t); return 1; }
+  size_t write(uint8_t c) { if (ww_uart_midi) { ww_uart_send(c); return 1; } char t[2] = {(char)c, 0}; out(t); return 1; }
+  size_t write(const uint8_t *b, size_t n) { for (size_t i = 0; i < n; i++) write(b[i]); return n; }
   void print(const char *t) { out(t ? t : ""); }
   void print(const String &t) { out(t.c_str()); }
   void print(char c) { char t[2] = {c, 0}; out(t); }
@@ -344,12 +379,15 @@ static void ww_finish() {
   if (done) exit(0);
   done = true;
   fflush(stdout);
+  ww_oc_flush(true);
   if (ww_ni2s) ww_wav("out.wav", ww_i2s, (long)(ww_ni2s / ww_i2s_ch), ww_i2s_ch, ww_i2s_rate);
   else ww_render();
   for (int p = 0; p < 20; p++) if (ww_used[p] || ww_mode[p]) {
     int distinct = 0; for (int v = 0; v < 256; v++) distinct += ww_pwmseen[p][v];
     fprintf(stderr, "@@ stat %d %ld %ld %d %ld %ld %d %d\n", p, ww_writes[p], ww_pwms[p], distinct, ww_toggles[p], ww_tones[p], ww_mode[p], ww_level[p]);
   }
+  ww_hw_report();
+  for (int i = 0; i < ww_nreport; i++) ww_report_hook[i]();
   fprintf(stderr, "@@ end %.3f %d\n", (ww_us < ww_limit ? ww_us : ww_limit) / 1000.0, ww_traced >= ww_trace_max ? 1 : 0);
   fflush(stderr);
   exit(0);
@@ -362,11 +400,38 @@ static void ww_read_inputs() {
     if (!strncmp(line, "GET ", 4)) { if (ww_nreq < 32) { strncpy(ww_requests[ww_nreq], line + 4, 255); ww_requests[ww_nreq++][255] = 0; } continue; }
     char name[8]; char word[16]; int pin = -1;
     if (sscanf(line, "%7s", name) != 1) continue;
+    if (!strcmp(name, "NOISE")) { sscanf(line, "%*s %d", &ww_noise); continue; }
+    if (!strcmp(name, "RX")) { ww_uart_feed(line + 2); continue; }
+    if (!strcmp(name, "UDP")) {
+      if (ww_nudp < 32) {
+        WwUdp &u = ww_udp[ww_nudp]; int used = 0; unsigned b; int k;
+        if (sscanf(line, "%*s %ld%n", &u.ms, &used) == 1) {
+          const char *at = line + used; u.len = 0;
+          while (u.len < 512 && sscanf(at, "%x%n", &b, &k) == 1) { u.data[u.len++] = (uint8_t)b; at += k; }
+          ww_nudp++;
+        }
+      }
+      continue;
+    }
+    if (!strcmp(name, "MUX")) {
+      char a[8]; int n = 0, used = 0;
+      if (sscanf(line, "%*s %7s %d %d %d%n", a, &ww_mux_sel[0], &ww_mux_sel[1], &ww_mux_sel[2], &used) == 4 && a[0] == 'A') {
+        ww_mux_pin = 14 + (a[1] - '0'); ww_inset[ww_mux_pin] = true;
+        const char *at = line + used; int v, k;
+        while (n < 8 && sscanf(at, "%d%n", &v, &k) == 1) { ww_mux_val[n++] = v; at += k; }
+        for (int i = 0; i < 3; i++) if (ww_mux_sel[i] < 0 || ww_mux_sel[i] > 19) ww_mux_pin = -1;
+      }
+      continue;
+    }
     if (name[0] == 'A' && name[1] >= '0' && name[1] <= '5') pin = 14 + (name[1] - '0');
     else if (name[0] == 'D') pin = atoi(name + 1);
     if (pin < 0 || pin > 19) continue;
     WwInput in = {0, 0, 0, 0, 0, false};
-    if (sscanf(line, "%*s %15s", word) == 1 && !strcmp(word, "ramp")) { in.ramp = true; sscanf(line, "%*s %*s %d %d", &in.a, &in.b); }
+    if (sscanf(line, "%*s %15s", word) == 1 && !strcmp(word, "seq")) {
+      const char *at = strstr(line, "seq") + 3; long t; int v, k; WwSeq &q = ww_seq[pin]; q.n = 0;
+      while (q.n < 64 && sscanf(at, "%ld %d%n", &t, &v, &k) == 2) { q.t[q.n] = t; q.v[q.n++] = v; at += k; }
+    }
+    else if (sscanf(line, "%*s %15s", word) == 1 && !strcmp(word, "ramp")) { in.ramp = true; sscanf(line, "%*s %*s %d %d", &in.a, &in.b); }
     else sscanf(line, "%*s %d %ld %ld", &in.value, &in.from, &in.to);
     ww_in[pin] = in; ww_inset[pin] = true;
   }

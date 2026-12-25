@@ -18,3 +18,30 @@ canvas.norns-oled { display: block; width: 100%; height: auto; aspect-ratio: 2 /
 .norns-param { display: flex; justify-content: space-between; padding: 2px 0; color: var(--dim); }
 .norns-param b { color: var(--text); font-weight: 400; }
 .norns-sep { color: var(--faint); letter-spacing: .02em; font-size: 10px; margin-top: 4px; }
+/* the panels under the box: they appear when a script uses that part of norns */
+.norns-panel { margin-top: 12px; }
+canvas.norns-grid { display: block; width: 100%; max-width: 380px; height: auto; aspect-ratio: 2 / 1; cursor: pointer; touch-action: none; background: #1b1c1b; }
+canvas.norns-cut { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.norns-cutinfo { font: 10px var(--mono); margin-top: 5px; line-height: 1.5; white-space: pre-wrap; }
+.norns-cutin { color: var(--dim); }
+.norns-jack { display: flex; gap: 6px; align-items: center; margin-top: 6px; font: 10px var(--mono); color: var(--dim); flex-wrap: wrap; }
+.norns-wire { font: 10px var(--mono); background: var(--bg); padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; }
+.norns-msg { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 1px; color: var(--dim); }
+.norns-msg .who { color: var(--faint); white-space: nowrap; }
+.norns-msg.out .who { color: #9fd6b0; }
+.norns-msg .what { color: var(--text); overflow-wrap: anywhere; }
+.norns-msg code { grid-column: 1 / -1; color: var(--orange); background: none; padding: 0; overflow-wrap: anywhere; word-spacing: 3px; }
+.norns-card { font: 10px var(--mono); background: var(--bg); padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; }
+.norns-file b { color: var(--text); font-weight: 400; overflow-wrap: anywhere; }
+.norns-file pre { margin: 2px 0 0; padding: 0 0 0 8px; background: none; color: var(--dim); font: 10px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 150px; overflow: auto; }
+/* the boot bench: one lane per unit */
+.norns-boot { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.norns-bootrow { display: grid; grid-template-columns: 132px 1fr 78px; gap: 8px; align-items: center; font: 10px var(--mono); color: var(--dim); }
+.norns-bootrow .name { overflow-wrap: anywhere; color: var(--text); }
+.norns-bootrow .lane { position: relative; height: 14px; background: var(--bg); }
+.norns-bootrow .bar { position: absolute; top: 3px; height: 8px; background: #6f9c8e; }
+.norns-bootrow .fail { position: absolute; top: -1px; margin-left: -4px; color: var(--bad); font-style: normal; }
+.norns-bootrow.dead .name, .norns-bootrow.dead .when, .norns-bootrow.stuck .when { color: var(--bad); }
+.norns-bootrow .when { text-align: right; }
+.norns-bootsay { font: 12px var(--mono); color: var(--dim); }
+.norns-bootsay.good { color: #9fd6b0; } .norns-bootsay.bad { color: var(--bad); }

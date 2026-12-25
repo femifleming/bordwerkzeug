@@ -7,6 +7,8 @@
 //   pitch(s, sr, from, to)         the pitch of a stretch of sound (autocorrelation), in Hz
 //   rmsAt / brightAt / goertzel    how loud, how bright, how strong one frequency is, in a stretch (seconds)
 //   strongest(s, sr, lo, hi)       the loudest frequency between lo and hi Hz
+//   tone(s, sr, f, from, to)       the same, through a smooth (Hann) window: weak partials next to strong ones
+//   peakHz(s, sr, lo, hi, from, to) the loudest frequency between lo and hi, to a hundredth of a hertz
 //   rng(seed)                      a repeatable Math.random (so every run, and every check, is the same)
 import { guard } from '../signal/dsp.js';
 
@@ -36,6 +38,9 @@ export const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
  *   show(grid, width)      a flat array that is really rows of `width` (a drum skin)
  *   show(ring, 'ring')     an array drawn as a closed ring of masses (scanned synthesis)
  *   SR, mtof, Math (with a repeatable Math.random)
+ *   ear.peak(samples, lo, hi, from, to)   the loudest frequency between lo and hi Hz (from..to in seconds)
+ *   ear.level(samples, hz, from, to)      how strong one frequency is
+ *   ear.pitch(samples, from, to)          the pitch, in Hz (the deep chapter measures its own sounds)
  */
 export function runBody(code, { limit = 1.5e8 } = {}) {
   const prints = [], shapes = [];
@@ -73,6 +78,11 @@ export function runBody(code, { limit = 1.5e8 } = {}) {
       shapes.push({ kind, data, w: cols });
     },
     SR, mtof, Math: M,
+    ear: {
+      peak: (x, lo = 40, hi = 2000, from = 0, to = 0.5) => peakHz(x, SR, lo, hi, from, to),
+      level: (x, f, from = 0, to = 0.5) => tone(x, SR, f, from, to),
+      pitch: (x, from = 0.05, to = 0.25) => pitch(x, SR, from, to),
+    },
   };
   const result = extra => {
     const info = analyse(samples);
@@ -208,4 +218,37 @@ export function lowest(s, sr = SR, lo = 40, hi = 2000, a = 0, b = 0.5, step = 4,
   for (const g of gs) top = Math.max(top, g);
   for (let i = 1; i < gs.length - 1; i++) if (gs[i] >= frac * top && gs[i] >= gs[i - 1] && gs[i] >= gs[i + 1]) return fs[i];
   return 0;
+}
+
+/** how strong one frequency is, through a Hann window (about 1 for a steady sine of amplitude 1): a strong
+ *  neighbour leaks far less into this than into goertzel( ), so weak partials can be measured */
+export function tone(s, sr, f, a = 0, b = 1e9) {
+  if (!s) return 0;
+  const [i0, i1] = span(s, sr, a, b);
+  const n = i1 - i0;
+  if (n < 8) return 0;
+  const w = 2 * Math.PI * f / sr, cw = Math.cos(w), sw = Math.sin(w), h = 2 * Math.PI / n, ch = Math.cos(h), sh = Math.sin(h);
+  let c = 1, d = 0, hc = 1, hs = 0, re = 0, im = 0;      // (c, d) turns at the frequency, (hc, hs) once over the window
+  for (let i = i0; i < i1; i++) {
+    const x = s[i] * (1 - hc);
+    re += x * c; im += x * d;
+    const c2 = c * cw - d * sw; d = d * cw + c * sw; c = c2;
+    const h2 = hc * ch - hs * sh; hs = hs * ch + hc * sh; hc = h2;
+  }
+  return 2 * Math.sqrt(re * re + im * im) / n;
+}
+
+/** the loudest frequency between lo and hi Hz in a stretch of sound: a scan, then closing in to 0.01 Hz */
+export function peakHz(s, sr = SR, lo = 40, hi = 2000, a = 0, b = 0.5) {
+  if (!s || !s.length || !(hi > lo)) return 0;
+  const [i0, i1] = span(s, sr, a, b);
+  const secs = Math.max(0.005, (i1 - i0) / sr), step = Math.min((hi - lo) / 4, 0.5 / secs);
+  let best = lo, top = -1;
+  for (let f = lo; f <= hi + 1e-9; f += step) { const g = tone(s, sr, f, a, b); if (g > top) { top = g; best = f; } }
+  let l = Math.max(lo, best - step), r = Math.min(hi, best + step);
+  for (let k = 0; k < 24 && r - l > 0.01; k++) {          // the peak is one smooth hump: close in on it
+    const m1 = l + (r - l) / 3, m2 = r - (r - l) / 3;
+    if (tone(s, sr, m1, a, b) < tone(s, sr, m2, a, b)) l = m1; else r = m2;
+  }
+  return (l + r) / 2;
 }

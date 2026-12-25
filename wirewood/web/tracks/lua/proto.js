@@ -46,11 +46,13 @@ export function parseOutput(stdout) {
 
 /** LuaJIT's error text -> { line, message, friendly } (file is main.lua for lua.run, script.lua for norns) */
 export function parseLuaError(stderr, file = 'main.lua') {
-  const s = String(stderr || '').replace(/^luajit: /m, '');
+  const s = String(stderr || '').replace(/^(?:\S*\/)?luajit: /m, '');
   const first = s.split('\n').find(l => l.trim() && !/^stack traceback/.test(l)) || s.trim();
   const re = new RegExp(file.replace('.', '\\.') + ':(\\d+): (.*)');
-  const m = first.match(re) || s.match(re);
-  const message = m ? m[2] : first.replace(/^\[string "[^"]*"\]:\d+: /, '');
+  // the message is the first line. When that line has no position (error(msg, 0), or an error inside a
+  // chunk made by load), only the LINE is taken from the traceback: where in the file it came from.
+  const here = first.match(re), m = here || s.match(re);
+  const message = here ? here[2] : first.replace(/^\[string "[^"]*"\]:\d+: /, '');
   return { line: m ? +m[1] : undefined, message, friendly: friendlyLua(message, m ? +m[1] : 0) };
 }
 
@@ -101,7 +103,7 @@ export async function runLua(api, code, { stdin, seconds = 5 } = {}) {
   else if (!r.ok) {
     const e = parseLuaError(r.stderr, 'main.lua');
     res.error = e.friendly; res.line = e.line; res.message = e.message;
-    out += (out ? '\n' : '') + String(r.stderr || '').replace(/^luajit: /, '').split('\n')[0];
+    out += (out ? '\n' : '') + String(r.stderr || '').replace(/^(?:\S*\/)?luajit: /, '').split('\n')[0];
   }
   res.output = out;
   return res;

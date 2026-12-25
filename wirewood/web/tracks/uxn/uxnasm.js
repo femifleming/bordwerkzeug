@@ -1,7 +1,8 @@
 // uxnasm.js: an Uxntal assembler in JavaScript, made to give the same bytes as the real uxnasm
 // (Devine Lu Linvega's, the 30 May 2024 version on this Mac). No DOM here, so node can test it.
 //
-//   assemble(text) -> { ok, rom: Uint8Array (from |0100 on), labels: Map, lineOf: Int32Array, error, line }
+//   assemble(text, { files }) -> { ok, rom: Uint8Array (from |0100 on), labels: Map, lineOf: Int32Array, unused: [names], error, line }
+//   files: { 'lib.tal': text } are what ~lib.tal can include
 //
 // The runes it understands:
 //   |0100 |label   absolute padding: "the next byte goes at this address"
@@ -17,6 +18,7 @@
 //   ( comment )    ignored, and they nest;  [ ] are ignored too (they're for readers)
 //   { ... }        a lambda: an unnamed label at the closing brace (so ?{ skips, { jumps over)
 //   %name { ... }  a macro: the words inside are pasted wherever you write name
+//   ~file.tal      include: that file's words are read right here, as if they were typed in
 
 export const OPS = ['LIT', 'INC', 'POP', 'NIP', 'SWP', 'ROT', 'DUP', 'OVR', 'EQU', 'NEQ', 'GTH', 'LTH', 'JMP', 'JCN', 'JSR', 'STH',
   'LDZ', 'STZ', 'LDR', 'STR', 'LDA', 'STA', 'DEI', 'DEO', 'ADD', 'SUB', 'MUL', 'DIV', 'AND', 'ORA', 'EOR', 'SFT'];
@@ -98,13 +100,13 @@ function words(text, line0 = 1) {
   return out;
 }
 
-export function assemble(text) {
+export function assemble(text, { files = null } = {}) {
   const mem = new Uint8Array(0x10000);
   const lineOf = new Int32Array(0x10000);
   const labels = new Map(), macros = new Map(), refs = [];
   let ptr = 0, end = 0x100, scope = 'on-reset', lambdaCount = 0;
   const lambdaStack = [];
-  let line = 1, depth = 0;
+  let line = 1, depth = 0, pinned = 0, including = 0;
 
   const fail = msg => { throw new AsmError(msg, line); };
   const byte = b => {
@@ -140,7 +142,7 @@ export function assemble(text) {
 
   function parse(tok) {
     const w = tok.w;
-    line = tok.line;
+    line = pinned || tok.line;
     if (w.length > 63) fail('This word is too long (63 characters at most).');
     const rest = w.slice(1);
     switch (w[0]) {
@@ -161,7 +163,15 @@ export function assemble(text) {
       case '?': ref(rest, '?', ptr + 1); byte(0x20); return short(0xffff);
       case '!': ref(rest, '!', ptr + 1); byte(0x40); return short(0xffff);
       case '"': for (const ch of new TextEncoder().encode(rest)) byte(ch); return;
-      case '~': return fail(`${w}: including other files (~) isn't possible here: put everything in this one file.`);
+      case '~': {
+        if (!files) return fail(`${w}: including other files (~) isn't possible here: put everything in this one file.`);
+        if (files[rest] === undefined) return fail(`${w}: there is no file called ${rest} to include. The files here: ${Object.keys(files).join(', ') || 'none'}.`);
+        if (++including > 8) fail(`${w}: this file includes itself, round and round.`);
+        const was = pinned; pinned = pinned || tok.line;                 // a mistake inside the file is shown on the ~ line
+        feed(words(files[rest]));
+        pinned = was; including--;
+        return;
+      }
       case '$': case '|': {
         let n;
         if (isHex(rest)) n = parseInt(rest, 16);
@@ -190,16 +200,15 @@ export function assemble(text) {
       const m = macros.get(w);
       for (const t of words(m.body, m.bodyLine)) { if (t.macro) fail('A macro can\'t define another macro.'); parse(t); }
       depth--;
-      line = tok.line;
+      line = pinned || tok.line;
       return;
     }
     ref(w, ' ', ptr + 1); byte(0x60); short(0xffff);
   }
-
-  try {
-    for (const tok of words(text)) {
+  function feed(toks) {
+    for (const tok of toks) {
       if (tok.macro !== undefined) {
-        line = tok.line;
+        line = pinned || tok.line;
         const name = tok.macro;
         if (!name || isHex(name) || opcode(name) >= 0) fail(`%${name} can't be a macro name.`);
         if (macros.has(name)) fail(`There are two macros called ${name}.`);
@@ -208,12 +217,17 @@ export function assemble(text) {
       }
       parse(tok);
     }
+  }
+
+  try {
+    feed(words(text));
     if (lambdaStack.length) { line = refs.length ? refs[refs.length - 1].line : line; fail('A { never closes: every { needs a } after it.'); }
     for (const r of refs) {
       line = r.line;
       const l = labels.get(r.name);
       if (!l) {
-        const near = [...labels.keys()].find(k => k.toLowerCase() === r.name.toLowerCase() || k.endsWith('/' + r.name));
+        const tail = r.name.includes('/') ? r.name.slice(r.name.lastIndexOf('/')) : '/' + r.name;
+        const near = [...labels.keys()].find(k => !k.startsWith('λ') && (k.toLowerCase() === r.name.toLowerCase() || k.endsWith(tail)));
         const op = opcode(r.name.toUpperCase()) >= 0 && r.rune === ' ';
         fail(op ? `I don't know "${r.name}": opcodes are written in CAPITALS (${r.name.toUpperCase()}).`
           : `I don't know the label "${r.name}".` + (near ? ` Did you mean ${near}?` : ' Is it spelled the same where you made it with @ or &?'));
@@ -239,5 +253,7 @@ export function assemble(text) {
   while (last >= 0x100 && mem[last] === 0) last--;
   const rom = mem.slice(0x100, last + 1);
   const named = new Map([...labels].filter(([k]) => !k.startsWith('λ')).map(([k, v]) => [k, v.addr]));
-  return { ok: true, rom, labels: named, lineOf, size: rom.length };
+  // what uxnasm lists as "-- Unused label": never referred to, and not starting with a capital (devices and enums do, so they stay quiet)
+  const unused = [...labels].filter(([k, v]) => !k.startsWith('λ') && !v.used && !(k[0] >= 'A' && k[0] <= 'Z')).map(([k]) => k);
+  return { ok: true, rom, labels: named, lineOf, size: rom.length, unused };
 }

@@ -46,3 +46,8 @@ canvas.er-screen { width: 256px; height: 128px; image-rendering: pixelated; bord
 .er-asm { background: var(--bg); border: 0; padding: 8px 10px; font: 11px/1.45 var(--mono); color: var(--dim); max-height: 360px; overflow: auto; white-space: pre; }
 .er-a.vfp { color: #ef7d6b; } .er-a.neon { color: #8fc7a0; } .er-a.xfer { color: var(--orange); } .er-a.head { color: var(--text); margin-top: 6px; }
 .er-a.loop { background: rgba(200, 194, 180, .08); }
+/* the deep chapter: a spectrum under the scope, a step's Lua test, an alignment promise in the assembly */
+canvas.er-spectrum { height: 150px; }
+.er-tested { font: 11.5px/1.5 var(--mono); color: var(--dim); margin-top: 4px; }
+.er-tested b { color: var(--text); font-weight: 500; }
+.er-a.hint { color: var(--bad); text-decoration: underline; }

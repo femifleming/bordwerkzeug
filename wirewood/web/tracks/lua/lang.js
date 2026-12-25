@@ -19,7 +19,11 @@ const CORE = ['local', 'function', 'return', 'end', 'then', 'elseif', 'else', 'w
   'string.format', 'string.rep', 'string.sub', 'string.upper', 'string.lower', 'string.byte', 'string.char', 'gmatch', 'match', 'gsub', 'format',
   'table.insert', 'table.remove', 'table.concat', 'table.sort',
   'coroutine.create', 'coroutine.resume', 'coroutine.yield', 'coroutine.status', 'coroutine.wrap', 'package.preload',
-  '__index', '__tostring'];
+  '__index', '__tostring',
+  // the deep chapter
+  'rawget', 'rawset', 'xpcall', 'debug.traceback', 'collectgarbage', 'load', 'setfenv', 'os.clock', 'package.loaded',
+  'string.find', 'string.match', 'string.gmatch', 'string.gsub', 'find', 'sub', 'rep',
+  '__newindex', '__call', '__add', '__sub', '__mul', '__eq', '__lt', '__le', '__concat', '__len'];
 
 export const NORNS_WORDS = ['init', 'redraw', 'key', 'enc', 'cleanup',
   'screen.clear', 'screen.level', 'screen.move', 'screen.move_rel', 'screen.line', 'screen.line_rel', 'screen.rect', 'screen.circle', 'screen.arc',

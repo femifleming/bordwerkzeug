@@ -1,6 +1,7 @@
 // What each ship bench does with your code, without drawing anything (so node can test it too).
 // Every function gives back the result object a step's check() reads.
 import { world, runScript, worldFrom, headId, headTree, treeOf, ancestors } from './git.js';
+import './git-deep.js';                    // plugs the deep chapter's commands into the little git
 import { checkWorkflow, simulate, EVENTS } from './yaml.js';
 import { ciRun } from './cmake.js';
 import { runFlaky } from './flaky.js';

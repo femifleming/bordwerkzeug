@@ -2,6 +2,13 @@
 // a keyboard that shows the next finger, and drills of real lines from the other modules.
 import { drillBench, textBench, keysPanel } from './bench.js';
 import { weakest } from './drill.js';
+import { proofBench, golfBench, argvBench } from './bench-deep.js';
+import { deepLessons, deepPuzzles, deepTests } from './lessons-deep.js';
+
+// a command line in an editor: flags, quotes, the marks that join programs
+const SH = { rules: [[/#.*/, 'c'], [/'[^']*'|"(?:\\.|[^"\\])*"/, 's'], [/(?<=\s)--?[\w-]+/, 'v'], [/\|\||&&|[|;&<>]+/, 'p'], [/^\s*[\w./~-]+/m, 'f'], [/\b\d+\b/, 'n']],
+  words: ['git', 'status', 'commit', 'diff', 'switch', 'restore', 'make', 'grep', 'find', 'xargs', 'clang', 'uxnasm', 'uxncli', 'gforth', '--oneline', '--stat', '--staged'],
+  comment: '#', pairs: '()[]{}""', word: /[^\s]/, balance: false };
 
 const ok = (acc = 85) => r => !r.done ? 'Type it to the end (click the text first).'
   : r.accuracy >= acc ? true : `${r.accuracy}% right: press "start again" and go a little slower. Aim for ${acc}%.`;
@@ -17,8 +24,12 @@ export default {
     <b>warm-up</b> (on the rack) picks real lines from the other modules, leaning on the keys you miss most.</p>
     <p>And every editor in Wirewood helps: brackets and quotes close themselves, <kbd>tab</kbd> completes a word
     (or grows <code>for</code> into a whole loop), <kbd>⌘/</kbd> comments lines, <kbd>⌘D</kbd> duplicates,
-    <kbd>⌥↑</kbd> <kbd>⌥↓</kbd> move lines, and the line under the editor warns about a bracket left open.</p>`,
-  benches: { drill: drillBench, text: textBench },
+    <kbd>⌥↑</kbd> <kbd>⌥↓</kbd> move lines, and the line under the editor warns about a bracket left open.</p>
+    <p>The second part, <b>at speed</b>, is long lines of C, Lua, Forth, Uxntal, PostScript and the terminal; bug hunts where the
+    real tools show which typos they catch and which they let through; and three measures besides speed: accuracy,
+    steadiness, and your slowest pairs of keys.</p>`,
+  languages: { 'keys-sh': SH },
+  benches: { drill: drillBench, text: textBench, proof: proofBench, golf: golfBench, argv: argvBench },
   panel: ww => keysPanel(ww, weakest),
 
   lessons: [
@@ -118,6 +129,7 @@ export default {
       ],
       outro: 'Shortcuts work in every editor in Wirewood, in every module.',
     },
+    ...deepLessons,
   ],
 
   puzzles: [
@@ -127,6 +139,7 @@ export default {
       ...drill('for (int i = 0; i < 96; i++) out[i] = sinf(phase += step);', 90) },
     { id: 'keys-tal', title: 'Uxntal hello', bench: 'drill', say: '<p>A whole Uxntal program that prints one character.</p>', task: 'Type it with at least 90% right.',
       ...drill('|0100 #68 #18 DEO #0a #18 DEO BRK', 90) },
+    ...deepPuzzles,
   ],
 
   tests: [
@@ -135,5 +148,6 @@ export default {
       b.load('ab (c)'); const r = await b.run('ab (c)');
       return r.done && r.accuracy === 100 ? true : JSON.stringify(r);
     } },
+    ...deepTests,
   ],
 };

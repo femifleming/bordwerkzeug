@@ -17,8 +17,8 @@ class WwWiFi {
   bool station = false;
 public:
   void mode(int) {}
-  void begin(const char *ssid, const char *pass = nullptr) { (void)pass; station = true; fprintf(stderr, "@@ wifi join %s\n", ssid); delay(800); }
-  bool softAP(const char *ssid, const char *pass = nullptr) { (void)pass; fprintf(stderr, "@@ wifi ap %s\n", ssid); delay(100); return true; }
+  void begin(const char *ssid, const char *pass = nullptr) { (void)pass; station = true; ww_wifi_on = true; fprintf(stderr, "@@ wifi join %s\n", ssid); delay(800); }
+  bool softAP(const char *ssid, const char *pass = nullptr) { (void)pass; ww_wifi_on = true; fprintf(stderr, "@@ wifi ap %s\n", ssid); delay(100); return true; }
   int status() { delay(10); return WL_CONNECTED; }
   IPAddress localIP() { return station ? IPAddress{192, 168, 1, 42} : IPAddress{192, 168, 4, 1}; }
   IPAddress softAPIP() { return IPAddress{192, 168, 4, 1}; }

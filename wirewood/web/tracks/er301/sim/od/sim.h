@@ -67,8 +67,10 @@ namespace od
     virtual void hardSet(float x) { mValue = mTarget = x; }
     virtual void softSet(float x) { mValue = mTarget = x; }
     const std::string &name() { return mName; }
-    void enableSerialization() {}
-    void disableSerialization() {}
+    void enableSerialization() { mSerialize = true; }
+    void disableSerialization() { mSerialize = false; }
+    bool isSerializationNeeded() { return mSerialize; }
+    bool mSerialize = false;
     void deserializeWithHardSet() {}
     void deserializeWithSoftSet() {}
     std::string mName;
@@ -124,9 +126,42 @@ namespace od
     float *mpData = 0;
     uint32_t mChannelCount = 0;
     uint32_t mSampleCount = 0;
-    uint32_t mSampleRate = 48000;
+    float mSampleRate = 48000.0f;            // the rate it was recorded at: not always the engine's
+    float mSamplePeriod = 1.0f / 48000.0f;
     float get(int i, int channel = 0) { return mpData[i * mChannelCount + channel]; }
+    float getSafe(int i, int channel) { return (i >= 0 && i < (int)mSampleCount) ? mpData[i * mChannelCount + channel] : 0.0f; }
     void set(int i, int channel, float value) { mpData[i * mChannelCount + channel] = value; }
+  };
+
+  // one slice: a marked place in a sample (od/audio/Slice.h)
+  class Slice
+  {
+  public:
+    Slice() {}
+    Slice(int start) : mStart(start) {}
+    Slice(int start, int loopStart, int loopEnd) : mStart(start), mLoopStart(loopStart), mLoopEnd(loopEnd) {}
+    int mStart = 0;
+    int mLoopStart = 0;                      // 0: the start of the slice
+    int mLoopEnd = 0;                        // 0: the end of the slice (the next slice's start)
+    float mSpeed = 1.0f;
+  };
+
+  // a sample's slices, sorted by where they start (od/audio/Slices.h); the sample editor changes
+  // them while the sound runs, so the firmware's heads lock() around reading them
+  class Slices : public ReferenceCounted
+  {
+  public:
+    int size() { return (int)mSorted.size(); }
+    bool isIndexValid(int index) { return index >= 0 && index < (int)mSorted.size(); }
+    Slice *get(int index) { return isIndexValid(index) ? &mSorted[index] : 0; }
+    int getPosition(int index) { return isIndexValid(index) ? mSorted[index].mStart : 0; }
+    void append(const Slice &slice) { mSorted.push_back(slice); }
+    void clear() { mSorted.clear(); }
+    void lock() { mLocks++; }
+    void unlock() { mLocks--; }
+    int mLocks = 0;
+  private:
+    std::vector<Slice> mSorted;
   };
 
   typedef int Color;

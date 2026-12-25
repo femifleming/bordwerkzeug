@@ -1,6 +1,6 @@
 [package]
 name = "wirewood"
-version = "0.3.1"
+version = "0.4.0"
 description = "Wirewood: learn to write code for sound, hardware and firmware"
 edition = "2021"
 license = "MIT"

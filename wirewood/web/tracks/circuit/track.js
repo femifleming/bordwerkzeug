@@ -3,6 +3,8 @@
 // and a step passes when the circuit is right. A few steps write the formula in JavaScript.
 import * as E from './elec.js';
 import { ohmBench, dividerBench, ladderBench, ledBench, samplerBench, rcBench, cvBench, boardBench, calcBench, tryFn, runJs } from './benches.js';
+import { couplingBench, opampBench, switchBench, probeBench, labBench } from './benches-deep.js';
+import { deepLessons, deepPuzzles, deepTests } from './lessons-deep.js';
 
 const near = (a, b, t) => typeof a === 'number' && Math.abs(a - b) <= t;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -30,8 +32,12 @@ export default {
     <p>Here you play with little circuits (drag a slider, watch the current) and then look inside your
     own SP-1: how one pin reads five buttons, why its battery is read through two resistors, what its
     eight LEDs need, how sound becomes numbers and back. It ends with opening one up safely, and the
-    ideas behind circuit bending and Eurorack.</p>`,
-  benches: { ohm: ohmBench, divider: dividerBench, ladder: ladderBench, led: ledBench, sampler: samplerBench, rc: rcBench, cv: cvBench, board: boardBench, calc: calcBench },
+    ideas behind circuit bending and Eurorack.</p>
+    <p>The second part, <b>the analog edge</b>, is the board around the chip: coupling capacitors, op-amps,
+    getting Eurorack voltages in and out of a 3.3 V pin, transistors, the three buses read off the wire, and
+    finding a dead rail with a multimeter.</p>`,
+  benches: { ohm: ohmBench, divider: dividerBench, ladder: ladderBench, led: ledBench, sampler: samplerBench, rc: rcBench, cv: cvBench, board: boardBench, calc: calcBench,
+    coupling: couplingBench, opamp: opampBench, switch: switchBench, probe: probeBench, lab: labBench },
 
   lessons: [
     // ------------------------------------------------------------------ 1
@@ -487,6 +493,9 @@ export default {
       ],
       outro: `You know what's inside, what bites, and what never to write. That's the licence to open things.`,
     },
+
+    // ------------------------------------------------------------------ 9 to 14: the analog edge (lessons-deep.js)
+    ...deepLessons,
   ],
 
   playground: {
@@ -518,6 +527,7 @@ export default {
       say: '<p>Old telephones cut everything above about 3.4 kHz.</p>', task: 'Cutoff between 3 and 4 kHz.', start: 'r=10000 c=0.0000001',
       check: d => d.fc >= 3000 && d.fc <= 4000 ? true : `${Math.round(d.fc)} Hz.`,
       hints: ['4.7 k and 10 nF.'], solution: 'r=4700 c=0.00000001' },
+    ...deepPuzzles,
   ],
 
   tests: [
@@ -544,6 +554,7 @@ export default {
       const r = await b.run('pick=P0.02');
       return r.picked === 'P0.02' ? true : JSON.stringify(r);
     } },
+    ...deepTests,
   ],
 
   links: [
@@ -551,5 +562,8 @@ export default {
     ['Forrest Mims: Getting Started in Electronics', 'https://archive.org/search?query=getting+started+in+electronics+mims'],
     ['Nicolas Collins: Handmade Electronic Music', 'https://www.nicolascollins.com/handmade.htm'],
     ['Doepfer: the Eurorack bus', 'https://doepfer.de/a100_man/a100t_e.htm'],
+    ['Horowitz and Hill: The Art of Electronics', 'https://artofelectronics.net/'],
+    ['NXP: the I2C-bus specification (UM10204)', 'https://www.nxp.com/docs/en/user-guide/UM10204.pdf'],
+    ['Sleepcousonique: the SP-1 firmware these lessons read from', 'https://github.com/femifleming/sleepcousonique'],
   ],
 };

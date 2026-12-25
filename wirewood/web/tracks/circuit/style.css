@@ -40,3 +40,15 @@
 .cir-prints { font: 14px/1.7 var(--mono); color: var(--text); }
 .cir-prints div { border-bottom: 1px solid var(--line); padding: 3px 2px; }
 .cir-fns { font: 12px var(--mono); color: var(--faint); margin-top: 10px; }
+
+/* the deep chapter: the lab's drawing, the multimeter, the fault buttons */
+.cir-fig { margin-bottom: 10px; }
+.cir-gap { width: 10px; }
+.cir-extra .cir-picked { background: var(--orange); color: var(--on-orange); }
+.cir-meter { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; background: var(--bg); padding: 10px 12px; margin: 8px 0 6px; font: 12px var(--mono); color: var(--dim); }
+.cir-meter b { font: 400 26px var(--mono); color: #e8875f; min-width: 112px; }
+.cir-meter small { color: var(--faint); }
+.cir-names-title { margin-top: 12px; }
+.cir-names { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 10px; }
+.cir-name { text-align: left; font: 12.5px var(--mono); padding: 7px 10px; border: 0; background: var(--bg3); color: var(--text); cursor: pointer; }
+.cir-name:hover, .cir-name.on { background: var(--orange); color: var(--on-orange); }

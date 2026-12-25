@@ -15,6 +15,17 @@
 #define USE_RENDER
 #include "wirewood.h"
 #include <math.h>
+#include <new>
+
+// RIG_DIRTY: every byte the object is given starts as 0x7f instead of zero, the way memory looks
+// on a module that has been loading and removing units all evening (a float reads 3.4e38, an int
+// two thousand million). Anything the constructor doesn't set shows at once.
+#ifdef RIG_DIRTY
+void *operator new(size_t n) { void *p = malloc(n ? n : 1); memset(p, 0x7f, n); return p; }
+void *operator new[](size_t n) { void *p = malloc(n ? n : 1); memset(p, 0x7f, n); return p; }
+void operator delete(void *p) noexcept { free(p); }
+void operator delete[](void *p) noexcept { free(p); }
+#endif
 
 // ---- test sounds (all from integer arithmetic and a little sine table: the same every run)
 static unsigned rig_seed = 22222;
@@ -34,6 +45,10 @@ static float rig_drums(long t)
 }
 // a gate: high (0.5) for `width` seconds every `every` seconds
 static float rig_pulse(long t, float every, float width) { long p = (long)(every * 48000); return (t % p) < (long)(width * 48000) ? 0.5f : 0.0f; }
+// one sample high (0.5) every `period` samples: what a Comparator in trigger mode hands an inlet
+static float rig_tick(long t, long period, long offset) { return (t >= offset && (t - offset) % period == 0) ? 0.5f : 0.0f; }
+// one of n values, each for an equal share of the run
+static float rig_stairs(long t, const float *v, int n) { long k = t * n / (long)(WW_SECONDS * SR); return v[k < 0 ? 0 : (k >= n ? n - 1 : k)]; }
 
 #include <od/graphics/FrameBuffer.h>
 static od::FrameBuffer rig_fb;

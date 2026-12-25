@@ -1,6 +1,6 @@
 // spectra's benches:
 //   lab    runs your JavaScript (lab.js) and draws what you showed: waves, spectra, spectrograms,
-//          a scrolling waterfall, impulse responses, pictures; plays what you play
+//          a scrolling waterfall, impulse responses, pictures, a filter's poles and zeros; plays what you play
 //   leak   a sine, a window and 64 bins: slide the frequency between bins and watch it leak
 //   c      your C through clang on the Mac: what it printed (as bars, when it's bins) or the sound it made
 import { runLab } from './lab.js';
@@ -128,6 +128,30 @@ export function drawPicture(canvas, rows) {
   }
 }
 
+/** zeros (rings) and poles (crosses) around the unit circle; 0 Hz is at the right, SR / 2 at the left */
+export function drawZplane(canvas, { zeros = [], poles = [] } = {}) {
+  const g = canvas.getContext('2d'), w = canvas.width, hh = canvas.height;
+  g.clearRect(0, 0, w, hh);
+  let far = 1;
+  for (const [re, im] of [...zeros, ...poles]) far = Math.max(far, Math.min(2.5, Math.hypot(re, im)));
+  const R = (hh / 2 - 28) / far, cx = w / 2, cy = hh / 2;
+  g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(cx - R * far - 16, cy + 0.5); g.lineTo(cx + R * far + 16, cy + 0.5); g.moveTo(cx + 0.5, 8); g.lineTo(cx + 0.5, hh - 8); g.stroke();
+  g.strokeStyle = 'rgba(159,211,230,0.55)'; g.lineWidth = 2;
+  g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.stroke();
+  g.lineWidth = 3;
+  for (const [re, im] of zeros) { g.strokeStyle = COLOR; g.beginPath(); g.arc(cx + re * R, cy - im * R, 8, 0, 2 * Math.PI); g.stroke(); }
+  for (const [re, im] of poles) {
+    const x = cx + re * R, y = cy - im * R;
+    g.strokeStyle = Math.hypot(re, im) >= 1 ? '#e0896f' : '#f4f4f4';
+    g.beginPath(); g.moveTo(x - 8, y - 8); g.lineTo(x + 8, y + 8); g.moveTo(x + 8, y - 8); g.lineTo(x - 8, y + 8); g.stroke();
+  }
+  label(g, '0 Hz', cx + R + 12, cy - 8);
+  label(g, 'SR / 2', cx - R - 12, cy - 8, 'right');
+  label(g, 'SR / 4', cx + 8, cy - R - 8);
+  label(g, 'o zero: silence there · x pole: a ring there (orange: outside, it blows up)', w / 2, hh - 6, 'center', COLOR);
+}
+
 /** the bench's own ears: a spectrum of (the start of) a sound */
 export function earSpectrum(x) {
   let n = 2;
@@ -149,13 +173,13 @@ function panel(h, title, canvas, extra) {
 export function labBench(el, ww, ctx) {
   const { h, audio, scope } = ww;
   const cv = (hgt, cls = 'scope spx-c') => h('canvas', { class: cls, width: 800, height: hgt });
-  const waveC = cv(150), specC = cv(190), gramC = cv(240, 'scope spx-c spx-gram'), irC = cv(120), picC = cv(180, 'scope spx-c spx-gram');
+  const waveC = cv(150), specC = cv(190), gramC = cv(240, 'scope spx-c spx-gram'), irC = cv(120), picC = cv(180, 'scope spx-c spx-gram'), zC = cv(300);
   const P = { wave: panel(h, 'the sound', waveC), spectrum: panel(h, 'its spectrum', specC), gram: panel(h, 'spectrogram', gramC),
-    ir: panel(h, 'impulse response', irC), picture: panel(h, 'picture', picC) };
+    ir: panel(h, 'impulse response', irC), picture: panel(h, 'picture', picC), zplane: panel(h, 'the z-plane', zC) };
   const empty = h('div', { class: 'spx-empty' }, 'run some code: what you show( ), spectrum( ), gram( ) or play( ) appears here');
   let lastPlay = null, handle = null, raf = 0;
   const again = h('button', { class: 'btn ghost small', disabled: true, onclick: () => lastPlay && playIt(...lastPlay) }, '▶ play again');
-  el.replaceChildren(empty, P.wave, P.spectrum, P.gram, P.picture, P.ir, h('div', { class: 'knob-row' }, again));
+  el.replaceChildren(empty, P.zplane, P.wave, P.spectrum, P.gram, P.picture, P.ir, h('div', { class: 'knob-row' }, again));
 
   function playIt(x, gain, then) {
     lastPlay = [x, gain, then]; again.disabled = false;
@@ -181,7 +205,7 @@ export function labBench(el, ww, ctx) {
           autoSpec = true;
         }
       } else if (kind === 'spectrum') {
-        showPanel('spectrum', 'your spectrum · ' + d.m.length + ' bins');
+        showPanel('spectrum', d.title || 'your spectrum · ' + d.m.length + ' bins');
         drawSpectrum(specC, d.m, { sr: d.sr || (d.N ? D.SR : 0), N: d.N || 0, top: d.top || 0, linear: !!d.linear });
         autoSpec = false;
       } else if (kind === 'gram') {
@@ -192,6 +216,10 @@ export function labBench(el, ww, ctx) {
         startWaterfall(d);
       } else if (kind === 'ir') {
         showPanel('ir', 'impulse response'); drawIR(irC, d.h);
+      } else if (kind === 'zplane') {
+        const out = d.poles.some(([re, im]) => Math.hypot(re, im) >= 1);
+        showPanel('zplane', `the z-plane · ${d.zeros.length} zero${d.zeros.length === 1 ? '' : 's'} (o), ${d.poles.length} pole${d.poles.length === 1 ? '' : 's'} (x) · ${out ? 'a pole is on or outside the circle: unstable' : 'every pole inside the circle: stable'}`);
+        drawZplane(zC, d);
       } else if (kind === 'picture') {
         showPanel('picture', `picture · ${d.grid[0].length} columns (time →) × ${d.grid.length} rows (partials ↑)`); drawPicture(picC, d.grid);
       }

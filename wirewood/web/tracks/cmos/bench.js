@@ -1,22 +1,26 @@
-// The cmos bench: a breadboard with real chips on it. Click a pin, then another pin, and a wire
-// joins them (click a wire to take it out). Resistors and capacitors sit on the 40106's
+// The cmos bench: a breadboard with real chips on it. Drag from a pin to another pin and a wire
+// joins them (or click one, then the other). Drag a wire's end to move it, or off the pins to take it out
+// (a click on a wire takes it out too). Resistors and capacitors sit on the 40106's
 // inverters; their values are knobs underneath. Switch the power on and it sounds: the board is
 // simulated 48000 times a second (sim.js) and streamed to the speakers, while the pins glow.
 //
 // What the lesson's checks get (from ctx.report as you play, and from run()): analyse(board),
 // see sim.js: measured frequencies, the oscillators' R, C and pitch, wires, the 4017's steps...
 import * as S from './sim.js';
+import { riseTime } from './measure.js';
 
-const PALETTE = ['40106', '4093', '4040', '4024', '4013', '4017', '4070', '4081', '4071', '4066', '4051', '4046', '4094', '4015', 'switch', 'led', 'dac'];
+const PALETTE = ['40106', '4093', '4040', '4024', '4013', '4017', '4070', '4081', '4071', '4066', '4051', '4046', '4094', '4015', '4069', 'switch', 'led', 'dac', 'ext', 'inp', 'npn'];
+const PART_NAME = { switch: 'switch', led: 'led', dac: 'ladder', ext: 'outside signal', inp: 'input stage', npn: 'transistor input' };
+const PART_W = { dac: 120, inp: 96, npn: 96 };
 const WIRE_COLORS = ['#e8875f', '#7fb2e5', '#8fd18a', '#f2c46a', '#d68fc0', '#9fd6b0', '#ef7d6b', '#b9a6f2'];
 const PIN_HELP = {
   VSS: '0 V: ground', VDD: '+9 V: the supply', NC: 'not connected inside',
   CLK: 'clock in: each edge moves it on one', RST: 'reset: high sends the count back to 0', EN: 'clock inhibit: high freezes the steps',
-  CO: 'carry out: high during steps 0 to 4', D: 'data in: the bit that goes in next', STR: 'strobe (held high here, so the outputs follow)',
-  OE: 'output enable (held high here)', QS: 'serial out: the last bit, for chaining another 4094', "QS'": 'serial out, half a clock later',
+  CO: 'carry out: high during steps 0 to 4', D: 'data in: the bit that goes in next', STR: 'strobe: while high the outputs follow the register, low freezes them (left alone it sits high here)',
+  OE: 'output enable: low disconnects the eight outputs (left alone it sits high here)', QS: 'serial out: the last bit, for chaining another 4094', "QS'": 'serial out, half a clock later',
   SIG: 'signal in: the pitch to follow', COMP: 'comparator in: the VCO, divided, comes back here', VCO: 'the VCO\'s square wave out',
   VCOIN: 'control voltage in: higher voltage, higher pitch', PC1: 'phase comparator 1: SIG XOR COMP', PC2: 'phase comparator 2: pushes the loop up or down',
-  INH: 'inhibit: high stops the VCO', C1: 'the VCO\'s timing capacitor', R1: 'the VCO\'s timing resistor', R2: 'an offset resistor (not fitted)',
+  INH: 'inhibit: high stops the VCO', C1: 'the VCO\'s timing capacitor', R1: 'the VCO\'s timing resistor', R2: 'an offset resistor: fitted, it sets the lowest pitch',
   DEM: 'demodulator out (unused here)', PCP: 'phase pulses out (unused here)', Z: 'a built-in zener (unused here)',
 };
 function pinHelp(type, name) {
@@ -48,6 +52,8 @@ function pinHelp(type, name) {
   if ((type === '4081' || type === '4071') && /^Y\d$/.test(name)) return type === '4081' ? 'output: high only when A and B are both high' : 'output: high when A or B (or both) is high';
   if ((type === '4081' || type === '4071') && /^[AB]\d$/.test(name)) return `input ${name[0]} of gate ${name[1]}`;
   if (PIN_HELP[name]) return PIN_HELP[name];
+  if (type === '4069' && (m = name.match(/^A(\d)$/))) return `input of unbuffered inverter ${m[1]} (with a feedback resistor: an amplifier's input)`;
+  if (type === '4069' && (m = name.match(/^Y(\d)$/))) return `output of unbuffered inverter ${m[1]}`;
   if ((m = name.match(/^A(\d)$/))) return type === '4070' ? `input A of XOR gate ${m[1]}` : `input of inverter ${m[1]}`;
   if ((m = name.match(/^B(\d)$/))) return `input B of XOR gate ${m[1]}`;
   if ((m = name.match(/^Y(\d)$/))) return type === '4070' ? `output of XOR gate ${m[1]}: high when A and B differ` : `output of inverter ${m[1]}: the opposite of its input`;
@@ -76,11 +82,11 @@ function layout(board) {
     col++;
   });
   let partsY = chips.length ? y + rowH - 30 : 70;
-  const widths = parts.map(c => (c.type === 'dac' ? 120 : 64) + 18);
+  const widths = parts.map(c => (PART_W[c.type] || 64) + 18);
   // the last row has a free right half: the small parts sit there, next to the chips they're wired to
   const beside = chips.length % 2 === 1 && parts.length && widths.reduce((a, b) => a + b, 0) <= 230;
   let px = beside ? 354 : 24;
-  for (const c of parts) { pos[c.id] = { x: px, y: beside ? y + 4 : partsY, w: c.type === 'dac' ? 120 : 64, part: true }; px += pos[c.id].w + 18; }
+  for (const c of parts) { pos[c.id] = { x: px, y: beside ? y + 4 : partsY, w: PART_W[c.type] || 64, part: true }; px += pos[c.id].w + 18; }
   if (beside) partsY = y + 4;
   const H = beside ? y + BODY + 110 : partsY + (parts.length ? 70 : 0) + 40;
   pos.OUT = { x: W - 70, y: partsY, w: 50, part: true };
@@ -102,6 +108,8 @@ function pinXY(board, L, key) {
   if (c.type === 'switch') return { x: p.x + 32, y: p.y + 6, side: -1 };
   if (c.type === 'led') return { x: p.x + 32, y: p.y + 6, side: -1 };
   if (c.type === 'dac') return pin === 'V' ? { x: p.x + 108, y: p.y + 6, side: -1 } : { x: p.x + 14 + (+pin) * 28, y: p.y + 6, side: -1 };
+  if (c.type === 'ext') return { x: p.x + 32, y: p.y + 6, side: -1 };
+  if (c.type === 'inp' || c.type === 'npn') return { x: p.x + (pin === 'i' ? 16 : 80), y: p.y + 6, side: -1 };
   return null;
 }
 
@@ -112,7 +120,7 @@ export function cmosBench(el, ww, ctx) {
   let board = S.normalize({ chips: [], wires: [] });
   let opts = {}, cur = null, sel = null, msg = '', power = false, vol = 0.6;
   let sim = null, timer = 0, raf = 0, nextT = 0, snaps = [], live = new Map(), busy = new Map(), handles = [];
-  let reportTimer = 0, destroyed = false;
+  let reportTimer = 0, destroyed = false, lastR = null;
   let view = 'breadboard';
   try { view = localStorage.getItem('ww:cmos-view') || 'breadboard'; } catch (e) {}
 
@@ -124,10 +132,11 @@ export function cmosBench(el, ww, ctx) {
   const viewBtn = h('button', { class: 'btn ghost small cmos-viewbtn', title: 'the same circuit as a breadboard of chips, or as a Lunetta panel of jacks' });
   const hint = h('div', { class: 'cmos-hint' });
   const panel = h('div', { class: 'cmos-parts' });
+  const meterEl = h('div', { class: 'cmos-meterwrap' });
   const canvas = h('canvas', { class: 'scope cmos-scope', width: 700, height: 120 });
   el.replaceChildren(h('div', { class: 'cmos-bench' },
     h('div', { class: 'cmos-top' }, powerBtn, h('label', { class: 'cmos-vol' }, 'vol', volIn), status, viewBtn),
-    h('div', { class: 'cmos-boardwrap' }, svg), hint, canvas, panel));
+    h('div', { class: 'cmos-boardwrap' }, svg), hint, canvas, meterEl, panel));
   canvas.style.display = 'none';
   // in the playground, the app's save and open buttons read and write a .ed-text box: give them one that holds the board
   const mirror = ctx.lesson && ctx.lesson.id === '_play' ? h('textarea', { class: 'ed-text cmos-mirror', 'aria-hidden': 'true', tabindex: '-1' }) : null;
@@ -154,12 +163,6 @@ export function cmosBench(el, ww, ctx) {
     handles.forEach(x => x.stop()); handles = [];
     live = new Map(); busy = new Map(); snaps = [];
     canvas.style.display = 'none';
-  // in the playground, the app's save and open buttons read and write a .ed-text box: give them one that holds the board
-  const mirror = ctx.lesson && ctx.lesson.id === '_play' ? h('textarea', { class: 'ed-text cmos-mirror', 'aria-hidden': 'true', tabindex: '-1' }) : null;
-  if (mirror) {
-    el.append(mirror);
-    mirror.addEventListener('input', () => { try { const b = JSON.parse(mirror.value); if (b && b.chips) { msg = 'opened a saved board'; load(b); } } catch (e) { msg = '✗ that file isn\'t a board'; draw(); } });
-  }
     paintPins(); drawTop();
   }
   function pump() {
@@ -200,9 +203,10 @@ export function cmosBench(el, ww, ctx) {
     if (rebuild) draw(); else { drawSvg(); if (mirror) mirror.value = JSON.stringify(board, null, 1); }
     if (report) scheduleReport();
   }
-  function scheduleReport(now = false) {
+  const measure = () => (lastR = S.analyse(board, { seconds: opts.seconds }));
+  function scheduleReport(now = false, tell = true) {
     clearTimeout(reportTimer);
-    const go = () => { if (!destroyed && ctx.report) ctx.report(S.analyse(board)); };
+    const go = () => { if (destroyed) return; const r = measure(); drawMeter(); if (tell && ctx.report) ctx.report(r); };
     if (now) go(); else reportTimer = setTimeout(go, 220);
   }
   const clone = () => JSON.parse(JSON.stringify(board));
@@ -210,7 +214,7 @@ export function cmosBench(el, ww, ctx) {
 
   function clickPin(key) {
     const kind = S.pinKind(board, key);
-    if (opts.build && kind === 'in' && key !== 'OUT.i' && !board.wires.some(w => w[1] === key)) {   // build mode: tie unused inputs
+    if ((opts.build || opts.tools) && !sel && kind === 'in' && key !== 'OUT.i' && !board.wires.some(w => w[1] === key)) {   // build mode: tie unused inputs
       const b = clone(), now = b.tie[key];
       b.tie[key] = now === 'vss' ? 'vdd' : now === 'vdd' ? undefined : 'vss';
       if (!b.tie[key]) delete b.tie[key];
@@ -218,7 +222,7 @@ export function cmosBench(el, ww, ctx) {
       change(b); return;
     }
     if (!kind) { msg = 'that pin is power or belongs to a part: wires go between outputs (orange rings) and inputs (blue rings)'; sel = null; draw(); return; }
-    if (!sel) { sel = key; msg = `${S.pinName(board, key)}: now click the pin to wire it to (Esc lets go)`; draw(); return; }
+    if (!sel) { sel = key; msg = `${S.pinName(board, key)}: now click the pin to wire it to, or drag from here (Esc lets go)`; draw(); return; }
     if (sel === key) { sel = null; msg = ''; draw(); return; }
     const r = S.connect(board, sel, key);
     if (typeof r === 'string') { msg = '✗ ' + r; sel = null; draw(); return; }
@@ -226,8 +230,115 @@ export function cmosBench(el, ww, ctx) {
     sel = null;
     change(r);
   }
-  function onKey(e) { if (e.key === 'Escape' && sel) { sel = null; msg = ''; draw(); } }
+  function onKey(e) {
+    if (e.key !== 'Escape') return;
+    if (drag) return dragCancel();
+    if (sel) { sel = null; msg = ''; draw(); }
+  }
   addEventListener('keydown', onKey);
+
+  // ---------------------------------------------------------------- dragging: press on a pin and pull a wire to another pin;
+  // press on a wire and pull its nearer end to another pin (it moves) or off into nothing (it comes out).
+  // A press that doesn't travel 5 px is a click, and the click handlers above and below take it as before.
+  let drag = null, swallowClick = false, pinAt = new Map();
+  const toBoard = e => { const m = svg.getScreenCTM(); return m ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()) : null; };
+  function pinNear(p, except) {
+    let best = null, bd = 18;
+    for (const [key, q] of pinAt) {
+      if (key === except) continue;
+      const d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d < bd) { bd = d; best = key; }
+    }
+    return best;
+  }
+  function pinDown(e, key) {
+    if (e.button || drag) return;
+    const kind = S.pinKind(board, key);
+    if (!kind) return;
+    if ((opts.build || opts.tools) && kind === 'in' && key !== 'OUT.i' && !board.wires.some(w => w[1] === key)) return;   // build mode: a click ties this pin
+    startDrag(e, { from: key });
+  }
+  function wireDown(e, i) { if (!e.button && !drag) startDrag(e, { wire: i }); }
+  function startDrag(e, d) {
+    drag = { ...d, x0: e.clientX, y0: e.clientY, p0: toBoard(e), id: e.pointerId, moved: false, line: null, aim: null, hidden: null };
+    addEventListener('pointermove', dragMove); addEventListener('pointerup', dragEnd); addEventListener('pointercancel', dragCancel);
+  }
+  function dragStop() {
+    removeEventListener('pointermove', dragMove); removeEventListener('pointerup', dragEnd); removeEventListener('pointercancel', dragCancel);
+    if (!drag) return;
+    if (drag.line) drag.line.remove();
+    if (drag.hidden) drag.hidden.style.display = '';
+    for (const k of [drag.aim, drag.from]) if (k && pinEls.get(k)) pinEls.get(k).classList.remove('aim', 'no', 'sel');
+    svg.classList.remove('dragging');
+    drag = null;
+  }
+  function dragCancel() { const moved = drag && drag.moved; dragStop(); if (moved) { sel = null; msg = ''; draw(); } }
+  function dragMove(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const p = toBoard(e);
+    if (!p) return;
+    if (!drag.moved) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 5) return;
+      if (drag.wire !== undefined) {                        // a wire, picked up by its nearer end: the other end stays in
+        const w = board.wires[drag.wire], a = w && pinAt.get(w[0]), b = w && pinAt.get(w[1]);
+        if (!a || !b) return dragStop();
+        const g = drag.p0 || p;                               // the end nearer to where it was grabbed
+        const nearA = Math.hypot(a.x - g.x, a.y - g.y) < Math.hypot(b.x - g.x, b.y - g.y);
+        drag.from = nearA ? w[1] : w[0]; drag.was = nearA ? w[0] : w[1];
+        drag.hidden = svg.querySelector(`.cmos-wire[data-i="${drag.wire}"]`);
+        if (drag.hidden) drag.hidden.style.display = 'none';
+      }
+      drag.moved = true;
+      if (sel && pinEls.get(sel)) pinEls.get(sel).classList.remove('sel');
+      sel = null;
+      if (pinEls.get(drag.from)) pinEls.get(drag.from).classList.add('sel');
+      drag.line = E('path', { class: 'cmos-wire-line cmos-dragline' + (view === 'panel' ? ' cable' : ''),
+        stroke: WIRE_COLORS[(drag.wire !== undefined ? drag.wire : board.wires.length) % WIRE_COLORS.length] });
+      svg.classList.add('dragging');
+    }
+    if (!drag.line.isConnected) svg.append(drag.line);
+    const a = pinAt.get(drag.from);
+    if (!a) return;
+    const aim = pinNear(p, drag.from), q = aim ? pinAt.get(aim) : p;
+    const d = Math.hypot(q.x - a.x, q.y - a.y), sag = Math.min(90, 14 + d * 0.22);
+    drag.line.setAttribute('d', `M${a.x} ${a.y} C ${a.x} ${a.y + sag}, ${q.x} ${q.y + sag}, ${q.x} ${q.y}`);
+    if (aim !== drag.aim) {
+      if (drag.aim && pinEls.get(drag.aim)) pinEls.get(drag.aim).classList.remove('aim', 'no');
+      drag.aim = aim;
+      const clash = aim && S.pinKind(board, aim) === S.pinKind(board, drag.from);
+      if (aim && pinEls.get(aim)) { pinEls.get(aim).classList.add('aim'); pinEls.get(aim).classList.toggle('no', !!clash); }
+      const from = S.pinName(board, drag.from);
+      hint.classList.toggle('bad', !!clash);
+      hint.textContent = clash ? `✗ ${from} and ${S.pinName(board, aim)} are both ${S.pinKind(board, aim)}puts: a wire goes from an output (orange) to an input (blue)`
+        : aim ? `let go to wire ${from} → ${S.pinName(board, aim)}`
+        : drag.wire !== undefined ? `holding the end of the wire from ${from}: let go on a pin to move it, anywhere else to take it out (Esc puts it back)`
+        : `pulling a wire from ${from}: let go on a pin (orange out → blue in)`;
+    }
+    e.preventDefault();
+  }
+  function dragEnd(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag, p = toBoard(e);
+    dragStop();
+    if (!d.moved) return;                                   // it was a click
+    swallowClick = true; setTimeout(() => { swallowClick = false; }, 0);   // the click this very release makes is not a click on a pin or a wire
+    const to = p && pinNear(p, d.from);
+    sel = null;
+    if (d.wire !== undefined) {
+      const w = board.wires[d.wire], name = `${S.pinName(board, w[0])} → ${S.pinName(board, w[1])}`;
+      if (!to) { msg = `${view === 'panel' ? 'unpatched' : 'took out the wire'} ${name}`; return change(S.disconnect(board, d.wire)); }
+      if (to === d.was) { msg = ''; return draw(); }
+      const r = S.connect(S.normalize(S.disconnect(board, d.wire)), d.from, to);
+      if (typeof r === 'string') { msg = '✗ ' + r; return draw(); }
+      msg = `moved the wire: ${S.pinName(board, d.from)} → ${S.pinName(board, to)}`;
+      return change(r);
+    }
+    if (!to) { msg = ''; return draw(); }
+    const r = S.connect(board, d.from, to);
+    if (typeof r === 'string') { msg = '✗ ' + r; return draw(); }
+    msg = `wired ${S.pinName(board, d.from)} → ${S.pinName(board, to)}`;
+    change(r);
+  }
 
   // ---------------------------------------------------------------- drawing: the board
   const NS = 'http://www.w3.org/2000/svg';
@@ -243,7 +354,7 @@ export function cmosBench(el, ww, ctx) {
     if (view === 'panel') return drawPanelView();
     L = layout(board);
     svg.setAttribute('viewBox', `0 0 ${W} ${L.H}`);
-    pinEls = new Map(); ledEls = new Map();
+    pinEls = new Map(); ledEls = new Map(); pinAt = new Map();
     const g = [], top = [];
     // the breadboard: holes, and the two power rails
     g.push(E('rect', { x: 2, y: 2, width: W - 4, height: L.H - 4, rx: 12, class: 'cmos-pcb' }));
@@ -274,8 +385,8 @@ export function cmosBench(el, ww, ctx) {
       const cy = y => Math.max(26, Math.min(L.H - 26, y));            // keep the wires on the board
       const path = `M${a.x} ${a.y} C ${a.x} ${cy(a.y + a.side * lift)}, ${b.x} ${cy(b.y + b.side * lift)}, ${b.x} ${b.y}`;
       const col = WIRE_COLORS[i % WIRE_COLORS.length];
-      g.push(E('g', { class: 'cmos-wire', onclick: e => { e.stopPropagation(); msg = `took out the wire ${S.pinName(board, w[0])} → ${S.pinName(board, w[1])}`; change(S.disconnect(board, i)); } },
-        E('title', {}, `${S.pinName(board, w[0])} → ${S.pinName(board, w[1])} (click to take it out)`),
+      g.push(E('g', { class: 'cmos-wire', 'data-i': i, onpointerdown: e => wireDown(e, i), onclick: e => { e.stopPropagation(); msg = `took out the wire ${S.pinName(board, w[0])} → ${S.pinName(board, w[1])}`; change(S.disconnect(board, i)); } },
+        E('title', {}, `${S.pinName(board, w[0])} → ${S.pinName(board, w[1])} (click to take it out, or drag an end to move it)`),
         E('path', { d: path, class: 'cmos-wire-hit' }),
         E('path', { d: path, class: 'cmos-wire-line', stroke: col })));
     });
@@ -286,7 +397,7 @@ export function cmosBench(el, ww, ctx) {
 
   // ---------------------------------------------------------------- drawing: the Lunetta panel (the same circuit, as modules with jacks)
   function drawPanelView() {
-    pinEls = new Map(); ledEls = new Map();
+    pinEls = new Map(); ledEls = new Map(); pinAt = new Map();
     const PW = 206, GAP = 10, cols = [16, 16, 16], mods = [], jacks = new Map();
     const chips = board.chips.filter(c => S.isChip(c.type)), parts = board.chips.filter(c => !S.isChip(c.type));
     const place = hgt => { let k = 0; for (let i = 1; i < 3; i++) if (cols[i] < cols[k] - 4) k = i; const y = cols[k]; cols[k] += hgt + GAP; return { x: 12 + k * (PW + GAP), y }; };
@@ -311,8 +422,8 @@ export function cmosBench(el, ww, ctx) {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     const g = [E('rect', { x: 2, y: 2, width: W - 4, height: H - 4, rx: 10, class: 'cmos-case' })], top = [];
     const jack = (key, x, y, kind, label, help) => {
-      jacks.set(key, { x, y });
-      const gg = E('g', { class: 'cmos-pin cmos-jackp ' + kind + (sel === key ? ' sel' : ''), onclick: e => { e.stopPropagation(); clickPin(key); } },
+      jacks.set(key, { x, y }); pinAt.set(key, { x, y });
+      const gg = E('g', { class: 'cmos-pin cmos-jackp ' + kind + (sel === key ? ' sel' : ''), 'data-key': key, onpointerdown: e => pinDown(e, key), onclick: e => { e.stopPropagation(); clickPin(key); } },
         E('title', {}, help), E('circle', { cx: x, cy: y, r: 9 }), E('circle', { cx: x, cy: y, r: 3.4, class: 'cmos-hole' }),
         E('text', { x, y: y + 20, class: 'cmos-jackl' }, label));
       pinEls.set(key, gg);
@@ -365,8 +476,8 @@ export function cmosBench(el, ww, ctx) {
       if (!a || !b) return;
       const d = Math.hypot(b.x - a.x, b.y - a.y), sag = Math.min(110, 26 + d * 0.28);
       const path = `M${a.x} ${a.y} C ${a.x} ${Math.min(H - 8, a.y + sag)}, ${b.x} ${Math.min(H - 8, b.y + sag)}, ${b.x} ${b.y}`;
-      top.push(E('g', { class: 'cmos-wire', onclick: e => { e.stopPropagation(); msg = `unpatched ${S.pinName(board, w[0])} → ${S.pinName(board, w[1])}`; change(S.disconnect(board, i)); } },
-        E('title', {}, `${S.pinName(board, w[0])} → ${S.pinName(board, w[1])} (click to unpatch)`),
+      top.push(E('g', { class: 'cmos-wire', 'data-i': i, onpointerdown: e => wireDown(e, i), onclick: e => { e.stopPropagation(); msg = `unpatched ${S.pinName(board, w[0])} → ${S.pinName(board, w[1])}`; change(S.disconnect(board, i)); } },
+        E('title', {}, `${S.pinName(board, w[0])} → ${S.pinName(board, w[1])} (click to unpatch, or drag an end to move it)`),
         E('path', { d: path, class: 'cmos-wire-hit' }), E('path', { d: path, class: 'cmos-wire-line cable', stroke: WIRE_COLORS[i % WIRE_COLORS.length] }),
         E('circle', { cx: a.x, cy: a.y, r: 5, fill: WIRE_COLORS[i % WIRE_COLORS.length], class: 'cmos-plug' }), E('circle', { cx: b.x, cy: b.y, r: 5, fill: WIRE_COLORS[i % WIRE_COLORS.length], class: 'cmos-plug' })));
     });
@@ -376,11 +487,11 @@ export function cmosBench(el, ww, ctx) {
 
   function pinEl(key, x, y, kind, label, help) {
     const cls = 'cmos-pin ' + (kind || 'pwr') + (sel === key ? ' sel' : '') + (board.tie[key] ? ' tied' : '');
-    const g = E('g', { class: cls, onclick: e => { e.stopPropagation(); clickPin(key); } },
+    const g = E('g', { class: cls, 'data-key': key, onpointerdown: e => pinDown(e, key), onclick: e => { e.stopPropagation(); clickPin(key); } },
       E('title', {}, help),
       E('circle', { cx: x, cy: y, r: 8.5 }),
       E('text', { x, y: y + 3.2, class: 'cmos-pinn' }, label));
-    if (kind) pinEls.set(key, g);
+    if (kind) { pinEls.set(key, g); pinAt.set(key, { x, y }); }
     return g;
   }
 
@@ -663,7 +774,7 @@ export function cmosBench(el, ww, ctx) {
     readouts.length = 0;
     if (mirror) mirror.value = JSON.stringify(board, null, 1);
     drawSvg(); drawPanel(); drawTop();
-    hint.textContent = msg || (opts.build ? 'click a floating input (red ring) to tie it; tick the parts below' : view === 'panel' ? 'click a jack, then another, to patch a cable (orange out → blue in) · click a cable to unpatch · hover a jack to see what it does' : 'click a pin, then another, to wire them · click a wire to take it out · hover a pin to see what it does');
+    hint.textContent = msg || (opts.build ? 'click a floating input (red ring) to tie it; tick the parts below' : view === 'panel' ? 'drag from a jack to another to patch a cable (orange out → blue in), or click one then the other · drag a cable\'s end to move it, off the jacks to unpatch (or click it) · hover a jack to see what it does' : 'drag from a pin to another to wire them, or click one then the other · drag a wire\'s end to move it, off the pins to take it out (or click it) · hover a pin to see what it does');
     hint.classList.toggle('bad', msg.startsWith('✗'));
     svg.classList.toggle('build', !!opts.build);
     svg.classList.toggle('panel', view === 'panel');
@@ -673,6 +784,7 @@ export function cmosBench(el, ww, ctx) {
   powerBtn.onclick = () => (power ? stopSound() : startSound());
   viewBtn.onclick = () => { view = view === 'panel' ? 'breadboard' : 'panel'; try { localStorage.setItem('ww:cmos-view', view); } catch (e) {} sel = null; draw(); };
   volIn.addEventListener('input', () => { vol = +volIn.value; });
+  svg.addEventListener('click', e => { if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); } }, true);   // the click a drag ends with
   svg.addEventListener('click', () => { if (sel) { sel = null; msg = ''; draw(); } });
   draw();
 
@@ -703,7 +815,7 @@ export function cmosBench(el, ww, ctx) {
       return { ...r, output: outs ? 'into OUT: ' + outs : 'nothing wired to OUT' };
     },
     stop() { stopSound(); },
-    destroy() { destroyed = true; stopSound(); clearTimeout(reportTimer); removeEventListener('keydown', onKey); },
+    destroy() { destroyed = true; dragStop(); stopSound(); clearTimeout(reportTimer); removeEventListener('keydown', onKey); },
   };
 }
 

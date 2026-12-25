@@ -10,17 +10,23 @@
 //   waterfall(frames, x, { hop, colour })   play x and scroll its spectrogram past as it plays
 //   ir(h)                       draw an impulse response
 //   picture(grid)               draw a grid of levels (row 0 at the bottom), Partials-style
+//   zplane(b, a)                draw a filter's zeros (o) and poles (x) around the unit circle
+//   curve(b, a, { top })        draw a filter's frequency response, 0 Hz to top (24000 if you don't say)
 //   play(x)                     hear a list of samples (48000 a second; it's turned down if it goes past 1)
 //   rand()                      a random number 0..1: the same ones every run, so your sounds are repeatable
 //   SR                          48000, samples every second
 // Lent (the bench's own versions of what the lessons have you write: write your own and yours is used):
 //   fft ifft mags hann blackman stft strength chirp convolve fastConvolve partConvolve hzToMel melToHz
 //   melEdges melBands paint listen freeze yin art peaks db
+//   and from the deep chapter (deep.js): filter response roots resonator notch sincLowpass wrap pvStretch findPeaks
+//   trackPeaks oscBank autocorr levinson lpc formants cepstrum cepEnvelope alias decimate upsample resample analytic
+//   freqShift stream boxSmooth excess knee glide bandLevel
 // Sounds to take apart: hit (a plucked blip), voice (a sung vowel), tune (five notes), mystery (a chord),
-//   phone (touch-tone keys)
+//   phone (touch-tone keys), vowels ("a", "i", "u" on one pitch), harsh (a hiss with a resonance ringing in it)
 import { guard } from '../signal/dsp.js';
 import { friendly } from '../signal/bench.js';
 import * as D from './dsp.js';
+import * as P from './deep.js';
 
 export const PHONE = '1123581321';
 export const LENT = {
@@ -28,12 +34,18 @@ export const LENT = {
   convolve: D.convolve, fastConvolve: D.fastConvolve, partConvolve: D.partConvolve, hzToMel: D.hzToMel, melToHz: D.melToHz,
   melEdges: D.melEdges, melBands: D.melBands, paint: D.paint, listen: D.listen, freeze: D.freeze, yin: D.yin, art: D.art,
   peaks: D.peaks, db: D.db,
+  filter: P.filter, response: P.response, roots: P.roots, resonator: P.resonator, notch: P.notch, sincLowpass: P.sincLowpass,
+  wrap: P.wrap, pvStretch: P.pvStretch, findPeaks: P.findPeaks, trackPeaks: P.trackPeaks, oscBank: P.oscBank,
+  autocorr: P.autocorr, levinson: P.levinson, lpc: P.lpc, formants: P.formants, cepstrum: P.cepstrum, cepEnvelope: P.cepEnvelope,
+  alias: P.alias, decimate: P.decimate, upsample: P.upsample, resample: P.resample, analytic: P.analytic, freqShift: P.freqShift,
+  stream: P.stream, boxSmooth: P.boxSmooth, excess: P.excess, knee: P.knee, glide: P.glide, bandLevel: P.bandLevel,
 };
 const cache = {};
 const once = (k, f) => () => cache[k] || (cache[k] = f());
 export const SOUNDS = {
   hit: once('hit', () => D.blip()), voice: once('voice', () => D.vowel()), tune: once('tune', () => D.tuneSound()),
   mystery: once('mystery', () => D.mysterySound()), phone: once('phone', () => D.dtmf(PHONE)),
+  vowels: once('vowels', () => P.vowels()), harsh: once('harsh', () => P.harsh()),
 };
 
 /** top-level names your code makes (let/const/var/function at the start of a line), so checks can call them */
@@ -80,7 +92,7 @@ const want = (x, what, example) => { if (!isList(x)) throw new Error(`${what} wa
 
 /**
  * runLab(code, ui) -> result. ui (optional) gets ui.draw(kind, data) and ui.play(samples) as they happen.
- * result: { ok, error, line, prints, output, shown: { wave, spectrum, gram, waterfall, ir, picture }, played,
+ * result: { ok, error, line, prints, output, shown: { wave, spectrum, gram, waterfall, ir, picture, zplane }, played,
  *           vars (what your top-level names hold), call(name, ...args) (run one of your functions again, safely), code }
  */
 export function runLab(code, ui = {}) {
@@ -110,6 +122,18 @@ export function runLab(code, ui = {}) {
     picture(grid, opts = {}) {
       if (!Array.isArray(grid) || !grid.length || !isList(grid[0])) throw new Error('picture( ) wants a grid: a list of rows, each a list of levels');
       draw('picture', { grid, ...opts });
+    },
+    zplane(b, a) {
+      want(b, 'zplane( )\'s first thing (the b list)', 'zplane([1, -2, 1], [1, -1.8, 0.81])');
+      want(a, 'zplane( )\'s second thing (the a list)', 'zplane([1], [1, -1.8, 0.81])');
+      draw('zplane', { zeros: P.roots(b), poles: P.roots(a) });
+    },
+    curve(b, a, opts = {}) {
+      want(b, 'curve( )\'s first thing (the b list)', 'curve(b, a)');
+      want(a, 'curve( )\'s second thing (the a list; [1] for a filter with no feedback)', 'curve(h, [1])');
+      const top = opts.top > 0 ? Math.min(D.SR / 2, opts.top) : D.SR / 2, m = new Float64Array(513);
+      for (let k = 0; k < m.length; k++) m[k] = P.response(b, a, k * top / 512).mag;
+      draw('spectrum', { m, N: 512 * D.SR / top, top, title: 'frequency response · 0 to ' + Math.round(top) + ' Hz · height in dB', ...opts });
     },
     play(x) {
       want(x, 'play( )', 'play(x)');

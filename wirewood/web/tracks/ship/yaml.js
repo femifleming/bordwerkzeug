@@ -241,7 +241,7 @@ export function evalExpr(src, ctx, refs = []) {
         if (name === 'success') return ctx.__ok !== false;
         if (name === 'failure') return ctx.__ok === false;
         if (name === 'cancelled') return false;
-        if (name === 'hashfiles') return 'f00d';
+        if (name === 'hashfiles') return ctx.__hashFiles ? ctx.__hashFiles(...args) : 'f00d';
         if (!FUNCS[name]) throw new Error(`there's no function called ${t.v}`);
         return FUNCS[name](...args);
       }

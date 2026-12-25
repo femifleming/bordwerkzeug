@@ -565,11 +565,12 @@ export const KIT = { SR, tokenize, parse, read, stripComments, STD, env: STD, ev
  * handed to you (your own definition wins). api: names your code can use (print, CONTROLS...).
  * Throws on mistakes, with .yourLine when we can tell which line.
  */
-export function load(code, kitNames = [], api = {}) {
+export function load(code, kitNames = [], api = {}, more = null) {   // more: { collect, kit } (the deep chapter adds its own names and pieces)
   const counter = api.__ww || { n: 0, limit: 5e6 };
   const names = { ...api, __ww: counter };
-  const kit = kitNames.map(n => KIT[n]);
-  const ret = COLLECT.map(n => `${JSON.stringify(n)}: typeof ${n} !== 'undefined' ? ${n} : undefined`).join(', ');
+  const from = more && more.kit ? { ...KIT, ...more.kit } : KIT;
+  const kit = kitNames.map(n => from[n]);
+  const ret = (more && more.collect ? [...COLLECT, ...more.collect] : COLLECT).map(n => `${JSON.stringify(n)}: typeof ${n} !== 'undefined' ? ${n} : undefined`).join(', ');
   const body = `"use strict"; return (function () {\n${guard(String(code))}\n;return { ${ret} };\n})()`;
   let f;
   try { f = new Function(...Object.keys(names), ...kitNames, body); }

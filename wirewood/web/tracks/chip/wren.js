@@ -10,10 +10,20 @@
 //              LEDS (1): eight lights, one per bit        PRINT (2): print the number
 //   clock      1 MHz: each instruction costs a cycle per byte, plus one if it touches memory
 //
+// The deep chapter added (old programs run exactly as before):
+//   ADC SBC    add and subtract with the carry, for numbers wider than a byte      ROL ROR   shift through the carry
+//   ports      CHAR (3): print a letter       RAW (4): the speaker with no queue: the moment of the write is the sound
+//              TIMER (5): interrupt every n cycles (0: off)       VEC (6): where the interrupt goes
+//   EI DI      let interrupts in, keep them out      RETI  come back from one      WAIT  sleep until the next
+//   An interrupt waits for the instruction in hand to end, pushes the flags and the way back, closes
+//   the door (as DI does) and jumps to VEC. That costs 3 cycles. RETI undoes it.
+//
 //   assemble(text) -> { ok, bytes: Uint8Array(256), size, labels, listing, lineOf, error, line }
 //   run(bytes, opts) -> { samples, prints, leds, ledLog, regs, flags, cycles, halted, error, ... }
 
-export const PORTS = { DAC: 0, LEDS: 1, PRINT: 2 };
+export const PORTS = { DAC: 0, LEDS: 1, PRINT: 2, CHAR: 3, RAW: 4, TIMER: 5, VEC: 6 };
+const PORT_NAMES = Object.keys(PORTS);
+export const IRQ_COST = 3;
 export const REGS = ['A', 'B', 'C', 'D'];
 export const CLOCK = 1000000, RATE = 8000;
 
@@ -35,11 +45,18 @@ export const OPS = [
   [0x1e, 'PUSH', 'r', 'push r'], [0x1f, 'POP', 'r', 'pop into r'],
   [0x20, 'OUT', 'p,r', 'send r to a port'], [0x21, 'OUT', 'p,n', 'send n to a port'],
   [0x22, 'NOP', '', 'do nothing for a cycle'],
+  // the deep chapter
+  [0x23, 'ADC', 'r,n', 'r = r + n + C'], [0x24, 'ADC', 'r,r', 'r = r + s + C'],
+  [0x25, 'SBC', 'r,n', 'r = r - n - C'], [0x26, 'SBC', 'r,r', 'r = r - s - C'],
+  [0x27, 'ROL', 'r', 'r = r << 1, C comes in at the bottom'], [0x28, 'ROR', 'r', 'r = r >> 1, C comes in at the top'],
+  [0x29, 'EI', '', 'let interrupts in'], [0x2a, 'DI', '', 'keep interrupts out'],
+  [0x2b, 'RETI', '', 'come back from an interrupt'], [0x2c, 'WAIT', '', 'sleep until the next interrupt'],
 ];
+const FIRST = new Set(OPS.filter(o => o[0] <= 0x22).map(o => o[1]));   // the first chapter's names: the only ones a label may not use
 const ALIAS = { JEQ: 'JZ', JNE: 'JNZ', JLT: 'JC', JGE: 'JNC', HALT: 'BRK', HLT: 'BRK', MOV: 'LOAD' };
 const BYTE = new Map(OPS.map(o => [o[0], o]));
 export const MNEMONICS = [...new Set(OPS.map(o => o[1]))];
-const touchesMemory = b => b === 0x03 || b === 0x04 || b === 0x05 || b === 0x06 || b === 0x1c || b === 0x1d || b === 0x1e || b === 0x1f;
+const touchesMemory = b => b === 0x03 || b === 0x04 || b === 0x05 || b === 0x06 || b === 0x1c || b === 0x1d || b === 0x1e || b === 0x1f || b === 0x2b;
 export const sizeOf = b => { const o = BYTE.get(b); if (!o) return 1; const k = o[2]; return !k ? 1 : (k === 'r' || k === 'n') ? 2 : (k === 'r,r' || k === 'r,i') ? 2 : 3; };
 export const cyclesOf = b => sizeOf(b) + (touchesMemory(b) ? 1 : 0);
 
@@ -110,7 +127,7 @@ export function assemble(text) {
       }
       while ((m = src.match(/^([A-Za-z_][\w.]*):\s*(.*)$/))) {                 // loop:
         const name = m[1];
-        if (REGS.includes(name.toUpperCase()) || MNEMONICS.includes(name.toUpperCase())) fail(`"${name}" can't be a label: it's a ${REGS.includes(name.toUpperCase()) ? 'register' : 'instruction'} name.`);
+        if (REGS.includes(name.toUpperCase()) || FIRST.has(name.toUpperCase())) fail(`"${name}" can't be a label: it's a ${REGS.includes(name.toUpperCase()) ? 'register' : 'instruction'} name.`);
         if (labels.has(name) && !(name in PORTS)) fail(`There are two labels called ${name}. Each name only once.`);
         labels.set(name, addr);
         items.push({ line, label: name, addr, size: 0 });
@@ -202,7 +219,7 @@ export function disasm(mem, addr) {
   else if (k.length === 2) {
     if (k[0] === 'r' && k[1] === 'r') args = [R(x >> 4), R(x & 15)];
     else if (k[0] === 'r' && k[1] === 'i') args = [R(x >> 4), '[' + R(x & 15) + ']'];
-    else if (k[0] === 'p') args = [['DAC', 'LEDS', 'PRINT'][x] || hex(x), k[1] === 'r' ? R(y) : String(y)];
+    else if (k[0] === 'p') args = [PORT_NAMES[x] || hex(x), k[1] === 'r' ? R(y) : String(y)];
     else args = [R(x), k[1] === 'm' ? '[' + hex(y) + ']' : String(y)];
   }
   return { text: o[1] + (args.length ? ' ' + args.join(', ') : ''), size: sizeOf(b) };
@@ -219,10 +236,28 @@ export class Wren {
     this.cycles = 0; this.steps = 0; this.halted = false; this.error = null;
     this.samples = []; this.prints = []; this.leds = 0; this.ledLog = [];
     this.lastWrite = -1; this.written = -1; this.sampleCycles = [];
+    // the deep chapter: letters, the speaker with no queue, the timer and its interrupt
+    this.text = ''; this.rawT = []; this.rawV = [];
+    this.timer = 0; this.timerNext = 0; this.vec = 0; this.ie = 0; this.pending = 0; this.inIsr = 0;
+    this.irqs = 0; this.missed = 0; this.isrStart = 0; this.isrCycles = []; this.latency = [];
   }
+  get flagByte() { return this.c | (this.z << 1); }
   /** one instruction. false when it stopped (BRK or a mistake) */
   step() {
     if (this.halted) return false;
+    if (this.timer) {
+      // the timer ticks on its own; the interrupt has to wait for an instruction to end, and for EI
+      while (this.cycles >= this.timerNext) { if (this.pending) this.missed++; this.pending = 1; this.timerNext += this.timer; }
+      if (this.pending && this.ie) {
+        const mm = this.mem;
+        this.latency.push(this.cycles - (this.timerNext - this.timer));
+        this.sp = (this.sp - 1) & 0xff; mm[this.sp] = this.flagByte;
+        this.sp = (this.sp - 1) & 0xff; mm[this.sp] = this.pc; this.written = this.sp;
+        this.pending = 0; this.ie = 0; this.inIsr++; this.irqs++;
+        this.isrStart = this.cycles; this.cycles += IRQ_COST; this.pc = this.vec;
+        return true;
+      }
+    }
     const m = this.mem, at = this.pc, b = m[at], o = BYTE.get(b);
     if (!o) { this.halted = true; this.error = `wren found ${hex(b)} at ${hex(at)}, which isn't an instruction. Did the program run into its DATA? (A BRK or a JMP before the data stops that.)`; return false; }
     const x = m[(at + 1) & 0xff], y = m[(at + 2) & 0xff];
@@ -269,6 +304,24 @@ export class Wren {
       case 0x1f: r[x & 3] = pop(); break;
       case 0x20: case 0x21: this.out(x, b === 0x20 ? r[y & 3] : y); break;
       case 0x22: break;
+      case 0x23: { const v = r[x & 3] + y + this.c; r[x & 3] = flags(v, v > 255); break; }
+      case 0x24: { const [d, s] = rs(); const v = r[d] + r[s] + this.c; r[d] = flags(v, v > 255); break; }
+      case 0x25: { const v = r[x & 3] - y - this.c; r[x & 3] = flags(v, v < 0); break; }
+      case 0x26: { const [d, s] = rs(); const v = r[d] - r[s] - this.c; r[d] = flags(v, v < 0); break; }
+      case 0x27: r[x & 3] = flags((r[x & 3] << 1) | this.c, r[x & 3] & 0x80); break;
+      case 0x28: r[x & 3] = flags((r[x & 3] >> 1) | (this.c << 7), r[x & 3] & 1); break;
+      case 0x29: this.ie = 1; break;
+      case 0x2a: this.ie = 0; break;
+      case 0x2b: {
+        if (!this.inIsr) { this.halted = true; this.pc = at; this.error = 'RETI, but no interrupt was being handled. RET comes back from a CALL; RETI only from an interrupt.'; return false; }
+        next = pop(); const f = pop(); this.c = f & 1; this.z = (f >> 1) & 1;
+        this.ie = 1; this.inIsr--; this.isrCycles.push(this.cycles - this.isrStart);
+        break;
+      }
+      case 0x2c:
+        if (!this.timer || !this.ie) { this.halted = true; this.pc = at; this.error = 'WAIT with nothing to wake it: ' + (this.timer ? 'interrupts are closed (EI opens them).' : 'the timer is off (OUT TIMER, 125 starts it).') + ' wren would sleep for ever.'; return false; }
+        if (!this.pending && this.cycles < this.timerNext) this.cycles = this.timerNext;
+        break;
     }
     this.pc = next;
     return true;
@@ -280,6 +333,10 @@ export class Wren {
       this.lastWrite = this.cycles;
     } else if (port === 1) { this.leds = v; this.ledLog.push(v); }
     else if (port === 2) this.prints.push(v);
+    else if (port === 3) { if (this.text.length < 4000) this.text += String.fromCharCode(v); }
+    else if (port === 4) { this.rawT.push(this.cycles); this.rawV.push(v); }
+    else if (port === 5) { this.timer = v; this.timerNext = this.cycles + v; this.pending = 0; }
+    else if (port === 6) this.vec = v;
   }
   get regs() { return { a: this.r[0], b: this.r[1], c: this.r[2], d: this.r[3] }; }
 }
@@ -288,14 +345,32 @@ export class Wren {
 export function run(bytes, { seconds = 3, maxCycles = 4e6 } = {}) {
   const w = new Wren(bytes);
   const maxSamples = Math.round(seconds * RATE);
+  const rawEnd = seconds * CLOCK;
   while (w.step()) {
     if (w.samples.length >= maxSamples || w.cycles >= maxCycles) break;
+    if ((w.timer || w.rawT.length) && w.cycles >= rawEnd) break;          // a program that keeps its own time: listen for `seconds` of its clock
   }
   const sc = w.sampleCycles, cps = sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : 0;
+  const stat = a => { let lo = Infinity, hi = 0, sum = 0; for (const v of a) { if (v < lo) lo = v; if (v > hi) hi = v; sum += v; } return a.length ? { n: a.length, min: lo, max: hi, mean: sum / a.length } : { n: 0, min: 0, max: 0, mean: 0 }; };
+  // RAW has no queue: what the speaker does is the level at each moment. For the analysers, look at it 8000 times a second.
+  let samples = Uint8Array.from(w.samples), raw = null;
+  if (w.rawT.length) {
+    const gaps = []; for (let i = 1; i < w.rawT.length; i++) gaps.push(w.rawT[i] - w.rawT[i - 1]);
+    const g = stat(gaps);
+    raw = { writes: w.rawT.length, gapMin: g.min, gapMax: g.max, gapMean: g.mean, jitter: g.max - g.min, t: w.rawT, v: w.rawV, cycles: w.cycles };
+    if (!w.samples.length) {
+      const per = CLOCK / RATE, n = Math.floor(w.cycles / per);
+      samples = new Uint8Array(n);
+      let k = 0, level = 128;
+      for (let i = 0; i < n; i++) { const t = i * per + per - 1; while (k < w.rawT.length && w.rawT[k] <= t) level = w.rawV[k++]; samples[i] = level; }
+    }
+  }
+  const isr = stat(w.isrCycles), lat = stat(w.latency);
   return {
-    samples: Uint8Array.from(w.samples), prints: w.prints, leds: w.leds, ledLog: w.ledLog,
+    samples, prints: w.prints, leds: w.leds, ledLog: w.ledLog,
     regs: w.regs, flags: { z: w.z, c: w.c }, pc: w.pc, sp: w.sp, mem: w.mem, halted: w.halted, error: w.error,
     cycles: w.cycles, steps: w.steps, cps, maxGap: sc.length ? Math.max(...sc) : 0, machine: w,
+    text: w.text, raw, irq: { count: w.irqs, missed: w.missed, timer: w.timer, isrMax: isr.max, isrMean: isr.mean, latMin: lat.min, latMax: lat.max },
   };
 }
 
@@ -311,6 +386,16 @@ export function period(s, skip = 0) {
     if (diff / (n - lag) < 0.5) return lag;
   }
   return 0;
+}
+/** the pitch in Hz, by counting upward crossings of the middle (for waves whose length isn't a whole number of samples) */
+export function freq(s, rate = RATE) {
+  let lo = 255, hi = 0;
+  for (const v of s) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  if (hi - lo < 2) return 0;
+  const mid = (lo + hi) / 2;
+  let first = -1, last = -1, n = 0;
+  for (let i = 1; i < s.length; i++) if (s[i - 1] < mid && s[i] >= mid) { if (first < 0) first = i; last = i; n++; }
+  return n >= 3 ? (n - 1) * rate / (last - first) : 0;
 }
 /** how many different values appear */
 export const distinct = s => new Set(s).size;

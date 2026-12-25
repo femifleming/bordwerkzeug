@@ -10,13 +10,22 @@
 //   random()             a random number 0..1 (seeded: the same each run, so checks are fair)
 //   gauss()              a bell-curve random number (mean 0, mostly between -2 and 2)
 //   mystery              the impulse response of a room you haven't seen (the measuring lesson)
+// and, for the second chapter (things the first chapter had you build, or that need the Mac's speed):
+//   rt60(h)              the RT60 of an impulse response, the T20 way (your function from "measuring a room")
+//   fastConvolve(x, h)   convolution by FFT: the same numbers as your convolve, thousands of times sooner
+//   lowpass(x, fc), highpass(x, fc)   what is under / over fc Hz (two one-poles in a row)
+//   hrir(az)             the toy head's [left, right] impulse responses for a direction (64 samples each)
+//   measure(x)           play x through a small loudspeaker in the mystery room: what the microphone records
+//   stereoRoom()         { LL, LR, RL, RR }: a room's four impulse responses, speaker first, then microphone
+//   loopback(x)          play x out of an audio interface and straight back in through a cable
 //
 // What run gives back: { ok, output, prints, fns (every name your code made with function / let /
 // const), irs, animations, scene, tick(k, dt), error, line, code }. `fns` is how the checks try
 // your functions with their own numbers.
 import { guard } from '../signal/dsp.js';
 import { friendly } from '../signal/bench.js';
-import { rng, gaussFrom, roomIR } from './spatial.js';
+import { rng, gaussFrom, roomIR, rt60, toyHrir } from './spatial.js';
+import { fastConvolve, measureRoom, stereoRoom, lowpass2, highpass2, late } from './deep.js';
 
 export const MYSTERY = roomIR({ rt: 0.85, seed: 7 });
 
@@ -27,6 +36,23 @@ export function defaultScene() {
     sources: [{ x: 6, y: 4.2, z: 1.6, name: 'a' }],
   };
 }
+/** a list of numbers, or a complaint in plain words */
+function listOf(x, word) {
+  if (!x || typeof x.length !== 'number') throw new Error(word + ' wants a list of numbers');
+  if (x.length > 20 * 48000) throw new Error(word + ' was handed more than 20 seconds of sound: too much for one go');
+  return x;
+}
+export const LOOPBACK = 1337;                           // the cable's round trip, in samples
+const DEEP_WORDS = {
+  rt60: h => rt60(Float32Array.from(listOf(h, 'rt60( )'))),
+  fastConvolve: (x, h) => fastConvolve(listOf(x, 'fastConvolve( )'), listOf(h, 'fastConvolve( )')),
+  lowpass: (x, fc) => lowpass2(Float32Array.from(listOf(x, 'lowpass( )')), fc),
+  highpass: (x, fc) => highpass2(Float32Array.from(listOf(x, 'highpass( )')), fc),
+  hrir: az => toyHrir(+az || 0),
+  measure: x => measureRoom(listOf(x, 'measure( )'), MYSTERY),
+  stereoRoom: () => stereoRoom(),
+  loopback: x => late(Float32Array.from(listOf(x, 'loopback( )'), v => 0.5 * v), LOOPBACK, 2400),
+};
 export const copyScene = s => JSON.parse(JSON.stringify(s));
 
 /** the names your code makes at any depth (function f, let x, const y, var z) */
@@ -53,6 +79,7 @@ export function runSpace(code, { scene = defaultScene(), seed = 1, extra = {} } 
     animate(fn) { if (typeof fn !== 'function') throw new Error('animate( ) wants a function, like animate((t, dt) => { ... })'); animations.push(fn); },
     random: () => rand(), gauss: () => gaussFrom(rand),
     mystery: MYSTERY,
+    ...DEEP_WORDS,
     ...extra,
   };
   const names = declared(code).filter(n => !/^__/.test(n));

@@ -79,8 +79,10 @@ export class Uxn {
       case 13: a = pop(); c = pop8(); commit(); if (c) jump(a); break;           // JCN
       case 14: a = pop(); commit(); o.push2(pc); jump(a); break;                 // JSR
       case 15: a = pop(); commit(); if (sm) o.push2(a); else o.push(a); break;   // STH
-      case 16: a = pop8(); commit(); push(peek(a)); break;                       // LDZ
-      case 17: a = pop8(); b = pop(); commit(); poke(a, b); break;               // STZ
+      case 16: a = pop8(); commit(); push(sm ? (ram[a] << 8) | ram[(a + 1) & 0xff] : ram[a]); break;   // LDZ (a short wraps inside the zero page)
+      case 17: a = pop8(); b = pop(); commit();                                  // STZ
+        if (sm) { ram[a] = (b >> 8) & 0xff; ram[(a + 1) & 0xff] = b & 0xff; } else ram[a] = b & 0xff;
+        break;
       case 18: a = pop8(); commit(); push(peek(pc + s8(a))); break;              // LDR
       case 19: a = pop8(); b = pop(); commit(); poke(pc + s8(a), b); break;      // STR
       case 20: { const q = p; p = (p - 2) & 0xff; a = (d[p] << 8) | d[(p + 1) & 0xff]; void q; commit(); push(peek(a)); break; }   // LDA
@@ -150,8 +152,11 @@ export class Screen {
 export const BUTTONS = { a: 0x01, b: 0x02, select: 0x04, start: 0x08, up: 0x10, down: 0x20, left: 0x40, right: 0x80 };
 
 export class Varvara {
-  constructor({ width = 256, height = 192 } = {}) {
-    this.u = new Uxn();
+  constructor({ width = 256, height = 192, cpu = null, files = null, clock = null } = {}) {
+    this.u = cpu || new Uxn();             // cpu: anything with ram, dev, wst, rst, eval(addr, limit) (the "write uxn itself" lesson plugs its own in)
+    this.files = files || {};              // the disk the File devices see: { 'name.txt': Uint8Array }
+    this.clock = clock;                    // () => Date, for the Datetime device (the real time when null)
+    this.file = [0, 1].map(() => ({ name: '', state: 0, pos: 0 }));
     this.screen = new Screen(width, height);
     this.out = []; this.err = [];          // what the program wrote to Console/write and Console/error
     this.notes = [];                       // every note started on an Audio device
@@ -174,7 +179,7 @@ export class Varvara {
       case 0x24: return this.screen.height >> 8; case 0x25: return this.screen.height & 0xff;
     }
     if (port >= 0xc0 && port < 0xcb) {                                 // Datetime
-      const t = new Date(), doy = Math.floor((t - new Date(t.getFullYear(), 0, 1)) / 864e5);
+      const t = this.clock ? this.clock() : new Date(), doy = Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(t.getFullYear(), 0, 1)) / 864e5);
       const v = [t.getFullYear() >> 8, t.getFullYear() & 0xff, t.getMonth(), t.getDate(), t.getHours(), t.getMinutes(), t.getSeconds(), t.getDay(), doy >> 8, doy & 0xff, 0];
       return v[port - 0xc0];
     }
@@ -193,8 +198,8 @@ export class Varvara {
       }
       case 0x0e: if (d[0x0e]) {
         const hx = v => v.toString(16).padStart(2, '0');
-        const line = st => st.items().map(hx).join(' ');
-        this.err.push(...new TextEncoder().encode(`WST ${line(this.u.wst)} <\nRST ${line(this.u.rst)} <\n`));
+        const line = st => { let t = ''; for (let k = 8; k >= 1; k--) { const i = (st.ptr - k) & 0xff; t += hx(st.dat[i]) + (i === 0xff ? '|' : ' '); } return t; };
+        this.err.push(...new TextEncoder().encode(`WST ${line(this.u.wst)}< \nRST ${line(this.u.rst)}< \n`));
       } return;
       case 0x0f: this.halted = d[0x0f] & 0x7f || (d[0x0f] ? 0x80 : 0); return;
       case 0x18: this.out.push(d[0x18]); return;
@@ -204,17 +209,58 @@ export class Varvara {
       case 0x2f: return this.sprite();
     }
     if ((port & 0xf) === 0xf && port >= 0x3f && port <= 0x6f) this.note(port & 0xf0);
+    if (port >= 0xa0 && port < 0xc0) this.fileDeo(port & 0xf0, port & 0xf);
   }
+
+  /** the File devices (a0 and b0): a name, a length, then an address written to read or write starts the work */
+  fileDeo(base, p) {
+    const d = this.u.dev, ram = this.u.ram, c = this.file[(base - 0xa0) >> 4];
+    const length = addr => Math.min(this.peek2(base + 0xa), 0x10000 - addr);
+    const done = n => this.poke2(base + 0x2, n);
+    const bytes = () => this.files[c.name];
+    if (p === 0x9) {                                                 // name: a zero-ended string in memory
+      let a = this.peek2(base + 0x8), name = '';
+      while (a < 0x10000 && ram[a]) name += String.fromCharCode(ram[a++]);
+      c.name = name; c.state = 0; c.pos = 0; done(0);
+    } else if (p === 0xd) {                                          // read: up to length bytes, carrying on where the last read stopped
+      const addr = this.peek2(base + 0xc), len = length(addr);
+      if (c.state !== 1) { c.state = 1; c.pos = 0; c.dir = c.name === '.' ? this.listing() : null; }
+      const src = c.dir || bytes();
+      if (!src) return done(0);
+      const n = Math.max(0, Math.min(len, src.length - c.pos));
+      ram.set(src.subarray(c.pos, c.pos + n), addr); c.pos += n; done(n);
+    } else if (p === 0xf) {                                          // write: length bytes; the first write empties the file unless append is 01
+      const addr = this.peek2(base + 0xe), len = length(addr);
+      if (!c.name || c.name === '.') return done(0);
+      if (c.state !== 2) { c.state = 2; if (!d[base + 0x7] || !bytes()) this.files[c.name] = new Uint8Array(0); }
+      const old = bytes(), out = new Uint8Array(old.length + len);
+      out.set(old); out.set(ram.subarray(addr, addr + len), old.length);
+      this.files[c.name] = out; done(len);
+    } else if (p === 0x6) { delete this.files[c.name]; c.state = 0; done(0); }   // delete
+    else if (p === 0x5) {                                            // stat: the size as hex digits (!!!! when there is no such file, ---- for a folder)
+      const addr = this.peek2(base + 0x4), len = length(addr), f = bytes();
+      const text = c.name === '.' ? '-'.repeat(len) : !f ? '!'.repeat(len) : len > 8 || f.length >= 16 ** len ? '?'.repeat(len) : f.length.toString(16).padStart(len, '0');
+      for (let i = 0; i < len; i++) ram[addr + i] = text.charCodeAt(i);
+      done(len);
+    }
+  }
+  /** a folder, read as a file: one line each, "size-in-hex name" */
+  listing() {
+    const t = Object.keys(this.files).sort().map(n => (this.files[n].length < 0x10000 ? this.files[n].length.toString(16).padStart(4, '0') : '????') + ' ' + n + '\n').join('');
+    return new TextEncoder().encode(t);
+  }
+  /** a file on the disk as text (null when it isn't there) */
+  fileText(name) { return this.files[name] ? new TextDecoder().decode(this.files[name]) : null; }
 
   pixel() {
     const d = this.u.dev, sc = this.screen, ctrl = d[0x2e], color = ctrl & 3;
     let x0 = this.peek2(0x28), y0 = this.peek2(0x2a);
     const layer = ctrl & 0x40 ? sc.fg : sc.bg;
     if (ctrl & 0x80) {                                               // fill to the edges
-      let x1 = sc.width - 1, y1 = sc.height - 1;
+      let x1 = sc.width, y1 = sc.height;
       if (ctrl & 0x10) { x1 = x0; x0 = 0; }
       if (ctrl & 0x20) { y1 = y0; y0 = 0; }
-      for (let y = y0; y <= y1 && y < sc.height; y++) for (let x = x0; x <= x1 && x < sc.width; x++) layer[x + y * sc.width] = color;
+      for (let y = y0; y < y1 && y < sc.height; y++) for (let x = x0; x < x1 && x < sc.width; x++) layer[x + y * sc.width] = color;
     } else {
       sc.put(layer, x0, y0, color);
       sc.pixels++;
@@ -270,6 +316,7 @@ export class Varvara {
     u.ram.set(rom.subarray ? rom.subarray(0, 0xff00) : rom, 0x100);
     this.out = []; this.err = []; this.notes = []; this.halted = 0; this.frames = 0;
     this.screen.pixels = 0; this.screen.sprites = 0;
+    this.file.forEach(c => { c.name = ''; c.state = 0; c.pos = 0; });
     this.running = !u.eval(0x100, limit);       // true: it never reached BRK
     return !this.running;
   }
@@ -304,6 +351,13 @@ export class Varvara {
     this.poke2(0x92, x); this.poke2(0x94, y); this.u.dev[0x96] = state;
     this.u.eval(this.peek2(0x90), limit);
   }
+  /** the mouse wheel: how far it turned (signed shorts), then the vector */
+  scroll(dx, dy, limit = 2e5) {
+    if (this.halted) return;
+    this.poke2(0x9a, dx & 0xffff); this.poke2(0x9c, dy & 0xffff);
+    this.u.eval(this.peek2(0x90), limit);
+    this.poke2(0x9a, 0); this.poke2(0x9c, 0);
+  }
   /** a character typed into the console */
   type(ch, limit = 2e5) {
     if (this.halted) return;
@@ -337,7 +391,7 @@ export function renderNote(n, sr = 48000) {
     let x;
     if (w && w.length) {
       if (w.length <= 256) { const ph = (i * f / sr) % 1; x = (w[Math.floor(ph * w.length)] - 128) / 128; }
-      else { const k = Math.floor(i * f / mtof(60)); if (k >= w.length) { if (!n.loop) break; } x = (w[k % w.length] - 128) / 128; }
+      else { const k = Math.floor(i * f / mtof(60) * 44100 / sr); if (k >= w.length) { if (!n.loop) break; } x = (w[k % w.length] - 128) / 128; }
     } else { const ph = (i * f / sr) % 1; x = ph < 0.5 ? ph * 4 - 1 : 3 - ph * 4; }
     out[i] = x * env(i) * vol * 0.8;
   }

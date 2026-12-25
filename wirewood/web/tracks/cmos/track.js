@@ -774,6 +774,43 @@ export default {
       const last = got[got.length - 1];
       return last && last.toOut.includes('U1.2') ? true : 'reports: ' + got.length;
     } },
+    { name: 'dragging from a pin to another runs a wire; dragging a wire\'s end moves it, or takes it out', run: async ww => {
+      const out = [];
+      for (const view of ['breadboard', 'panel']) {
+        const el = document.createElement('div'); el.className = 'offscreen'; document.body.append(el);
+        const b = cmosBench(el, ww, { report() {} });
+        b.step({ sim: { view } }); b.load(B([U('U1', '40106', { cells: { 1: osc(47e3, 47e-9) } })]));
+        const at = key => { const r = el.querySelector(`.cmos-pin[data-key="${key}"] circle`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+        const ev = (type, [x, y], on = window) => on.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 7, button: 0 }));
+        const drag = (from, to, on) => { ev('pointerdown', from, on); const mid = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]; ev('pointermove', mid); const live = !!el.querySelector('.cmos-dragline'); ev('pointermove', to); ev('pointerup', to); return live; };
+        const wires = () => JSON.stringify(JSON.parse(b.code()).wires);
+        const pin = key => el.querySelector(`.cmos-pin[data-key="${key}"]`);
+        const live = drag(at('U1.2'), at('OUT.i'), pin('U1.2'));
+        const made = wires();
+        drag(at('U1.2'), at('U1.4'), pin('U1.2'));                           // output to output: refused, nothing changes
+        const refused = wires() === made && /^✗/.test(el.querySelector('.cmos-hint').textContent);
+        const o = at('OUT.i'), i3 = at('U1.3');
+        drag([o[0] + 1, o[1] + 1], i3, el.querySelector('.cmos-wire'));       // the OUT end of the wire, pulled over to pin 3
+        const moved = wires();
+        const p3 = at('U1.3');
+        const edge = el.querySelector('.cmos-board').getBoundingClientRect();
+        drag([p3[0] + 1, p3[1] + 1], [edge.left + 3, edge.top + 3], el.querySelector('.cmos-wire'));   // and pulled off into nothing (a corner of the board)
+        const gone = wires();
+        await new Promise(res => setTimeout(res, 20));
+        ev('pointerdown', at('U1.2'), pin('U1.2')); ev('pointerup', at('U1.2'));   // a press that doesn't move is still a click
+        pin('U1.2').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        el.querySelector('.cmos-pin[data-key="OUT.i"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        const clicked = wires();
+        b.destroy(); el.remove();
+        if (!live) out.push(view + ': no wire followed the pointer');
+        if (made !== '[["U1.2","OUT.i"]]') out.push(view + ': drag made ' + made);
+        if (!refused) out.push(view + ': output to output was not refused');
+        if (moved !== '[["U1.2","U1.3"]]') out.push(view + ': moving the end gave ' + moved);
+        if (gone !== '[]') out.push(view + ': pulling it off left ' + gone);
+        if (clicked !== '[["U1.2","OUT.i"]]') out.push(view + ': click, click gave ' + clicked);
+      }
+      return out.length ? out.join('; ') : true;
+    } },
     { name: 'every lesson board is a sound circuit', run: async () => {
       const r = S.analyse(B(runglerParts(), [...runglerDac, ...runglerLoop]));
       return new Set(r.dac).size >= 3 ? true : r.dac.join(',');

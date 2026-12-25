@@ -94,7 +94,7 @@ function nextLesson() {
 
 function moduleEl(t, next) {
   const done = lessonsDone(t);
-  const leds = h('div', { class: 'leds' }, t.lessons.map(l =>
+  const leds = h('div', { class: 'leds' + (t.lessons.length > 11 ? ' many' : '') }, t.lessons.map(l =>
     h('a', { class: 'led' + (progress.isDone(t.id, l.id) ? ' lit' : progress.stepsDone(t.id, l.id) ? ' half' : ''), href: `#/learn/${t.id}/${l.id}`, title: l.title })));
   const hp = t.hp || 8;
   return h('section', { class: 'module' + (t.broken ? ' broken' : '') + (next ? ' next' : ''), style: { '--c': t.color, '--ink': t.ink || '#0a0a0a', '--hp': hp } },
@@ -147,12 +147,14 @@ function trackPage(id) {
         t.playground ? h('a', { class: 'btn', href: `#/play/${t.id}` }, 'playground: free play') : null,
         (t.puzzles || []).length ? h('span', { class: 'note' }, `${t.puzzles.length} puzzles turn up in today's patch`) : null,
         (t.links || []).length ? h('div', { class: 'links' }, 'further: ', t.links.map(([text, href]) => h('a', { href }, text))) : null)),
-    h('ol', { class: 'lesson-list' }, t.lessons.map((l, i) => h('li', { class: progress.isDone(t.id, l.id) ? 'done' : progress.stepsDone(t.id, l.id) ? 'half' : '' },
-      h('a', { href: `#/learn/${t.id}/${l.id}` },
-        h('span', { class: 'num' }, String(i + 1).padStart(2, '0')),
-        h('span', { class: 'title' }, l.title),
-        h('span', { class: 'blurb' }, l.blurb || ''),
-        h('span', { class: 'mins' }, (l.minutes || 10) + ' min'))))) ));
+    h('ol', { class: 'lesson-list' }, t.lessons.flatMap((l, i) => [
+      l.chapter ? h('li', { class: 'chapter' }, h('span', {}, l.chapter), l.chapterNote ? h('small', {}, l.chapterNote) : null) : null,   // a lesson with `chapter` opens a new part of the module
+      h('li', { class: progress.isDone(t.id, l.id) ? 'done' : progress.stepsDone(t.id, l.id) ? 'half' : '' },
+        h('a', { href: `#/learn/${t.id}/${l.id}` },
+          h('span', { class: 'num' }, String(i + 1).padStart(2, '0')),
+          h('span', { class: 'title' }, l.title),
+          h('span', { class: 'blurb' }, l.blurb || ''),
+          h('span', { class: 'mins' }, (l.minutes || 10) + ' min')))])) ));
 }
 
 // ------------------------------------------------------------------ the lesson runner

@@ -168,6 +168,7 @@ export function parseClasses(cpp) {
     const fol = body.match(/\bvoid\s+follow\s*\(\s*(\w+)\s*\*/);
     c.follows = fol ? fol[1] : null;
     c.hasSetSample = /\bvoid\s+setSample\s*\(\s*od::Sample\s*\*/.test(body);
+    c.setSampleTakesSlices = /\bvoid\s+setSample\s*\(\s*od::Sample\s*\*\s*\w*\s*,\s*od::Slices\s*\*/.test(body);
     out.push(c);
   }
   return out;
@@ -226,6 +227,12 @@ const INPUT_C = { pluck: 'rig_pluck(t)', blip: 'rig_blip(t)', saw: 'rig_saw(t)',
  *   set: { Gain: 0.5 }, options: { Mode: 2 }, at: [[seconds, 'Param', value]],
  *   gates: { Freeze: 'pulse 0.5 0.01' | 'hold 1 1.5' }, sample: seconds (a buffer from the pool),
  *   draw: [seconds, ...] (the display at those moments; the first od::Graphic) }
+ * The deep chapter added (all optional):
+ *   input and gates also take 'const 0.1', 'stairs 0 0.1 0.2' (each value for an equal share of the run),
+ *   'tick 218' (one sample high every 218 samples; 'tick 4800 100' starts at sample 100), 'ramp 0 1';
+ *   sample: { seconds, fill: 'sine 440' | 'ramp' | 'tones 440 880' | 'silence', channels, rate, slices: [0, 0.25, ...] }
+ *     (a filled buffer with 0.9 written just past its end, so a read past the end is heard);
+ *   dirty: true (the object's memory starts as 0x7f bytes, not zero); stereo: true (every outlet connected).
  */
 export function makeRig(code, rig = {}, classes = parseClasses(code)) {
   const objs = classes.filter(c => c.base === 'Object');
@@ -239,15 +246,40 @@ export function makeRig(code, rig = {}, classes = parseClasses(code)) {
   const ins = [input, ...gates.map(g => g[0])].filter(Boolean);
   const q = s => JSON.stringify(String(s));
   const stop = rig.stopAt != null ? `t >= ${Math.round(rig.stopAt * SR)} ? 0.0f : ` : '';
-  const gateC = g => {
-    const [kind, a, b] = String(g).split(/\s+/);
-    if (kind === 'hold') return `(t >= ${Math.round(+a * SR)} && t < ${Math.round(+b * SR)} ? 0.5f : 0.0f)`;
-    return `rig_pulse(t, ${fnum(+a || 0.5)}, ${fnum(+b || 0.01)})`;
+  let tables = '';
+  const feedC = g => {
+    const [kind, ...v] = String(g).trim().split(/\s+/);
+    if (kind === 'hold') return `(t >= ${Math.round(+v[0] * SR)} && t < ${Math.round(+v[1] * SR)} ? 0.5f : 0.0f)`;
+    if (kind === 'pulse') return `rig_pulse(t, ${fnum(+v[0] || 0.5)}, ${fnum(+v[1] || 0.01)})`;
+    if (kind === 'const') return fnum(+v[0]);
+    if (kind === 'tick') return `rig_tick(t, ${Math.max(1, Math.round(+v[0]) || 1)}, ${Math.max(0, Math.round(+v[1]) || 0)})`;
+    if (kind === 'ramp') return `(${fnum(+v[0])} + (${fnum(+v[1])} - ${fnum(+v[0])}) * (float)t / (float)(WW_SECONDS * SR))`;
+    if (kind === 'stairs' && v.length) {
+      const name = `rig_steps${tables.split('\n').length - 1}`;
+      tables += `static const float ${name}[] = { ${v.map(x => fnum(+x)).join(', ')} };\n`;
+      return `rig_stairs(t, ${name}, ${v.length})`;
+    }
+    return null;
   };
+  const gateC = g => feedC(g) || `rig_pulse(t, ${fnum(+String(g).split(/\s+/)[1] || 0.5)}, ${fnum(+String(g).split(/\s+/)[2] || 0.01)})`;
+  const mainC = INPUT_C[rig.input || 'pluck'] || feedC(rig.input) || INPUT_C.pluck;
   let setup = '';
   for (const [k, v] of Object.entries(rig.set || {})) setup += `  if (!o->getParameter(${q(k)})) printf("rig: your object has no parameter called \\"%s\\"\\n", ${q(k)}); else o->getParameter(${q(k)})->hardSet(${fnum(v)});\n`;
   for (const [k, v] of Object.entries(rig.options || {})) setup += `  if (!o->getOption(${q(k)})) printf("rig: your object has no option called \\"%s\\"\\n", ${q(k)}); else o->getOption(${q(k)})->set(${v | 0});\n`;
-  if (rig.sample) setup += `  { static od::Sample s; s.mChannelCount = 1; s.mSampleCount = ${Math.round(rig.sample * SR)}; s.mpData = new float[s.mSampleCount](); s.attach(); o->setSample(&s); }\n`;
+  if (typeof rig.sample === 'number') setup += `  { static od::Sample s; s.mChannelCount = 1; s.mSampleCount = ${Math.round(rig.sample * SR)}; s.mpData = new float[s.mSampleCount](); s.attach(); o->setSample(&s); }\n`;
+  else if (rig.sample) {
+    const sm = rig.sample, n = Math.round((sm.seconds || 1) * SR), ch = sm.channels === 2 ? 2 : 1, rate = +sm.rate || SR;
+    const [fill, a, b] = String(sm.fill || 'silence').split(/\s+/);
+    const value = fill === 'sine' ? `0.5f * sinf(6.28318530718f * ${fnum(+a || 440)} * (float)i / ${fnum(rate)})`
+      : fill === 'ramp' ? `0.5f * (float)i / ${fnum(n)}`
+        : fill === 'tones' ? `0.5f * sinf(6.28318530718f * (i < ${n >> 1} ? ${fnum(+a || 440)} : ${fnum(+b || 880)}) * (float)i / ${fnum(rate)})` : '0.0f';
+    const slices = (sm.slices || []).map(f => `sl.append(od::Slice(${Math.round(f * n)})); `).join('');
+    setup += `  { static od::Sample s; s.mChannelCount = ${ch}; s.mSampleCount = ${n}; s.mSampleRate = ${fnum(rate)}; s.mSamplePeriod = 1.0f / ${fnum(rate)};\n` +
+      `    s.mpData = new float[(${n} + 16) * ${ch}];\n` +
+      `    for (long i = 0; i < ${n}; i++) for (int c = 0; c < ${ch}; c++) s.mpData[i * ${ch} + c] = ${value};\n` +
+      `    for (long i = ${n} * ${ch}; i < (${n} + 16) * ${ch}; i++) s.mpData[i] = 0.9f;   // past the end: not yours to read\n` +
+      `    s.attach(); static od::Slices sl; ${slices}sl.attach(); o->setSample(&s${cls.setSampleTakesSlices ? ', &sl' : ''}); }\n`;
+  }
   let frame = '';
   for (const [sec, k, v] of rig.at || []) frame += `  if (t == ${Math.floor(sec * SR / FRAME) * FRAME} && o->getParameter(${q(k)})) o->getParameter(${q(k)})->hardSet(${fnum(v)});\n`;
   let drawDecl = '', drawDef = '';
@@ -259,21 +291,21 @@ export function makeRig(code, rig = {}, classes = parseClasses(code)) {
       rig.draw.map((sec, k) => `  if (t == ${Math.floor(sec * SR / FRAME) * FRAME}) { fb.clear(); g->draw(fb); rig_dump(${k}); }\n`).join('') + '}\n';
   }
   const spaces = [...new Set([...blankComments(code).matchAll(/\bnamespace\s+(\w+)\s*\{/g)].map(m => m[1]))];
-  const defs = spaces.map(n => `using namespace ${n};\n`).join('') + `#define RIG_CLASS ${cls.name}\n${drawDecl}static ${cls.name} *rig_new() { return ${rig.make || `new ${cls.name}()`}; }\n` +
+  const defs = spaces.map(n => `using namespace ${n};\n`).join('') + (rig.stereo ? '#define RIG_ALL_OUTS\n' : '') + tables + `#define RIG_CLASS ${cls.name}\n${drawDecl}static ${cls.name} *rig_new() { return ${rig.make || `new ${cls.name}()`}; }\n` +
     `static void rig_setup(${cls.name} *o)\n{\n${setup}}\n` +
     `static void rig_frame(${cls.name} *o, long t)\n{\n${frame}}\n` +
-    `static float rig_in(int k, long t)\n{\n  if (k == 0) return ${stop}${INPUT_C[rig.input || 'pluck'] || INPUT_C.pluck};\n` +
+    `static float rig_in(int k, long t)\n{\n  if (k == 0) return ${stop}${mainC};\n` +
     gates.map(([, g], i) => `  if (k == ${i + 1}) return ${gateC(g)};\n`).join('') + `  return 0;\n}\n` +
     `static const char *rig_inputs[] = { ${ins.map(q).join(', ')}${ins.length ? ', ' : ''}0 };\nstatic const char *rig_output = ${q(output)};\n`;
   const body = String(code).replace(/^[ \t]*#\s*pragma\s+once\b.*$/m, '');
-  const source = `#line 1 "main.cpp"\n${body}\n#line 1 "rig"\n#include "er301rig.h"\n${defs}#include "er301run.h"\n${drawDef}`;
+  const source = `#line 1 "main.cpp"\n${body}\n#line 1 "rig"\n${rig.dirty ? '#define RIG_DIRTY\n' : ''}#include "er301rig.h"\n${defs}#include "er301run.h"\n${drawDef}`;
   return { source, cls, input, output, gfx };
 }
 
 /** what the rig printed: the object's ports, its complaints, the numbers */
 export function parseRigOutput(stdout) {
   const s = String(stdout || '');
-  const r = { inputs: [], outputs: [], params: {}, options: {}, complaints: [], frames: 0, peak: 0, subnormal: 0, broken: 0 };
+  const r = { inputs: [], outputs: [], params: {}, options: {}, complaints: [], frames: 0, peak: 0, subnormal: 0, broken: 0, outlets: {}, alike: null };
   const o = s.match(/^object:.*$/m);
   if (o) {
     const part = name => { const m = o[0].match(new RegExp(name + '((?: \\[[^\\]]*\\])*)')); return m ? [...m[1].matchAll(/\[([^\]]*)\]/g)].map(x => x[1]) : []; };
@@ -284,6 +316,9 @@ export function parseRigOutput(stdout) {
   for (const m of s.matchAll(/^rig: your object has no (\w+) called "([^"]*)"$/gm)) r.complaints.push(`your object has no ${m[1]} called "${m[2]}"`);
   const n = s.match(/^rig: (\d+) frames, peak ([\d.]+), subnormal samples (\d+), broken samples (\d+)$/m);
   if (n) { r.frames = +n[1]; r.peak = +n[2]; r.subnormal = +n[3]; r.broken = +n[4]; }
+  for (const m of s.matchAll(/^rig: outlet \[([^\]]*)\] peak ([\d.]+) rms ([\d.]+)$/gm)) r.outlets[m[1]] = { peak: +m[2], rms: +m[3] };
+  const al = s.match(/^rig: alike (-?[\d.]+)$/m);
+  if (al) r.alike = +al[1];
   return r;
 }
 
@@ -341,10 +376,11 @@ export function luaString(text) {
 export function parseUnitReport(stdout) {
   const units = [];
   let u = null;
-  const errors = [], toc = [];
+  const errors = [], toc = [], results = {};
   for (const line of String(stdout || '').split('\n')) {
     const [kind, ...rest] = line.split('\t');
-    if (kind === 'UNIT') { u = { file: rest[0], title: rest[1], mnemonic: rest[2], channels: +rest[3], objects: {}, connections: [], ties: [], branches: {}, controls: {}, views: {}, errors: [] }; units.push(u); }
+    if (kind === 'UNIT') { u = { file: rest[0], title: rest[1], mnemonic: rest[2], channels: +rest[3], objects: {}, connections: [], ties: [], branches: {}, controls: {}, views: {}, errors: [], modes: {}, menu: {}, menuOrder: [], version: 1 }; units.push(u); }
+    else if (kind === 'RESULT') results[rest[0]] = rest.slice(1).join('\t');
     else if (kind === 'ERROR') { errors.push(rest.join('\t')); if (u) u.errors.push(rest.join('\t')); }
     else if (kind === 'TOC') toc.push({ title: rest[0], moduleName: rest[1], category: rest[2] });
     else if (kind === 'TOCNAME') toc.name = rest[0], toc.title = rest[1];
@@ -355,8 +391,12 @@ export function parseUnitReport(stdout) {
     else if (kind === 'BRANCH') u.branches[rest[0]] = rest[1];
     else if (kind === 'CONTROL') { try { u.controls[rest[0]] = Object.assign({ type: rest[1] }, JSON.parse(rest[2] || '{}')); } catch (e) { u.controls[rest[0]] = { type: rest[1] }; } }
     else if (kind === 'VIEW') u.views[rest[0]] = rest.slice(1).filter(Boolean);
+    else if (kind === 'MODE') u.modes[rest[0]] = rest[1];
+    else if (kind === 'VERSION') u.version = +rest[0];
+    else if (kind === 'MENU') { try { u.menu[rest[0]] = Object.assign({ type: rest[1] }, JSON.parse(rest[2] || '{}')); } catch (e) { u.menu[rest[0]] = { type: rest[1] }; } }
+    else if (kind === 'MENUORDER') u.menuOrder = rest.filter(Boolean);
   }
-  return { units, errors, toc };
+  return { units, errors, toc, results };
 }
 /** does unit u connect a.port to b.port */
 export const connects = (u, a, ap, b, bp) => !!u && u.connections.some(c => c[0] === a && c[1] === ap && c[2] === b && c[3] === bp);

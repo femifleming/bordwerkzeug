@@ -13,8 +13,32 @@ import {
   FRAME, SR, SIGNALS, runFrames, compileFrameCode, parseSheet, packageFiles, parseClasses, lintCpp, makeRig, parseRigOutput,
   parseFrames, luaClasses, luaString, parseUnitReport, checkImports, stackOf, neonAlign, functionsOf, loopOf, costOf, cpuPercent, blankComments,
 } from './sim.js';
+import { spectrum } from './deep.js';
 
 const AMBER = '#e8b04a';
+
+/** a spectrum, drawn: 0 Hz to 24 kHz left to right, -90 dB to 0 dB bottom to top; `marks` are frequencies to tick */
+export function paintSpectrum(canvas, samples, sr, from = 0, marks = []) {
+  const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
+  g.fillStyle = '#0b0b0b'; g.fillRect(0, 0, W, H);
+  if (!samples || samples.length < 8192) return;
+  const { db, hzPerBin } = spectrum(samples, sr, from, 8192);
+  const y = d => H - 4 - (Math.max(-90, Math.min(0, d)) + 90) / 90 * (H - 8);
+  g.strokeStyle = 'rgba(200,194,180,.14)'; g.lineWidth = 1;
+  for (const d of [-20, -40, -60, -80]) { g.beginPath(); g.moveTo(0, y(d)); g.lineTo(W, y(d)); g.stroke(); }
+  g.fillStyle = 'rgba(232,176,74,.5)';
+  for (const m of marks) g.fillRect(Math.round(m / (sr / 2) * W), H - 4, 1, 4);
+  g.strokeStyle = AMBER; g.beginPath();
+  const per = db.length / W;
+  for (let x = 0; x < W; x++) {
+    let top = -120;
+    for (let i = Math.floor(x * per); i < Math.max(Math.floor(x * per) + 1, Math.floor((x + 1) * per)); i++) top = Math.max(top, db[i]);
+    if (x === 0) g.moveTo(x, y(top)); else g.lineTo(x, y(top));
+  }
+  g.stroke();
+  g.fillStyle = '#8a857a'; g.font = '18px ui-monospace, Menlo, monospace';
+  g.fillText('0 dB', 6, 20); g.fillText('-90', 6, H - 8); g.fillText(`${Math.round(sr / 2000)} kHz`, W - 78, H - 8);
+}
 
 // ------------------------------------------------------------------ shared: the sound view
 
@@ -174,9 +198,11 @@ export function objBench(el, ww, ctx) {
   const view = soundView(h, scope, 'out of your object (the test rig plays a sound into it, a frame at a time)');
   const ports = h('div', { class: 'er-ports' });
   const screens = h('div', { class: 'er-screens' });
+  const spec = h('div', { class: 'er-spec' });
+  const levels = h('div', { class: 'er-small' });
   let last = null, handle = null, step = {};
   const again = h('button', { class: 'btn ghost small', disabled: true, onclick: () => { if (last) { handle && handle.stop(); handle = audio.play(last.samples, last.sr); } } }, '▶ play again');
-  el.replaceChildren(view.el, h('div', { class: 'knob-row' }, again), h('div', { class: 'panel-title', style: { marginTop: '10px' } }, 'your object, as the rig sees it'), ports, screens);
+  el.replaceChildren(view.el, h('div', { class: 'knob-row' }, again), spec, h('div', { class: 'panel-title', style: { marginTop: '10px' } }, 'your object, as the rig sees it'), ports, levels, screens);
   function showPorts(r) {
     const c = r.rig;
     if (!c || (!c.inputs.length && !c.outputs.length)) { ports.replaceChildren(h('span', { class: 'note-empty' }, r.stage === 'compile' ? 'it didn\'t compile yet' : 'no object yet')); return; }
@@ -187,11 +213,20 @@ export function objBench(el, ww, ctx) {
       ...Object.entries(c.options).map(([k, v]) => chip('opt', `${k}: ${v}`)));
   }
   return {
-    step(s) { step = s || {}; screens.replaceChildren(); },
+    step(s) { step = s || {}; screens.replaceChildren(); spec.replaceChildren(); levels.textContent = ''; },
     async run(code, s) {
       s = s || step;
       const r = await runObject(ww, code, s.rig || {}, s.seconds || 2);
       showPorts(r);
+      if (s.spectrum && r.samples) {
+        const c = h('canvas', { class: 'scope er-spectrum', width: 800, height: 220 });
+        spec.replaceChildren(h('div', { class: 'panel-title', style: { marginTop: '10px' } }, s.spectrum.title || 'its spectrum: 0 to 24 kHz, a tick under each harmonic'), c);
+        const f0 = s.spectrum.f0 || 0, marks = [];
+        for (let k = 1; f0 && k * f0 < r.sr / 2; k++) marks.push(k * f0);
+        paintSpectrum(c, r.samples, r.sr, (s.spectrum.at || 0.5) * r.sr, marks);
+      }
+      const outs = r.rig ? Object.entries(r.rig.outlets || {}) : [];
+      levels.textContent = outs.length > 1 ? outs.map(([n, o]) => `${n}: loudest ${o.peak.toFixed(3)}`).join(' · ') + (r.rig.alike !== null ? ` · how alike the two are: ${r.rig.alike.toFixed(2)} (1 = the same sound twice)` : '') : '';
       if (r.samples) {
         last = r; again.disabled = false;
         view.show(r.samples, r.sr, r.rig.subnormal ? ` · ${r.rig.subnormal} subnormal samples` : '');
@@ -219,18 +254,18 @@ async function harness() {
 }
 
 /** runs Lua unit files in the stand-in; files: { 'Gain.lua': text, 'toc.lua'?: text }, header: C++ text */
-export async function runUnits(ww, { pkg = 'mine', files = {}, header = '', only = null }) {
+export async function runUnits(ww, { pkg = 'mine', files = {}, header = '', only = null, test = null }) {
   const H = await harness();
   if (!H) return { ok: false, error: 'couldn\'t read the Lua harness' };
   const classes = parseClasses(header);
   const code = `CLASSES = (function()\n${luaClasses(classes)}end)()\nPKG = ${JSON.stringify(pkg)}\n` +
     (only ? `ONLY = { ${only.map(m => `{ moduleName = ${JSON.stringify(m)} }`).join(', ')} }\n` : '') +
-    `FILES = {\n${Object.entries(files).map(([k, v]) => `[${JSON.stringify(k)}] = ${luaString(v)},`).join('\n')}\n}\n` + H;
+    `FILES = {\n${Object.entries(files).map(([k, v]) => `[${JSON.stringify(k)}] = ${luaString(v)},`).join('\n')}\n}\n` + (test ? `TEST = ${luaString(test)}\n` : '') + H;
   const r = await ww.api('lua.run', { code, seconds: 5 });
   if (!r || r.ok === undefined) return { ok: false, error: 'the Mac didn\'t answer' };
   if (!r.ok && !r.stdout) return { ok: false, error: (r.errors || r.stderr || 'LuaJIT stopped').split('\n')[0], unavailable: /isn't installed/.test(r.errors || '') };
   const rep = parseUnitReport(r.stdout);
-  return { ok: rep.errors.length === 0 && rep.units.length > 0, report: rep, units: rep.units, classes, stdout: r.stdout };
+  return { ok: rep.errors.length === 0 && rep.units.length > 0, report: rep, units: rep.units, results: rep.results, classes, stdout: r.stdout };
 }
 /** "Gain.lua:12: message" -> [file, line, message] */
 export function luaError(e) {
@@ -270,29 +305,35 @@ function graphList(h, u) {
   const wires = u.connections.map(c => h('div', {}, `${c[0]}.${c[1]} → ${c[2]}.${c[3]}`));
   const ties = u.ties.map(t => h('div', {}, `${t[0]}.${t[1]} follows ${t[2]}.${t[3]}`));
   const br = Object.entries(u.branches).map(([n, to]) => h('div', {}, `sub-chain "${n}" → ${to}`));
-  return h('div', { class: 'er-graph' }, h('div', {}, h('div', { class: 'panel-title' }, 'objects'), ...objs), h('div', {}, h('div', { class: 'panel-title' }, 'wires, ties, sub-chains'), ...wires, ...ties, ...br));
+  const menu = (u.menuOrder || []).map(id => { const m = u.menu[id] || {}; return h('div', {}, m.type === 'MenuHeader' ? `— ${m.description || id} —` : `menu: ${m.description || id}` + (m.choices ? ` (${m.choices.join(' / ')})` : '')); });
+  return h('div', { class: 'er-graph' }, h('div', {}, h('div', { class: 'panel-title' }, 'objects'), ...objs), h('div', {}, h('div', { class: 'panel-title' }, 'wires, ties, sub-chains'), ...wires, ...ties, ...br, ...menu));
 }
 
 export function unitBench(el, ww, ctx) {
   const { h } = ww;
   const pic = h('div', { class: 'er-pic' });
   const graph = h('div');
+  const tested = h('div', { class: 'er-tested' });
   let step = {};
-  el.replaceChildren(h('div', { class: 'panel-title' }, 'your unit, as the ER-301 would draw it (expanded view)'), pic, graph);
+  el.replaceChildren(h('div', { class: 'panel-title' }, 'your unit, as the ER-301 would draw it (expanded view)'), pic, graph, tested);
   return {
     step(s) { step = s || {}; },
     async run(code, s) {
       s = s || step;
       const file = s.file || 'Gain.lua';
-      const r = await runUnits(ww, { pkg: s.pkg || 'mine', files: { [file]: code }, header: s.header || '', only: [file.replace(/\.lua$/, '')] });
+      const r = await runUnits(ww, { pkg: s.pkg || 'mine', files: { ...(s.files || {}), [file]: code }, header: s.header || '', only: [file.replace(/\.lua$/, '')], test: s.luaTest || null });
       if (r.unavailable) return { ok: false, unavailable: true, error: r.error };
       if (!r.report) return { ok: false, error: r.error };
       const mono = r.units.find(u => u.channels === 1), stereo = r.units.find(u => u.channels === 2);
       pic.replaceChildren(unitPicture(h, mono || stereo));
       graph.replaceChildren(graphList(h, mono) || '');
+      const results = r.results || {};
+      tested.replaceChildren(...(s.luaTest && Object.keys(results).length ? [h('div', { class: 'panel-title', style: { marginTop: '10px' } }, s.luaTestTitle || 'the test: what it found'),
+        ...Object.entries(results).map(([k, v]) => h('div', {}, h('b', {}, k), ' ', v))] : []));
       const err = r.report.errors[0];
-      const [, line, msg] = luaError(err);
-      return { ok: !err && !!mono, error: err ? msg : undefined, line, mono, stereo, report: r.report,
+      const [file2, line0, msg] = luaError(err);
+      const line = file2 === file ? line0 : undefined;
+      return { ok: !err && !!mono, error: err ? (file2 && file2 !== file ? file2 + ': ' : '') + msg : undefined, line, mono, stereo, report: r.report, results,
         output: err ? '' : `${mono.title}: ${Object.keys(mono.objects).length} objects, ${mono.connections.length} wires, ${Object.keys(mono.branches).length} sub-chains, ${Object.keys(mono.controls).length} controls (mono and stereo both load)` };
     },
     stop() {}, destroy() {},
@@ -393,7 +434,8 @@ export function pkgBench(el, ww, ctx) {
     lastShot = e;
     shot.replaceChildren(h('div', { class: 'panel-title', style: { marginTop: '10px' } }, 'the emulator (stolmine 0.7.0-stolmine.9.7.0): chain 1'),
       e.png ? h('img', { class: 'er-emu-shot', src: 'data:image/png;base64,' + e.png }) : h('div', { class: 'note-empty' }, 'no picture'),
-      h('div', { class: 'er-small' }, (e.loaded || []).join(' · ') + (e.chain ? ' — chain: ' + e.chain.replace(/^ok /, '') : '')));
+      h('div', { class: 'er-small' }, (e.loaded || []).join(' · ') + (e.chain ? ' — chain: ' + e.chain.replace(/^ok /, '') : '')),
+      ...(e.extra || []).filter(Boolean).map(x => h('div', { class: 'er-small' }, 'the firmware answered: ' + String(x).replace(/^ok /, ''))));
   }
   async function build(target) {
     const s = parseSheet(ctx.code || '');
@@ -401,7 +443,7 @@ export function pkgBench(el, ww, ctx) {
   }
   async function emu(s) {
     const toc = (s.report && s.report.toc) || [];
-    return api('er301.emu', { name: s.sheet.name, version: s.sheet.version, units: toc.map(t => t.moduleName), source: 'Test Osc', frames: 150 });
+    return api('er301.emu', { name: s.sheet.name, version: s.sheet.version, units: toc.map(t => t.moduleName), source: 'Test Osc', frames: 150, lua: step.emuLua || [] });
   }
   async function go(what, quiet = false) {
     if (busy) return null;
@@ -505,17 +547,21 @@ export function cpuBench(el, ww, ctx) {
       const perSample = cost.cycles / perPass;
       const pct = cpuPercent(perSample);
       const imports = checkImports(r.imports);
+      const hints = neonAlign(r.asm);
       const lines = String(r.asm || '').split('\n').filter(l => l.trim());
       const inLoop = new Set(loop.map(x => x.join(' ')));
       asm.replaceChildren(...lines.slice(0, 220).map(l => {
         const m = l.match(/^\s*[0-9a-f]+:\s+(?:[0-9a-f]{8}\s+)?([a-z][\w.]*)\s*(.*)$/);
         const k = m ? (costOf([[m[1], m[2]]]).vfp ? 'vfp' : costOf([[m[1], m[2]]]).neon ? 'neon' : costOf([[m[1], m[2]]]).xfer ? 'xfer' : '') : 'head';
-        return h('div', { class: 'er-a ' + k + (m && inLoop.has(m[1] + ' ' + m[2]) ? ' loop' : '') }, l);
+        return h('div', { class: 'er-a ' + k + (m && inLoop.has(m[1] + ' ' + m[2]) ? ' loop' : '') + (/\[[^\]]*:(64|128|256)\]/.test(l) ? ' hint' : '') }, l);
       }));
       meter.replaceChildren(h('span', {}, 'about '), h('b', {}, pct.toFixed(2) + '%'), h('i', { style: { width: Math.min(100, pct * 4) + '%' } }),
         h('small', {}, `${perSample.toFixed(1)} cycles a sample · loop: ${cost.vfp} VFP, ${cost.neon} NEON, ${cost.int} integer, ${cost.load} load/store` + (perPass > 1 ? ' · 4 samples a pass' : '')));
-      info.textContent = `${r.compiler} · -${s.opt || 'Os'}` + (imports.refused.length ? ` · ✗ calls ${imports.refused.join(', ')} (not allowed in a package)` : '');
-      return { ...host, asm: r.asm, loop, cost, perSample, percent: pct, vectors: perPass > 1, imports, output: (host.output || '') + `\non the module: about ${pct.toFixed(2)}% (${perSample.toFixed(1)} cycles a sample)` };
+      info.textContent = `${r.compiler} · -${s.opt || 'Os'}` + (imports.refused.length ? ` · ✗ calls ${imports.refused.join(', ')} (not allowed in a package)` : '') +
+        (hints.length ? ` · ✗ ${hints.length} NEON load${hints.length > 1 ? 's/stores promise' : '/store promises'} an alignment (marked)` : '') +
+        (s.budget ? ` · budget ${s.budget}%: ${pct <= s.budget ? '✓ inside it' : '✗ over it'}` : '');
+      return { ...host, asm: r.asm, loop, cost, perSample, percent: pct, vectors: perPass > 1, imports, neonHints: hints,
+        output: (host.output || '') + `\non the module: about ${pct.toFixed(2)}% (${perSample.toFixed(1)} cycles a sample: ${cost.vfp} VFP, ${cost.neon} NEON in the loop)` + (hints.length ? `\n✗ ${hints[0]}` : '') };
     },
     stop() { inner.stop(); }, destroy() { inner.destroy(); },
   };

@@ -270,6 +270,11 @@ export function toC(name, values, perLine = 6) {
 
 // ------------------------------------------------------------------ running your code
 
+// the deep chapter's helpers (deep.js) join the lab's kit here: extendKit(R => ({ name: fn, ... })).
+// R is the run's seeded random source, so whatever they draw repeats run to run
+const kitMore = [];
+export function extendKit(make) { kitMore.push(make); }
+
 /** names your code makes (let, const, var, function, class): the checks can call them afterwards */
 export function declared(code) {
   const out = new Set();
@@ -345,6 +350,7 @@ export function runLab(code, { onPrint = null } = {}) {
     layer: (nIn, nOut, act) => layer(nIn, nOut, act, R),
     mlp: (sizes, hidden, out) => mlp(sizes, hidden, out, R),
   };
+  for (const make of kitMore) Object.assign(kit, make(R));
   // your code runs inside { } so your own names can step in front of the kit's (a let spectrum = ... of yours wins)
   const names = Object.keys(kit);
   const exp = declared(code);

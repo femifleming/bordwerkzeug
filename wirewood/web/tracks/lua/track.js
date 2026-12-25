@@ -4,6 +4,9 @@
 import { luaBench } from './bench.js';
 import { runLua, parseOutput, parseLuaError, same, steps, evenly } from './proto.js';
 import { LUA_LANG, pre } from './lang.js';
+import { deepLessons1 } from './lessons-deep.js';
+import { deepLessons2, deepPuzzles } from './lessons-deep2.js';
+import { tally, num } from './deep.js';
 
 const code = r => r.code || '';
 const intervals = n => n.map(x => x - n[0]);
@@ -22,6 +25,9 @@ export default {
     lists of notes, scales, a sequencer that wraps round (Lua counts from 1), a Euclidean rhythm, a little
     arpeggiator object and coroutines, which are exactly how norns keeps time. Then the <a href="#/track/norns">norns</a>
     module puts it on a screen with keys and encoders.</p>
+    <p>The second chapter, <b>fluent lua</b>, goes on to the whole language: metatables in depth, varargs and
+    closures, iterators and generators, string patterns, errors, sandboxes and tests, garbage and speed, presets as
+    text. It ends with a small pattern library of your own, with its tests.</p>
     <p class="aside">This Mac runs LuaJIT (Lua 5.1 plus a little 5.2); norns runs Lua 5.3. Everything here works in both,
     and where they differ the lesson says so.</p>`,
   benches: { lua: luaBench },
@@ -309,6 +315,9 @@ export default {
             why: 'Exactly what your scheduler does: each voice pauses at its sleep, and the loop resumes someone else.' } },
       ],
       outro: 'You built clock.run and clock.sleep. Next, the <a href="#/track/norns">norns</a> module puts your Lua on a screen with keys and encoders.' },
+
+    // ------------------------------------------------------------------ 9 to 14: the deep chapter (lessons-deep.js, lessons-deep2.js)
+    ...deepLessons1, ...deepLessons2,
   ],
 
   playground: { bench: 'lua', lang: 'lua', file: 'sketch.lua',
@@ -359,6 +368,7 @@ end
       check: r => same(r.notes, [60, 64, 67, 72, 67, 64, 60, 64, 67, 72, 67, 64]) ? true : `I heard ${r.notes.join(' ')}.`,
       hints: ['Make the path once: {1, 2, 3, 4, 3, 2}, then wrap through it.'],
       solution: 'local chord = {60, 64, 67, 72}\nlocal path = {}\nfor i = 1, #chord do table.insert(path, i) end\nfor i = #chord - 1, 2, -1 do table.insert(path, i) end\nlocal step = 1\nfor k = 1, 12 do\n  print("note " .. chord[path[step]] .. " 0.15")\n  step = step % #path + 1\nend\n' },
+    ...deepPuzzles,
   ],
 
   tests: [
@@ -374,6 +384,17 @@ end
       const p = parseOutput('at 1\nnote 60 0.5\nnote 62\nfoo bar');
       const e = parseLuaError("luajit: main.lua:7: 'end' expected (to close 'for' at line 3) near '<eof>'");
       return p.events[0].at === 1 && p.events[1].at === 1.5 && p.text.length === 1 && e.line === 7 && /line 3/.test(e.friendly) ? true : JSON.stringify([p, e]);
+    } },
+    // what the deep chapter leans on in this LuaJIT
+    { name: 'load takes an environment, and a sandboxed script cannot reach os', run: async ww => {
+      const r = await runLua(ww.api, 'local f = load("note(60) os.exit()", "user", "t", { note = function(n) print("note " .. n .. " 0.1") end })\nprint(pcall(f))\nprint("1 passed, 0 failed")');
+      const t = tally(r);
+      return r.ok && same(r.notes, [60]) && r.text.some(l => /^false\s.*'os'/.test(l)) && t && t.passed === 1 ? true : JSON.stringify(r).slice(0, 300);
+    } },
+    { name: 'the garbage meter reads a table per tick', run: async ww => {
+      const r = await runLua(ww.api, 'if jit then jit.off() end\ncollectgarbage("collect") collectgarbage("stop")\nlocal a = collectgarbage("count")\nlocal keep\nfor i = 1, 10000 do keep = { note = i, vel = 100, len = 0.1 } end\nprint(string.format("garbage %.0f KB", collectgarbage("count") - a))');
+      const kb = num(r, 'garbage');
+      return r.ok && kb > 500 && kb < 5000 ? true : 'garbage ' + kb + ' KB | ' + (r.error || r.output);
     } },
   ],
 

@@ -9,7 +9,9 @@
 // What it does like real git: commits are snapshots with a fingerprint id; the index (staging area);
 // branches are names pointing at commits; HEAD; fast-forward and three-way merges with conflict
 // markers; tags; .gitignore; remotes with push / fetch / pull and the "rejected (fetch first)" refusal.
-// What it skips: directories as such, rebase, stash, reset, detached HEAD, real dates.
+// What it skips: directories as such, real dates. The deep chapter's commands (objects, reset, stash,
+// cherry-pick, revert, rebase, reflog, bisect, submodules, line endings) live in git-deep.js, which
+// plugs itself in through EXT below.
 import { sha256, utf8 } from './sha.js';
 
 export function world() {
@@ -17,18 +19,24 @@ export function world() {
     repo: false, files: {}, index: {}, commits: {}, n: 0, branches: {}, head: 'main', tags: {},
     merging: null, unmerged: new Set(), remotes: {}, tracking: {}, upstream: {},
     github: { user: 'you', repos: {} },
+    detached: null, reflog: [], stash: [],
   };
 }
 
+/** where git-deep.js plugs in: more git commands, more shell commands, and a wrapper around every git call */
+export const EXT = { git: {}, shell: {}, around: null, prePush: null, onAdd: null };
+
 // ------------------------------------------------------------------ small helpers
 
-const clone = o => JSON.parse(JSON.stringify(o));
-const same = (a, b) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b));
+export const clone = o => JSON.parse(JSON.stringify(o));
+export const same = (a, b) => JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b));
 function sortKeys(o) { const r = {}; for (const k of Object.keys(o || {}).sort()) r[k] = o[k]; return r; }
 export const short = id => (id || '').slice(0, 7);
 const lines = t => (t === '' ? [] : t.replace(/\n$/, '').split('\n'));
 
-export function headId(w) { return w.branches[w.head] || null; }
+export function headId(w) { return w.detached || w.branches[w.head] || null; }
+/** move HEAD (and the branch it is on, unless HEAD is detached) to a commit */
+export function setHead(w, id) { if (w.detached) w.detached = id; else w.branches[w.head] = id; }
 export function treeOf(w, id) { return id ? w.commits[id].tree : {}; }
 export const headTree = w => treeOf(w, headId(w));
 
@@ -39,7 +47,7 @@ export function ancestors(w, id) {
   return seen;
 }
 export const isAncestor = (w, a, b) => !!a && ancestors(w, b).has(a);
-function mergeBase(w, a, b) {
+export function mergeBase(w, a, b) {
   const A = ancestors(w, a);
   let best = null;
   for (const c of ancestors(w, b)) if (A.has(c) && (!best || w.commits[c].n > w.commits[best].n)) best = c;
@@ -48,6 +56,10 @@ function mergeBase(w, a, b) {
 /** resolve a name: branch, tag, origin/x, a commit id (or its start), HEAD, HEAD~n */
 export function resolve(w, name) {
   if (!name) return null;
+  const at = /^(?:HEAD)?@\{(\d+)\}$/.exec(name);
+  if (at) { const e = w.reflog[w.reflog.length - 1 - +at[1]]; return e ? e.id : null; }
+  const hat = /^(.*)\^$/.exec(name);
+  if (hat) { const id = resolve(w, hat[1]); return id ? w.commits[id].parents[0] || null : null; }
   const m = /^(.*)~(\d+)$/.exec(name);
   if (m) { let id = resolve(w, m[1]); for (let i = 0; i < +m[2] && id; i++) id = w.commits[id].parents[0] || null; return id; }
   if (name === 'HEAD') return headId(w);
@@ -110,11 +122,11 @@ function fileDiff(path, a, b) {
   const d = diffLines(a ?? '', b ?? '');
   return [`diff --git a/${path} b/${path}`, a == null ? '--- /dev/null' : `--- a/${path}`, b == null ? '+++ /dev/null' : `+++ b/${path}`, ...d].join('\n');
 }
-function treeDiff(from, to) {
+export function treeDiff(from, to) {
   const paths = [...new Set([...Object.keys(from), ...Object.keys(to)])].sort();
   return paths.map(p => fileDiff(p, from[p], to[p])).filter(Boolean).join('\n');
 }
-function stat(from, to) {
+export function stat(from, to) {
   let files = 0, ins = 0, del = 0;
   for (const p of new Set([...Object.keys(from), ...Object.keys(to)])) {
     if (from[p] === to[p]) continue;
@@ -126,7 +138,7 @@ function stat(from, to) {
 
 // ------------------------------------------------------------------ three-way merge of one file
 
-function merge3(base, ours, theirs, name) {
+export function merge3(base, ours, theirs, name) {
   if (ours === theirs) return { text: ours };
   if (ours === base) return { text: theirs };
   if (theirs === base) return { text: ours };
@@ -146,11 +158,11 @@ function merge3(base, ours, theirs, name) {
 
 // ------------------------------------------------------------------ the commands
 
-class Fail extends Error {}
-const fail = m => { throw new Fail(m); };
-const needRepo = w => { if (!w.repo) fail('fatal: not a git repository (or any of the parent directories): .git\n(make one first: git init)'); };
+export class Fail extends Error {}
+export const fail = m => { throw new Fail(m); };
+export const needRepo = w => { if (!w.repo) fail('fatal: not a git repository (or any of the parent directories): .git\n(make one first: git init)'); };
 
-function makeCommit(w, msg, parents) {
+export function makeCommit(w, msg, parents) {
   const tree = clone(w.index);
   const id = sha256(JSON.stringify([sortKeys(tree), parents, msg, w.n])).slice(0, 40);
   w.commits[id] = { id, tree, parents, msg, n: ++w.n, author: 'you' };
@@ -158,7 +170,7 @@ function makeCommit(w, msg, parents) {
 }
 
 /** move the working folder and index from one snapshot to another (what switch and merge do) */
-function moveTo(w, from, to, what) {
+export function moveTo(w, from, to, what) {
   const paths = [...new Set([...Object.keys(from), ...Object.keys(to)])];
   const blocked = paths.filter(p => from[p] !== to[p] && (w.files[p] !== from[p] || w.index[p] !== from[p]));
   if (blocked.length) fail(`error: Your local changes to the following files would be overwritten by ${what}:\n\t${blocked.join('\n\t')}\nPlease commit your changes before you ${what === 'merge' ? 'merge' : 'switch branches'}.`);
@@ -169,7 +181,7 @@ function moveTo(w, from, to, what) {
 }
 
 function status(w) {
-  const head = headTree(w), out = [`On branch ${w.head}`];
+  const head = headTree(w), out = [w.detached ? `HEAD detached at ${short(w.detached)}` : `On branch ${w.head}`];
   if (!headId(w)) out.push('', 'No commits yet');
   const staged = [], unstaged = [], untracked = [];
   for (const p of [...new Set([...Object.keys(head), ...Object.keys(w.index)])].sort())
@@ -187,9 +199,10 @@ function status(w) {
   return out.join('\n');
 }
 
-function labels(w, id) {
+export function labels(w, id) {
   const l = [];
-  for (const [b, c] of Object.entries(w.branches)) if (c === id) l.push(b === w.head ? 'HEAD -> ' + b : b);
+  if (w.detached && w.detached === id) l.push('HEAD');
+  for (const [b, c] of Object.entries(w.branches)) if (c === id) l.push(b === w.head && !w.detached ? 'HEAD -> ' + b : b);
   l.sort((a, b) => (b.startsWith('HEAD') ? 1 : 0) - (a.startsWith('HEAD') ? 1 : 0));
   for (const [t, c] of Object.entries(w.tracking)) if (c === id) l.push(t);
   for (const [t, c] of Object.entries(w.tags)) if (c === id) l.push('tag: ' + t);
@@ -204,8 +217,8 @@ function log(w, args) {
   const list = [...ids].map(i => w.commits[i]).sort((a, b) => b.n - a.n);
   return list.map(c => {
     const l = labels(w, c.id), lab = l.length ? ` (${l.join(', ')})` : '';
-    if (oneline) return short(c.id) + lab + ' ' + c.msg;
-    return [`commit ${c.id}${lab}`, ...(c.parents.length > 1 ? [`Merge: ${c.parents.map(short).join(' ')}`] : []), `Author: you <you@example.com>`, '', '    ' + c.msg, ''].join('\n');
+    if (oneline) return short(c.id) + lab + ' ' + c.msg.split('\n')[0];
+    return [`commit ${c.id}${lab}`, ...(c.parents.length > 1 ? [`Merge: ${c.parents.map(short).join(' ')}`] : []), `Author: you <you@example.com>`, '', ...c.msg.split('\n').map(l => '    ' + l), ''].join('\n');
   }).join('\n').replace(/\n$/, '');
 }
 
@@ -213,7 +226,7 @@ function parseRemoteUrl(url) {
   const m = /github\.com[/:]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(url || '');
   return m ? m[1] + '/' + m[2] : null;
 }
-function remoteRepo(w, name = 'origin') {
+export function remoteRepo(w, name = 'origin') {
   const url = w.remotes[name];
   if (!url) fail(`fatal: '${name}' does not appear to be a git repository\nfatal: Could not read from remote repository.\n(add one: git remote add ${name} https://github.com/${w.github.user}/NAME.git)`);
   const gh = w.github.repos[parseRemoteUrl(url)];
@@ -224,6 +237,7 @@ function remoteRepo(w, name = 'origin') {
 function push(w, args) {
   const pos = args.filter(a => !a.startsWith('-'));
   const tagsToo = args.includes('--tags'), follow = args.includes('--follow-tags'), setUp = args.includes('-u') || args.includes('--set-upstream');
+  const lease = args.includes('--force-with-lease');
   if (args.includes('--force') || args.includes('-f')) fail('This little git doesn\'t do --force: on GitHub it throws away other people\'s (or your other computer\'s) commits. Pull first instead.');
   const remote = pos[0] || 'origin';
   const { url, gh } = remoteRepo(w, remote);
@@ -237,12 +251,17 @@ function push(w, args) {
   for (const ref of refs) {
     if (w.branches[ref]) {
       const mine = w.branches[ref], theirs = gh.branches[ref];
-      if (theirs && theirs !== mine && !isAncestor(w, theirs, mine)) {
+      if (lease && theirs && theirs !== mine && !isAncestor(w, theirs, mine) && theirs !== w.tracking[remote + '/' + ref])
+        fail(`To ${url}\n ! [rejected]        ${ref} -> ${ref} (stale info)\nerror: failed to push some refs to '${url}'\n(GitHub's ${ref} has moved since your last fetch: someone else pushed. The lease protected their work; fetch and look before you try again.)`);
+      if (EXT.prePush) EXT.prePush(w, gh, mine, url);
+      const forced = lease && theirs && theirs !== mine && !isAncestor(w, theirs, mine);
+      if (forced) out.push(` + ${short(theirs)}...${short(mine)} ${ref} -> ${ref} (forced update)`);
+      else if (theirs && theirs !== mine && !isAncestor(w, theirs, mine)) {
         out.push(` ! [rejected]        ${ref} -> ${ref} (fetch first)`, `error: failed to push some refs to '${url}'`,
           `hint: Updates were rejected because the remote contains work that you do not`, `hint: have locally. Integrate the remote changes (e.g.`, `hint: 'git pull') before pushing again.`);
         fail(out.join('\n'));
       }
-      out.push(theirs === mine ? `   ${short(mine)}  ${ref} -> ${ref} (up to date)` : theirs ? `   ${short(theirs)}..${short(mine)}  ${ref} -> ${ref}` : ` * [new branch]      ${ref} -> ${ref}`);
+      if (!forced) out.push(theirs === mine ? `   ${short(mine)}  ${ref} -> ${ref} (up to date)` : theirs ? `   ${short(theirs)}..${short(mine)}  ${ref} -> ${ref}` : ` * [new branch]      ${ref} -> ${ref}`);
       gh.branches[ref] = mine; w.tracking[remote + '/' + ref] = mine;
       for (const c of ancestors(w, mine)) gh.commits[c] = true;
       if (setUp && !w.upstream[ref]) { w.upstream[ref] = remote + '/' + ref; out.push(`branch '${ref}' set up to track '${remote}/${ref}'.`); }
@@ -281,7 +300,7 @@ function doMerge(w, name, label = name) {
   if (!ours || isAncestor(w, ours, theirs)) {
     const from = headTree(w), to = treeOf(w, theirs);
     moveTo(w, from, to, 'merge');
-    w.branches[w.head] = theirs;
+    setHead(w, theirs);
     return `Updating ${short(ours)}..${short(theirs)}\nFast-forward\n${stat(from, to)}`;
   }
   const base = treeOf(w, mergeBase(w, ours, theirs)), O = headTree(w), T = treeOf(w, theirs);
@@ -300,7 +319,7 @@ function doMerge(w, name, label = name) {
     return out.join('\n');          // git says this with exit code 1; here the script goes on so you can fix it
   }
   const id = makeCommit(w, `Merge branch '${label}'`, [ours, theirs]);
-  w.branches[w.head] = id;
+  setHead(w, id);
   return out.concat("Merge made by the 'ort' strategy.", stat(O, w.index)).join('\n');
 }
 
@@ -323,7 +342,7 @@ function git(w, a) {
       for (const p of paths) {
         if (w.files[p] != null) {
           if (ignored(w, p) && w.index[p] == null) { if (all) continue; fail(`The following paths are ignored by one of your .gitignore files:\n${p}\nhint: Use -f if you really want to add them.`); }
-          w.index[p] = w.files[p]; w.unmerged.delete(p);
+          w.index[p] = EXT.onAdd ? EXT.onAdd(w, p, w.files[p]) : w.files[p]; w.unmerged.delete(p);
         } else if (w.index[p] != null) { delete w.index[p]; w.unmerged.delete(p); }
         else if (!all) fail(`fatal: pathspec '${p}' did not match any files`);
       }
@@ -359,8 +378,8 @@ function git(w, a) {
       if (w.merging) parents.push(w.merging.theirs);
       const from = treeOf(w, parent);
       const id = makeCommit(w, msg, parents);
-      w.branches[w.head] = id; w.merging = null;
-      return `[${w.head}${parent ? '' : ' (root-commit)'} ${short(id)}] ${msg}\n${stat(from, w.index)}`;
+      setHead(w, id); w.merging = null;
+      return `[${w.detached ? 'detached HEAD' : w.head}${parent ? '' : ' (root-commit)'} ${short(id)}] ${msg}\n${stat(from, w.index)}`;
     }
     case 'log': return log(w, args);
     case 'show': {
@@ -411,7 +430,7 @@ function git(w, a) {
         const from = startAt ? resolve(w, startAt) : headId(w);
         if (!from) fail(`fatal: invalid reference: ${startAt}`);
         moveTo(w, headTree(w), treeOf(w, from), 'checkout');
-        w.branches[b] = from; w.head = b;
+        w.branches[b] = from; w.head = b; w.detached = null;
         return `Switched to a new branch '${b}'`;
       }
       if (!w.branches[b]) {
@@ -419,9 +438,9 @@ function git(w, a) {
         else if (cmd === 'checkout' && w.index[b] != null) return git(w, ['restore', b]);
         else fail(`fatal: invalid reference: ${b}` + (w.tags[b] ? `\n(${b} is a tag: tags don't move, so you can't work "on" one. Make a branch from it: git switch -c fix ${b})` : ''));
       }
-      if (b === w.head) return `Already on '${b}'`;
+      if (b === w.head && !w.detached) return `Already on '${b}'`;
       moveTo(w, headTree(w), treeOf(w, w.branches[b]), 'checkout');
-      w.head = b;
+      w.head = b; w.detached = null;
       return `Switched to branch '${b}'`;
     }
     case 'merge': {
@@ -476,7 +495,8 @@ function git(w, a) {
       return [f, doMerge(w, up, up)].filter(Boolean).join('\n');
     }
     default:
-      fail(`git: '${cmd}' is not a git command. See 'git --help'.\n(this little git knows: init status add rm restore commit log show diff branch switch checkout merge tag remote push fetch pull)`);
+      if (EXT.git[cmd]) return EXT.git[cmd](w, args);
+      fail(`git: '${cmd}' is not a git command. See 'git --help'.\n(this little git knows: init status add rm restore commit log show diff branch switch checkout merge tag remote push fetch pull${Object.keys(EXT.git).length ? ' ' + Object.keys(EXT.git).join(' ') : ''})`);
   }
 }
 
@@ -496,6 +516,7 @@ export function compareTagNames(a, b) {
 
 function gh(w, a) {
   const [what, sub, ...rest] = a;
+  if (EXT.gh) { const r = EXT.gh(w, a, remoteRepo); if (r !== undefined) return r; }
   const flag = (name, list = rest) => { const i = list.indexOf(name); return i >= 0 ? list[i + 1] : null; };
   if (what === 'repo' && sub === 'create') {
     const name = rest.find(x => !x.startsWith('-'));
@@ -532,7 +553,7 @@ function gh(w, a) {
     for (const f of files) if (w.files[f] == null) fail(`open ${f}: no such file or directory`);
     const notes = flag('--notes') ?? flag('-n') ?? (flag('--notes-file') != null ? w.files[flag('--notes-file')] : null);
     repo.releases.push({ tag, title: flag('--title') ?? flag('-t') ?? tag, notes: notes ?? '', latest: true,
-      assets: files.map(f => ({ name: f, size: utf8(w.files[f]).length, sha: sha256(w.files[f]) })) });
+      assets: files.map(f => ({ name: f, size: EXT.sizeOf ? EXT.sizeOf(w.files[f]) : utf8(w.files[f]).length, sha: sha256(w.files[f]) })) });
     repo.releases.forEach((r, k) => { r.latest = k === repo.releases.length - 1; });
     return `https://github.com/${repo.name}/releases/tag/${tag}`;
   }
@@ -558,7 +579,7 @@ function shell(w, a, raw) {
     return '';
   }
   switch (cmd) {
-    case 'cat': return args.map(f => { if (w.files[f] == null) fail(`cat: ${f}: No such file or directory`); return w.files[f].replace(/\n$/, ''); }).join('\n');
+    case 'cat': return args.map(f => { if (EXT.cat) { const v = EXT.cat(w, f); if (v != null) return v; } if (w.files[f] == null) fail(`cat: ${f}: No such file or directory`); return w.files[f].replace(/\n$/, ''); }).join('\n');
     case 'ls': { const all = args.includes('-a'); return Object.keys(w.files).sort().filter(f => all || !f.startsWith('.')).concat(all && w.repo ? ['.git/'] : []).join('\n'); }
     case 'touch': for (const f of args) if (w.files[f] == null) w.files[f] = ''; return '';
     case 'rm': for (const f of args.filter(x => !x.startsWith('-'))) { if (w.files[f] == null) fail(`rm: ${f}: No such file or directory`); delete w.files[f]; } return '';
@@ -583,9 +604,9 @@ function shell(w, a, raw) {
     }
     case 'pwd': return '/Users/you/glimmer';
     case 'clear': return '';
-    case 'git': return git(w, args);
+    case 'git': return EXT.around ? EXT.around(w, args, git) : git(w, args);
     case 'gh': return gh(w, args);
-    default: fail(`zsh: command not found: ${cmd}` + (/^(cd|vim?|nano|code|open)$/.test(cmd) ? `\n(this pretend Terminal has one folder and no editors: make files with echo "text" > file)` : ''));
+    default: if (EXT.shell[cmd]) return EXT.shell[cmd](w, args, a); if (EXT.program) { const r = EXT.program(w, cmd, args); if (r !== undefined) return r; } fail(`zsh: command not found: ${cmd}` + (/^(cd|vim?|nano|code|open)$/.test(cmd) ? `\n(this pretend Terminal has one folder and no editors: make files with echo "text" > file)` : ''));
   }
   return raw;
 }
@@ -601,10 +622,13 @@ export function runScript(w, text) {
     try { a = words(line); } catch (e) { return { ok: false, output: out.join('\n'), error: e.message, line: i + 1 }; }
     if (!a.length) continue;
     out.push('$ ' + line);
+    const at = i + 1;
+    // some commands open an editor in real git; here the lines under them are what you'd type in it
+    if (EXT.more) { const k = EXT.more(w, a, src, i); if (k) { for (let j = 1; j <= k; j++) out.push('  ' + src[i + j].trim()); i += k; } }
     try { const r = shell(w, a, ''); if (r) out.push(r); }
     catch (e) {
       if (!(e instanceof Fail)) throw e;
-      return { ok: false, output: out.join('\n'), error: e.message, line: i + 1 };
+      return { ok: false, output: out.join('\n'), error: e.message, line: e.line || at };
     }
   }
   return { ok: true, output: out.join('\n') };
@@ -632,7 +656,7 @@ export function commitOnGitHub(w, repoName, branch, path, text, msg) {
 /** commits with a lane (row) each: main's line first, then each branch's own commits */
 export function graph(w) {
   const lane = {}, order = [];
-  const tips = [['main', w.branches.main], ...Object.entries(w.branches).filter(([b]) => b !== 'main').sort(), ...Object.entries(w.tracking).sort()];
+  const tips = [['main', w.branches.main], ...Object.entries(w.branches).filter(([b]) => b !== 'main').sort(), ...Object.entries(w.tracking).sort(), ...(w.detached ? [['HEAD', w.detached]] : [])];
   let next = 0;
   for (const [, tip] of tips) {
     let c = tip, used = false;

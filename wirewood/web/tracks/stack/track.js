@@ -2,10 +2,15 @@
 //
 // Lessons 1-6 run on my own little Forth (forth.js), right in the app, with a big stack you can
 // watch and step through. Lessons 7-9 move to the real thing: gforth on your Mac, with the esolang
-// guide's pebble.fs, rendering WAV files you hear in the app.
+// guide's pebble.fs, rendering WAV files you hear in the app. Lessons 10-15 are the deep chapter
+// (lessons-deep.js): memory, defining words, the return stack, compiling words, fixed-point sound,
+// and a Forth core the learner writes in JavaScript.
 import { forthBench, gforthBench } from './bench.js';
 import { tokenize, BUILTINS } from './forth.js';
 import { euclid, ticksOf } from './gforth.js';
+import { deepBench, coreBench } from './bench-deep.js';
+import { deepLessons, deepPuzzles } from './lessons-deep.js';
+import { runStep } from './corevm.js';
 
 // ------------------------------------------------------------------ little helpers for checks
 const words = code => tokenize(code || '').map(t => t.text.toLowerCase());
@@ -52,15 +57,16 @@ require nib.fs
 
 // colours for the editor: Forth, with this track's sound words and pebble's words
 const FORTH_WORDS = [...new Set([...BUILTINS, 'require', 'pebble.fs', 'list:', 'at', 'len', 'voice', 'every', 'e', 't', 'play', 'render', '.events',
-  'bpm', 'ticks', 'random', 'note', 'rest', 'beat', 'tone', 'kick', 'snare', 'hat', 'parse-name', 'compare', 'execute', 'case', 'of', 'endof', 'endcase', 'r>', '>r'])];
+  'bpm', 'ticks', 'random', 'note', 'rest', 'beat', 'tone', 'kick', 'snare', 'hat', 'parse-name', 'compare', 'execute', 'case', 'of', 'endof', 'endcase', 'r>', '>r',
+  'r@', 'does>', 'immediate', 'postpone', 'literal', 'defer', 'is', '*/', '/mod', 'c@', 'c!', 'c,', 'erase', 'latest', 'see', 'unloop', 'lshift', 'rshift'])];
 const W = list => new RegExp(`(?<=\\s|^)(?:${list.map(w => w.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')})(?=\\s|$)`, 'i');
 const forthRules = [
   [/(?<=\s|^)\\(?=\s|$).*/, 'c'], [/(?<=\s|^)\( [^)]*\)/, 'c'], [/(?<=\s|^)(?:\.|s|\.\()" [^"]*"/i, 's'], [/(?<=\s|^)\.\( [^)]*\)/, 's'],
   [/(?<=\s|^): \S+/, 'f'], [/(?<=\s|^);(?=\s|$)/, 'f'], [/(?<=\s|^)'(?=\s)/, 'm'],
   [/(?<=\s|^)-?\d+(?=\s|$)/, 'n'],
-  [W(['if', 'else', 'then', 'do', '?do', 'loop', '+loop', 'begin', 'until', 'while', 'repeat', 'again', 'i', 'j', 'leave', 'exit', 'recurse', 'case', 'of', 'endof', 'endcase']), 'k'],
-  [W(['dup', 'drop', 'swap', 'over', 'rot', '-rot', 'nip', 'tuck', '2dup', '2drop', '2swap', '2over', '?dup', 'pick', 'depth', '>r', 'r>']), 'v'],
-  [W(['variable', 'constant', 'create', 'allot', ',', 'cells', 'cell+', 'here', '@', '!', '+!', 'require', 'list:']), 'm'],
+  [W(['if', 'else', 'then', 'do', '?do', 'loop', '+loop', 'begin', 'until', 'while', 'repeat', 'again', 'i', 'j', 'leave', 'exit', 'recurse', 'case', 'of', 'endof', 'endcase', 'does>', 'immediate', 'postpone', 'unloop']), 'k'],
+  [W(['dup', 'drop', 'swap', 'over', 'rot', '-rot', 'nip', 'tuck', '2dup', '2drop', '2swap', '2over', '?dup', 'pick', 'depth', '>r', 'r>', 'r@']), 'v'],
+  [W(['variable', 'constant', 'create', 'allot', ',', 'cells', 'cell+', 'here', '@', '!', '+!', 'require', 'list:', 'c@', 'c!', 'c,', 'erase', 'defer', 'is', 'literal', 'execute']), 'm'],
   [W(['note', 'rest', 'beat', 'tone', 'kick', 'snare', 'hat', 'every', 'e', 'voice', 'play', 'render', 't', 'at', 'len', 'bpm', 'ticks', '.events', 'random']), 'f'],
 ];
 
@@ -78,7 +84,7 @@ export default {
     finally open pebble.fs and add words of your own.</p>`,
   languages: { forth: { rules: forthRules, words: FORTH_WORDS, comment: '\\', pairs: '()', word: /[^\s]/, balance: false,
     snippets: { def: ': $ ( -- )\n  ;', loop: '$ 0 do\n  i \nloop', ifelse: 'if\n  $\nelse\n  \nthen', voice: ': $  4 every if 48 note then ;', peb: 'require pebble.fs\n120 bpm !  16 ticks !\n$\nplay  s" out.wav" render' } } },
-  benches: { forth: forthBench, gforth: gforthBench },
+  benches: { forth: forthBench, gforth: gforthBench, deep: deepBench, core: coreBench },
 
   lessons: [
     // ------------------------------------------------------------------ 1
@@ -665,6 +671,9 @@ export default {
       ],
       outro: `You grew a language. pebble is yours now: every word you add is part of it.`,
     },
+
+    // ------------------------------------------------------------------ 10-15: the deep chapter
+    ...deepLessons,
   ],
 
   playground: { bench: 'forth', lang: 'forth', file: 'sketch.fs',
@@ -728,6 +737,7 @@ export default {
       check: r => gfFailed(r) || (same(ticksOf(r.events, 36), euclid(5, 16, 16)) && r.wav ? true : `Note 36 should land on ${euclid(5, 16, 16).join(' ')}.`),
       hints: ['<code>: five  5 16 e if 36 note then ;</code> then <code>\' five voice</code>'],
       solution: `require pebble.fs\n120 bpm !   16 ticks !\n\n: five  5 16 e if 36 note then ;\n' five voice\n\nplay  s" out.wav" render\n` },
+    ...deepPuzzles,
   ],
 
   tests: [
@@ -749,6 +759,25 @@ export default {
       b.destroy();
       return r.ok && /7/.test(r.text) && r.events.length === 2 ? true : JSON.stringify({ error: r.error, text: r.text, ev: r.events });
     } },
+    { name: 'the deep bench probes a word and reads memory', run: async ww => {
+      const el = document.createElement('div'); const b = deepBench(el, ww, {});
+      const r = await b.run('create t 3 , 4 ,\n: sq dup * ;\n1 2', { probe: '5 sq .', watch: 't 2' });
+      b.destroy();
+      return r.ok && r.probe.ok && r.probe.words.join() === '25' && r.mem.values.join() === '3,4' && r.left === '1 2' ? true : JSON.stringify({ error: r.error, probe: r.probe, mem: r.mem, left: r.left });
+    } },
+    { name: 'the deep bench keeps the program when only the probe fails', run: async ww => {
+      const el = document.createElement('div'); const b = deepBench(el, ww, {});
+      const r = await b.run('3 4 + .', { probe: 'nosuchword' });
+      b.destroy();
+      return r.ok && /7/.test(r.text) && r.probe.ok === false ? true : JSON.stringify({ error: r.error, text: r.text, probe: r.probe });
+    } },
+    { name: 'the core bench runs a thread and a colon word', run: async ww => {
+      const el = document.createElement('div'); const b = coreBench(el, ww, {});
+      const r = await b.run('', { core: { mode: 'thread', src: ': sq dup * ; 3 sq sq .', tests: [['2 3 + .', '5']] } });
+      b.destroy();
+      const bad = runStep('function exit() { }', { src: ': sq dup * ; 3 sq .', tests: [[': sq dup * ; 3 sq .', '9']] });
+      return r.ok && r.out === '81 ' && r.tests[0].ok && !bad.passed ? true : JSON.stringify({ out: r.out, error: r.error, bad: bad.passed });
+    } },
   ],
 
   links: [
@@ -756,5 +785,8 @@ export default {
     ['gforth manual', 'https://gforth.org/manual/'],
     ['Forth on xxiivv', 'https://wiki.xxiivv.com/site/forth.html'],
     ['Euclidean rhythms (Toussaint)', 'https://cgm.cs.mcgill.ca/~godfried/publications/banff.pdf'],
+    ['Thinking Forth (Leo Brodie)', 'https://thinking-forth.sourceforge.net/'],
+    ['Moving Forth: how the engine is built (Brad Rodriguez)', 'https://www.bradrodriguez.com/papers/moving1.htm'],
+    ['jonesforth: a whole Forth, explained line by line', 'https://github.com/nornagon/jonesforth'],
   ],
 };

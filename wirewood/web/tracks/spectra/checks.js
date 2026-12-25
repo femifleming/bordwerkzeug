@@ -61,3 +61,11 @@ export const midiOf = f => 69 + 12 * Math.log2(f / 440);
 
 /** deterministic test lists */
 export function noise(n, seed = 7) { const r = D.rng(seed); return Array.from({ length: n }, () => r() * 2 - 1); }
+
+/** a starter made from a solution: swap one stretch of it for a "your turn" note (and shout if the stretch isn't there) */
+export function gap(src, from, to) {
+  if (!src.includes(from)) throw new Error('gap: this text is not in the solution:\n' + from);
+  return src.replace(from, () => to);
+}
+/** dB between two levels (for messages and loose checks) */
+export const dbOf = (a, b = 1) => 20 * Math.log10(Math.max(1e-12, Math.abs(a)) / Math.max(1e-12, Math.abs(b)));

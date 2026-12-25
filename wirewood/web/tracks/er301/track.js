@@ -5,6 +5,7 @@ import { toyBench, frameBench, objBench, unitBench, pkgBench, cpuBench, runObjec
 import * as X from './examples.js';
 import { measure, goertzel, near } from '../iron/clang.js';
 import { runFrames, compileFrameCode, parseSheet, lit, topLit, connects, SR } from './sim.js';
+import { deepLessons, deepPuzzles } from './lessons-deep.js';
 
 const heard = r => (r.stage === 'compile' ? 'It didn\'t compile yet: the console and the red line say why.' : r.error ? r.error : r.samples ? null : 'No sound came back.');
 const lintErr = r => { const e = (r.lint || []).find(l => l[2] === 'error'); return e ? `line ${e[0]}: ${e[1]}` : null; };
@@ -725,6 +726,7 @@ y = 1 - 4·|t - 0.5|</pre>
       ],
       outro: `From one frame of samples to a package on your ER-301. Go and make the unit nobody else would.`,
     },
+    ...deepLessons,
   ],
 
   playground: {
@@ -750,6 +752,7 @@ y = 1 - 4·|t - 0.5|</pre>
       say: '<p>Four feedback combs side by side, the start of Schroeder\'s reverb: a blip becomes a wash.</p>', task: 'Fill in the comb loop.',
       code: X.COMBS, solution: X.COMBS_DONE,
       check: r => { if (heard(r)) return heard(r); const a = seg(r, 0, 0.05).rms, t = seg(r, 0.3, 0.5).rms; return t > 0.05 * a ? true : 'No tail yet after the blip.'; } },
+    ...deepPuzzles,
   ],
 
   tests: [
