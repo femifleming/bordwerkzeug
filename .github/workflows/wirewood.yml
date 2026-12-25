@@ -29,9 +29,9 @@ jobs:
         run: make test
       - name: build Wirewood.app
         run: make
-      - name: self-test (three modules that need no outside tools; every lesson's solution through its check)
+      - name: self-test (modules that need no outside tools, and Python; every lesson's solution through its check)
         run: |
-          for t in keys signal circuit; do
+          for t in keys signal circuit shell types gopher python; do
             perl -e 'alarm 300; exec @ARGV' build/Wirewood.app/Contents/MacOS/Wirewood --selftest $t | tail -3
           done
       - name: package
@@ -58,21 +58,21 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2 file \
-            xvfb clang gforth ghostscript luajit libluajit-5.1-dev
+            xvfb clang gforth ghostscript luajit libluajit-5.1-dev python3-numpy
       - name: checks (the engines in node, their JavaScript parts; the compiled parts run on the Mac job and in the self-test below)
         run: |
           NODE=$(command -v node)
-          for t in tests/*.test.mjs; do PATH=$(dirname "$NODE") "$NODE" $t || exit 1; done
+          ls tests/*.test.mjs | xargs -P 4 -n 1 env PATH=$(dirname "$NODE") "$NODE"
       - name: build
         working-directory: wirewood/desktop
         run: npx --yes @tauri-apps/cli@2.13.0 build
-      - name: self-test in the AppImage (C, Forth, PostScript, Lua modules + pure JS)
+      - name: self-test in the AppImage (C, Forth, PostScript, Lua, Python modules + pure JS)
         run: |
           APP=$(ls desktop/target/release/bundle/appimage/*.AppImage)
           chmod +x "$APP"
           export WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1
           fail=0
-          for t in keys signal iron stack paper lua; do
+          for t in keys signal iron stack paper lua shell python maths base; do
             WIREWOOD_SELFTEST_OUT=$PWD/st-$t.txt timeout 600 xvfb-run -a "$APP" --selftest $t || fail=1
             touch st-$t.txt
             echo "== $t $(grep -c '^ok' st-$t.txt) ok, $(grep -c '^FAIL' st-$t.txt) failed"; grep '^FAIL' st-$t.txt || true
@@ -104,14 +104,14 @@ jobs:
       - name: build
         working-directory: wirewood/desktop
         run: npx --yes @tauri-apps/cli@2.13.0 build
-      - name: self-test (C with clang + pure JS)
+      - name: self-test (C with clang, Python + pure JS)
         shell: pwsh
         run: |
           # the runner's first clang build is slow (it finds Visual Studio, the virus scanner reads it all): do one before the app asks
           $cl = Get-Command clang -ErrorAction SilentlyContinue
           if ($cl) { Set-Content warm.c 'int main(void) { return 0; }'; $w = Measure-Command { & $cl.Source warm.c -o warm.exe }; Write-Host "the first clang build took $([int]$w.TotalSeconds) s" }
           $fail = 0
-          foreach ($t in @('keys', 'signal', 'iron')) {
+          foreach ($t in @('keys', 'signal', 'iron', 'python')) {
             $out = "$PWD\st-$t.txt"
             $env:WIREWOOD_SELFTEST_OUT = $out
             $p = Start-Process -FilePath desktop\target\release\wirewood.exe -ArgumentList '--selftest', $t -PassThru

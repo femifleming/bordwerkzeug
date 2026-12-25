@@ -14,7 +14,7 @@ $(APP): app/main.swift app/Info.plist app/icon/AppIcon.icns $(shell find web -ty
 install: $(APP)
 	rm -rf /Applications/Wirewood.app && ditto $(APP) /Applications/Wirewood.app
 test:
-	@for t in tests/*.test.mjs; do node $$t || exit 1; done
+	@ls tests/*.test.mjs | xargs -P 4 -n 1 node
 selftest: $(APP)
 	$(APP)/Contents/MacOS/Wirewood --selftest
 shot: $(APP)
