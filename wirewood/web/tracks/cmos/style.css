@@ -107,3 +107,7 @@
 .cmos-wire-line.cable { stroke-width: 4; opacity: .85; }
 .cmos-plug { stroke: #111; stroke-width: 1; pointer-events: none; }
 .cmos-pcb, .cmos-case, .cmos-mod, .cmos-chip { rx: 0; ry: 0; }
+/* the meter: a row a reading */
+.cmos-meter { margin: 8px 0; background: var(--field-c); }
+.cmos-meterrow { display: grid; grid-template-columns: 84px 1fr; padding: 4px 10px; font: 12px var(--mono); color: var(--dim); border-bottom: 1px solid var(--rule); }
+.cmos-meterrow b { font-weight: 400; color: var(--text); }

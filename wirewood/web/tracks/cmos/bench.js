@@ -209,6 +209,19 @@ export function cmosBench(el, ww, ctx) {
     const go = () => { if (destroyed) return; const r = measure(); drawMeter(); if (tell && ctx.report) ctx.report(r); };
     if (now) go(); else reportTimer = setTimeout(go, 220);
   }
+  // the meter under the board: a step asks for the rows it wants with sim: { meter: ['peaks', 'probe', 'out', 'pll', 'reg', 'supply'] }
+  function drawMeter() {
+    const r = lastR, want = opts.meter || [];
+    if (!r || !want.length) { meterEl.replaceChildren(); return; }
+    const hz = f => (f >= 1000 ? (f / 1000).toFixed(2) + ' kHz' : (f || 0).toFixed(1) + ' Hz'), rows = [];
+    if (want.includes('peaks')) rows.push(['at the jack', r.peaks.length ? r.peaks.slice(0, 5).map(p => `${hz(p.f)} ${p.db.toFixed(0)} dB`).join('   ') : 'silence']);
+    if (want.includes('probe')) rows.push(['probe', r.probe ? `${S.pinName(board, r.probe.key)}: ${hz(r.probe.freq)}, high ${Math.round(r.probe.mean * 100)}% of the time` : 'not on a pin yet']);
+    if (want.includes('out')) rows.push(['output', `${r.out.vpp.toFixed(2)} V peak to peak, ${r.out.vrms.toFixed(2)} V rms`]);
+    if (want.includes('pll')) for (const [id, p] of Object.entries(r.pll)) rows.push([id, `${hz(p.fmin)} to ${hz(p.fmax)}, now ${hz(p.vco)}: ${p.locked ? 'locked' : 'not locked'}`]);
+    if (want.includes('reg')) for (const [id, g] of Object.entries(r.reg)) rows.push([id, g.period ? `repeats after ${g.period} shifts` : `${g.states.length} shifts, no repeat seen`]);
+    if (want.includes('supply')) rows.push(['supply', `${r.rail.mean.toFixed(2)} V, about ${r.ma.toFixed(1)} mA`]);
+    meterEl.replaceChildren(h('div', { class: 'cmos-meter' }, rows.map(([k, v]) => h('div', { class: 'cmos-meterrow' }, h('span', {}, k), h('b', {}, v)))));
+  }
   const clone = () => JSON.parse(JSON.stringify(board));
   const chipOf = (b, id) => b.chips.find(c => c.id === id);
 

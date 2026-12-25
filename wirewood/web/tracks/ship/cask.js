@@ -96,7 +96,9 @@ export function parseCask(text) {
         token = m[2]; inCask = true; open = 1; lines.cask = n; continue;
       }
       if (t === 'end') { open--; if (!open) closed = true; continue; }
-      if (open > 1) { if (/\bdo(\s*\|[^|]*\|)?$/.test(t)) open++; continue; }       // inside livecheck do ... end and friends
+      const opens = /\bdo(\s*\|[^|]*\|)?$/.test(t) || /^(if|unless|case)\s/.test(t);
+      if (open > 1) { if (opens) open++; continue; }       // inside livecheck do ... end and friends
+      if (/^(if|unless|case)\s/.test(t)) { open++; continue; }       // plain Ruby: a part that only some computers read
       const hd = /<<~?(\w+)\s*$/.exec(t);
       if (hd) { heredoc = hd[1]; lines.caveats = n; st.caveats = true; continue; }
       const m = /^([a-z_0-9]+)\b\s*(.*)$/.exec(t);
