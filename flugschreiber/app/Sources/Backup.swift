@@ -33,10 +33,19 @@ extension Store {
 
     // the names of the backups, newest first; copies of damaged files are not backups
     func backupNames() -> [String] {
-        ((try? fm.contentsOfDirectory(at: backupsDir, includingPropertiesForKeys: [.isDirectoryKey])) ?? [])
-            .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
-            .map { $0.lastPathComponent }.filter { Store.isDaily($0) || Store.isManual($0) }
-            .map { ($0, made($0)) }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 > $1.0 }.map { $0.0 }
+        // in small steps with their types: older compilers give up on this as one expression
+        let all: [URL] = (try? fm.contentsOfDirectory(at: backupsDir, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+        var found: [(name: String, at: Date)] = []
+        for u in all {
+            let name: String = u.lastPathComponent
+            guard (try? u.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { continue }
+            if Store.isDaily(name) || Store.isManual(name) { found.append((name: name, at: made(name))) }
+        }
+        found.sort { (a, b) -> Bool in
+            if a.at != b.at { return a.at > b.at }
+            return a.name > b.name
+        }
+        return found.map { $0.name }
     }
     func backupCount() -> Int { backupNames().count }
 
