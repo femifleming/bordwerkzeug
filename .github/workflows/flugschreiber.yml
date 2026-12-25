@@ -104,6 +104,19 @@ jobs:
       - name: build
         working-directory: flugschreiber/desktop
         run: npx --yes @tauri-apps/cli@2.13.0 build
+      # Windows Server has animations off, and the app then keeps still as it should: the checks of its motion need them on
+      - name: animations on, as on an ordinary Windows
+        shell: pwsh
+        run: |
+          Add-Type -Namespace Win -Name Spi -MemberDefinition @'
+          [DllImport("user32.dll", SetLastError = true)] public static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d);
+          [DllImport("user32.dll", SetLastError = true)] public static extern bool SystemParametersInfo(uint a, uint b, ref int c, uint d);
+          '@
+          $now = 0
+          [void][Win.Spi]::SystemParametersInfo(0x1042, 0, [ref]$now, 0); "before: $now"
+          if (-not [Win.Spi]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 3)) { throw "could not turn animations on" }
+          [void][Win.Spi]::SystemParametersInfo(0x1042, 0, [ref]$now, 0); "after: $now"
+          if ($now -eq 0) { throw "animations are still off" }
       - name: self-test
         timeout-minutes: 30
         shell: bash
