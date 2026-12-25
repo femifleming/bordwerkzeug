@@ -1,0 +1,88 @@
+/* the planets in the planner: ui/sky.js. The moving marks run to the left, because that is what the planet does. */
+.sk-g { font: 400 14px/1 "Apple Symbols", var(--sans); font-style: normal; display: inline-block; min-width: 14px; }
+
+/* the lane in the timeline */
+.sk-shade { position: absolute; height: 1px; background: repeating-linear-gradient(90deg, var(--line2) 0 3px, transparent 3px 6px); }
+.sk-run { position: absolute; height: 19px; background: var(--bg); border: 1px solid var(--line2); overflow: clip; cursor: default; }
+.sk-run .sk-back { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--line2) 0 1px, transparent 1px 8px); }
+.sk-run.now { border-color: var(--orange); }
+.sk-run.now .sk-back { background: repeating-linear-gradient(90deg, var(--orange) 0 1px, transparent 1px 8px); animation: sk-back 1.6s steps(8) infinite; }
+@keyframes sk-back { to { background-position-x: -8px; } }
+.sk-run.past .sk-lab { color: var(--dim); }
+.sk-lab { position: sticky; left: 4px; display: inline-block; white-space: nowrap; font: 400 11.5px/15px var(--sans); background: var(--bg); padding: 0 6px 0 4px; margin: 1px 0 0 4px; }
+.sk-lab b { font-weight: 500; margin-left: 3px; }
+.sk-lab > i:last-child:not(.sk-g) { font: 400 10.5px var(--mono); color: var(--dim); }
+.sk-run:hover .sk-lab, .sk-run:focus-visible .sk-lab { background: var(--ink); color: var(--c); }
+.sk-run:hover .sk-lab i, .sk-run:focus-visible .sk-lab i { color: inherit; }
+
+/* the month */
+.sk-turn { position: absolute; left: 30px; top: 3px; display: flex; gap: 3px; font: 500 10px/15px var(--mono); }
+.sk-turn > span { background: var(--ink); color: var(--c); padding: 0 4px 0 2px; white-space: nowrap; }
+.sk-turn > .fwd { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line2); }
+.sk-turn .sk-g { font-size: 12px; min-width: 12px; }
+.sk-under { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
+.sk-under i { display: block; height: 3px; margin-top: 1px; background: repeating-linear-gradient(90deg, var(--orange) 0 2px, transparent 2px 4px); }
+
+/* the lists */
+.sk-row .sk-g { width: 14px; margin-right: 6px; text-align: center; }
+
+/* the page */
+#sk { flex: 1; min-height: 0; overflow: auto; padding: 14px var(--pad) 24px; container-type: inline-size; }
+.sk-off { padding: 24px var(--pad); }
+.sk-head { display: flex; gap: 18px; align-items: stretch; }
+.sk-count { flex: none; padding: 8px 14px 9px; min-width: 102px; }
+.sk-fig { display: block; font: 400 76px/0.9 var(--sans); letter-spacing: -4px; font-variant-numeric: tabular-nums; }
+.sk-say { align-self: center; min-width: 0; }
+.sk-name { font: 400 26px/1.1 var(--sans); letter-spacing: -.6px; }
+.sk-name b { font-weight: 400; }
+.sk-name .sk-g { font-size: 26px; margin-right: 8px; }
+.sk-say p { margin: 5px 0 0; font: 400 13px/1.45 var(--sans); max-width: 60ch; }
+.sk-say .sk-dim { color: var(--dim); }
+.sk-bar { margin-top: 14px; }
+.sk-tiles { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); border: 1px solid var(--line2); border-right: 0; margin-top: 4px; }
+.sk-tile { display: grid; grid-template-columns: auto 1fr; column-gap: 5px; align-items: center; text-align: left; padding: 6px 7px 7px; border: 0; border-right: 1px solid var(--line2); background: none; color: var(--ink); min-width: 0; font: 400 12px/16px var(--sans); }
+.sk-tile .p, .sk-tile .r { grid-column: 1 / -1; font: 400 11.5px/15px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sk-tile .r { color: var(--dim); }
+.sk-tile.back .r { color: var(--signal); }
+.sk-tile.on { box-shadow: inset 0 3px 0 var(--ink); }
+.sk-tile:hover, .sk-tile:focus-visible { background: var(--ink); color: var(--c); outline: 0; }
+.sk-tile:hover .r, .sk-tile:focus-visible .r { color: inherit; }
+@container (max-width: 820px) { .sk-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sk-tile:nth-child(n+5) { border-top: 1px solid var(--line2); } }
+
+.sk-year { position: relative; height: 300px; margin: 26px 0 0 74px; border: 1px solid var(--line2); touch-action: none; }
+.sk-year svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.sk-year path, .sk-loop path { fill: none; vector-effect: non-scaling-stroke; }
+.sk-grid { stroke: var(--line); stroke-width: 1; }
+.sk-fwd { stroke: var(--line2); stroke-width: 1; }
+.sk-bk { stroke: var(--dim); stroke-width: 3; }
+.sk-fwd.on { stroke: var(--ink); stroke-width: 1.5; }
+.sk-bk.on { stroke: var(--orange); stroke-width: 6; }
+.sk-months span { position: absolute; top: -17px; padding-left: 2px; white-space: nowrap; }
+.sk-signs span { position: absolute; right: 100%; height: 8.333%; display: flex; align-items: center; padding-right: 6px; font: 400 11.5px/1 var(--sans); color: var(--dim); }
+.sk-today, .sk-cur { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--orange); pointer-events: none; }
+.sk-cur { background: var(--ink); display: none; }
+.sk-tag { position: absolute; bottom: 4px; margin-left: 4px; display: none; pointer-events: none; white-space: nowrap; }
+.sk-tag.flip { transform: translateX(calc(-100% - 8px)); }
+.sk-year.over .sk-cur, .sk-year.over .sk-tag { display: block; }
+.sk-own { position: absolute; top: 0; width: 7px; height: 9px; margin-left: -3px; padding: 0; border: 0; background: var(--ink); opacity: .75; }
+.sk-own.dl { height: 15px; background: var(--ink); opacity: 1; }
+.sk-own:hover { background: var(--orange); opacity: 1; }
+
+.sk-low { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(190px, 1fr); gap: 18px; margin-top: 18px; }
+@container (max-width: 640px) { .sk-low { grid-template-columns: minmax(0, 1fr); } }
+.sk-loop { border: 1px solid var(--line2); padding: 7px 9px 8px; min-width: 0; }
+.sk-cap { display: flex; justify-content: space-between; }
+.sk-loop svg { display: block; width: 100%; height: auto; }
+.sk-line, .sk-lead { stroke: var(--line2); stroke-width: 1; }
+.sk-loop .f { fill: var(--dim); }
+.sk-loop .b { fill: var(--ink); }
+.sk-here { fill: var(--orange); }
+.sk-loop text { font: 400 11px var(--mono); fill: var(--ink); }
+.sk-mine { min-width: 0; }
+.sk-it { display: flex; width: 100%; gap: 10px; justify-content: space-between; padding: 5px 6px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); text-align: left; font: 400 12.5px/17px var(--sans); }
+.sk-it b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-it span { flex: none; font: 400 11px/17px var(--mono); }
+.sk-it:hover, .sk-it:focus-visible { background: var(--ink); color: var(--c); outline: 0; }
+.sk-len { margin-top: 8px; }
+.sk-dep { color: var(--dim); }
+.sk-dep .t { font-weight: 400; }

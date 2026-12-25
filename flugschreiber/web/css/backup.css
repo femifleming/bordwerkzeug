@@ -1,0 +1,38 @@
+/* backups and the way back: rows on hairlines, one filled tick, the present and the backup side by side */
+.dialog.backup .scroll { padding: 0; }
+.backup .hint { padding: 10px 12px; font: 400 11.5px/1.5 var(--mono); color: var(--dim); }
+.backup .hint.bad { color: var(--red); }
+.bk-title { padding: 10px 12px; font: 700 9.5px var(--sans); color: var(--dim); }
+.bk-rows { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.bk-row { display: grid; grid-template-columns: 1fr 110px 110px 90px; gap: 10px; width: 100%; align-items: baseline; padding: 9px 12px; text-align: left; font: 400 12px var(--mono); color: var(--ink); border-bottom: 1px solid var(--line); }
+.bk-row:last-child { border-bottom: 0; }
+.bk-row span { color: var(--dim); }
+.bk-row .n { text-align: right; font-variant-numeric: tabular-nums; }
+.bk-row:hover, .bk-row:focus-visible { background: var(--ink); color: var(--a); outline: none; }
+.bk-row:hover span, .bk-row:focus-visible span { color: var(--a); }
+.bk-book { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--line); min-height: 34px; padding-right: 12px; }
+.bk-tick { width: 12px; height: 12px; margin-left: 12px; padding: 0; border: 1px solid var(--line2); }
+.bk-tick[aria-checked=true] { background: var(--orange); border-color: var(--orange); }
+.bk-name { text-align: left; padding: 9px 8px; font: 600 12.5px var(--sans); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-name small { font: 400 11px var(--mono); color: var(--dim); margin-left: 10px; }
+.bk-counts { display: flex; gap: 14px; font: 400 11px var(--mono); color: var(--dim); }
+.bk-counts [data-state=missing], .bk-counts [data-state=changed], .bk-note[data-state=missing] .s, .bk-note[data-state=changed] .s { color: var(--ink); }
+.bk-note { display: grid; grid-template-columns: minmax(0, 1fr) 126px 170px auto auto; gap: 8px; align-items: center; padding: 3px 12px 3px 42px; background: var(--b); border-bottom: 1px solid var(--line); font: 400 11.5px var(--mono); color: var(--dim); }
+.bk-note .t { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bk-note .n { text-align: right; font-variant-numeric: tabular-nums; }
+.bk-b { font: 400 11px var(--mono); padding: 3px 7px; border: 1px solid var(--line2); color: var(--ink); }
+.bk-b:hover { background: var(--ink); color: var(--a); border-color: var(--ink); }
+.bk-look { padding: 10px 12px 12px 42px; background: var(--b); border-bottom: 1px solid var(--line); }
+.bk-look.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.bk-look > div { min-width: 0; }
+.bk-look small { font: 700 9.5px var(--sans); color: var(--dim); }
+.backup .peek { max-height: 180px; overflow: auto; margin-top: 5px; padding: 8px 10px; border: 1px solid var(--line); background: var(--a); color: var(--ink); font: 400 12px/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bk-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 12px; background: var(--line2); border: 1px solid var(--line2); }
+.bk-modes button { text-align: left; padding: 10px 12px; background: var(--a); color: var(--dim); font: 400 11.5px/1.5 var(--mono); }
+.bk-modes button b { display: block; font: 700 12px var(--sans); margin-bottom: 3px; }
+.bk-modes button.on { background: var(--ink); color: var(--a); }
+.bk-sum { padding: 2px 12px 14px; font: 400 12px var(--mono); color: var(--ink); }
+.bk-line { display: flex; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--line); font: 400 12px var(--mono); color: var(--dim); }
+.bk-line b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.backup .btn:disabled { opacity: .4; cursor: default; }
+.backup button:focus-visible { outline: 1px solid var(--signal); outline-offset: -1px; }

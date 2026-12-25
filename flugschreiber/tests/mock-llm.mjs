@@ -9,7 +9,8 @@ http.createServer((req, res) => {
     req.on('end', () => {
       const j = JSON.parse(body || '{}');
       const user = (j.messages || []).filter((m) => m.role === 'user').pop()?.content || '';
-      const answer = /^Shorten/.test(user) ? 'Shorter text from the mock.' : 'MOCK ANSWER for: ' + user.slice(0, 40);
+      const system = (j.messages || [])[0]?.content || '';
+      const answer = /^Somebody looks something up/.test(system) ? 'hydrophone, pier' : /^You answer questions about/.test(system) ? 'It is under the pier [1]. It hums at night [1].' : /^You put together a first draft/.test(system) ? 'I record harbours. My work was shown in Atlantis.' : /^Shorten/.test(user) ? 'Shorter text from the mock.' : 'MOCK ANSWER for: ' + user.slice(0, 40);
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       const parts = [answer.slice(0, 5), answer.slice(5, 12), answer.slice(12)];
       let i = 0;

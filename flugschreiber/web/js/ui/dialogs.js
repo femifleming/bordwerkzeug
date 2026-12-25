@@ -1,7 +1,6 @@
 // Everything that floats above the pages: question dialogs, pop-up menus, the go-to-anything palette, and the
 // reader that plays a text back one word at a time.
-import { el, $, clear } from './fx.js';
-import { set } from './state.js';
+import { el, $, clear, pop, motion } from './fx.js';
 import { clean, WORD_RE } from '../core/text.js';
 
 const layer = () => document.getElementById('layer');
@@ -18,7 +17,7 @@ export const layerOpen = () => [...layer().children].some((k) => k.id !== 'toast
 function open(nodes, onClose, { veil = true } = {}) {
   closeLayer();
   if (veil) { const v = el('div.veil'); v.addEventListener('mousedown', () => closeLayer(null)); layer().append(v); }
-  for (const n of nodes) layer().append(n);
+  for (const n of nodes) { layer().append(n); if (n.classList.contains('dialog')) pop(n, { ms: 160 }); }
   closer = onClose;
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && layerOpen()) { e.preventDefault(); e.stopPropagation(); closeLayer(null); } }, true);
@@ -177,7 +176,7 @@ export function reader(text, { wpm = 260 } = {}) {
   document.addEventListener('keydown', key, true);
   open([box], () => { clearTimeout(st.timer); document.removeEventListener('keydown', key, true); }, { veil: false });
   box.addEventListener('click', () => { st.playing = !st.playing; show(); tick(); });
-  if (!set().motion) st.playing = false;
+  if (!motion()) st.playing = false;
   show(); tick();
   return st;
 }

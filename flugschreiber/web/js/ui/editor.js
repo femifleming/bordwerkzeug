@@ -466,10 +466,12 @@ function renderMarkers(now = false) {
     nav.classList.toggle('off', !S.ui.markers);
     if (isPatch()) { const g = T.gridSize(text); nav.append(el('div.none', { text: 'patch\nexact text' + (g ? `\n\ngrid ${g.w} × ${g.h}` : '') })); return; }
     if (!ms.length) { nav.append(el('div.none', { text: '# a line like this\nmakes a section' })); return; }
+    const most = Math.max(1, ...ms.map((m) => m.words || 0));
     ms.forEach((m, i) => {
       const d = el('div.mk.l' + m.level, { data: { i }, title: m.title },
         el('span', { text: m.title }), m.kind === 'header' ? el('span.w', { text: m.words ? String(m.words) : '' }) : null);
       d.addEventListener('click', () => { focus(); setSel(m.start + (m.kind === 'header' ? m.level + 1 : 0), undefined, { center: true }); });
+      if (m.words) d.style.setProperty('--n', Math.max(0.03, m.words / most).toFixed(3));   // the bar in the margin
       nav.append(d);
     });
     markCurrent();

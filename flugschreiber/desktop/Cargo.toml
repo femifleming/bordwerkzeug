@@ -1,0 +1,43 @@
+[package]
+name = "flugschreiber"
+version = "2.0.0"
+description = "Notes and applications in one place"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+chrono = "0.4"
+regex = "1"
+url = "2"
+ureq = { version = "2", features = ["gzip"] }
+encoding_rs = "0.8"
+html-escape = "0.3"
+flate2 = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+quick-xml = "0.37"
+pdf-extract = "0.12"
+spellbook = "0.4"
+whatlang = "0.18"
+arboard = { version = "3", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+notify-rust = "4"
+
+[target.'cfg(windows)'.dependencies]
+tauri-winrt-notification = "0.9"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

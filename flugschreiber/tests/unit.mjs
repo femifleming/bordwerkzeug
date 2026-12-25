@@ -4,6 +4,8 @@ import * as R from '../web/js/core/rules.js';
 import * as C from '../web/js/core/call.js';
 import * as M from '../web/js/core/model.js';
 import * as I from '../web/js/core/importer.js';
+import * as Pg from '../web/js/core/page.js';
+import { readFileSync } from 'node:fs';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { if (cond) pass++; else { fail++; console.log('FAIL', name, extra); } };
@@ -138,6 +140,8 @@ eq('dates: no year means the next one', C.findDates('Deadline Feb 1', now)[0].da
 eq('dates: no year this year', C.findDates('Deadline Dec 20', now)[0].date, '2026-12-20');
 eq('limit forms', [C.findLimit('a 250-word bio'), C.findLimit('max. 2,000 characters'), C.findLimit('nothing')], [{ n: 250, unit: 'words' }, { n: 2000, unit: 'chars' }, null]);
 eq('call without fee', C.parseCall('Open call. No application fee. Deadline: 2 Feb 2027.', now).fee, 'none');
+for (const [t, amount, fee] of [['Residents receive a stipend of $1,800. There is no application fee.', '$1,800', 'none'], ['The stipend is $1,800 and housing. The application fee is $25. 100 artists apply.', '$1,800', '$25'],
+  ['A grant of €1 500 is paid. The entry fee is €10.', '€1 500', '€10'], ["Artists receive an honorarium of CHF 2'500.", "CHF 2'500", ''], ['A stipend of 1.500,00 € is paid.', '1.500,00 €', '']]) { const g = C.parseCall('Quiet Pier Residency\n\n' + t, now); eq('money: ' + t, [g.amount, g.fee], [amount, fee]); }
 eq('call one line', C.parseCall('Send a CV, a bio (150 words) and a budget by 5 May 2027.', now).requirements.map((r) => r.label + (r.limit ? r.limit.n : '')), ['Bio150', 'CV', 'Budget']);
 
 // ---- model
@@ -262,5 +266,69 @@ eq('folder: loose documents go to materials, patches stay patches', [i_notesOf('
 ok('folder: every note knows where it came from', i_plan.notes.every((n) => /^(folder|material):/.test(n.source)));
 eq('vocabulary: words that keep coming back', I.vocabulary(['The afrosonic field and the afrosonic body', 'An afrosonic archive, and Tidehum', 'Tidehum plays', 'once only xyzzy']).slice(0, 2), ['afrosonic', 'Tidehum']);
 
+// ---- web pages (tests/calls holds invented pages with the traps of real ones)
+{
+  const day = new Date(2026, 11, 25);
+  const page = (f, url = `https://www.${f}.example/apply`) => Pg.readPage({ html: readFileSync(new URL(`./calls/${f}.html`, import.meta.url), 'utf8'), url });
+  const call = (f, url) => { const p = page(f, url); return C.parseCall(p.text, day, p); };
+  const say = (s) => C.parseCall(s, day);
+  const sure = (n, c, k, v, how = 'high') => ok(`${n}: ${k}`, c[k] === v && c.sure[k] === how, `${c[k]} / ${c.sure[k]}`);
+
+  const h = page('harbor');
+  ok('page: scripts, styles, menus, cookies, option lists and the footer are gone', !/20(24|30|31)|Germany|cookies|Next event|press@/.test(h.text), h.text);
+  ok('page: headings, table rows and list items stand on their own lines', /\n#* ?Dates\n/.test(h.text) && /^.*Deadline.*January 15, 2027 at 11:59 PM ET.*$/m.test(h.text) && !/Deadline.*Notification/.test(h.text) && /^\W*Two letters of recommendation$/m.test(h.text));
+  ok('page: entities', h.text.includes('composers & writers') && Pg.decodeEntities('&eacute;&#8217;&#x2014;&amp;lt;&nosuch;') === 'é’—&lt;&nosuch;', Pg.decodeEntities('&eacute;&#8217;&#x2014;&amp;lt;&nosuch;'));
+  eq('page: title and site', [h.title, h.site], ['Harbor Light Residency', 'Tidehum Arts']);
+  const a = call('harbor');
+  sure('call', a, 'name', 'Harbor Light Residency'); sure('call', a, 'org', 'Tidehum Arts'); sure('call', a, 'type', 'residency');
+  sure('call', a, 'deadline', '2027-01-15'); sure('call', a, 'deadlineTime', '23:59'); sure('call', a, 'deadlineZone', 'ET');
+  sure('call', a, 'opens', '2026-11-01'); sure('call', a, 'notify', '2027-03-20'); sure('call', a, 'starts', '2027-06-01'); sure('call', a, 'ends', '2027-06-28');
+  sure('call', a, 'fee', '$25'); sure('call', a, 'amount', '$1,500'); sure('call', a, 'contact', 'residency@tidehum.example');
+  ok('call: eligibility', /^Artists over 18/.test(a.eligibility) && a.sure.eligibility === 'high');
+  eq('call: documents with their limits', a.requirements.map((r) => [r.label, r.limit ? `${r.limit.n} ${r.limit.unit}` : r.note]), [['Artist statement', '300 words'], ['Project proposal', '2 pages'], ['CV', ''], ['Work samples', 'Up to 5 work samples'], ['References', '']]);
+  for (const f of ['harbor', 'tiers', 'past', 'nodeadline', 'rolling', 'headingyear', 'lister']) { const c = call(f); for (const k of Object.keys(c.sure)) if (c[k] && !['url', 'requirements'].includes(k)) ok(`${f}: ${k} has its evidence`, typeof c.evidence[k] === 'string' && c.evidence[k].length > 0); }
+
+  const t = call('tiers');
+  sure('tiers', t, 'deadline', '2027-03-01'); sure('tiers', t, 'notify', '2027-05-20'); sure('tiers', t, 'org', 'Kettle Foundation');
+  eq('tiers: the others are kept', t.deadlines.map((d) => [d.kind, d.date]), [['early', '2027-02-01'], ['late', '2027-03-15']]);
+  const p = call('past');
+  sure('past', p, 'deadline', '2026-07-19', 'low'); ok('past: says why', /passed/.test(p.why.deadline) && p.closed); ok('past: the stay is not the deadline', p.starts === '2027-03-01' && p.ends === '2027-03-31', p.starts);
+  const n = call('nodeadline');
+  sure('no deadline', n, 'deadline', '', 'low'); sure('no deadline', n, 'starts', '2027-06-01'); ok('no deadline: the name is unsure', n.name === 'Mill House residency' && n.sure.name === 'low', n.name);
+  const r = call('rolling');
+  ok('rolling', r.rolling === true && r.deadline === '' && r.sure.deadline === 'low' && r.fee === 'none' && r.amount === '£2,000', JSON.stringify([r.fee, r.amount]));
+  const y = call('headingyear');
+  sure('year in the heading', y, 'deadline', '2027-02-03'); sure('year in the heading', y, 'deadlineTime', '12:00'); sure('json-ld', y, 'name', 'Quiet Signals Commission'); sure('json-ld', y, 'org', 'Station Nine');
+  const l = call('lister');
+  sure('range', l, 'deadline', '2027-01-15', 'low'); sure('range', l, 'opens', '2026-11-01', 'low'); ok('lister: the name without the label', /^Salt Room Residency/.test(l.name) && l.sure.org === 'low');
+
+  sure('a printed year stays', say('Fog Grant\nDeadline: March 3, 2026'), 'deadline', '2026-03-03', 'low');
+  sure('3/9 can be read two ways', say('Fog Grant\nDeadline 3/9/2027'), 'deadline', '2027-03-09', 'low');
+  sure('references are not the deadline', say('Letters of recommendation due March 1, 2027. Application deadline: February 15, 2027 at noon'), 'deadline', '2027-02-15');
+  sure('open call from … to is not a window', say('Mill House launches its open call for one artist, from 1 to 31 March 2027.'), 'deadline', '', 'low');
+  for (const x of ['Open call from 1 February to 15 March 2027', 'Open call: 1 February – 15 March 2027', 'Applications: 1 February to 15 March 2027. Residency: May 2027.']) { const w = say(`Fog Grant\n${x}`); ok(`window: ${x}`, w.deadline === '2027-03-15' && w.opens === '2027-02-01', `${w.opens} ${w.deadline}`); }
+  sure('early June is no early deadline', say('Residencies begin in early June 2027.\nDeadline: 15 January 2027'), 'deadline', '2027-01-15');
+  sure('extended', say('Extended deadline: 5 May 2027 (was 1 May 2027)'), 'deadline', '2027-05-05');
+  sure('german', say('Bewerbungsschluss: 15. Februar 2027, 23:59 Uhr MEZ'), 'deadline', '2027-02-15');
+  sure('spanish', say('Fecha límite: 10 de febrero de 2027'), 'deadline', '2027-02-10');
+  for (const x of ['', ' \n ', '<<<>>>', 'Deadline:', '99/99/9999', undefined, null]) ok(`nothing crashes on ${JSON.stringify(x)}`, (() => { try { return C.parseCall(x, day).deadline === ''; } catch (e) { return false; } })());
+
+  // broken and huge pages: read in one go, whatever is left open
+  const big = 2e6, slow = [['open tags', '<div><p '.repeat(big / 8)], ['open quotes', '<a href="'.repeat(big / 9)], ['open comments', '<!-- <p>x'.repeat(big / 9)], ['open scripts', '<script>x</scrip '.repeat(big / 17)], ['only <', '<'.repeat(big)], ['ampersands', '&'.repeat(big)],
+    ['spaces', `<p>Deadline${' '.repeat(big)}x</p>`], ['deep', '<div>'.repeat(big / 5) + 'Deadline: 3 March 2027'], ['paragraphs', '<p>The deadline for applications is 3 March 2027, fee $25, write to ada@mill.example.</p>'.repeat(big / 88)], ['one long line', `<p>${'residency stipend deadline 12 '.repeat(big / 30)}</p>`]];
+  for (const [name, html] of slow) { const t0 = performance.now(); const pg = Pg.readPage({ html, url: 'https://mill.example/' }); const t1 = performance.now(); C.parseCall(pg.text, day, pg); const t2 = performance.now(); if (process.env.SHOW) console.log(name, Math.round(t1 - t0), Math.round(t2 - t1)); ok(`2 MB of ${name}`, t2 - t0 < 3000, `${Math.round(t1 - t0)} + ${Math.round(t2 - t1)} ms`); }
+  ok('page: a page without a body, or without anything', ['', '<html></html>', undefined, null].every((html) => { const g = Pg.readPage({ html, url: '' }); return typeof g.text === 'string' && Array.isArray(g.structured); }));
+  ok('page: text given instead of html', Pg.readPage({ text: 'Fog Grant\nDeadline: 3 March 2027', url: '' }).text.includes('Deadline'));
+}
+
+{ // short ways of writing it
+  const c = C.parseCall('Pier Residency\nDeadline 3 March 2027. Fee $20. Send a 300 word statement and up to 5 work samples.', new Date(2026, 11, 25));
+  eq('a fee without a colon', c.fee, '$20');
+  eq('a statement beside work samples', c.requirements.map((r) => [r.label, r.limit ? r.limit.n : r.note]).sort(), [['Artist statement', 300], ['Work samples', 'up to 5 work samples']]);
+  eq('what the artist gets is no fee to pay', C.parseCall('Pier Show\nDeadline 3 March 2027.\nArtist fee $500.', new Date(2026, 11, 25)).fee, '');
+}
+
+eq('leftover codes read as signs', T.plain('&quotA ballad&quot was &lt3 &amp; &gt; &ampere'), '"A ballad" was <3 & > &ampere');
+eq('a title without codes', M.noteTitle({ title: '', body: 'his &quotUnequal Pay&quot case' }), 'his "Unequal Pay" case');
 console.log(`unit: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

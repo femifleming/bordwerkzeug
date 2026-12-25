@@ -1,18 +1,20 @@
 // The frame around the writing: the header with its tabs, the sidebar of notebooks and applications, the list of
 // notes, the footer. And every operation on notes and notebooks, so that menus, clicks and the palette all go
 // through the same few functions.
+import { saveNotebook } from './backup.js';
 import { S, on, emit, note, set, notebook, byKind, liveNotes, notesIn, allTags, saveNote, saveLib, saveUi, call, limitState, noteTitle, flush } from './state.js';
-import { el, $, clear, row, scramble, fmtWhen, fmtTime, spaced, toast } from './fx.js';
+import { el, $, clear, row, scramble, fmtWhen, fmtTime, spaced, toast, bar, rise, blockwipe, crosshair, motion } from './fx.js';
 import { newNote, newNotebook, search, hitSnippet, countdown, daysUntil, boardOrder, TEMPLATES, fileName } from '../core/model.js';
 import { snippet, countFor, clean, isOrca, looksLikeCode } from '../core/text.js';
 import { menu, ask, confirmBox } from './dialogs.js';
 import * as E from './editor.js';
+import * as Organise from './organise.js';
 
-export const PAGES = ['write', 'board', 'dossier', 'review', 'setup'];
+export const PAGES = ['write', 'planner', 'board', 'dossier', 'review', 'setup', 'organise', 'ask'];
 
 export function init() {
   const tabs = $('#tabs');
-  for (const p of PAGES) tabs.append(el('button.tab', { text: p, data: { page: p }, onclick: () => setPage(p) }));
+  PAGES.forEach((p, i) => tabs.append(el('button.tab', { text: p, data: { page: p, n: i + 1 }, onclick: () => setPage(p) })));
   const search$ = $('#search');
   search$.addEventListener('input', () => { S.ui.query = search$.value; saveUi(); renderList(); });
   search$.addEventListener('keydown', (e) => {
@@ -23,6 +25,7 @@ export function init() {
 
   on('notes', () => { renderSidebar(); renderList(); });
   on('lib', () => { renderSidebar(); renderList(); });
+  on('sorted', renderSidebar);
   on('note-meta', (n) => { updateCard(n); headerStatus(); });
   on('issues', headerStatus);
   on('saved', headerStatus);
@@ -30,6 +33,29 @@ export function init() {
   on('open-link', (title) => openLink(title));
   on('ask-limit', (n) => askLimit(n));
   setInterval(headerStatus, 30000);
+  // while the window is not the one in use, nothing flows
+  const away = () => document.body.classList.toggle('away', !document.hasFocus());
+  window.addEventListener('blur', away); window.addEventListener('focus', away);
+  // the board is a table: the crosshair says which line and which column you are on
+  const board = $('#page-board');
+  crosshair(board, (x, y, e) => {
+    const r = e.target.closest && e.target.closest('.brow');
+    if (!r) return null;
+    const box = board.getBoundingClientRect(), hr = $('#board-head').getBoundingClientRect();
+    const atY = r.getBoundingClientRect().bottom - box.top - 1, end = $('#board-rows').getBoundingClientRect().bottom;
+    board.style.setProperty('--cross-top', `${hr.top - box.top}px`);              // the lines keep to the table: not over what stands above its head or below its rows
+    board.style.setProperty('--cross-h', `${end - hr.top}px`);
+    if (r.classList.contains('next')) return { x: '', y: '', atX: 0, atY };
+    const head = [...$('#board-head').children].find((h) => x < h.offsetLeft + h.offsetWidth);
+    return { x: head ? head.textContent : '', y: r.children[1].textContent || r.children[0].textContent, atX: head ? head.offsetLeft + 5 : x, atY };
+  });
+}
+// how a page comes in: uncovered in blocks, its lines rising one after another. The writing page just appears.
+const ARRIVE = { board: '#page-board .brow', dossier: '#dos-left .slab', setup: '#page-setup .row', organise: '#org-list .org-row' };
+function arrive(p) {
+  if (!motion() || p === 'write') return;
+  blockwipe($('#page-' + p));
+  if (ARRIVE[p]) rise(document.querySelectorAll(ARRIVE[p]));
 }
 
 // ---- pages ----------------------------------------------------------------------------------------------------
@@ -44,6 +70,7 @@ export function setPage(p) {
   saveUi();
   emit('page', p, was);
   headerStatus(); renderFooter(); headerLine();
+  if (was !== p) arrive(p);
   if (p === 'write') { E.renderLine(); requestAnimationFrame(() => { emit('layout'); }); }
 }
 
@@ -70,7 +97,7 @@ export function renderFooter() {
   const apps = boardOrder(S.lib.notebooks);
   const next = apps.find((a) => { const d = daysUntil(a.app.deadline); return d !== null && d >= 0 && !['sent', 'accepted', 'declined'].includes(a.app.status); });
   $('#f-left').textContent = S.info.dataDir.replace(/^\/Users\/[^/]+/, '~');
-  $('#f-mid').textContent = `${liveNotes().length} notes  ${apps.length} applications` + (next ? `  next ${next.name} ${countdown(next.app.deadline)}` : '');
+  $('#f-mid').textContent = `${liveNotes().length} notes  ${apps.length} ${apps.length === 1 ? 'application' : 'applications'}` + (next ? `  next ${next.name} ${countdown(next.app.deadline)}` : '');
   $('#f-right').textContent = 'Flugschreiber ' + S.info.version;
 }
 
@@ -148,7 +175,7 @@ export function renderSidebar() {
     const d = daysUntil(nb.app.deadline);
     const over = ['sent', 'accepted', 'declined'].includes(nb.app.status);
     add(nb.name, over ? nb.app.status : countdown(nb.app.deadline) || 'no date', 'notebook', nb.id,
-      { vcls: !over && d !== null && d <= 14 ? 'due' : '', oncontext: (e) => notebookMenu(nb, e), title: nb.name });
+      { vcls: !over && d !== null && d <= 14 ? (d < 0 ? 'late' : 'due') : '', oncontext: (e) => notebookMenu(nb, e), title: nb.name });
   }
   sb.append(row('new application', '+', () => emit('command', 'newApplication'), { id: 'sb-newapp' }));
 
@@ -157,6 +184,12 @@ export function renderSidebar() {
   add(mat.name, String(notesIn(mat.id).length), 'notebook', mat.id, { title: 'your reusable texts: bio, statement, CV' });
   for (const nb of S.lib.notebooks.filter((n) => n.kind === 'notebook')) add(nb.name, String(notesIn(nb.id).length), 'notebook', nb.id, { oncontext: (e) => notebookMenu(nb, e) });
   sb.append(row('new notebook', '+', () => emit('command', 'newNotebook'), { id: 'sb-newnb' }));
+
+  // what the organiser made of the notes; a click opens the section on its page
+  if (S.lib.sortedAt) {
+    sb.append(el('div.cap', { text: 'sorted' }));
+    for (const s of Organise.sections()) if (!s.hidden && s.count) sb.append(row(s.name, String(s.count), () => Organise.openSection(s.id), { title: s.about, data: { sorted: s.id } }));
+  }
 
   const tags = allTags();
   if (tags.length) {
@@ -171,6 +204,7 @@ function notebookMenu(nb, e) {
   const items = [
     { label: 'rename', fn: () => renameNotebook(nb) },
     nb.kind === 'application' ? { label: 'open dossier', fn: () => { S.ui.appId = nb.id; setPage('dossier'); } } : { label: 'make it an application', fn: () => { nb.kind = 'application'; nb.app = newNotebook('', 'application').app; saveLib(); emit('lib'); S.ui.appId = nb.id; setPage('dossier'); } },
+    { label: 'save this notebook to a file…', fn: () => saveNotebook(nb.id) },
     { sep: true },
     { label: 'delete, notes to trash', fn: () => deleteNotebook(nb.id) },
   ];
@@ -192,7 +226,8 @@ function card(n) {
       el('span', { text: fmtWhen(n.modified) }),
       ls ? el('span' + (ls.over ? '.over' : ''), { text: `${spaced(ls.count)}/${spaced(ls.max)} ${ls.unit === 'words' ? 'w' : 'c'}` }) : patch ? el('span.patch', { text: 'patch  ' + spaced(n.body.length) + ' c' }) : el('span', { text: spaced(words) + ' w' }),
       showNb && nb ? el('span', { text: nb.name.toLowerCase() }) : null,
-      (n.tags || []).length ? el('span', { text: n.tags.map((t) => '#' + t).join(' ') }) : null));
+      (n.tags || []).length ? el('span', { text: n.tags.map((t) => '#' + t).join(' ') }) : null),
+    ls ? bar(ls.pct * 100, ls.over ? 'red' : '') : null);
   c.addEventListener('click', () => { selectNote(n.id); });
   c.addEventListener('dblclick', () => E.focus());
   c.addEventListener('contextmenu', (e) => { e.preventDefault(); noteMenu(n, { x: e.clientX, y: e.clientY }); });

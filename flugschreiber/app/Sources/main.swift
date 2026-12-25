@@ -2,15 +2,18 @@
 // the page the things only the Mac can do (files, the system spelling and grammar checker, part-of-speech
 // tagging, save panels), the menu bar, and a self-test mode that drives the real app and takes pictures of it.
 import Cocoa
+import UniformTypeIdentifiers
 import WebKit
 
-let kVersion = "1.0.0"
+let kVersion = "2.0.0"
 
 struct Launch {
     var selftest: URL?
     var phase = 1
     var importFolder = ""
     var importNotes = ""
+    var importShows = ""
+    var importing: Bool { !importFolder.isEmpty || !importNotes.isEmpty || !importShows.isEmpty }
     var keys = false
     var dataDir: URL
     var webDir: URL
@@ -29,6 +32,7 @@ struct Launch {
             else if a == "--phase", i + 1 < args.count { phase = Int(args[i + 1]) ?? 1; i += 1 }
             else if a == "--import-folder", i + 1 < args.count { importFolder = args[i + 1]; i += 1 }
             else if a == "--import-notes", i + 1 < args.count { importNotes = args[i + 1]; i += 1 }
+            else if a == "--import-shows", i + 1 < args.count { importShows = args[i + 1]; i += 1 }
             else if a == "--keys" { keys = true }
             else if a == "--data", i + 1 < args.count { dataDir = URL(fileURLWithPath: args[i + 1]); i += 1 }
             else if a == "--web", i + 1 < args.count { webDir = URL(fileURLWithPath: args[i + 1]); i += 1 }
@@ -63,6 +67,13 @@ final class Files: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 }
 
+// The window of a self-test: it is in sight, so that pictures of it are right, but it never takes the keyboard or a click.
+// What somebody types or presses meanwhile stays in the program they are using.
+final class QuietWindow: NSWindow {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate, NSWindowDelegate {
     let launch = Launch()
     var window: NSWindow!
@@ -70,6 +81,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var store: Store!
     let linguist = Linguist()
     let assist = Assist()
+    let remind = Remind()
+    // in a test the calendars are a file in its data folder; the real ones are never opened
+    lazy var calendars = Calendars(testFile: launch.selftest == nil ? nil : launch.dataDir.appendingPathComponent("calendars.json"))
+    let backupQueue = DispatchQueue(label: "flugschreiber.backup", qos: .userInitiated)   // one copy at a time
     var quitting = false
     var appearanceWatch: NSKeyValueObservation?
 
@@ -78,6 +93,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         if launch.selftest == nil { store.dailyBackup() }
         if let out = launch.selftest { try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true) }
         buildMenu()
+        // before the app has finished starting, so that a click on a reminder that starts the app is not missed
+        if launch.selftest == nil {
+            remind.clicked = { [weak self] in self?.showPlanner() }
+            remind.start()
+        }
+        calendars.changed = { [weak self] in self?.js("window.fsCommand && window.fsCommand('calchanged')") }
 
         let cfg = WKWebViewConfiguration()
         cfg.setURLSchemeHandler(Files(root: launch.webDir), forURLScheme: "flug")
@@ -99,8 +120,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             DispatchQueue.main.async { self?.web.appearance = NSApp.effectiveAppearance }
         }
 
-        let frame = NSRect(x: 120, y: 120, width: 1280, height: 820)
-        window = NSWindow(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        var frame = NSRect(x: 120, y: 120, width: 1280, height: 820)
+        if launch.selftest != nil, let size = ProcessInfo.processInfo.environment["FLUG_TEST_SIZE"]?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
+            frame.size = NSSize(width: size[0], height: size[1])       // the self-test looks at a narrow window as well
+        }
+        let quiet = launch.selftest != nil && !launch.keys
+        window = (quiet ? QuietWindow.self : NSWindow.self).init(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.ignoresMouseEvents = quiet
         window.title = "Flugschreiber"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
@@ -120,7 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             // only the run that sends real key presses takes the keyboard; the others stay out of the way
             if launch.keys { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) } else { window.orderFrontRegardless() }
             DispatchQueue.main.asyncAfter(deadline: .now() + 300) { print("SELFTEST timed out"); exit(2) }
-        } else if !launch.importFolder.isEmpty || !launch.importNotes.isEmpty {
+        } else if launch.importing {
             window.orderFrontRegardless()          // an import run from the command line: do the work, do not take the keyboard
         } else {
             window.makeKeyAndOrderFront(nil)
@@ -152,6 +178,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     func js(_ code: String) { web.evaluateJavaScript(code, completionHandler: nil) }
+    // from a reminder: the app comes forward on the planner, as soon as the page has built itself
+    func showPlanner() {
+        NSApp.activate(ignoringOtherApps: true)
+        window?.deminiaturize(nil); window?.makeKeyAndOrderFront(nil)
+        web?.callAsyncJavaScript("""
+            for (let i = 0; i < 100 && !(window.fsCommand && document.querySelector('#tabs *') && document.querySelector('.page.on')); i++) await new Promise((r) => setTimeout(r, 100));
+            if (window.fsCommand) window.fsCommand('planner');
+            """, arguments: [:], in: nil, in: .page, completionHandler: nil)
+    }
+
+    // an answer that is given once: the real one, or this one if the real one does not come in time
+    static func once(_ reply: @escaping (Any) -> Void, within seconds: TimeInterval, else late: Any) -> (Any) -> Void {
+        var open = true
+        let one: (Any) -> Void = { if open { open = false; reply($0) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { one(late) }
+        return one
+    }
+    // work off the main thread, answer on it; the answer is written out as JSON over there too, a whole backup can be large
+    private func work(_ queue: DispatchQueue, _ seconds: TimeInterval, _ reply: @escaping (Any?, String?) -> Void, else late: [String: Any], _ job: @escaping () -> Any) {
+        let one = Self.once({ reply($0, nil) }, within: seconds, else: Self.json(late))
+        queue.async { let r = Self.json(job()); DispatchQueue.main.async { one(r) } }
+    }
+    // a file name that stays in its folder
+    static func fileName(_ s: String) -> String {
+        let n = s.components(separatedBy: CharacterSet(charactersIn: "/:\\").union(.controlCharacters)).joined(separator: "-").trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        return n.isEmpty ? "Flugschreiber" : String(n.prefix(120))
+    }
+    // one file where the person chooses; in the self-test into exports/ in the test folder
+    private func saveFile(_ name: String, _ data: Data?, _ ok: @escaping (Any) -> Void) {
+        let write: (URL) -> Void = { u in
+            do { guard let d = data else { throw CocoaError(.fileWriteUnknown) }; try d.write(to: u, options: .atomic); ok(["ok": true, "path": u.path, "cancelled": false, "error": ""]) }
+            catch { ok(["ok": false, "path": "", "cancelled": false, "error": error.localizedDescription]) }
+        }
+        if let out = launch.selftest {
+            let folder = out.appendingPathComponent("exports")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            write(folder.appendingPathComponent(name)); return
+        }
+        let p = NSSavePanel(); p.nameFieldStringValue = name; p.canCreateDirectories = true
+        p.beginSheetModal(for: window) { r in
+            if r == .OK, let u = p.url { write(u) } else { ok(["ok": false, "path": "", "cancelled": true, "error": ""]) }
+        }
+    }
+    private static func readArchive(_ u: URL) -> [String: Any] {
+        let fail: (String) -> [String: Any] = { ["ok": false, "archive": NSNull(), "path": u.path, "cancelled": false, "error": $0] }
+        guard let size = (try? u.resourceValues(forKeys: [.fileSizeKey]))?.fileSize else { return fail("the file cannot be read") }
+        guard size < 500_000_000, let d = try? Data(contentsOf: u) else { return fail("the file cannot be read") }
+        guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return fail("this is not a Flugschreiber file") }
+        return ["ok": true, "archive": o, "path": u.path, "cancelled": false, "error": ""]
+    }
+
     static func json(_ obj: Any) -> String {
         guard let d = try? JSONSerialization.data(withJSONObject: obj, options: [.fragmentsAllowed]), let s = String(data: d, encoding: .utf8) else { return "null" }
         return s
@@ -170,8 +247,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         case "sys.info":
             ok(["version": kVersion, "selftest": test != nil, "phase": launch.phase, "dataDir": store.dir.path,
                 "backups": store.backupCount(), "languages": linguist.languages(),
-                "testEndpoint": ProcessInfo.processInfo.environment["FLUG_TEST_ENDPOINT"] ?? "",
-                "keys": launch.keys, "importFolder": launch.importFolder, "importNotes": launch.importNotes])
+                "apple": Assist.appleTrouble(), "testEndpoint": ProcessInfo.processInfo.environment["FLUG_TEST_ENDPOINT"] ?? "",
+                "keys": launch.keys, "importFolder": launch.importFolder, "importNotes": launch.importNotes, "importShows": launch.importShows])
         case "import.pick":
             // choose a folder (or a single document) to bring in
             let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.allowsMultipleSelection = false
@@ -194,7 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 DispatchQueue.main.async { ok(r) }
             }
         case "sys.quit":
-            if !launch.importFolder.isEmpty || !launch.importNotes.isEmpty || test != nil { ok(true); DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NSApp.terminate(nil) } } else { ok(false) }
+            if launch.importing || test != nil { ok(true); DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NSApp.terminate(nil) } } else { ok(false) }
         case "sys.key":
             // self-test only: a real key press, sent through the app the way the keyboard would send it
             guard launch.selftest != nil, let chars = args["chars"] as? String else { ok(false); return }
@@ -269,7 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         case "sys.log":
             print("[page] " + str("msg")); ok(true)
         case "store.load": ok(store.load())
-        case "store.saveLibrary": ok(store.saveLibrary(args["library"] ?? [:]))
+        case "store.saveLibrary": ok(store.saveLibrary(args["library"] ?? [:], overDamaged: (args["overDamaged"] as? Bool) ?? false))
         case "store.saveState": ok(store.saveState(args["state"] ?? [:]))
         case "store.saveNote": ok(store.saveNote((args["note"] as? [String: Any]) ?? [:]))
         case "store.deleteNote": ok(store.deleteNote(str("id")))
@@ -278,11 +355,79 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         case "store.version": ok(store.version(noteId: str("noteId"), ts: (args["ts"] as? NSNumber)?.int64Value ?? 0) ?? NSNull())
         case "store.deleteVersion": ok(store.deleteVersion(noteId: str("noteId"), ts: (args["ts"] as? NSNumber)?.int64Value ?? 0))
 
+        case "net.read": PageRead.read(str("url")) { ok($0) }
+
+        case "backup.now":
+            work(backupQueue, 300, replyHandler, else: ["ok": false, "path": "", "name": "", "error": "the copy is taking too long"]) { [store] in store!.backupNow() }
+        case "backup.list": ok(store.backupList())
+        case "backup.read":
+            let name = str("name")
+            work(.global(qos: .userInitiated), 60, replyHandler, else: ["ok": false, "library": NSNull(), "notes": [Any](), "error": "the backup is taking too long to read"]) { [store] in store!.backupRead(name) }
+        case "backup.mirror":
+            // the folder may be on a disk or a server that has stopped answering; that must not hold up the other copies
+            let to = str("dir")
+            work(.global(qos: .utility), 120, replyHandler, else: ["ok": false, "path": "", "error": "the folder does not answer"]) { [store] in store!.backupMirror(to) }
+        case "backup.save":
+            let archive = args["archive"] as? [String: Any]
+            let data = archive.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.prettyPrinted, .sortedKeys]) }
+            if data == nil { ok(["ok": false, "path": "", "cancelled": false, "error": "there is nothing to save"]) }
+            else { saveFile(Self.fileName(str("name")) + ".flugschreiber.json", data, ok) }
+        case "backup.open":
+            let none: [String: Any] = ["ok": false, "archive": NSNull(), "path": "", "cancelled": true, "error": ""]
+            let late: [String: Any] = ["ok": false, "archive": NSNull(), "path": "", "cancelled": false, "error": "the file is taking too long to read"]
+            if test != nil {
+                let path = str("path")
+                if path.isEmpty { ok(none) } else { work(.global(), 60, replyHandler, else: late) { Self.readArchive(URL(fileURLWithPath: path)) } }
+            } else {
+                let p = NSOpenPanel(); p.canChooseDirectories = false; p.canChooseFiles = true; p.allowsMultipleSelection = false
+                p.allowedContentTypes = [.json]; p.message = "Choose a saved notebook or backup (.flugschreiber.json)"; p.prompt = "Open"
+                p.beginSheetModal(for: window) { r in
+                    if r == .OK, let u = p.url { self.work(.global(qos: .userInitiated), 60, replyHandler, else: late) { Self.readArchive(u) } } else { ok(none) }
+                }
+            }
+        case "sys.pickFolder":
+            if test != nil {
+                let u = store.dir.appendingPathComponent("picked")
+                try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
+                ok(["path": u.path])
+            } else {
+                let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.allowsMultipleSelection = false
+                p.prompt = "Choose"
+                p.beginSheetModal(for: window) { r in ok(["path": r == .OK ? (p.url?.path ?? "") : ""]) }
+            }
+        case "sys.saveText": saveFile(Self.fileName(str("name")), str("text").data(using: .utf8), ok)
+
+        case "remind.set":
+            let items = (args["items"] as? [[String: Any]]) ?? []
+            if let out = test {
+                let list = Remind.clean(items).map { ["id": $0.id, "title": $0.title, "body": $0.body, "at": Int64($0.at.timeIntervalSince1970 * 1000)] as [String: Any] }
+                let done = (try? Self.json(list).write(to: out.appendingPathComponent("reminders.json"), atomically: true, encoding: .utf8)) != nil
+                ok(["ok": done, "scheduled": list.count, "permission": "granted", "error": ""])
+            } else {
+                // the Mac may be waiting for the person to answer its question: the list is put in place when they do
+                remind.set(items, Self.once(ok, within: 20, else: ["ok": false, "scheduled": 0, "permission": "unknown", "error": "the Mac has not been told yet whether Flugschreiber may send notifications"]))
+            }
+        // the calendars of this Mac, Google's among them (Calendars.swift). Only cal.ask can bring up the question of macOS.
+        case "cal.state": calendars.state(Self.once(ok, within: 5, else: ["permission": "unknown"]))
+        case "cal.ask": calendars.ask(ok)
+        case "cal.list", "cal.events", "cal.find", "cal.save", "cal.remove", "cal.restore": calendars.run(cmd, args, ok)
+        case "cal.settings": ok(["ok": test != nil ? true : Calendars.openSettings(str("what"))])
+        case "cal.test": ok(test == nil ? NSNull() : calendars.test(args["store"] as? [String: Any]))
+
+        case "remind.state":
+            if test != nil { ok(["permission": "granted"]) } else { remind.state(Self.once(ok, within: 5, else: ["permission": "unknown"])) }
+
         case "ling.check":
             linguist.check(text: str("text"), language: str("language"), grammar: (args["grammar"] as? Bool) ?? true) { ok($0) }
         case "ling.pos": ok(linguist.partsOfSpeech(text: str("text")))
         case "ling.neighbors": ok(linguist.neighbors(word: str("word"), language: str("language")))
         case "ling.complete": ok(linguist.complete(prefix: str("prefix")))
+        case "ling.names":
+            let texts = args["texts"] as? [String] ?? []
+            DispatchQueue.global(qos: .userInitiated).async {
+                let found = Linguist.names(texts: texts)
+                DispatchQueue.main.async { ok(found) }
+            }
 
         case "assist.models": assist.models(endpoint: str("endpoint")) { ok($0) }
         case "assist.chat":
@@ -389,13 +534,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         add("File", [
             item("New Note", "newNote", "n"), item("Quick Thought", "quickThought", "n", [.command, .shift]),
             item("New Notebook", "newNotebook"), item("New Application", "newApplication", "n", [.command, .option]),
-            item("New Application from Call Text…", "fromCall"), item("New from Template…", "templates", "t", [.command, .shift]), sep(),
+            item("New Application from Call Text…", "fromCall"), item("Read an Open Call Link…", "readlink", "l", [.command, .shift]),
+            item("New Event", "newevent", "e", [.command, .shift]), item("New from Template…", "templates", "t", [.command, .shift]), sep(),
             item("Save Version", "saveVersion", "s"), sep(),
             item("Copy Clean Text", "copyClean", "c", [.command, .shift]),
             item("Keep as a Patch (exact text)", "patch", "p", [.command, .shift]),
             item("Export Note…", "exportNote", "e"), item("Export Everything…", "exportAll"), sep(),
-            item("Import a Folder of Documents…", "importFolder"), item("Import from the Notes App", "importAppleNotes"),
+            item("Import a Folder of Documents…", "importFolder"), item("Import from the Notes App", "importAppleNotes"), item("Bring in Shows from a Web Page…", "shows"),
             item("Paste as a New Note", "pasteNew", "v", [.command, .shift]), sep(),
+            item("Back Up Notes Now", "backup"), item("Restore…", "restore"), sep(),
             item("Move Note to Trash", "trashNote"),
         ])
         add("Edit", [
@@ -419,10 +566,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Move Section Down", "sectionDown", String(UnicodeScalar(NSDownArrowFunctionKey)!), [.command, .control]),
         ])
         add("View", [
-            item("Write", "page:write", "1"), item("Board", "page:board", "2"), item("Dossier", "page:dossier", "3"),
-            item("Review", "page:review", "4"), item("Setup", "page:setup", "5"), sep(),
+            item("Write", "page:write", "1"), item("Planner", "page:planner", "2"), item("Board", "page:board", "3"), item("Dossier", "page:dossier", "4"),
+            item("Review", "page:review", "5"), item("Setup", "page:setup", "6"), item("Organise", "page:organise", "7"), item("Ask", "page:ask", "8"), sep(),
             item("Focus", "focus", "\\"), item("Inspector", "inspector", "i"), item("Sections", "markers", "m", [.command, .shift]), sep(),
             item("Dark / Light", "theme", "d", [.command, .shift]),
+            item("Next Colours", "colours", "c", [.command, .option]),
             item("Bigger Text", "bigger", "+"), item("Smaller Text", "smaller", "-"),
         ])
         add("Window", [
@@ -442,5 +590,6 @@ if let i = CommandLine.arguments.firstIndex(of: "--scan"), i + 2 < CommandLine.a
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
-app.setActivationPolicy(.regular)
+// a self-test runs beside somebody's work: it must not take their keyboard (what they type would land in the test)
+app.setActivationPolicy(delegate.launch.selftest != nil && !delegate.launch.keys ? .accessory : .regular)
 app.run()

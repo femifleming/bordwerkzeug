@@ -38,10 +38,20 @@ export async function load() {
   const data = await call('store.load');
   S.info.dataDir = data.dataDir;
   let fresh = false;
+  S.damage = { files: data.damaged || [], library: '' };
   if (data.library && Array.isArray(data.library.notebooks)) S.lib = data.library;
-  else { S.lib = newLibrary(); fresh = true; }
+  else {
+    // no library. A new person gets the welcome notes. But when notes are there, the library was lost or damaged:
+    // take the newest backup that can be read, and never pretend this is a first start.
+    const hasNotes = (data.notes || []).length > 0 || !!data.libraryDamaged;
+    S.lib = hasNotes ? await rescueLibrary(data.notes || []) : newLibrary();
+    fresh = !hasNotes;
+    if (hasNotes) await call('store.saveLibrary', { library: S.lib });
+  }
   S.lib.settings = { ...DEFAULT_SETTINGS, ...(S.lib.settings || {}) };
   S.lib.dictionary ||= [];
+  S.lib.calendar ||= { events: [] };
+  if (!Array.isArray(S.lib.calendar.events)) S.lib.calendar.events = [];
   for (const kind of ['inbox', 'materials']) {
     if (!S.lib.notebooks.some((n) => n.kind === kind)) S.lib.notebooks.unshift({ id: kind + Date.now().toString(36), name: kind === 'inbox' ? 'Inbox' : 'Materials', kind, created: Date.now() });
   }
@@ -63,6 +73,22 @@ export async function load() {
   if (fresh) { S.ui.noteId = [...S.notes.values()].find((n) => n.title === 'Welcome')?.id || ''; }
 }
 
+// the list of notebooks from the newest readable backup; notes whose notebook is unknown go into one called 'Found notes'
+async function rescueLibrary(notes) {
+  let lib = null;
+  try {
+    for (const b of await call('backup.list')) {
+      const got = await call('backup.read', { name: b.name });
+      if (got && got.library && Array.isArray(got.library.notebooks) && got.library.notebooks.length) { lib = got.library; S.damage.library = b.name; break; }
+    }
+  } catch (e) { log('rescue', String(e)); }
+  if (!lib) { lib = newLibrary(); S.damage.library = 'none'; }
+  const known = new Set(lib.notebooks.map((n) => n.id));
+  const lost = notes.filter((n) => n && n.notebookId && !known.has(n.notebookId));
+  for (const id of new Set(lost.map((n) => n.notebookId))) lib.notebooks.push({ id, name: 'Found notes', kind: 'notebook', created: Date.now() });
+  return lib;
+}
+
 // ---- saving ----
 const pending = { notes: new Map(), lib: null, ui: null };
 const run = { notes: new Map() };
@@ -75,9 +101,16 @@ export function saveNote(note, { touch = true, now = false } = {}) {
   if (now) return write();
   pending.notes.set(note.id, setTimeout(write, 350));
 }
+// the shell refuses a library that would wipe out a damaged one; say so once instead of pretending it was saved
+let refused = false;
+async function writeLib() {
+  const ok = await call('store.saveLibrary', { library: S.lib });
+  if (ok === false && !refused) { refused = true; log('library not saved'); emit('save-refused'); }
+  return ok;
+}
 export function saveLib() {
   clearTimeout(pending.lib);
-  pending.lib = setTimeout(() => { pending.lib = null; call('store.saveLibrary', { library: S.lib }).then(stamp); }, 250);
+  pending.lib = setTimeout(() => { pending.lib = null; writeLib().then(stamp); }, 250);
 }
 export function saveUi() {
   clearTimeout(pending.ui);
@@ -88,7 +121,7 @@ export async function flush() {
   const jobs = [];
   for (const [id, t] of pending.notes) { clearTimeout(t); const n = S.notes.get(id); if (n) jobs.push(call('store.saveNote', { note: n })); }
   pending.notes.clear();
-  clearTimeout(pending.lib); pending.lib = null; jobs.push(call('store.saveLibrary', { library: S.lib }));
+  clearTimeout(pending.lib); pending.lib = null; jobs.push(writeLib());
   clearTimeout(pending.ui); pending.ui = null; jobs.push(call('store.saveState', { state: S.ui }));
   await Promise.all([...jobs, ...run.notes.values()]);
   stamp();
@@ -119,8 +152,10 @@ export async function saveVersion(n, { auto = false, label = '', body = null } =
   return true;
 }
 
-// ---- colours: the three fields come from CSS, the proofreading hues are set here so that the highlight rules
-// (which cannot read CSS variables everywhere) and the pills use the same numbers ----
+// ---- colours: the fields and the type come from CSS (data-scheme and data-theme on the body), the proofreading hues
+// are set here so that the highlight rules, which cannot read CSS variables everywhere, and the pills use the same
+// numbers ----
+export const SCHEMES = [{ id: 'flight', name: 'flight' }, { id: 'ink', name: 'ink' }, { id: 'sand', name: 'sand' }, { id: 'cobalt', name: 'cobalt' }, { id: 'signal', name: 'signal' }];
 export const HUES = {
   dark: { spelling: '#f0503a', grammar: '#5b74ff', punctuation: '#b7dd4f', repeat: '#a66bf0', style: '#f0b929', jargon: '#ee5fa7', long: '#8e8982',
     noun: '#5b74ff', verb: '#f0503a', adjective: '#f0b929', adverb: '#4fc47a', pronoun: '#a66bf0', preposition: '#3fb8b0', conjunction: '#ee5fa7', determiner: '#9a958e', number: '#f2a71d', other: '#b7dd4f',
@@ -134,11 +169,52 @@ export const POS_NAMES = ['noun', 'verb', 'adjective', 'adverb', 'pronoun', 'pre
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`; };
 const dark = window.matchMedia('(prefers-color-scheme: dark)');
 export const themeName = () => (set().theme === 'auto' ? (dark.matches ? 'dark' : 'light') : set().theme === 'light' ? 'light' : 'dark');
-export const hue = (name) => HUES[themeName()][name] || HUES[themeName()].other;
+export const schemeName = () => (SCHEMES.some((s) => s.id === set().scheme) ? set().scheme : SCHEMES[0].id);
+
+// The hues start from HUES. Only their lightness moves, a hundredth at a time, until they read at 4.5 to 1 on the
+// ground, on their own tint and under a label, so red stays red. A new scheme needs its CSS block and its name here.
+const TINT = { dark: 0.16, light: 0.1 };
+const chan = (hex) => { const h = hex.trim().slice(1), f = h.length === 3 ? [...h].map((x) => x + x).join('') : h; return [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16)); };
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+export const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const lighter = (c, by) => {                                 // the same hue and saturation, by hundredths of lightness
+  const [r, g, b] = c.map((v) => v / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo, l = (hi + lo) / 2;
+  const sat = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  const h = !d ? 0 : hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  const L = Math.min(1, Math.max(0, l + by / 100)), k = sat * Math.min(L, 1 - L);
+  return [0, 8, 4].map((n) => { const q = (n + h * 2) % 12; return Math.round(255 * (L - k * Math.max(-1, Math.min(q - 3, 9 - q, 1)))); });
+};
+const fitted = {};
+function hues() {
+  const t = themeName(), id = `${schemeName()} ${t}`;
+  if (fitted[id]) return fitted[id];
+  const css = getComputedStyle(document.body), read = (v) => css.getPropertyValue(v).trim();
+  if (!/^#/.test(read('--a'))) return HUES[t];           // the stylesheet is not there yet
+  const ground = chan(read('--a')), label = chan(read('--on-hue')), out = {};
+  for (const [k, hex] of Object.entries(HUES[t])) {
+    const from = chan(hex);
+    let c = from;
+    for (let i = 1; i <= 90 && Math.min(contrast(c, ground), contrast(c, mix(ground, c, TINT[t])), contrast(c, label)) < 4.55; i++) c = lighter(from, t === 'dark' ? i : -i);
+    out[k] = '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+  return (fitted[id] = Object.assign(out, { ink: read('--ink'), dim: out.dim, orange: out.orange, signal: read('--orange'), onSignal: read('--on-orange') }));
+}
+export const hue = (name) => hues()[name] || hues().other;
+
+export function nextScheme() {
+  const i = SCHEMES.findIndex((s) => s.id === schemeName()), next = SCHEMES[(i + 1) % SCHEMES.length];
+  set().scheme = next.id;
+  applyTheme();
+  saveLib();
+  return next;
+}
 
 export function applyTheme() {
-  const t = themeName(), H = HUES[t];
+  const t = themeName();
+  document.body.dataset.scheme = schemeName();
   document.body.dataset.theme = t;
+  const H = hues(), signal = H.signal || H.orange;
   const root = document.documentElement.style;
   for (const k of [...KIND_NAMES, ...POS_NAMES]) root.setProperty('--k-' + k, H[k]);
   const bold = '0.42px 0 0 currentColor, -0.42px 0 0 currentColor';
@@ -146,7 +222,7 @@ export function applyTheme() {
   for (const k of KIND_NAMES) {
     css += k === 'long'
       ? `::highlight(k-long) { background-color: ${rgba(H.long, t === 'dark' ? 0.16 : 0.2)}; }\n`
-      : `::highlight(k-${k}) { color: ${H[k]}; background-color: ${rgba(H[k], t === 'dark' ? 0.24 : 0.18)}; }\n`;
+      : `::highlight(k-${k}) { color: ${H[k]}; background-color: ${rgba(H[k], TINT[t])}; }\n`;
   }
   for (const p of POS_NAMES) css += `::highlight(pos-${p}) { color: ${H[p]}; text-shadow: ${bold}; }\n`;
   css += `::highlight(md-h) { text-shadow: ${bold}; }\n`;
@@ -154,14 +230,14 @@ export function applyTheme() {
   css += `::highlight(md-comment) { color: ${H.dim}; }\n`;
   css += `::highlight(md-done) { color: ${H.dim}; text-decoration: line-through; }\n`;
   css += `::highlight(md-link) { color: ${H.orange}; text-decoration: underline; }\n`;
-  css += `::highlight(wave) { color: ${HUES.dark.orange}; text-shadow: ${bold}; }\n`;
-  css += `::highlight(find) { background-color: ${rgba(HUES.dark.orange, 0.3)}; }\n`;
-  css += `::highlight(find-cur) { background-color: ${HUES.dark.orange}; color: #131311; }\n`;
+  css += `::highlight(wave) { color: ${H.orange}; text-shadow: ${bold}; }\n`;
+  css += `::highlight(find) { background-color: ${rgba(signal, 0.3)}; }\n`;
+  css += `::highlight(find-cur) { background-color: ${signal}; color: ${H.onSignal || '#000'}; }\n`;
   css += `::highlight(hide) { color: transparent; background-color: transparent; }\n`;
   document.getElementById('hl-style').textContent = css;
   document.body.classList.toggle('nomotion', !set().motion);
   root.setProperty('--ed-size', set().size + 'px');
-  root.setProperty('--ed-font', set().font === 'sans' ? 'var(--sans)' : 'var(--mono)');
+  root.setProperty('--ed-font', { sans: 'var(--sans)', serif: 'var(--serif)' }[set().font] || 'var(--mono)');
   root.setProperty('--measure', set().measure + 'ch');
   emit('theme');
 }

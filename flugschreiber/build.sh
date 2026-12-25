@@ -7,8 +7,8 @@ cd "$(dirname "$0")"
 APP=build/Flugschreiber.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-swiftc -O -swift-version 5 -o "$APP/Contents/MacOS/Flugschreiber" app/Sources/*.swift \
-  -framework Cocoa -framework WebKit -framework NaturalLanguage -framework PDFKit
+swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos14.0" -o "$APP/Contents/MacOS/Flugschreiber" app/Sources/*.swift \
+  -framework Cocoa -framework WebKit -framework NaturalLanguage -framework PDFKit -framework UserNotifications -framework EventKit
 cp app/Info.plist "$APP/Contents/Info.plist"
 cp -R web "$APP/Contents/Resources/web"
 cp app/Resources/* "$APP/Contents/Resources/"

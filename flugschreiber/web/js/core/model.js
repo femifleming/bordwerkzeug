@@ -1,6 +1,6 @@
 // What the app keeps: notebooks (plain ones, and applications with a deadline, a status and a list of required
 // documents), notes, templates, settings. Plus the small sums on top of them: countdowns, search, letter morphs.
-import { countFor, snippet } from './text.js';
+import { countFor, snippet, plain } from './text.js';
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
@@ -21,7 +21,8 @@ export const UNITS = ['words', 'chars'];
 
 export const DEFAULT_SETTINGS = {
   theme: 'dark',            // dark | light | auto
-  font: 'mono',             // mono | sans
+  scheme: 'flight',         // the colours: flight (the first look, the default) and the others in SCHEMES; each has dark and light
+  font: 'mono',             // mono | sans | serif
   size: 15,
   measure: 72,              // line length in characters
   live: true,               // check while typing
@@ -30,9 +31,22 @@ export const DEFAULT_SETTINGS = {
   language: 'auto',
   motion: true,
   autocomplete: true,
+  autosort: true,           // notes that changed are sorted again by themselves
+  autosortModel: true,      // and what stays unsure is asked of the model, if it runs on this computer
+  lookup: false,            // names may be looked up in Wikidata
+  brain: 'mac',             // the model that is asked: the Mac's own, or server = the address below
   endpoint: 'http://localhost:1234/v1',
   model: '',
   autoVersion: 10,          // minutes of writing between automatic versions
+  reminders: true,          // macOS notifications before deadlines and events
+  remindDays: [14, 7, 2, 0],  // days before a deadline; 0 = the day itself
+  sky: true,                // the planets in the planner: when they run backwards
+  skyPlanets: ['mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'],
+  remindHour: 9,
+  autosort: true,           // once the organiser was used: new notes are sorted by themselves, with the rules on this Mac
+  autosortModel: false,     // and by the local model as well
+  lookup: false,            // names may be looked up on wikidata.org
+  mirrorDir: '',            // a second folder which gets a copy of each day's backup
 };
 
 export const TEMPLATES = [
@@ -272,8 +286,9 @@ cmd-; sweeps the whole note. shift-cmd-; reviews every mark one at a time.
 cmd-L is the lens: move the pointer over the text to see nouns, verbs and the rest.
 
 # Apply
-The board (cmd-2) lists every application by deadline. File > New Application from Call Text reads a pasted
-open call and sets up the deadline, the documents and their word limits for you.
+Paste the link of an open call into the line at the top of the planner (cmd-2). The page is read, you look over what
+was found, and the application is there: its deadline, the documents it asks for and their word limits.
+The board (cmd-3) lists every application by deadline, the dossier (cmd-4) holds one of them.
 Keep your bio, statement and CV in Materials, and pull them into any note with cmd-K.
 
 # Remember
@@ -403,7 +418,7 @@ export function hitSnippet(note, q) {
   return snippet(body);
 }
 
-export const noteTitle = (n) => (n.title && n.title.trim()) || snippet(n.body, 48) || 'untitled';
+export const noteTitle = (n) => (n.title && plain(n.title).trim()) || snippet(n.body, 48) || 'untitled';
 
 // notes that mention this one as [[Title]]
 export function backlinks(note, notes) {

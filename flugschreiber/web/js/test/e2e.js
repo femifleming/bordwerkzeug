@@ -5,6 +5,7 @@ import { call, log, on, set, flush, note, saveNote, themeName } from '../ui/stat
 import { countdown, todayIso } from '../core/model.js';
 import { countFor } from '../core/text.js';
 import { closeLayer, layerOpen } from '../ui/dialogs.js';
+import { flows } from './flows.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const $ = (s, root = document) => root.querySelector(s);
@@ -25,6 +26,25 @@ async function until(fn, ms = 4000, step = 30) {
 const key = (target, k, opts = {}) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...opts }));
 const snap = async (name) => { await sleep(60); await call('sys.snapshot', { name }); };
 const setInput = (inp, v) => { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); };
+// every colour named in the marks' style must be readable on the ground it is drawn on
+const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const contrastOk = (css) => {
+  const ground = getComputedStyle(document.body).getPropertyValue('--a').trim();
+  const bad = [];
+  let seen = 0;
+  for (const [, name, rule] of css.matchAll(/::highlight\(([\w-]+)\)\s*\{([^}]*)\}/g)) {
+    const c = /(?:^|[;\s])color:\s*(#[0-9a-f]{6}|#[0-9a-f]{3})\b/i.exec(rule);
+    if (!c) continue;
+    const own = /background-color:\s*(#[0-9a-f]{6})\b/i.exec(rule);       // a mark that is filled is read on its own colour
+    const long = (h) => (h.length === 4 ? '#' + [...h.slice(1)].map((x) => x + x).join('') : h);
+    const r = ratio(long(c[1]), own ? own[1] : ground);
+    seen++;
+    if (r < 4.5) bad.push(`${name} ${r.toFixed(2)}`);
+  }
+  contrastOk.bad = bad.join(', ');
+  return seen > 10 && !bad.length;
+};
 const rowByKey = (k, root = document) => $(`.row[data-key="${k}"]`, root);
 const rowText = (label, root = document) => $$('.row', root).find((r) => r.firstChild && r.firstChild.textContent === label);
 
@@ -49,10 +69,12 @@ export async function run(app) {
   const phase = app.S.info.phase;
   try {
     await sleep(700);
+    if (phase !== 5) app.S.lib.settings.brain = 'server';       // answers that can be checked come from the stand-in
     if (phase === 1) await phase1(app);
     else if (phase === 2) await phase2(app);
     else if (phase === 3) await phase3(app);
     else if (phase === 4) await phase4(app);
+    else if (phase === 6) await flows(app, { ok, eq, until, sleep, snap, $, $$, key, setInput, contrastOk, section: (n) => { section = n; } });
     else await phase5(app);
   } catch (e) {
     failed++;
@@ -666,7 +688,7 @@ async function phase1({ S, E, C, Shell, Apps, Review, Insp, Setup, command, comm
   eq('the prompt is kept', n1.prompt, 'Describe your practice in 300 words.');
   ok('and stays in view above the text', $('#prompt').classList.contains('on') && $('#prompt').textContent.includes('Describe your practice'));
   await snap('17-inspector-info');
-  for (const t of ['marks', 'versions', 'words', 'assist', 'info']) { $(`#insp-tabs .tab[data-tab="${t}"]`).click(); await sleep(60); ok('tab ' + t + ' draws', S.ui.inspTab === t && $('#insp-body').children.length > 0); }
+  for (const t of ['marks', 'versions', 'words', 'related', 'assist', 'info']) { $(`#insp-tabs .tab[data-tab="${t}"]`).click(); await sleep(60); ok('tab ' + t + ' draws', S.ui.inspTab === t && $('#insp-body').children.length > 0); }
   command('inspector');
   ok('cmd-I hides the inspector', !S.ui.inspector && !$('#inspector').classList.contains('on'));
 
@@ -674,7 +696,7 @@ async function phase1({ S, E, C, Shell, Apps, Review, Insp, Setup, command, comm
   section = 'assist';
   ok('the test has a stand-in model', !!S.info.testEndpoint);
   if (S.info.testEndpoint) {
-    Setup.change('endpoint', S.info.testEndpoint);
+    Setup.change('brain', 'server'); Setup.change('endpoint', S.info.testEndpoint);
     const m = await Setup.testAssist();
     eq('test the connection lists the models', m.models, ['mock-model', 'mock-model-2']);
     Insp.show('assist');
@@ -699,7 +721,7 @@ async function phase1({ S, E, C, Shell, Apps, Review, Insp, Setup, command, comm
     Setup.change('endpoint', 'http://127.0.0.1:9/v1');
     const none = await Insp.runAssist('panel');
     ok('no model: a plain explanation, nothing breaks', none === null && Insp.assist.error.includes('No model is answering'), Insp.assist.error);
-    Setup.change('endpoint', 'http://localhost:1234/v1');
+    Setup.change('endpoint', 'http://localhost:1234/v1'); Setup.change('brain', 'server');
   }
   Shell.setLimit(n1, null);
   Insp.toggle(false);
@@ -870,7 +892,7 @@ async function phase1({ S, E, C, Shell, Apps, Review, Insp, Setup, command, comm
   ok('setup shows three columns of rows', $$('#page-setup .col').length === 3 && $$('#page-setup .row').length > 20);
   await snap('26-setup');
   rowByKey('theme').click();
-  ok('theme: light', set().theme === 'light' && document.body.dataset.theme === 'light' && $('#hl-style').textContent.includes('#c8321e'));
+  ok('theme: light', set().theme === 'light' && document.body.dataset.theme === 'light' && contrastOk($('#hl-style').textContent));
   rowByKey('theme').click();
   eq('theme: auto follows the Mac', [set().theme, document.body.dataset.theme], ['auto', themeName()]);
   rowByKey('theme').click();

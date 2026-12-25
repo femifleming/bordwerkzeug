@@ -1,7 +1,7 @@
 name: flugschreiber
 
-# Flugschreiber (flugschreiber/): the Mac app (Swift + a web view).
-# A tag flugschreiber-v1.0.0 publishes the release "Flugschreiber 1.0.0".
+# Flugschreiber (flugschreiber/): the Mac app (Swift + a web view) and the Windows / Linux app (flugschreiber/desktop, Tauri).
+# A tag flugschreiber-v2.0.0 publishes the release "Flugschreiber 2.0.0" with every package.
 on:
   push:
     branches: [main]
@@ -25,8 +25,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: checks in node (the text rules, the importer, the model)
-        run: node tests/unit.mjs
+      - name: checks in node (the text rules, the planner, the sky, the organiser, the answers)
+        shell: bash
+        run: for t in tests/unit.mjs tests/*.test.mjs; do node "$t" || exit 1; done
       - name: build Flugschreiber.app
         run: ./build.sh
       - name: package
@@ -34,17 +35,101 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: Flugschreiber-macOS, path: flugschreiber/Flugschreiber-macOS.zip }
 
+  linux:
+    name: Linux (AppImage + deb)
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: flugschreiber
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: flugschreiber/desktop }
+      - name: system packages (web view, bundler, a screen for the self-test)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2 file xvfb
+      - name: checks in node (the text rules, the planner, the sky, the organiser, the answers)
+        shell: bash
+        run: for t in tests/unit.mjs tests/*.test.mjs; do node "$t" || exit 1; done
+      - name: unit tests of the shell
+        working-directory: flugschreiber/desktop
+        run: cargo test --locked
+      - name: build
+        working-directory: flugschreiber/desktop
+        run: npx --yes @tauri-apps/cli@2.13.0 build
+      - name: self-test in the AppImage
+        run: |
+          APP=$(ls desktop/target/release/bundle/appimage/*.AppImage)
+          chmod +x "$APP"
+          export WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1
+          timeout 1800 xvfb-run -a -s "-screen 0 1600x1000x24" node desktop/selftest.mjs "$APP" "$RUNNER_TEMP/flug"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: selftest-linux, path: "${{ runner.temp }}/flug/*.log", if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Flugschreiber-linux
+          path: |
+            flugschreiber/desktop/target/release/bundle/appimage/*.AppImage
+            flugschreiber/desktop/target/release/bundle/deb/*.deb
+
+  windows:
+    name: Windows (installer)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: flugschreiber
+    steps:
+      - name: the files with the line endings they have in the repo
+        working-directory: ${{ github.workspace }}
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: flugschreiber/desktop }
+      - name: checks in node (the text rules, the planner, the sky, the organiser, the answers)
+        shell: bash
+        run: for t in tests/unit.mjs tests/*.test.mjs; do node "$t" || exit 1; done
+      - name: unit tests of the shell
+        working-directory: flugschreiber/desktop
+        run: cargo test --locked
+      - name: build
+        working-directory: flugschreiber/desktop
+        run: npx --yes @tauri-apps/cli@2.13.0 build
+      - name: self-test
+        timeout-minutes: 30
+        shell: bash
+        run: node desktop/selftest.mjs "$(ls desktop/target/release/[Ff]lugschreiber.exe | head -1)" "$RUNNER_TEMP/flug"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: selftest-windows, path: "${{ runner.temp }}/flug/*.log", if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Flugschreiber-windows
+          path: flugschreiber/desktop/target/release/bundle/nsis/*.exe
+
   release:
     if: startsWith(github.ref, 'refs/tags/flugschreiber-v')
-    needs: [mac]
+    needs: [mac, linux, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
-        with: { path: rel, merge-multiple: true }
-      - name: Checksums and version
-        run: |
-          cd rel && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
-          echo "V=${GITHUB_REF_NAME#flugschreiber-v}" >> "$GITHUB_ENV"
+        with:
+          path: packages
+          pattern: Flugschreiber-*
+          merge-multiple: true
+      - name: Checksums
+        run: mkdir rel && find packages -type f \( -name "*.zip" -o -name "*.exe" -o -name "*.AppImage" -o -name "*.deb" \) -exec mv {} rel/ \; && cd rel && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Version
+        run: echo "V=${GITHUB_REF_NAME#flugschreiber-v}" >> "$GITHUB_ENV"
       - uses: softprops/action-gh-release@v2
         with:
           name: Flugschreiber ${{ env.V }}

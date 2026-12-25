@@ -2,15 +2,19 @@
 // marks = everything the proofreader found; versions = the saves you can go back to; words = alternatives and
 // the words you lean on; assist = an optional language model on this Mac.
 import { S, on, emit, note, set, saveNote, saveUi, saveLib, call, saveVersion, hue, liveNotes, noteTitle, limitState } from './state.js';
-import { el, $, clear, row, fmtWhen, fmtTime, spaced, toast } from './fx.js';
+import { el, $, clear, row, fmtWhen, fmtTime, spaced, toast, rise } from './fx.js';
 import { backlinks } from '../core/model.js';
 import { fmtDuration, wordAt, frequency, clean, countFor } from '../core/text.js';
 import * as E from './editor.js';
 import * as C from './check.js';
 import { selectNote, askLimit, togglePin, duplicateNote, copyClean, exportNote, trashNote, setPage } from './shell.js';
 import { confirmBox } from './dialogs.js';
+import { brain, noAnswer, mayLeave } from './brain.js';
+import { look, openNote } from './ask.js';
+import { draftPrompt, invented, mayAsk } from '../core/mind.js';
+import { todayIso } from '../core/model.js';
 
-const TABS = ['info', 'marks', 'versions', 'words', 'assist'];
+const TABS = ['info', 'marks', 'versions', 'words', 'related', 'assist'];
 let preview = null;          // the version being looked at
 let near = { word: '', list: [], at: null };
 let nearTimer = 0;
@@ -37,6 +41,7 @@ export function toggle(force) {
 export function show(tab) {
   if (TABS.includes(tab)) S.ui.inspTab = tab;
   if (!S.ui.inspector) toggle(true); else { saveUi(); render(); }
+  rise($('#insp-body').children, { ms: 200, step: 12, by: 5 });
 }
 
 export function render() {
@@ -45,7 +50,7 @@ export function render() {
   const body = clear($('#insp-body'));
   const n = note();
   if (!n) { body.append(el('div.hint', { text: 'no note is open' })); return; }
-  ({ info, marks, versions, words, assist: assistTab })[S.ui.inspTab](body, n);
+  ({ info, marks, versions, words, related, assist: assistTab })[S.ui.inspTab](body, n);
 }
 
 // ---- info ---------------------------------------------------------------------------------------------------------
@@ -167,8 +172,20 @@ function words(body, n) {
   for (const f of freq) body.append(row(f.word, '× ' + f.n, () => { E.openFind(); $('#find-q').value = f.word; $('#find-q').dispatchEvent(new Event('input')); }));
 }
 
+// ---- related: notes that speak of the same things --------------------------------------------------------------------
+function related(body, n) {
+  const list = look().related(n.id, { limit: 14 });
+  body.append(el('div.head', { text: 'Speaks of the same things' }));
+  if (!list.length) body.append(el('div.hint', { text: 'No other note shares enough with this one yet.' }));
+  for (const r of list) {
+    const o = S.notes.get(r.id); if (!o) continue;
+    const said = look().search(r.words.join(' '), { limit: 1, only: (x) => x.id === r.id })[0];
+    body.append(el('button.rel', { type: 'button', data: { note: r.id }, onclick: () => openNote(r.id, said ? said.at : -1) }, el('span.t', { text: noteTitle(o) }), el('span.w', { text: r.words.slice(0, 5).join('  ') })));
+  }
+}
+
 // ---- assist -------------------------------------------------------------------------------------------------------
-export const assist = { busy: false, text: '', error: '', id: '', action: '', resolve: null, range: null };
+export const assist = { busy: false, text: '', error: '', id: '', action: '', resolve: null, range: null, from: [], check: [] };
 const SYSTEM = 'You are a careful, plain-spoken editor helping an artist with an application (a residency, a grant, an open call). Be concrete and brief. Quote the words you are talking about. Never invent facts about the applicant or their work. Answer in plain text without tables.';
 const ACTIONS = [
   { id: 'panel', label: 'Read it as the panel would', ask: (c) => `Read this draft the way a tired selection panel member would. What is the strongest sentence? What is vague or generic? What question does it leave unanswered? Give at most six short points.${c.promptPart}\n\nDRAFT:\n${c.text}` },
@@ -178,6 +195,14 @@ const ACTIONS = [
   { id: 'outline', label: 'Suggest a structure', ask: (c) => `Suggest a clear order for the points in the draft below, as a short list of section headers with one line each on what goes there.${c.promptPart}\n\nDRAFT:\n${c.text}` },
 ];
 
+// what a first draft may be made of: texts of your own, from materials and other applications
+function draftFrom(n, room, here) {
+  const kind = new Map(S.lib.notebooks.map((b) => [b.id, b.kind]));
+  const only = (x) => x.id !== n.id && x.notebookId !== (kind.get(n.notebookId) === 'application' ? n.notebookId : '') && ['materials', 'application'].includes(kind.get(x.notebookId)) && !/^the call\b/i.test(x.title || '') && mayAsk(x, here);
+  const found = look().search(`${n.title} ${n.title} ${n.prompt || ''} ${clean(n.body).slice(0, 400)}`, { limit: 12, each: 3, only });
+  return draftPrompt({ ask: (n.prompt || '').trim(), title: noteTitle(n), limit: n.limit, room, sources: found.map((f) => { const o = S.notes.get(f.id); return { id: f.id, title: noteTitle(o), date: todayIso(new Date(o.modified || Date.now())), text: f.text }; }) });
+}
+
 function context(n) {
   const [a, b] = E.sel();
   const selected = a !== b ? E.ed.text.slice(Math.min(a, b), Math.max(a, b)) : '';
@@ -185,34 +210,45 @@ function context(n) {
     promptPart: (n.prompt || '').trim() ? `\n\nThe application asks:\n${n.prompt.trim()}` : '', limit: n.limit };
 }
 
-export function runAssist(actionId, question = '') {
-  const n = note();
-  if (!n || assist.busy) return Promise.resolve(null);
+export async function runAssist(actionId, question = '') {
+  const n = note(), b = brain();
+  if (!n || assist.busy) return null;
+  if (!(await mayLeave('This note', b, ''))) return null;
+  if (note() !== n || assist.busy) return null;
   const c = context(n);
   const act = ACTIONS.find((x) => x.id === actionId);
   const content = act ? act.ask(c) : `${question}${c.promptPart}\n\nTEXT:\n${c.text}`;
-  Object.assign(assist, { busy: true, text: '', error: '', id: 'a' + Date.now().toString(36), action: actionId, range: c.range });
+  Object.assign(assist, { busy: true, text: '', error: '', id: 'a' + Date.now().toString(36), action: actionId, range: c.range, from: [], check: [] });
+  let messages = [{ role: 'system', content: SYSTEM }, { role: 'user', content }], refuse = '';
+  if (actionId === 'draft') {
+    const d = draftFrom(n, b.room, b.local);
+    messages = d.messages; assist.from = d.used;
+    if (!d.used.length) refuse = 'There is nothing to draft from yet. Texts in your materials and in other applications are used for this.';
+  } else if (content.length > b.room * 1.6) refuse = 'This is too long for ' + b.name + ' in one go. Select a part of it and ask again.';
   if (S.ui.inspector && S.ui.inspTab === 'assist') render();
   return new Promise((resolve) => {
     assist.resolve = resolve;
-    call('assist.chat', { id: assist.id, endpoint: set().endpoint, model: set().model, temperature: 0.3, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content }] })
+    if (refuse) { onAssist({ id: assist.id, error: refuse }); return; }
+    call('assist.chat', { id: assist.id, endpoint: b.endpoint, model: b.model, temperature: 0.3, messages })
       .catch((e) => onAssist({ id: assist.id, error: String(e) }));
   });
 }
 function onAssist(m) {
   if (!m || m.id !== assist.id) return;
   if (m.delta) { assist.text += m.delta; const a = $('#as-answer'); if (a) a.textContent = assist.text; return; }
-  if (m.error) assist.error = /could not connect|refused|offline|timed out/i.test(m.error) ? 'No model is answering at ' + set().endpoint + '. Start the local server in LM Studio (Developer > Start Server) and load a model, or change the address in setup.' : m.error;
+  if (m.error) assist.error = /could not connect|refused|offline|timed out/i.test(m.error) ? noAnswer() : m.error;
   assist.busy = false;
+  if (assist.action === 'draft' && !assist.error) assist.check = invented(assist.text, assist.from.map((f) => f.title + '\n' + f.text).join('\n') + '\n' + ((note() || {}).prompt || ''));
   const r = assist.resolve; assist.resolve = null;
   if (S.ui.inspector && S.ui.inspTab === 'assist') render();
   if (r) r(assist.error ? null : assist.text);
   emit('assist-done', assist);
 }
 function assistTab(body, n) {
-  body.append(el('div.hint', { text: 'Optional. Sends the note (or what you have selected) to a language model running on this Mac, at ' + set().endpoint + '. Nothing leaves the computer unless you change that address in setup.' }));
+  body.append(el('div.hint', { text: brain().mac ? 'The Mac\'s own model reads the note, or what you have selected. Nothing leaves the computer.' : brain().local ? 'Optional. Sends the note (or what you have selected) to a language model running on this computer, at ' + brain().endpoint + '. Nothing leaves it unless you change that address in setup.' : 'Sends the note (or what you have selected) to ' + brain().name + ', which is not this computer.' }));
   if (assist.busy) body.append(row('Stop', 'working…', () => { call('assist.cancel', { id: assist.id }); }, { id: 'as-stop' }));
   else {
+    body.append(row('Draft it from your earlier texts', '', () => runAssist('draft'), { data: { act: 'draft' } }));
     for (const a of ACTIONS) {
       const off = (a.need === 'prompt' && !(n.prompt || '').trim()) || (a.need === 'limit' && !n.limit);
       body.append(row(a.label, off ? 'needs a ' + a.need : '', off ? null : () => runAssist(a.id), { cls: off ? 'off' : '', data: { act: a.id } }));
@@ -224,6 +260,13 @@ function assistTab(body, n) {
   if (assist.error) body.append(el('div.answer', { text: assist.error, id: 'as-error' }));
   if (assist.text || assist.busy) body.append(el('div.answer', { id: 'as-answer', text: assist.text }));
   if (assist.text && !assist.busy) {
+    if (assist.action === 'draft') {
+      body.append(el('div.hint', { text: 'Made from texts you wrote for other places. Check that what it says about this one is true.' }));
+      if (assist.check.length) body.append(el('div.hint', { id: 'as-check', text: 'Not in your own texts, check before you use it: ' + assist.check.join(', ') }));
+      const seen = new Set();
+      for (const f of assist.from) if (!seen.has(f.id) && seen.add(f.id)) body.append(row('from ' + f.title, fmtWhen(S.notes.get(f.id)?.modified || 0), () => openNote(f.id)));
+      body.append(row('Put it at the end of the note', '', async () => { await saveVersion(n, { label: 'before the draft' }); E.setText((E.ed.text.trimEnd() ? E.ed.text.trimEnd() + '\n\n' : '') + assist.text.trim() + '\n'); toast('added  \u00b7  the old text is in versions'); }, { id: 'as-draft' }));
+    }
     body.append(row('Copy the answer', '', async () => { await call('sys.copy', { text: assist.text }); toast('copied'); }));
     if (assist.action === 'tighten') {
       body.append(row(assist.range ? 'Replace the selection with it' : 'Replace the note with it', `${spaced(countFor(assist.text, n.limit ? n.limit.unit : 'words'))} ${n.limit && n.limit.unit === 'chars' ? 'c' : 'w'}`, async () => {
