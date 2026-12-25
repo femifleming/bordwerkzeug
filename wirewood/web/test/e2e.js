@@ -86,10 +86,11 @@ export async function run({ main, tracks, ww }) {
 async function rack(main, tracks) {
   await go(main, '#/');
   const mods = $$('.module'), leds = $$('.led');
-  log(mods.length === tracks.length && tracks.length >= 15, `the rack shows all ${tracks.length} modules`, mods.length);
+  const { route, stopsOf } = await import('../core/path.js'), stops = stopsOf(route(tracks));
+  log(mods.length === stops.length && tracks.length >= 15, `the route shows all ${stops.length} stops of ${tracks.length} modules`, mods.length);
   const lessons = tracks.reduce((n, t) => n + t.lessons.length, 0);
   log(leds.length === lessons, `one LED per lesson (${lessons})`, leds.length);
-  log(!!$('.big-go') && !!$('a.warm'), 'next up and warm-up are on the rack');
+  log(!!$('.big-go') && !!$('a.warm'), 'next up and warm-up are on the route');
   log(tracks.every(t => !t.broken), 'every module loaded', tracks.filter(t => t.broken).map(t => t.id).join(','));
 }
 async function trackPages(main, tracks) {
@@ -143,10 +144,11 @@ async function aLessonLikeAPerson(main, ww) {
   const saved = await until(async () => { const r = await api('progress.load'); return r.progress && r.progress.done && r.progress.done['signal/hello'] ? r : null; });
   log(!!saved, 'progress is saved by the Mac');
   await go(main, '#/');
-  const signal = $$('.module').find(m => /signal/.test(m.textContent));
-  log(signal && $$('.led.lit', signal).length === 1, 'its LED is lit on the rack');
+  const lit = $$('.led.lit');
+  log(lit.length === 1 && lit[0].getAttribute('href') === '#/learn/signal/hello', 'its LED is lit on the route', lit.length);
   log(/1 day/.test($('.streak').textContent), 'the streak counts today', $('.streak').textContent);
-  log(/signal/.test($('.big-go').textContent), 'next up moves on to signal\'s next lesson', $('.big-go').textContent);
+  const up = $('.big-go').getAttribute('href') || '';
+  log(up.startsWith('#/learn/') && up !== '#/learn/signal/hello', 'next up points at a lesson that isn\'t done', up);
 }
 
 // ---------------------------------------------------------------- the editor's keys

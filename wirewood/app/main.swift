@@ -84,6 +84,39 @@ let arduinoCLI = which(["/opt/homebrew/bin/arduino-cli", "/usr/local/bin/arduino
 let juce = ["~/partials/JUCE", "~/JUCE", "~/faltung/JUCE"].map { NSString(string: $0).expandingTildeInPath }
     .first { fm.fileExists(atPath: $0 + "/CMakeLists.txt") }
 
+/// Python and Go: found when a lesson first asks (the names of the packages a Python has are looked up, not imported, so it is quick)
+struct Python { let path: String; let version: String; let has: [String] }
+enum Found {
+    static let pythons: [Python] = {
+        var c = [support.appendingPathComponent("venv/bin/python3").path, "/usr/local/bin/python3", "/opt/homebrew/bin/python3", "/opt/local/bin/python3"]
+        for v in ["3.15", "3.14", "3.13", "3.12", "3.11", "3.10"] { c.append("/Library/Frameworks/Python.framework/Versions/\(v)/bin/python3") }
+        // never /usr/bin/python3 itself: without Apple's tools it opens a window asking to install them
+        c += ["/Library/Developer/CommandLineTools/usr/bin/python3", "/Applications/Xcode.app/Contents/Developer/usr/bin/python3"]
+        var seen = Set<String>(), out: [Python] = []
+        let probe = "import sys,importlib.util as u;print('%d.%d.%d'%sys.version_info[:3],*[m for m in ('numpy','torch','pandas','sklearn','matplotlib') if u.find_spec(m)])"
+        for p in c where fm.isExecutableFile(atPath: p) {
+            let real = URL(fileURLWithPath: p).resolvingSymlinksInPath().path
+            if p.contains("/venv/") == false && !seen.insert(real).inserted { continue }
+            let r = run(p, ["-B", "-c", probe], seconds: 10)
+            let w = text(r.out).split(whereSeparator: { $0 == " " || $0 == "\n" }).map(String.init)
+            if r.status == 0, let v = w.first, let minor = Int(v.split(separator: ".").dropFirst().first ?? "0"), minor >= 9 { out.append(Python(path: p, version: v, has: Array(w.dropFirst()))) }
+        }
+        return out
+    }()
+    static func python(_ need: [String]) -> Python? {
+        pythons.first { p in need.allSatisfy { p.has.contains($0) } } ?? pythons.max { a, b in need.filter { a.has.contains($0) }.count < need.filter { b.has.contains($0) }.count }
+    }
+    static let go = which(["/opt/homebrew/bin/go", "/usr/local/go/bin/go", "/usr/local/bin/go", "/opt/local/bin/go"])
+}
+/// {files: {name: text}} into a folder (names stay inside it)
+func putFiles(_ files: Any?, in d: URL) {
+    for (name, body) in (files as? [String: String]) ?? [:] where !name.contains("..") && !name.hasPrefix("/") {
+        let u = d.appendingPathComponent(name)
+        try? fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? body.write(to: u, atomically: true, encoding: .utf8)
+    }
+}
+
 func tempDir() -> URL {
     let d = fm.temporaryDirectory.appendingPathComponent("wirewood-" + UUID().uuidString.prefix(8))
     try? fm.createDirectory(at: d, withIntermediateDirectories: true)
@@ -396,7 +429,8 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
     case "tools":         // what this Mac can run
         return ["ok": true, "clang": fm.isExecutableFile(atPath: clang), "gforth": gforth != nil, "gs": ghostscript != nil,
                 "uxn": uxnasm != nil && uxncli != nil, "uxnemu": uxnemu != nil, "juce": juce != nil, "documents": documents.path,
-                "avr": avrgcc != nil, "arm": armgcc != nil, "arduino": arduinoCLI != nil, "lua": luajit != nil && luaInclude != nil, "er301": (er301Tools()["build"] as? Bool) ?? false]
+                "avr": avrgcc != nil, "arm": armgcc != nil, "arduino": arduinoCLI != nil, "lua": luajit != nil && luaInclude != nil, "go": Found.go != nil,
+                "python": Found.python([])?.version ?? false, "numpy": Found.python(["numpy"])?.has.contains("numpy") ?? false, "torch": Found.python(["torch"])?.has.contains("torch") ?? false, "er301": (er301Tools()["build"] as? Bool) ?? false]
 
     case "c.run":         // {code, lang: "c"|"cpp", mode: "main"|"audio", seconds, args}
         let code = a["code"] as? String ?? ""
@@ -522,6 +556,30 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
         try? (a["code"] as? String ?? "").write(to: d.appendingPathComponent("main.lua"), atomically: true, encoding: .utf8)
         let r = run(lj, ["main.lua"], cwd: d, stdin: (a["stdin"] as? String).map { Data($0.utf8) }, seconds: (a["seconds"] as? Double) ?? 5)
         return ["ok": r.status == 0 && !r.timedOut, "stdout": text(r.out), "stderr": text(r.err), "timedOut": r.timedOut, "version": "LuaJIT 2.1 (Lua 5.1)"]
+
+    case "py.run":        // {code, files, main, need: ["numpy"], seconds, stdin, args}: Python runs main.py once
+        let need = a["need"] as? [String] ?? []
+        guard let py = Found.python(need) else { return ["ok": false, "missing": ["python"], "errors": "Python 3 isn't installed (brew install python, or python.org)"] }
+        let missing = need.filter { !py.has.contains($0) }
+        if !missing.isEmpty { return ["ok": false, "missing": missing, "version": py.version, "errors": "this step needs \(missing.joined(separator: " and ")) for Python (\(py.path) -m pip install \(missing.joined(separator: " ")))"] }
+        let d = tempDir(); defer { try? fm.removeItem(at: d) }
+        putFiles(a["files"], in: d)
+        let mainFile = (a["main"] as? String).flatMap { $0.contains("..") || $0.hasPrefix("/") ? nil : $0 } ?? "main.py"
+        if let code = a["code"] as? String { putFiles([mainFile: code], in: d) }
+        let r = run(py.path, ["-B", mainFile] + (a["args"] as? [String] ?? []), cwd: d, stdin: Data((a["stdin"] as? String ?? "").utf8), seconds: min(120, (a["seconds"] as? Double) ?? 10),
+                    extraEnv: ["PYTHONHASHSEED": "0", "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1", "PYTHON_COLORS": "0", "PYTHONPATH": ""])
+        let here = [d.path + "/", "/private" + d.path + "/", d.resolvingSymlinksInPath().path + "/"]     // messages name the learner's files, not the folder they ran in
+        let clean = { (s: String) in here.reduce(s) { $0.replacingOccurrences(of: $1, with: "") } }
+        return ["ok": r.status == 0 && !r.timedOut, "stdout": clean(text(r.out, limit: 2_000_000)), "stderr": clean(text(r.err)), "status": r.status, "timedOut": r.timedOut, "version": py.version]
+
+    case "go.run":        // {files, test: true, seconds}: the real Go, when it is installed
+        guard let go = Found.go else { return ["ok": false, "missing": ["go"], "errors": "Go isn't installed (brew install go)"] }
+        let d = tempDir(); defer { try? fm.removeItem(at: d) }
+        putFiles(a["files"], in: d)
+        if !fm.fileExists(atPath: d.appendingPathComponent("go.mod").path) { putFiles(["go.mod": "module wirewood\n\ngo 1.21\n"], in: d) }
+        let r = run(go, (a["test"] as? Bool) == true ? ["test", "./..."] : ["run", "."], cwd: d, stdin: Data((a["stdin"] as? String ?? "").utf8), seconds: min(120, (a["seconds"] as? Double) ?? 60),
+                    extraEnv: ["GOFLAGS": "-mod=mod", "GOPROXY": "off", "GOTOOLCHAIN": "local", "GOTELEMETRY": "off"])
+        return ["ok": r.status == 0 && !r.timedOut, "stdout": text(r.out), "stderr": text(r.err), "timedOut": r.timedOut]
 
     case "lua.start":     // {code, harness: "tracks/norns/harness.lua"}: a Lua program that keeps running
         guard let ses = LuaSession(code: a["code"] as? String ?? "", harness: a["harness"] as? String) else { return ["ok": false, "errors": "LuaJIT isn't installed (brew install luajit)"] }

@@ -3,9 +3,12 @@
 import ww, { h, api, audio, progress, toast, celebrate } from './ww.js';
 import { editor, addLanguage } from './editor.js';
 import { TRACKS } from '../tracks/index.js';
+import { route as layRoute, stopsOf } from './path.js';
+import { scramble, typewriter, rise, grow, countTo, blockwipe } from './motion.js';
 
 const main = document.querySelector('main');
 let tracks = [];                 // the loaded track modules, in order
+let stages = [];                 // the route: core/path.js laid over the loaded tracks
 let current = null;              // what the page has running (to stop it when we leave)
 
 // ------------------------------------------------------------------ loading the tracks
@@ -23,7 +26,8 @@ async function loadTracks() {
       return { id, name: id, broken: String(e && e.stack || e), color: '#553', lessons: [], benches: {} };
     }
   }));
-  tracks = loaded.sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+  stages = layRoute(loaded);
+  tracks = [...new Set(stopsOf(stages).map(s => s.track))];        // in the order the route meets them
 }
 const track = id => tracks.find(t => t.id === id);
 
@@ -41,7 +45,7 @@ function topbar() {
   return h('header', { class: 'top' },
     h('a', { href: '#/', class: 'brand' }, 'Wirewood'),
     h('nav', {},
-      h('a', { href: '#/' }, 'the rack'),
+      h('a', { href: '#/' }, 'the route'),
       h('a', { href: '#/today' }, "today's patch"),
       h('a', { href: '#/warmup' }, 'warm-up'),
       h('a', { href: '#/files' }, 'my files')),
@@ -76,57 +80,71 @@ function chrome(page) {
   const foot = document.querySelector('footer.foot'); if (foot && foot.show) foot.show();
 }
 
-// ------------------------------------------------------------------ the rack (home)
+// ------------------------------------------------------------------ the route (home): stages, and in each the stops
 
-function lessonsDone(t) { return t.lessons.filter(l => progress.isDone(t.id, l.id)).length; }
+const lessonsDone = t => t.lessons.filter(l => progress.isDone(t.id, l.id)).length;      // (a track or a stop)
+const doneIn = s => s.lessons.filter(l => progress.isDone(s.id, l.id)).length;
+const isDone = s => s.lessons.length > 0 && doneIn(s) === s.lessons.length;
+const stopOf = (tid, lid) => stopsOf(stages).find(s => s.id === tid && s.lessons.some(l => l.id === lid));
+const stopName = s => s.track.name + (s.part ? ' · ' + s.part : '');
+const unmet = s => s.needs.filter(n => !isDone(n));
 
 function nextLesson() {
-  // carry on in the module you were last in, then anything half done, then the first not done
-  const last = progress.data.last && track(progress.data.last.track);
+  // carry on in the stop you were last in, then anything half done, then the first lesson on the route that isn't
+  const open = (s, l) => !progress.isDone(s.id, l.id), last = progress.data.last && stopOf(progress.data.last.track, progress.data.last.lesson);
   if (last) {
     const at = last.lessons.findIndex(l => l.id === progress.data.last.lesson);
-    for (const l of [...last.lessons.slice(Math.max(0, at)), ...last.lessons.slice(0, Math.max(0, at))]) if (!progress.isDone(last.id, l.id)) return [last, l];
+    for (const l of [...last.lessons.slice(at), ...last.lessons.slice(0, at)]) if (open(last, l)) return [last, l];
   }
-  for (const t of tracks) for (const l of t.lessons) if (!progress.isDone(t.id, l.id) && progress.stepsDone(t.id, l.id) > 0) return [t, l];
-  for (const t of tracks) for (const l of t.lessons) if (!progress.isDone(t.id, l.id)) return [t, l];
+  const all = stopsOf(stages);
+  for (const s of all) for (const l of s.lessons) if (open(s, l) && progress.stepsDone(s.id, l.id) > 0) return [s, l];
+  const from = last ? all.indexOf(last) + 1 : 0;                       // after a finished stop: the next one down the line, then back round
+  for (const s of [...all.slice(from), ...all.slice(0, from)]) for (const l of s.lessons) if (open(s, l)) return [s, l];
   return null;
 }
 
-function moduleEl(t, next) {
-  const done = lessonsDone(t);
-  const leds = h('div', { class: 'leds' + (t.lessons.length > 11 ? ' many' : '') }, t.lessons.map(l =>
-    h('a', { class: 'led' + (progress.isDone(t.id, l.id) ? ' lit' : progress.stepsDone(t.id, l.id) ? ' half' : ''), href: `#/learn/${t.id}/${l.id}`, title: l.title })));
-  const hp = t.hp || 8;
-  return h('section', { class: 'module' + (t.broken ? ' broken' : '') + (next ? ' next' : ''), style: { '--c': t.color, '--ink': t.ink || '#0a0a0a', '--hp': hp } },
-    h('a', { class: 'mod-head', href: `#/track/${t.id}` },
-      h('div', { class: 'mod-name' }, t.name),
-      h('div', { class: 'mod-tag' }, t.broken ? 'this module didn\'t load' : t.tagline || '')),
+function stopEl(s, n, next) {
+  const t = s.track, done = doneIn(s), late = done ? [] : unmet(s);
+  return h('section', { class: 'module' + (t.broken ? ' broken' : '') + (next ? ' next' : '') + (s.lessons.length && done === s.lessons.length ? ' lit' : ''), style: { '--c': t.color, '--ink': t.ink || '#0a0a0a' } },
+    h('span', { class: 'mod-no' }, String(n).padStart(2, '0')),
     h('div', { class: 'mod-glyph' }, t.glyph || t.name[0]),
-    leds,
-    h('div', { class: 'mod-count' }, `${done}/${t.lessons.length}`),
-    h('div', { class: 'jacks' },
-      h('a', { class: 'jack', href: `#/track/${t.id}` }, 'learn'),
-      t.playground ? h('a', { class: 'jack', href: `#/play/${t.id}` }, 'play') : null));
+    h('a', { class: 'mod-head', href: `#/track/${t.id}` + (s.part ? '?at=' + s.lessons[0].id : '') },
+      h('div', { class: 'mod-name' }, t.name, s.part ? h('small', {}, s.part) : null),
+      h('div', { class: 'mod-tag' }, t.broken ? 'this module didn\'t load' : s.part && s.chapters[0].note || t.tagline || '')),
+    h('div', { class: 'leds' }, s.lessons.map(l =>
+      h('a', { class: 'led' + (progress.isDone(t.id, l.id) ? ' lit' : progress.stepsDone(t.id, l.id) ? ' half' : ''), href: `#/learn/${t.id}/${l.id}`, title: l.title }))),
+    h('div', { class: 'mod-count' }, `${done}/${s.lessons.length}`),
+    h('div', { class: 'jacks' }, next ? h('span', { class: 'you' }, 'you are here') : late.length ? h('span', { class: 'after', title: 'leans on ' + late.map(stopName).join(', ') }, 'after ' + late[late.length - 1].track.name)
+      : t.playground ? h('a', { class: 'jack', href: `#/play/${t.id}` }, 'play') : null));
 }
 
 function rackPage() {
   const nx = nextLesson();
   const total = tracks.reduce((n, t) => n + t.lessons.length, 0), done = tracks.reduce((n, t) => n + lessonsDone(t), 0);
+  let n = 0;
+  const big = h('b', {}, String(done)), name = nx && h('span', {}, nx[1].title);
+  const heads = stages.map(s => {
+    const all = s.stops.reduce((k, x) => k + x.lessons.length, 0), d = s.stops.reduce((k, x) => k + doneIn(x), 0);
+    return { s, all, d, el: h('div', { class: 'stage' + (nx && nx[0].stage === s.n ? ' here' : ''), id: 'stage-' + s.id }, h('b', {}, String(s.n)), h('span', { class: 'stage-name' }, s.name), h('small', {}, s.note), h('i', {}, `${d}/${all}`)) };
+  });
+  const board = h('div', { class: 'rack' }, heads.map(({ s, el }) => h('div', { class: 'leg' }, el, s.stops.map(x => stopEl(x, ++n, !!nx && nx[0] === x)))));
   main.dataset.view = 'rack';
   main.replaceChildren(
     h('div', { class: 'rack-intro' },
-      h('div', {},
-        h('h1', {}, 'the rack'),
-        h('p', {}, `${tracks.length} modules, each one a way into making sound with code and hardware. Every lesson you finish lights an LED. Start anywhere; `,
-          h('b', {}, 'signal'), ' is the friendliest door if HTML is what you know.')),
       nx ? h('a', { class: 'big-go', href: `#/learn/${nx[0].id}/${nx[1].id}` },
-        h('small', {}, progress.stepsDone(nx[0].id, nx[1].id) ? 'carry on' : 'next up'),
-        h('span', {}, nx[0].name + ' · ' + nx[1].title)) : h('div', { class: 'big-go' }, 'everything is lit ✦'),
-      h('div', { class: 'tally' }, h('b', {}, `${done}`), ` of ${total} lessons`,
-        track('keys') ? h('a', { class: 'btn ghost small warm', href: '#/warmup' }, 'warm up: type a minute') : null)),
-    h('div', { class: 'rack' },
-      h('div', { class: 'rack-head' }, ['', 'module', 'what it teaches', 'lessons', 'done', ''].map(w => h('span', {}, w))),
-      h('div', { class: 'row' }, tracks.map(t => moduleEl(t, !!nx && nx[0] === t)))));
+        h('small', {}, (progress.stepsDone(nx[0].id, nx[1].id) ? 'carry on' : 'next up') + ' in ' + nx[0].track.name), name) : h('div', { class: 'big-go' }, h('span', {}, 'every lamp is lit')),
+      h('div', { class: 'tally' }, big, `of ${total} lessons`),
+      h('nav', { class: 'legs' }, heads.map(({ s, all, d, el }) => h('button', { class: nx && nx[0].stage === s.n ? 'here' : '', onclick: () => el.scrollIntoView({ block: 'start' }) },
+        h('b', {}, String(s.n)), h('span', {}, s.name), h('i', { style: { '--p': all ? d / all : 0 } })))),
+      h('p', {}, 'Each stop only uses what the stops before it taught. Nothing is locked: go anywhere.'),
+      track('keys') && track('keys').lessons.length ? h('a', { class: 'warm', href: '#/warmup' }, 'warm up: type a minute') : null),
+    board);
+  const here = board.querySelector('.module.next');
+  if (here) board.scrollTop = Math.max(0, here.offsetTop - board.offsetTop - 120);
+  const seen = [...board.querySelectorAll('.module, .stage')].filter(e => { const y = e.offsetTop - board.offsetTop - board.scrollTop; return y > -40 && y < board.clientHeight; });
+  rise(seen); seen.forEach((e, i) => { const w = e.querySelector('.stage-name'); if (w) scramble(w, w.textContent, { delay: i * 16 }); });
+  if (name) scramble(name, nx[1].title);
+  countTo(big, done);
 }
 
 // ------------------------------------------------------------------ a track's page
@@ -134,6 +152,7 @@ function rackPage() {
 function trackPage(id) {
   const t = track(id);
   if (!t) return rackPage();
+  const mine = stopsOf(stages).filter(s => s.id === t.id), needs = [...new Set(mine.flatMap(s => s.needs.filter(n => n.id !== t.id)))];
   main.dataset.view = 'track';
   main.replaceChildren(h('div', { class: 'track-page', style: { '--c': t.color, '--ink': t.ink || '#0a0a0a' } },
     h('div', { class: 'track-side' },
@@ -141,6 +160,7 @@ function trackPage(id) {
         h('div', { class: 'track-glyph' }, t.glyph || t.name[0]),
         h('div', {}, h('h1', {}, t.name), h('p', { class: 'tag' }, t.tagline || ''))),
       t.broken ? h('pre', { class: 'broken-msg' }, t.broken) : null,
+      needs.length ? h('div', { class: 'needs' }, h('span', {}, 'leans on'), needs.map(n => h('a', { class: isDone(n) ? 'done' : '', href: `#/track/${n.id}`, title: isDone(n) ? 'done' : `${doneIn(n)} of ${n.lessons.length} done` }, stopName(n)))) : null,
       h('div', { class: 'track-about', html: t.about || '' }),
       t.panel ? (() => { try { return t.panel(ww); } catch (e) { return null; } })() : null,
       h('div', { class: 'track-more' },
@@ -148,13 +168,17 @@ function trackPage(id) {
         (t.puzzles || []).length ? h('span', { class: 'note' }, `${t.puzzles.length} puzzles turn up in today's patch`) : null,
         (t.links || []).length ? h('div', { class: 'links' }, 'further: ', t.links.map(([text, href]) => h('a', { href }, text))) : null)),
     h('ol', { class: 'lesson-list' }, t.lessons.flatMap((l, i) => [
-      l.chapter ? h('li', { class: 'chapter' }, h('span', {}, l.chapter), l.chapterNote ? h('small', {}, l.chapterNote) : null) : null,   // a lesson with `chapter` opens a new part of the module
+      l.chapter ? h('li', { class: 'chapter', id: 'at-' + l.id }, h('span', {}, l.chapter), l.chapterNote ? h('small', {}, l.chapterNote) : null) : null,   // a lesson with `chapter` opens a new part of the module
       h('li', { class: progress.isDone(t.id, l.id) ? 'done' : progress.stepsDone(t.id, l.id) ? 'half' : '' },
         h('a', { href: `#/learn/${t.id}/${l.id}` },
           h('span', { class: 'num' }, String(i + 1).padStart(2, '0')),
           h('span', { class: 'title' }, l.title),
           h('span', { class: 'blurb' }, l.blurb || ''),
           h('span', { class: 'mins' }, (l.minutes || 10) + ' min')))])) ));
+  typewriter(main.querySelector('h1'));
+  const at = document.getElementById('at-' + new URLSearchParams(location.hash.split('?')[1] || '').get('at')), list = main.querySelector('.lesson-list');
+  if (at) list.scrollTop = at.offsetTop - list.offsetTop;
+  rise([...list.children].filter(e => e.offsetTop - list.offsetTop >= list.scrollTop - 40));
 }
 
 // ------------------------------------------------------------------ the lesson runner
@@ -184,10 +208,11 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
   const stopBtn = h('button', { class: 'btn ghost' }, '■ stop');
   const codeCol = h('div', { class: 'code-col' }, h('div', { class: 'code-bar' }, runBtn, stopBtn, h('span', { class: 'kbd' }, '⌘↩ runs')), edWrap, consoleEl);
   const layout = h('div', { class: 'lesson', style: { '--c': t.color, '--ink': t.ink || '#0a0a0a' } },
-    h('div', { class: 'crumbs' }, crumbs || [h('a', { href: '#/' }, 'rack'), ' / ', h('a', { href: `#/track/${t.id}` }, t.name), ' / ', h('b', {}, title || lesson.title)]),
+    h('div', { class: 'crumbs' }, crumbs || [h('a', { href: '#/' }, 'route'), ' / ', h('a', { href: `#/track/${t.id}` }, t.name), ' / ', h('b', { class: 'flap' }, title || lesson.title)]),
     h('div', { class: 'lesson-cols' }, story, codeCol, benchEl));
   main.dataset.view = 'lesson';
   main.replaceChildren(layout);
+  const flap = layout.querySelector('.flap'); if (flap) scramble(flap);
 
   let ed = null, bench = null, benchName = null, tries = 0, hintsShown = 0, passed = false;
   const ctx = {
@@ -211,7 +236,7 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
       benchName = want; bench = mountBench(t, want, benchEl, ctx);
     }
     benchEl.style.display = bench ? '' : 'none';
-    if (bench && bench.step) bench.step(s, i);
+    try { if (bench && bench.step) bench.step(s, i); } catch (e) { benchEl.replaceChildren(h('pre', { class: 'err' }, 'this bench broke: ' + (e && e.stack || e))); }
     // the editor
     const hasCode = s.code !== undefined || (s.keep && ed);
     const own = bench && bench.ownsEditor;
@@ -284,13 +309,15 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
     progress.finish(t.id, lesson.id);
     celebrate(story);
     if (onDone) return onDone();
-    const idx = t.lessons.indexOf(lesson), next = t.lessons[idx + 1];
+    const stop = stopOf(t.id, lesson.id), i = stop ? stop.lessons.indexOf(lesson) : -1, within = stop && stop.lessons[i + 1], onward = !within && nextLesson();
+    const next = within ? [stop, within] : onward;                 // the rest of this stop, then the next one down the route
     story.replaceChildren(
       h('div', { class: 'finished' },
         h('div', { class: 'big' }, '✦'),
         h('h2', {}, lesson.title + ': done'),
-        h('p', { html: lesson.outro || 'An LED just lit on the ' + t.name + ' module.' }),
-        next ? h('a', { class: 'btn next', href: `#/learn/${t.id}/${next.id}` }, 'next: ' + next.title + ' →') : h('a', { class: 'btn next', href: `#/track/${t.id}` }, 'back to ' + t.name),
+        h('p', { html: lesson.outro || 'Another lamp is lit in ' + t.name + '.' }),
+        !within && stop && isDone(stop) ? h('p', {}, h('b', {}, stopName(stop)), ' is done, all ' + stop.lessons.length + ' of it.', next ? ' The next stop is ' + stopName(next[0]) + '.' : '') : null,
+        next ? h('a', { class: 'btn next', href: `#/learn/${next[0].id}/${next[1].id}` }, 'next: ' + next[1].title + ' →') : h('a', { class: 'btn next', href: '#/' }, 'back to the route'),
         t.playground ? h('a', { class: 'btn ghost', href: `#/play/${t.id}` }, 'or play freely') : null));
   }
 
@@ -319,6 +346,7 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
     let text = result.output != null ? String(result.output) : '';
     if (result.error) text += (text ? '\n' : '') + '✗ ' + result.error;
     say(text || (result.ok === false ? '✗ that didn\'t work' : '✓ ran'), result.error || result.ok === false ? 'bad' : '');
+    if (result.missing) { pass(story._next, true); toast('this computer can\'t run this one: you can go on'); }      // a tool that isn't installed never blocks the way
     if (result.line && ed) ed.mark(result.line, result.error);
     (result.lines || []).forEach(([n, m]) => ed && ed.mark(n, m));
     await judge(result);
@@ -395,13 +423,13 @@ function todayPage() {
   const lesson = { id: '_p_' + p.id, title: p.title, bench: p.bench, lang: p.lang, steps: [Object.assign({}, p)] };
   lessonView(t, lesson, {
     title: "today's patch",
-    crumbs: [h('a', { href: '#/' }, 'rack'), ' / ', h('b', {}, "today's patch: " + p.title), ' ', h('span', { class: 'chip', style: { background: t.color } }, t.name), solvedToday ? h('span', { class: 'chip done' }, 'solved today') : null],
+    crumbs: [h('a', { href: '#/' }, 'route'), ' / ', h('b', {}, "today's patch: " + p.title), ' ', h('span', { class: 'chip', style: { background: t.color } }, t.name), solvedToday ? h('span', { class: 'chip done' }, 'solved today') : null],
     onDone() {
       progress.data.puzzles[p.id] = new Date().toISOString().slice(0, 10);
       progress.spark(3); progress.today(); progress.save();
       main.querySelector('.story').replaceChildren(h('div', { class: 'finished' }, h('div', { class: 'big' }, '✦'),
         h('h2', {}, "today's patch: solved"), h('p', {}, 'Come back tomorrow for another. Your streak is ' + progress.streak() + '.'),
-        h('a', { class: 'btn next', href: '#/' }, 'back to the rack')));
+        h('a', { class: 'btn next', href: '#/' }, 'back to the route')));
     },
   });
 }
@@ -429,12 +457,12 @@ async function warmupPage() {
     check: r => r.done ? true : 'Type it to the end.' }] };
   lessonView(k, lesson, {
     title: 'warm-up',
-    crumbs: [h('a', { href: '#/' }, 'rack'), ' / ', h('b', {}, 'warm-up'), ' ', h('a', { class: 'chip', style: { background: k.color }, href: '#/track/keys' }, 'keys')],
+    crumbs: [h('a', { href: '#/' }, 'route'), ' / ', h('b', {}, 'warm-up'), ' ', h('a', { class: 'chip', style: { background: k.color }, href: '#/track/keys' }, 'keys')],
     onDone() {
       progress.spark(2); progress.today(); progress.save();
       main.querySelector('.story').replaceChildren(h('div', { class: 'finished' }, h('div', { class: 'big' }, '✦'), h('h2', {}, 'warmed up'),
         h('p', {}, 'Your hands are ready. Another set, or off to a module?'),
-        h('a', { class: 'btn next', href: '#/warmup?' + Date.now() }, 'another set'), h('a', { class: 'btn ghost', href: '#/' }, 'the rack')));
+        h('a', { class: 'btn next', href: '#/warmup?' + Date.now() }, 'another set'), h('a', { class: 'btn ghost', href: '#/' }, 'the route')));
     },
   });
 }
@@ -451,7 +479,7 @@ async function filesPage() {
     h('button', { class: 'btn', onclick: () => api('reveal', {}) }, 'show in Finder'),
     h('ul', {}, (r.files || []).map(f => h('li', {}, h('code', {}, f)))),
     h('h2', {}, 'tools on this Mac'),
-    h('ul', { class: 'tools' }, [['clang', 'C and C++ (iron, plug)'], ['gforth', 'Forth (stack)'], ['gs', 'Ghostscript (paper)'], ['uxn', 'uxnasm + uxncli (uxn)'], ['uxnemu', 'the uxn window'], ['juce', 'JUCE (plug)'], ['er301', 'ER-301 packages and emulator (er-301 units)']]
+    h('ul', { class: 'tools' }, [['python', 'Python 3 (python, maths and on)'], ['numpy', 'numpy for Python'], ['torch', 'PyTorch for Python (learn, llm)'], ['go', 'Go (gopher; it has its own small one too)'], ['clang', 'C and C++ (iron, plug)'], ['gforth', 'Forth (stack)'], ['gs', 'Ghostscript (paper)'], ['uxn', 'uxnasm + uxncli (uxn)'], ['uxnemu', 'the uxn window'], ['juce', 'JUCE (plug)'], ['er301', 'ER-301 packages and emulator (er-301 units)']]
       .map(([k, what]) => h('li', { class: t[k] ? 'ok' : 'no' }, (t[k] ? '✓ ' : '✗ ') + what)))));
 }
 
@@ -474,8 +502,13 @@ async function selftestPage() {
     }
     const lessons = [...t.lessons.map(l => [l, l.steps]), ...(t.puzzles || []).map(p => [{ id: 'puzzle ' + p.id, bench: p.bench }, [p]])];
     for (const [l, steps] of lessons) for (const [i, s] of (steps || []).entries()) {
-      if (s.solution === undefined || !s.check) continue;
       const name = s.bench !== undefined ? s.bench : l.bench;
+      if (s.solution === undefined || !s.check) {
+        if (!s.fig || !t.benches[name]) continue;
+        const el = h('div', { class: 'offscreen' }); document.body.append(el); let v = true;   // a figure with nothing to solve: it must draw
+        try { const b = t.benches[name](el, ww, { ww, track: t, lesson: l, report() {}, print() {}, code: '' }); b.step(s, i); await new Promise(r => setTimeout(r, 30)); if (!el.querySelector('.fig, svg, canvas') && !el.textContent.trim()) v = 'nothing was drawn'; b.destroy && b.destroy(); } catch (e) { v = String(e && e.stack || e); }
+        el.remove(); log(v === true, `${t.id}: ${l.id} step ${i + 1} draws${v === true ? '' : ' -> ' + v}`); continue;
+      }
       const el = h('div', { class: 'offscreen' }); document.body.append(el);
       let v;
       try {
@@ -487,6 +520,7 @@ async function selftestPage() {
           if (b.step) b.step(s, i);
           if (b.ownsEditor) b.load(s.solution);
           const r = await Promise.race([b.run(s.solution, s), new Promise(res => setTimeout(() => res({ ok: false, error: 'timed out (60 s)' }), 60000))]);
+          if (r && r.missing) { log(true, `${t.id}: ${l.id} step ${i + 1} skipped: no ${[].concat(r.missing).join(', ')} here`); b.destroy && b.destroy(); el.remove(); continue; }
           v = await s.check(r || {}, ctx);
           if (v !== true) v = (typeof v === 'string' ? v : 'check said no') + (r && r.error ? ' | ' + r.error : '') + (r && r.output ? ' | ' + String(r.output).slice(0, 200) : '');
           b.stop && b.stop(); b.destroy && b.destroy();

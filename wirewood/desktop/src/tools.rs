@@ -175,9 +175,49 @@ pub fn install_hint(tool: &str) -> String {
         "arm" => ("brew install --cask gcc-arm-embedded", "install the Arm GNU Toolchain (arm-none-eabi) from developer.arm.com", "sudo apt install gcc-arm-none-eabi"),
         "arduino" => ("it comes with the Arduino IDE", "install the Arduino IDE or arduino-cli (winget install ArduinoSA.CLI)", "install arduino-cli (arduino.github.io/arduino-cli) and put it on PATH"),
         "cmake" => ("brew install cmake ninja", "install CMake (winget install Kitware.CMake) and the Visual Studio Build Tools", "sudo apt install cmake ninja-build g++"),
+        "python" => ("brew install python, or python.org", "winget install Python.Python.3.13, or python.org", "sudo apt install python3"),
+        "go" => ("brew install go", "winget install GoLang.Go", "sudo apt install golang"),
         _ => ("", "", ""),
     };
     (if MAC { mac } else if WINDOWS { win } else { linux }).to_string()
+}
+
+/// The Pythons on this computer, and which of the packages the lessons use each one has (looked up by name, not imported).
+pub struct Python { pub path: PathBuf, pub version: String, pub has: Vec<String> }
+pub fn pythons(support: &Path) -> &'static Vec<Python> {
+    static P: std::sync::OnceLock<Vec<Python>> = std::sync::OnceLock::new();
+    P.get_or_init(|| {
+        let mut c: Vec<PathBuf> = vec![support.join(if WINDOWS { "venv\\Scripts\\python.exe" } else { "venv/bin/python3" })];
+        for d in search_path() {
+            // two that only pretend: Windows' Store shortcut (opens a shop) and macOS' stub (asks to install Apple's tools)
+            if d.to_string_lossy().contains("WindowsApps") || (MAC && d == Path::new("/usr/bin")) { continue; }
+            for n in if WINDOWS { ["python.exe", "python3.exe"] } else { ["python3", "python"] } { c.push(d.join(n)); }
+        }
+        if WINDOWS { for root in program_files() {
+            if let Ok(rd) = std::fs::read_dir(root.join("Python")) { for e in rd.flatten() { c.push(e.path().join("python.exe")); } }
+            if let Ok(rd) = std::fs::read_dir(&root) { for e in rd.flatten() { if e.file_name().to_string_lossy().starts_with("Python3") { c.push(e.path().join("python.exe")); } } }
+        } }
+        let probe = "import sys,importlib.util as u;print('%d.%d.%d'%sys.version_info[:3],*[m for m in ('numpy','torch','pandas','sklearn','matplotlib') if u.find_spec(m)])";
+        let mut seen = std::collections::HashSet::new();
+        let mut out = Vec::new();
+        for p in c {
+            if !is_exe(&p) { continue; }
+            let real = std::fs::canonicalize(&p).unwrap_or(p.clone());
+            if !p.starts_with(support) && !seen.insert(real) { continue; }
+            let r = run_simple(&p, &["-B", "-c", probe], None, 20.0);
+            let s = t(&r.out);
+            let w: Vec<String> = s.split_whitespace().map(String::from).collect();
+            let v: Vec<u32> = w.first().map(|v| v.split('.').filter_map(|x| x.parse().ok()).collect()).unwrap_or_default();
+            if r.status == 0 && v.len() == 3 && v[0] == 3 && v[1] >= 9 { out.push(Python { path: p, version: w[0].clone(), has: w[1..].to_vec() }); }
+        }
+        out
+    })
+}
+/// The first Python with everything asked for, or else the one with the most of it.
+pub fn python(support: &Path, need: &[String]) -> Option<&'static Python> {
+    let all = pythons(support);
+    let score = |p: &Python| need.iter().filter(|n| p.has.contains(n)).count();
+    all.iter().find(|p| score(p) == need.len()).or_else(|| all.iter().max_by_key(|p| score(p)))
 }
 
 pub fn os_name() -> &'static str { if MAC { "this Mac" } else if WINDOWS { "this PC" } else { "this computer" } }

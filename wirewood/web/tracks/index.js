@@ -1,2 +1,2 @@
-// The modules in the rack, in order. Each lives in tracks/<id>/track.js (export default { ... }).
-export const TRACKS = ['keys', 'signal', 'circuit', 'cmos', 'stack', 'orca', 'teletype', 'pixels', 'chip', 'uxn', 'paper', 'tongue', 'lisp', 'lua', 'norns', 'iron', 'boards', 'plug', 'er301', 'neural', 'spectra', 'radio', 'space', 'bodies', 'fork', 'ship'];
+// The modules. Each lives in tracks/<id>/track.js (export default { ... }). The order they are learned in is core/path.js.
+export const TRACKS = ['keys', 'shell', 'signal', 'ship', 'python', 'types', 'algo', 'gopher', 'circuit', 'cmos', 'iron', 'chip', 'stack', 'boards', 'lua', 'uxn', 'paper', 'pixels', 'tongue', 'lisp', 'maths', 'spectra', 'bodies', 'space', 'radio', 'orca', 'teletype', 'norns', 'plug', 'er301', 'fork', 'learn', 'neural', 'llm', 'api', 'base', 'infra', 'agents', 'serve', 'evals', 'work'];

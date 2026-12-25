@@ -54,6 +54,37 @@ addLanguage('asm', [
   [/;.*/, 'c'], [/^\s*[\w.]+:/, 'f'], [/#?-?(?:0x[0-9a-fA-F]+|\$[0-9a-fA-F]+|\d+)\b/, 'n'],
   [/\b(?:[A-Za-z]{2,4})\b(?=\s|$)/, 'k'], [/\b[rR]\d\b|\b[A-D]\b/, 'v'],
 ]);
+addLanguage('python', [
+  [/#.*/, 'c'], [/[rbfRBF]{0,2}"""[\s\S]*?"""|[rbfRBF]{0,2}'''[\s\S]*?'''/, 's'], [/[rbfRBF]{0,2}"(?:\\.|[^"\\\n])*"|[rbfRBF]{0,2}'(?:\\.|[^'\\\n])*'/, 's'],
+  [/\b(?:def|class|return|if|elif|else|for|while|in|not|and|or|is|import|from|as|with|try|except|finally|raise|pass|break|continue|lambda|yield|global|nonlocal|assert|del|async|await|match|case)\b/, 'k'],
+  [/\b(?:None|True|False|self|cls)\b/, 'v'], [/@[\w.]+/, 'm'], [/\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?\b/, 'n'], [/\b[A-Za-z_]\w*(?=\()/, 'f'], [/[A-Za-z_]\w*/, ''], [/[{}()[\];,.:]/, 'p'],
+]);
+addLanguage('ts', [
+  [/\/\/.*/, 'c'], [/\/\*[\s\S]*?\*\//, 'c'], [/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/, 's'],
+  [/\b(?:let|const|var|function|return|if|else|for|while|of|in|new|true|false|null|undefined|class|this|break|continue|await|async|import|export|from|default|throw|try|catch|finally|switch|case|extends|implements|static|get|set|typeof|instanceof|super|yield)\b/, 'k'],
+  [/\b(?:interface|type|enum|readonly|private|public|protected|abstract|declare|namespace|as|is|keyof|infer|satisfies|string|number|boolean|unknown|any|never|void|bigint|symbol|object)\b/, 'm'],
+  [/\b\d[\d_]*(?:\.\d+)?\b/, 'n'], [/[A-Za-z_$][\w$]*(?=\s*\()/, 'f'], [/\b[A-Z][\w$]*/, 'v'], [/[A-Za-z_$][\w$]*/, ''], [/[{}()[\];,.<>:?|&=]/, 'p'],
+]);
+addLanguage('go', [
+  [/\/\/.*/, 'c'], [/\/\*[\s\S]*?\*\//, 'c'], [/`[^`]*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/, 's'],
+  [/\b(?:package|import|func|return|var|const|type|struct|interface|map|chan|go|defer|select|switch|case|default|if|else|for|range|break|continue|fallthrough|goto)\b/, 'k'],
+  [/\b(?:string|int|int8|int16|int32|int64|uint|uint8|uint16|uint32|uint64|byte|rune|float32|float64|bool|error|any|true|false|nil|iota)\b/, 'm'],
+  [/\b(?:0x[0-9a-fA-F]+|\d[\d_]*(?:\.\d+)?)\b/, 'n'], [/[A-Za-z_]\w*(?=\()/, 'f'], [/[A-Za-z_]\w*/, ''], [/[{}()[\];,.:=<\-*&]/, 'p'],
+]);
+addLanguage('sh', [
+  [/(?<=^|\s)#.*/, 'c'], [/'[^']*'|"(?:\\.|[^"\\])*"/, 's'], [/\$\{[^}]*\}|\$\w+|\$[@*#?$!-]/, 'v'],
+  [/\b(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|return|export|local|exit|set)\b/, 'k'], [/(?<=^|[|;&]\s*)\w[\w.-]*/, 'f'], [/(?<=\s)--?[A-Za-z][\w-]*/, 'm'], [/[|&;<>()]+/, 'p'],
+]);
+addLanguage('sql', [
+  [/--.*/, 'c'], [/\/\*[\s\S]*?\*\//, 'c'], [/'(?:''|[^'])*'/, 's'], [/"[^"]*"/, 'v'],
+  [/\b(?:select|from|where|and|or|not|null|is|in|like|between|order|by|group|having|limit|offset|join|left|right|inner|outer|cross|on|as|distinct|union|all|except|intersect|insert|into|values|update|set|delete|create|table|index|view|drop|alter|add|column|primary|key|foreign|references|unique|check|default|begin|commit|rollback|transaction|with|recursive|case|when|then|else|end|exists|asc|desc|explain|analyze|query|plan|over|partition|returning|conflict|do|nothing|if|using)\b/i, 'k'],
+  [/\b(?:integer|int|bigint|text|real|numeric|boolean|timestamptz|timestamp|date|serial|varchar|jsonb?|blob|uuid)\b/i, 'm'], [/\b\d+(?:\.\d+)?\b/, 'n'], [/\b\w+(?=\()/, 'f'], [/\b\w+/, ''], [/[(),;.*=<>]/, 'p'],
+]);
+addLanguage('yaml', [
+  [/(?<=^|\s)#.*/, 'c'], [/"(?:\\.|[^"\\])*"|'[^']*'/, 's'], [/[\w./$-]+(?=:(?:\s|$))/, 'f'], [/\b(?:true|false|null|yes|no)\b/, 'k'], [/\$\{\{.*?\}\}|\$\w+|[&*]\w+/, 'v'], [/\b\d+(?:\.\d+)?(?:[a-zA-Z]{1,2})?\b/, 'n'], [/[\w./$-]+/, ''], [/[-:|>[\]{},]/, 'p'],
+]);
+addLanguage('json', [[/"(?:\\.|[^"\\])*"(?=\s*:)/, 'f'], [/"(?:\\.|[^"\\])*"/, 's'], [/\b(?:true|false|null)\b/, 'k'], [/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/, 'n'], [/[{}[\],:]/, 'p']]);
+addLanguage('docker', [[/^\s*#.*/m, 'c'], [/"(?:\\.|[^"\\])*"|'[^']*'/, 's'], [/\b(?:FROM|RUN|CMD|ENTRYPOINT|COPY|ADD|WORKDIR|ENV|ARG|EXPOSE|USER|VOLUME|HEALTHCHECK|LABEL|SHELL|AS)\b/, 'k'], [/\$\{[^}]*\}|\$\w+/, 'v'], [/--?[a-z][\w-]*/, 'm'], [/[\w./:@-]+/, '']]);
 addLanguage('text', [], { pairs: '', balance: false, word: /[^\s]/ });
 
 // ---------------------------------------------------------------- what helps you type each language
@@ -63,6 +94,19 @@ languageOptions('js', {
   snippets: { for: 'for (let i = 0; i < $; i++) {\n  \n}', fn: 'function $() {\n  \n}', if: 'if ($) {\n  \n}', ife: 'if ($) {\n  \n} else {\n  \n}', arrow: '($) => ' },
   comment: '//', pairs: '()[]{}""\'\'``',
 });
+languageOptions('python', {
+  words: ['def', 'return', 'class', 'import', 'from', 'print', 'range', 'len', 'for', 'while', 'if', 'elif', 'else', 'True', 'False', 'None', 'self', 'append', 'enumerate', 'zip', 'sorted', 'reversed', 'isinstance', 'lambda', 'yield', 'with', 'open', 'try', 'except', 'finally', 'raise', 'assert', 'items', 'values', 'keys', 'join', 'split', 'strip', 'format', '__init__', '__name__', 'dataclass', 'show', 'show.plot', 'show.bars', 'show.matrix', 'show.table', 'show.cells', 'show.film', 'numpy', 'torch'],
+  snippets: { def: 'def $():\n    ', for: 'for $ in range():\n    ', if: 'if $:\n    ', class: 'class $:\n    def __init__(self):\n        ', main: 'if __name__ == "__main__":\n    $', try: 'try:\n    $\nexcept ValueError as e:\n    ' },
+  comment: '#', pairs: '()[]{}""\'\'', indent: 4, opens: ':',
+});
+const js = opts.js;
+languageOptions('ts', { words: [...js.words, 'interface', 'type', 'readonly', 'string', 'number', 'boolean', 'unknown', 'never', 'keyof', 'Record', 'Partial', 'Pick', 'Omit', 'Promise', 'async', 'await', 'extends', 'implements'], snippets: { ...js.snippets, int: 'interface $ {\n  \n}', type: 'type $ = ' }, comment: '//', pairs: '()[]{}""\'\'``' });
+languageOptions('go', { words: ['package', 'import', 'func', 'return', 'range', 'struct', 'interface', 'string', 'error', 'nil', 'append', 'make', 'len', 'fmt', 'fmt.Println', 'fmt.Printf', 'fmt.Sprintf', 'errors.New', 'defer', 'select', 'sync.WaitGroup', 'sync.Mutex'], snippets: { fn: 'func $() {\n\t\n}', for: 'for i := 0; i < $; i++ {\n\t\n}', err: 'if err != nil {\n\treturn $\n}' }, comment: '//', pairs: '()[]{}""``', tab: '\t' });
+languageOptions('sh', { comment: '#', pairs: '()[]{}""\'\'', word: /[\w./$-]/, balance: false });
+languageOptions('sql', { words: ['SELECT', 'FROM', 'WHERE', 'GROUP BY', 'ORDER BY', 'HAVING', 'LIMIT', 'JOIN', 'LEFT JOIN', 'ON', 'INSERT INTO', 'VALUES', 'UPDATE', 'DELETE FROM', 'CREATE TABLE', 'CREATE INDEX', 'PRIMARY KEY', 'REFERENCES', 'COUNT', 'SUM', 'AVG', 'DISTINCT'], comment: '--', pairs: '()\'\'""' });
+languageOptions('yaml', { comment: '#', pairs: '[]{}""\'\'', word: /[\w./-]/, balance: false, opens: ':' });
+languageOptions('json', { comment: '//', pairs: '[]{}""' });
+languageOptions('docker', { comment: '#', pairs: '[]""', word: /[\w./:-]/, balance: false });
 languageOptions('c', {
   words: ['int', 'float', 'double', 'char', 'void', 'unsigned', 'long', 'short', 'const', 'static', 'struct', 'typedef', 'return', 'if', 'else', 'for', 'while', 'switch', 'case', 'break', 'continue', 'sizeof', 'printf', '#include', '#define', 'uint8_t', 'uint16_t', 'uint32_t', 'int16_t', 'int32_t', 'sinf', 'cosf', 'powf', 'fabsf', 'tanhf', 'floorf', 'sound', 'render', 'mtof', 'clampf', 'USE_RENDER', 'SR', 'PI', 'std::', 'auto', 'nullptr'],
   snippets: { for: 'for (int i = 0; i < $; i++) {\n  \n}', if: 'if ($) {\n  \n}', main: 'int main(void)\n{\n  $\n  return 0;\n}', pr: 'printf("$\\n");', inc: '#include "wirewood.h"\n$' },
@@ -94,7 +138,8 @@ export function paint(text, lang) {
   while (i < text.length) {
     let hit = null;
     for (const [re, cls] of rules) { re.lastIndex = i; const m = re.exec(text); if (m && m[0].length) { hit = [m[0], cls]; break; } }
-    if (hit) { out += esc(plain); plain = ''; out += `<span class="t-${hit[1]}">${esc(hit[0])}</span>`; i += hit[0].length; }
+    if (hit && !hit[1]) { plain += hit[0]; i += hit[0].length; }      // a word with no colour, eaten whole
+    else if (hit) { out += esc(plain); plain = ''; out += `<span class="t-${hit[1]}">${esc(hit[0])}</span>`; i += hit[0].length; }
     else { plain += text[i]; i++; }
   }
   return out + esc(plain);
@@ -109,6 +154,7 @@ function measure(el) {               // width of one character of the editor's f
   c.font = getComputedStyle(el).font;
   return (charW = c.measureText('0123456789').width / 10 || 8.4);
 }
+const unitOf = opt => opt.tab || ' '.repeat(opt.indent || 2);      // one step of indent: Python has 4 spaces, Go a tab
 const OPEN = { '(': ')', '[': ']', '{': '}' }, CLOSE = { ')': '(', ']': '[', '}': '{' };
 
 /** where the brackets don't add up: [line, message] or null (strings and comments are skipped) */
@@ -176,6 +222,7 @@ export function editor(el, { value = '', lang = 'js', onRun = null, onChange = n
   ta.value = value; ta.readOnly = readOnly;
   let marked = new Map(), choices = [], pick = 0, balanceTimer = 0, warn = null;
   const o = () => opts[lang] || {};
+  const unit = () => unitOf(o());
 
   function refresh() {
     pre.innerHTML = paint(ta.value, lang) + '\n';
@@ -344,19 +391,19 @@ export function editor(el, { value = '', lang = 'js', onRun = null, onChange = n
     if ((cmd && e.key === ']') || (cmd && e.key === '[') || (e.key === 'Tab' && s !== t && v.slice(s, t).includes('\n')) || (e.key === 'Tab' && e.shiftKey)) {
       e.preventDefault();                                        // indent / outdent the lines
       const out = (cmd && e.key === '[') || e.shiftKey;
-      return eachLine(lines => lines.map(x => out ? x.replace(/^ {1,2}/, '') : '  ' + x));
+      return eachLine(lines => lines.map(x => out ? x.replace(o().tab === '\t' ? /^(\t| {1,4})/ : new RegExp(`^ {1,${o().indent || 2}}`), '') : unit() + x));
     }
     if (e.key === 'Tab') {
       e.preventDefault();
       const [w, a] = currentWord();
       if (w && (o().snippets || {})[w]) return expand(w, a);      // a snippet's trigger + Tab
-      return put('  ');
+      return put(unit());
     }
     if (e.key === 'Enter' && !cmd) {                             // keep the indent; between { } open a line
       e.preventDefault(); closePop();
       const line = v.slice(v.lastIndexOf('\n', s - 1) + 1, s), ind = (line.match(/^\s*/) || [''])[0];
-      if (OPEN[v[s - 1]] && v[s] === OPEN[v[s - 1]] && v[s - 1] === '{') return put('\n' + ind + '  \n' + ind, s, t, ind.length + 1);
-      return put('\n' + ind + (v[s - 1] === '{' ? '  ' : ''), s, t);
+      if (OPEN[v[s - 1]] && v[s] === OPEN[v[s - 1]] && v[s - 1] === '{') return put('\n' + ind + unit() + '\n' + ind, s, t, ind.length + 1);
+      return put('\n' + ind + (v[s - 1] === '{' || (o().opens && o().opens.includes(v[s - 1])) ? unit() : ''), s, t);
     }
     if (e.key === 'Backspace' && s === t && s > 0) {             // ( | ) -> delete both
       const pr = v[s - 1], nx = v[s], pairs = o().pairs || '';

@@ -1,15 +1,15 @@
 # Writing a Wirewood module (track)
 
-Wirewood is a Mac app (Swift shell + web pages) that teaches its one user to code sound and
-hardware. Read `web/tracks/signal/track.js` and `bench.js` first: they are the reference pattern.
+Wirewood is an app (web pages in a small native shell) that teaches one person, from nothing, to program sound,
+hardware, services and learning machines. Read `web/tracks/signal/track.js` and `bench.js` first: they are the reference pattern.
 Then `web/core/app.js` (the lesson runner), `web/core/ww.js` (services) and `web/core/editor.js`.
 
 ## Who the learner is
 
 - Knows **HTML and CSS fluently, no programming language**. Wants entry-level teaching that still
   gets real: their own firmware, instruments, VSTs, a tiny OS, esoteric languages.
-- **Never teach Python** (they said they don't want to learn it). JavaScript is the bridge from HTML;
-  then Forth, Orca, Teletype, assembly, Uxntal, PostScript, C, C++.
+- JavaScript is the bridge from HTML (`signal`), then Python (`python`), TypeScript, Go, C and the small languages, in
+  the order of the route (`web/core/path.js`). A lesson may use only what the stops before it taught.
 - Loves esolangs (Orca, Uxntal, Teletype, Shbobo/Fish, Forth), modular synths (Buchla, Serge, Nord
   Modular, Eurorack, Peter Blasser / Ciat-Lonbarde), Hundred Rabbits / xxiivv, Mark Fell, Oval.
   Write with warmth and a little play; it should feel like a toy you go back to, not homework.
@@ -147,10 +147,44 @@ No AudioWorklet (the app's custom scheme isn't a secure context): schedule nodes
   Builds and emulator runs take seconds, so checks may use them.
 - `file.save {name, text}`, `file.load`, `file.list`, `tools`, `log {text}` (prints to the terminal).
 
+## The route (`web/core/path.js`)
+
+The home page is one ordered route of **stops**. A stop is a module or some of its chapters (`signal:1` is the lessons before
+the first `chapter`, `signal:2-` the rest), with the stops it leans on. `node tests/path.test.mjs` checks that every chapter of
+every module is on it once and that nothing leans on something later. A new module needs a line there and its id in
+`web/tracks/index.js`.
+
+## Shared tools: Python, figures, motion
+
+- **Python** (`web/core/benches/python.js`): `benches: { python: pythonBench({ need: [], files: {}, seconds: 10 }) }`, steps with
+  `bench: 'python', lang: 'python'`. It runs the learner's program with the computer's own Python 3 (`ww.api('py.run', { code, files,
+  main, need, args, stdin, seconds })`). A step adds `py: { files, need: ['numpy'|'torch'|'pandas'], pytest: true, tests, probe, setup, stdin,
+  args, seconds }`. `probe: { m: 'mean([1, 2, 3])' }` is worked out in the program after it ran: the check reads `r.values.m` (or
+  `r.errors.m`). Also `r.stdout`, `r.output`, `r.errorType`, `r.tests`, `r.passed`, `r.failed`, `r.figs`, `r.timedOut`. The header of the
+  file lists it all. A computer without Python, or without a package, gets `r.missing`: the learner is told what to install and may go on.
+- **`import show`** in the learner's (or a file's) Python draws in the bench: `plot dots bars lines matrix table cells tree graph tokens`,
+  and `show.film('title')` for frames with a sentence each (`web/core/benches/py/show.py`). **`import pytest`** is a small stand-in with
+  the same habits (`web/core/benches/py/pytest.py`); the program runs with nothing but the standard library and what the step needs.
+- **Figures** (`web/core/fig.js`): `figure(host, { kind: 'plot'|'matrix'|'table'|'cells'|'tree'|'graph'|'tokens', title, …, frames })` and
+  `sliders(host, controls, draw)`. Any Python step can open with one (`fig: { … }`), and `figureBench()` is a bench that is only
+  figures, for steps with no code (`fig: (el, ww, ctx) => …` may call `ctx.report(state)`, which goes to the step's `check`).
+- **Motion** (`web/core/motion.js`): `scramble typewriter grow rise blockwipe countTo crosshair`. Short, mechanical, and off under
+  reduced motion, in tests and in photos. Don't write other animation where one of these will do.
+- **Go**: `ww.api('go.run', { files, test, stdin, seconds })` when Go is installed (`{ missing: ['go'] }` when it isn't).
+- **TypeScript**: the real compiler is in `web/vendor/typescript/` (`typescript.mjs`, `lib.json`), loaded only when needed.
+- Editor languages: `js ts python go sh sql yaml json docker c forth ps tal asm text`.
+- In node, `tests/py.mjs` runs a module's Python steps as the app does: `await checkPython(track)`.
+
+## The look
+
+One dark ground, hairlines, one orange for the one thing that matters, warm greys, small lower-case labels, one huge thing at most.
+Square corners only: nothing rounded, slanted, rotated, glowing or shadowed. A picture explains or it isn't there. Colours come from
+the variables in `web/css/wirewood.css` (`--field-a --field-b --field-c --text --dim --faint --rule --orange --on-orange --good --bad --blue`).
+
 ## Testing (do all of these before you report)
 
 ```sh
-cd /Users/femishonugafleming/wirewood-path/wirewood
+# from the wirewood folder
 node tests/<id>.test.mjs                                          # your pure logic
 WIREWOOD_WEB=$PWD/web build/Wirewood.app/Contents/MacOS/Wirewood --selftest <id>   # every solution passes its check
 WIREWOOD_WEB=$PWD/web build/Wirewood.app/Contents/MacOS/Wirewood --shot /tmp/x.png '#/learn/<id>/<lesson>'
@@ -184,7 +218,7 @@ extremely proficient in that subject."
   with a node test `tests/<id>-deep.test.mjs` (or added to the existing test file).
 - Same voice as the first chapter: plain, concrete, warm, short paragraphs, every new symbol explained once.
   Deep does not mean dense. It means: the real technique, the real numbers, the failure you will actually meet
-  and how to see it, then the learner does it. One idea per step. Still HTML/CSS-fluent, still no Python.
+  and how to see it, then the learner does it. One idea per step. One new idea at a time.
 - What makes a lesson expert-level here: (1) it teaches a technique professionals use, by name, with the reason
   it exists; (2) the learner writes or completes the working core themselves, and the check measures the result
   (a number, a spectrum, a decoded byte, a passing test), not the text of the code; (3) at least one step is a

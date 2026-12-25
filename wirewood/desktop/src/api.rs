@@ -55,6 +55,12 @@ struct Tmp(PathBuf);
 impl Drop for Tmp { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
 
 fn write(p: &Path, text: &str) { if let Some(d) = p.parent() { let _ = std::fs::create_dir_all(d); } let _ = std::fs::write(p, text); }
+/// {files: {name: text}} into a folder (names stay inside it)
+fn put_files(a: &Map<String, Value>, d: &Path) {
+    if let Some(m) = a.get("files").and_then(|v| v.as_object()) {
+        for (n, v) in m { if let (true, Some(body)) = (safe_rel(n), v.as_str()) { write(&d.join(n), body); } }
+    }
+}
 fn safe_rel(n: &str) -> bool { !n.contains("..") && !Path::new(n).is_absolute() }
 /// A compiler's messages as the pages read them: on Windows the temp folder is cut off the program's own files
 /// (clang writes C:\...\main.c:4:16, and the pages look for main.c after a slash, a space or a line's start), and no \r.
@@ -354,6 +360,10 @@ pub fn api(name: &str, a: &Map<String, Value>) -> Value {
             "uxn": tl.uxnasm.is_some() && tl.uxncli.is_some(), "uxnemu": tl.uxnemu.is_some(), "juce": tl.juce.is_some() && tl.cmake.is_some(),
             "documents": p.documents.to_string_lossy(), "avr": tl.avrgcc.is_some(), "arm": tl.armgcc.is_some(), "arduino": tl.arduino.is_some(),
             "lua": tl.luajit.is_some() && (tl.lua_include.is_some() || WINDOWS), "er301": false,
+            "python": python(&p.support, &[]).map(|x| json!(x.version)).unwrap_or(json!(false)),
+            "numpy": python(&p.support, &["numpy".to_string()]).map(|x| x.has.contains(&"numpy".to_string())).unwrap_or(false),
+            "torch": python(&p.support, &["torch".to_string()]).map(|x| x.has.contains(&"torch".to_string())).unwrap_or(false),
+            "go": which(&["go", "/usr/local/go/bin/go"]).is_some(),
             "os": if MAC { "mac" } else if WINDOWS { "windows" } else { "linux" },
             "compiler": tl.cc.as_ref().map(|c| c.to_string_lossy().into_owned()).unwrap_or_default()
         }),
@@ -500,6 +510,44 @@ pub fn api(name: &str, a: &Map<String, Value>) -> Value {
             let stdin = s(a, "stdin").map(|x| x.as_bytes().to_vec());
             let r = run(lj, &["main.lua".into()], Some(&d.0), stdin.as_deref(), f(a, "seconds").unwrap_or(5.0), &no_env());
             json!({"ok": r.status == 0 && !r.timed_out, "stdout": t(&r.out), "stderr": t(&r.err), "timedOut": r.timed_out, "version": "LuaJIT 2.1 (Lua 5.1)"})
+        }
+        "py.run" => {
+            let need = strs(a, "need");
+            let Some(py) = python(&p.support, &need) else {
+                return json!({"ok": false, "missing": ["python"], "errors": format!("Python 3 isn't installed ({})", install_hint("python"))});
+            };
+            let missing: Vec<String> = need.iter().filter(|n| !py.has.contains(n)).cloned().collect();
+            if !missing.is_empty() {
+                return json!({"ok": false, "missing": missing, "version": py.version, "errors": format!("this step needs {} for Python ({} -m pip install {})", missing.join(" and "), py.path.display(), missing.join(" "))});
+            }
+            let d = Tmp(temp_dir());
+            put_files(a, &d.0);
+            let main_file = s(a, "main").filter(|n| safe_rel(n)).unwrap_or("main.py");
+            if let Some(code) = s(a, "code") { write(&d.0.join(main_file), code); }
+            let mut args: Vec<String> = vec!["-B".into(), main_file.into()];
+            args.extend(strs(a, "args"));
+            let env: HashMap<String, String> = [("PYTHONHASHSEED", "0"), ("PYTHONIOENCODING", "utf-8"), ("PYTHONUTF8", "1"), ("PYTHON_COLORS", "0"), ("PYTHONPATH", "")]
+                .iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+            let r = run(&py.path, &args, Some(&d.0), Some(s(a, "stdin").unwrap_or("").as_bytes()), f(a, "seconds").unwrap_or(10.0).min(120.0), &env);
+            let real = std::fs::canonicalize(&d.0).unwrap_or(d.0.clone());
+            let clean = |x: String| {
+                let mut x = x.replace("\r\n", "\n");
+                for dir in [&real, &d.0] { let dir = dir.to_string_lossy(); x = x.replace(&format!("{}{}", dir.trim_start_matches("\\\\?\\"), std::path::MAIN_SEPARATOR), ""); }
+                x
+            };
+            json!({"ok": r.status == 0 && !r.timed_out, "stdout": clean(text(&r.out, 2_000_000)), "stderr": clean(t(&r.err)), "status": r.status, "timedOut": r.timed_out, "version": py.version})
+        }
+        "go.run" => {
+            let Some(go) = which(&["go", "/usr/local/go/bin/go"]) else {
+                return json!({"ok": false, "missing": ["go"], "errors": format!("Go isn't installed ({})", install_hint("go"))});
+            };
+            let d = Tmp(temp_dir());
+            put_files(a, &d.0);
+            if !d.0.join("go.mod").exists() { write(&d.0.join("go.mod"), "module wirewood\n\ngo 1.21\n"); }
+            let args: Vec<String> = if yes(a, "test") { vec!["test".into(), "./...".into()] } else { vec!["run".into(), ".".into()] };
+            let env: HashMap<String, String> = [("GOFLAGS", "-mod=mod"), ("GOPROXY", "off"), ("GOTOOLCHAIN", "local"), ("GOTELEMETRY", "off")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+            let r = run(&go, &args, Some(&d.0), Some(s(a, "stdin").unwrap_or("").as_bytes()), f(a, "seconds").unwrap_or(60.0).min(120.0), &env);
+            json!({"ok": r.status == 0 && !r.timed_out, "stdout": t(&r.out), "stderr": t(&r.err), "timedOut": r.timed_out})
         }
         "lua.start" => {
             let Some(ses) = LuaSession::start(s(a, "code").unwrap_or(""), s(a, "harness")) else {
