@@ -1,0 +1,10 @@
+.sh-bench { display: flex; flex-direction: column; gap: 8px; }
+.sh-top { display: flex; align-items: center; justify-content: space-between; }
+.sh-screen { font: 13px/1.5 var(--mono); background: var(--bg); color: var(--text); padding: 10px 12px; height: 420px; overflow: auto; }
+.sh-log { margin: 0; white-space: pre-wrap; word-break: break-all; font: 13px/1.5 var(--mono); }
+.sh-screen .sh-prompt, .sh-ps { color: var(--orange); }
+.sh-err { color: var(--bad); }
+.sh-row { display: flex; white-space: pre; }
+.sh-in { flex: 1; min-width: 0; font: 13px/1.5 var(--mono); color: var(--text); background: transparent; border: 0; outline: none; padding: 0; }
+.sh-list, .sh-goal { font: 12px var(--mono); color: var(--dim); white-space: pre-wrap; }
+.sh-goal.ok { color: var(--orange); }
