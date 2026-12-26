@@ -5,6 +5,8 @@ import * as E from './elec.js';
 import { ohmBench, dividerBench, ladderBench, ledBench, samplerBench, rcBench, cvBench, boardBench, calcBench, tryFn, runJs } from './benches.js';
 import { couplingBench, opampBench, switchBench, probeBench, labBench } from './benches-deep.js';
 import { deepLessons, deepPuzzles, deepTests } from './lessons-deep.js';
+import { handBenches } from './benches-hand.js';
+import { handLessons, handPuzzles, handTests } from './lessons-handmade.js';
 
 const near = (a, b, t) => typeof a === 'number' && Math.abs(a - b) <= t;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -35,9 +37,11 @@ export default {
     ideas behind circuit bending and Eurorack.</p>
     <p>The second part, <b>the analog edge</b>, is the board around the chip: coupling capacitors, op-amps,
     getting Eurorack voltages in and out of a 3.3 V pin, transistors, the three buses read off the wire, and
-    finding a dead rail with a multimeter.</p>`,
+    finding a dead rail with a multimeter.</p>
+    <p>The third part, <b>electronics by hand</b>, needs a battery and a soldering iron: coils that hear machines,
+    contact microphones, circuits played with the fingers, fuzz, feedback, and one whole instrument of your own.</p>`,
   benches: { ohm: ohmBench, divider: dividerBench, ladder: ladderBench, led: ledBench, sampler: samplerBench, rc: rcBench, cv: cvBench, board: boardBench, calc: calcBench,
-    coupling: couplingBench, opamp: opampBench, switch: switchBench, probe: probeBench, lab: labBench },
+    coupling: couplingBench, opamp: opampBench, switch: switchBench, probe: probeBench, lab: labBench, ...handBenches },
 
   lessons: [
     // ------------------------------------------------------------------ 1
@@ -496,6 +500,8 @@ export default {
 
     // ------------------------------------------------------------------ 9 to 14: the analog edge (lessons-deep.js)
     ...deepLessons,
+    // ------------------------------------------------------------------ 15 to 23: electronics by hand (lessons-handmade.js)
+    ...handLessons,
   ],
 
   playground: {
@@ -528,6 +534,7 @@ export default {
       check: d => d.fc >= 3000 && d.fc <= 4000 ? true : `${Math.round(d.fc)} Hz.`,
       hints: ['4.7 k and 10 nF.'], solution: 'r=4700 c=0.00000001' },
     ...deepPuzzles,
+    ...handPuzzles,
   ],
 
   tests: [
@@ -555,6 +562,7 @@ export default {
       return r.picked === 'P0.02' ? true : JSON.stringify(r);
     } },
     ...deepTests,
+    ...handTests,
   ],
 
   links: [
@@ -564,6 +572,8 @@ export default {
     ['Doepfer: the Eurorack bus', 'https://doepfer.de/a100_man/a100t_e.htm'],
     ['Horowitz and Hill: The Art of Electronics', 'https://artofelectronics.net/'],
     ['Texas Instruments: Understanding the I2C bus', 'https://www.ti.com/lit/an/slva704/slva704.pdf'],
+    ['Texas Instruments: LM386 data sheet', 'https://www.ti.com/lit/gpn/lm386'],
+    ['Rod Elliott: high impedance inputs', 'https://sound-au.com/articles/high-z.html'],
     ['Sleepcousonique: the SP-1 firmware these lessons read from', 'https://github.com/femifleming/sleepcousonique'],
   ],
 };

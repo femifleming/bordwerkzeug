@@ -163,7 +163,7 @@ t('the chapter has its shape', () => {
   assert.deepEqual(deepLessons.map(l => l.id), ['coupling', 'opamp', 'edges', 'switches', 'buses', 'power']);
   assert.equal(deepLessons[0].chapter, 'the analog edge'); assert.ok(deepLessons[0].chapterNote);
   assert.ok(deepLessons.slice(1).every(l => !l.chapter));
-  assert.deepEqual(track.lessons.slice(8).map(l => l.id), deepLessons.map(l => l.id));
+  assert.deepEqual(track.lessons.slice(8, 8 + deepLessons.length).map(l => l.id), deepLessons.map(l => l.id));
   assert.equal(new Set(track.lessons.map(l => l.id)).size, track.lessons.length);
   assert.equal(new Set(track.puzzles.map(p => p.id)).size, track.puzzles.length);
   for (const l of deepLessons) {
