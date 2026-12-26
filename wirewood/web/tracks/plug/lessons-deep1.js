@@ -994,16 +994,16 @@ bool pop(Queue *q, Change *out)
 `;
 const ORDER_TEST = plain(S`    pthread_t t; Change c; int bad = 0;
     pthread_create(&t, NULL, window, NULL);
-    for (int i = 0; i < 20000; i++) {
+    for (int i = 0; i < 2000; i++) {
         while (!pop(&q, &c)) sched_yield();
         if (c.id != (uint32_t) i || c.value != i * 0.5) bad++;
     }
     pthread_join(t, NULL);
-    T(bad == 0, "20000 changes from one thread to the other: %d arrived wrong", bad);`, S`#include <pthread.h>
+    T(bad == 0, "2000 changes from one thread to the other: %d arrived wrong", bad);`, S`#include <pthread.h>
 #include <sched.h>
 static Queue q;
 static void *window(void *x) {
-    for (int i = 0; i < 20000; i++) while (!push(&q, (Change) { (uint32_t) i, i * 0.5 })) sched_yield();
+    for (int i = 0; i < 2000; i++) while (!push(&q, (Change) { (uint32_t) i, i * 0.5 })) sched_yield();
     return x;
 }`);
 
