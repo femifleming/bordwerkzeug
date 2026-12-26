@@ -7,8 +7,12 @@ export const code = (say, task, src, probes, hints, py, extra) => ({ say, task, 
 export const quiz = (say, q, options, answer, why, wrong, extra) => ({ say, quiz: { q, options, answer, why, wrong }, ...extra });
 export const lesson = (id, title, minutes, blurb, steps, extra) => ({ id, title, minutes, blurb, bench: 'python', lang: 'python', steps, ...extra });
 /** a helper file for steps that talk over this computer's own network */
-export const LOOP = S`import http.client, threading
+export const LOOP = S`import http.client, socket, threading
 from http.server import ThreadingHTTPServer
+
+# the server looks up this computer's name when it starts,
+# which can hang for many seconds on some networks
+socket.getfqdn = lambda name="": name
 
 def serve(handler):
     """start a server on a free port, return the port"""

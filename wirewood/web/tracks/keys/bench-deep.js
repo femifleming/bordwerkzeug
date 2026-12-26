@@ -68,7 +68,7 @@ export function proofBench(el, ww) {
       if (s && s.proof) want = s.proof.want;
       const r = await runTool(api, lang, code);
       show(r);
-      return { ok: r.ok, stdout: r.stdout, output: r.stdout.replace(/\s+$/, ''), error: r.error, line: r.line, said: r.said, code };
+      return { ok: r.ok, stdout: r.stdout, output: r.stdout.replace(/\s+$/, ''), error: r.error, line: r.line, said: r.said, code, missing: /isn't installed/.test(r.said) ? [{ c: 'clang', lua: 'LuaJIT', tal: 'uxn' }[lang]] : undefined };
     },
     stop() {}, destroy() {},
   };

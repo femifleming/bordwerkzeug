@@ -113,10 +113,11 @@ export async function runSan(ww, code, step, kit) {
   if (d.missing) return gone(d.missing);
   if (d.error) return { ok: false, stage: 'tool', error: d.error };
   const cc = d.done.cc, run = d.done.run;
-  if (cc.status !== 0 && /libclang_rt|cannot find.*(asan|ubsan|tsan)/i.test(cc.err)) return gone(['clang\'s sanitizers']);
+  const said = cc.err + cc.out;      // Windows' linker complains on stdout
+  if (cc.status !== 0 && /clang_rt|cannot find.*(asan|ubsan|tsan)/i.test(said)) return gone(['clang\'s sanitizers']);
   if (cc.status !== 0) {
     const p = problem(cc.err, ['main.c', 'rig'], (f, l) => (f === 'rig' ? 0 : l));
-    return { ok: false, stage: 'compile', ...p, output: cc.err.split('\n').slice(0, 12).join('\n') };
+    return { ok: false, stage: 'compile', ...p, output: said.split('\n').slice(0, 12).join('\n') };
   }
   const san = parseSan(run.err), first = san.find(s => s.line);
   return { ok: !run.late, stage: 'run', stdout: run.out, stderr: run.err, san, sanRan: true, cmd: argv.join(' '), line: first ? first.line : undefined, lines: san.filter(s => s.line).map(s => [s.line, s.msg]), error: run.late ? 'It ran for 10 seconds without finishing: is there a loop that never ends?' : undefined };

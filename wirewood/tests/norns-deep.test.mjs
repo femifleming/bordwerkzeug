@@ -11,6 +11,7 @@ import deep from '../web/tracks/norns/lessons-deep.js';
 
 const web = path.join(path.dirname(fileURLToPath(import.meta.url)), '../web');
 const LUAJIT = ['/opt/homebrew/bin/luajit', '/usr/local/bin/luajit'].find(p => fs.existsSync(p));
+if (!LUAJIT) { console.log('no luajit: skipped'); process.exit(0); }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** what main.swift does for lua.start / lua.send / lua.stop and c.run (lua: true), in node */
