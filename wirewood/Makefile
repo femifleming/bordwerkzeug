@@ -24,5 +24,6 @@ dev: $(APP)
 .PHONY: all install test selftest shot dev
 
 e2e: $(APP)
-	$(APP)/Contents/MacOS/Wirewood --e2e
+	@d=$$(mktemp -d); for k in 1 2 3 4; do $(APP)/Contents/MacOS/Wirewood --e2e steps=$$k/4 > $$d/$$k & done; wait; cat $$d/*; ! grep -h "^FAIL" $$d/* && [ $$(grep -l "^(took" $$d/* | wc -l) -eq 4 ]
+	$(APP)/Contents/MacOS/Wirewood --e2e verify
 .PHONY: e2e

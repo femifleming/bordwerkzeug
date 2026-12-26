@@ -15,6 +15,7 @@ import WebKit
 
 let fm = FileManager.default
 let e2eMode = CommandLine.arguments.contains("--e2e")      // the end-to-end test: its own progress file
+let e2ePart = CommandLine.arguments.compactMap { $0.hasPrefix("steps=") ? Int($0.dropFirst(6).prefix(1)) : nil }.first ?? 1      // --e2e steps=2/4: parts run side by side, each with its own files
 let quietRun = CommandLine.arguments.contains("--shot") || CommandLine.arguments.contains("--selftest") || (e2eMode && ProcessInfo.processInfo.environment["WIREWOOD_QUIET"] != nil)   // these stay in the background
 let home = fm.homeDirectoryForCurrentUser
 let support = home.appendingPathComponent("Library/Application Support/Wirewood")
@@ -381,12 +382,12 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
     switch name {
 
     case "progress.load":
-        let f = support.appendingPathComponent(e2eMode ? "progress-e2e.json" : "progress.json")
+        let f = support.appendingPathComponent(e2eMode ? (e2ePart > 1 ? "progress-e2e-\(e2ePart).json" : "progress-e2e.json") : "progress.json")
         if let d = try? Data(contentsOf: f), let o = try? JSONSerialization.jsonObject(with: d) { return ["ok": true, "progress": o] }
         return ["ok": true, "progress": NSNull()]
 
     case "progress.save":
-        let f = support.appendingPathComponent(e2eMode ? "progress-e2e.json" : "progress.json")
+        let f = support.appendingPathComponent(e2eMode ? (e2ePart > 1 ? "progress-e2e-\(e2ePart).json" : "progress-e2e.json") : "progress.json")
         if let p = a["progress"], let d = try? JSONSerialization.data(withJSONObject: p, options: [.prettyPrinted, .sortedKeys]) {
             try? d.write(to: f, options: .atomic); return ["ok": true]
         }
@@ -906,7 +907,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         let cfg = WKWebViewConfiguration()
         cfg.setURLSchemeHandler(pages, forURLScheme: "wirewood")
         // the end-to-end test keeps its own web storage (it must outlive a restart), so a run that is stopped halfway can't touch your editor text
-        if e2eMode { cfg.websiteDataStore = WKWebsiteDataStore(forIdentifier: UUID(uuidString: "E2E00000-0000-4000-8000-000000000001")!) }
+        if e2eMode { cfg.websiteDataStore = WKWebsiteDataStore(forIdentifier: UUID(uuidString: "E2E00000-0000-4000-8000-00000000000\(e2ePart)")!) }
         cfg.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "api")
         cfg.mediaTypesRequiringUserActionForPlayback = []
         let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "").filter { $0.isNumber || $0 == "." }

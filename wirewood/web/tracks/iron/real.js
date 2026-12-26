@@ -24,6 +24,8 @@ missing = [t for t in spec['need'] if not have(t)]
 done = {}
 if not missing:
     for c in spec['cmds']:
+        if sys.platform == 'win32':      # no libm there, and no ./ in front of a program
+            c['argv'] = [os.path.join(here, a[2:]) if a.startswith('./') else a for a in c['argv'] if a != '-lm']
         if any(done.get(n, {}).get('status') != 0 for n in c.get('after', [])):
             continue
         try:

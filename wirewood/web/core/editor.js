@@ -230,7 +230,7 @@ export function editor(el, { value = '', lang = 'js', onRun = null, onChange = n
     let g = '';
     for (let i = 1; i <= n; i++) {
       const bad = marked.has(i) || (warn && warn[0] === i);
-      g += `<div class="${bad ? 'bad' : ''}" title="${bad ? esc(marked.get(i) || warn[1]) : ''}">${i}</div>`;
+      g += `<div class="${bad ? 'bad' : ''}" title="${bad ? esc(marked.get(i) || (warn && warn[1]) || '') : ''}">${i}</div>`;
     }
     gutter.innerHTML = g;
     sync();

@@ -31,9 +31,12 @@ jobs:
         run: make
       - name: self-test (modules that need no outside tools, and Python; every lesson's solution through its check)
         run: |
+          fail=0
           for t in keys signal circuit shell types gopher python; do
-            perl -e 'alarm 300; exec @ARGV' build/Wirewood.app/Contents/MacOS/Wirewood --selftest $t | tail -3
+            perl -e 'alarm 300; exec @ARGV' build/Wirewood.app/Contents/MacOS/Wirewood --selftest $t > st-$t.txt || fail=1
+            grep '^FAIL' st-$t.txt || true; tail -1 st-$t.txt
           done
+          exit $fail
       - name: package
         run: ditto -c -k --keepParent build/Wirewood.app Wirewood-macOS.zip
       - uses: actions/upload-artifact@v4
@@ -58,6 +61,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libfuse2 file \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-tools \
             xvfb clang gforth ghostscript luajit libluajit-5.1-dev python3-numpy
       - name: checks (the engines in node, their JavaScript parts; the compiled parts run on the Mac job and in the self-test below)
         run: |

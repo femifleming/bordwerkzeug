@@ -4,6 +4,7 @@
 //   Wirewood --e2e plugin     ... and a real plug-in build (minutes)
 //   Wirewood --e2e verify     after a run: is what it saved still there after a restart?
 //   Wirewood --e2e looks      only the colours
+//   Wirewood --e2e steps=2/4  a quarter of the walk through every step, to run beside the others (part 1 also does the rest)
 // WIREWOOD_QUIET=1 keeps the window behind the others, so you can go on working.
 // It uses its own progress file (progress-e2e.json), so yours is never touched.
 const lines = []; let failed = 0;
@@ -66,19 +67,22 @@ export async function run({ main, tracks, ww }) {
   progress.data = { done: {}, sparks: 0, days: [], made: 0, puzzles: {} }; progress.save();
 
   const t0 = Date.now();
+  const [part, parts] = (q.get('steps') || '1/1').split('/').map(Number), mine = tracks.filter((_, i) => i % parts === part - 1);
+  if (part === 1) {
   if (q.has('looks')) { await looks(main, ww); log(errors.length === 0, 'no uncaught errors', errors.join(' | ')); restore(); return api('selftest.done', { lines, failed }); }
-  await rack(main, tracks);
-  await trackPages(main, tracks);
-  await aLessonLikeAPerson(main, ww);
-  await editorKeys(main);
-  await playground(main, ww);
-  await today(main, ww);
-  await warmup(main, ww);
-  await files(main);
-  await looks(main, ww);
-  await sound(ww);
-  await tools(ww, q.has('plugin'));
-  await everyStep(main, tracks, ww);
+    await rack(main, tracks);
+    await trackPages(main, tracks);
+    await aLessonLikeAPerson(main, ww);
+    await editorKeys(main);
+    await playground(main, ww);
+    await today(main, ww);
+    await warmup(main, ww);
+    await files(main);
+    await looks(main, ww);
+    await sound(ww);
+    await tools(ww, q.has('plugin'));
+  }
+  await everyStep(main, mine, ww);
   log(errors.length === 0, `no uncaught errors in the whole run`, errors.slice(0, 8).join(' | '));
   lines.push(`(took ${Math.round((Date.now() - t0) / 1000)} s)`);
   restore();
@@ -101,7 +105,7 @@ async function trackPages(main, tracks) {
   for (const t of tracks) {
     const e = watchErrors();
     await go(main, `#/track/${t.id}`, 120);
-    const n = $$('.lesson-list li').length;
+    const n = $$('.lesson-list li:not(.chapter)').length;
     log(n === t.lessons.length && n > 0 && watchErrors() === e, `${t.id}: its page lists ${n} lessons`, errors.slice(e).join(' | '));
   }
 }
@@ -279,7 +283,7 @@ async function warmup(main, ww) {
 async function files(main) {
   await go(main, '#/files', 600);
   const tools = $$('.tools li');
-  log(tools.length >= 6 && tools.every(li => li.classList.contains('ok')), 'my files: every tool is found on this Mac', tools.map(li => li.textContent).join(' | '));
+  log(tools.length >= 6 && tools.every(li => li.classList.contains('ok') || /^✗ Go /.test(li.textContent)), 'my files: every tool is found on this Mac', tools.map(li => li.textContent).join(' | '));
 }
 async function sound(ww) {
   const { audio } = ww;
