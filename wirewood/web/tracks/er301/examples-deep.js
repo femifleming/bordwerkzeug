@@ -1,4 +1,4 @@
-// er301, the deep chapter: the code in lessons 10 to 15 (starters and solutions).
+// er301, the deep chapter: code for the oscillators, the first grain reader and three puzzles about samples.
 const C = String.raw;
 const swap = (text, from, to) => { if (!text.includes(from)) throw new Error('examples-deep: nothing to replace: ' + from.slice(0, 50)); return text.replace(from, to); };
 
@@ -249,7 +249,7 @@ end
 return Saw
 `;
 
-// ------------------------------------------------------------------ lesson 11: samples
+// ------------------------------------------------------------------ samples
 
 const PLAYER_TOP = C`#include <od/objects/Object.h>
 #include <od/audio/Sample.h>
@@ -317,22 +317,6 @@ const ADVANCE = C`      mFrac += speed;
       mIndex += whole;
       while (mIndex >= count) mIndex -= count;
 `;
-export const PLAYER = PLAYER_TOP + C`      out[i] = data[mIndex * channels];
-      // move on by speed: add it to mFrac, carry the whole part of mFrac over into mIndex,
-      // and when mIndex reaches count take count away
-` + PLAYER_BOTTOM;
-export const PLAYER_DONE = PLAYER_TOP + C`      out[i] = data[mIndex * channels];
-` + ADVANCE + PLAYER_BOTTOM;
-
-export const LINEAR = PLAYER_TOP + C`      int next = mIndex + 1;
-      if (next >= count) next = 0;         // the sample after the last one is the first: it's a loop
-      float a = data[mIndex * channels];
-      // b is the next sample; the output lies mFrac of the way from a to b
-      out[i] = a;
-` + ADVANCE + PLAYER_BOTTOM;
-export const LINEAR_DONE = swap(LINEAR, '      // b is the next sample; the output lies mFrac of the way from a to b\n      out[i] = a;\n',
-  '      float b = data[next * channels];\n      out[i] = a + mFrac * (b - a);        // linear interpolation\n');
-
 export const SEAM = PLAYER_TOP + C`      float a = data[mIndex * channels];
       float b = data[(mIndex + 1) * channels];
       out[i] = a + mFrac * (b - a);

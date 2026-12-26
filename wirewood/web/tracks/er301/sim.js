@@ -262,6 +262,7 @@ export function makeRig(code, rig = {}, classes = parseClasses(code)) {
     return null;
   };
   const gateC = g => feedC(g) || `rig_pulse(t, ${fnum(+String(g).split(/\s+/)[1] || 0.5)}, ${fnum(+String(g).split(/\s+/)[2] || 0.01)})`;
+  const gateCs = gates.map(([, g], i) => `  if (k == ${i + 1}) return ${gateC(g)};\n`).join('');   // before the tables are written out: 'stairs' adds one
   const mainC = INPUT_C[rig.input || 'pluck'] || feedC(rig.input) || INPUT_C.pluck;
   let setup = '';
   for (const [k, v] of Object.entries(rig.set || {})) setup += `  if (!o->getParameter(${q(k)})) printf("rig: your object has no parameter called \\"%s\\"\\n", ${q(k)}); else o->getParameter(${q(k)})->hardSet(${fnum(v)});\n`;
@@ -295,7 +296,7 @@ export function makeRig(code, rig = {}, classes = parseClasses(code)) {
     `static void rig_setup(${cls.name} *o)\n{\n${setup}}\n` +
     `static void rig_frame(${cls.name} *o, long t)\n{\n${frame}}\n` +
     `static float rig_in(int k, long t)\n{\n  if (k == 0) return ${stop}${mainC};\n` +
-    gates.map(([, g], i) => `  if (k == ${i + 1}) return ${gateC(g)};\n`).join('') + `  return 0;\n}\n` +
+    gateCs + `  return 0;\n}\n` +
     `static const char *rig_inputs[] = { ${ins.map(q).join(', ')}${ins.length ? ', ' : ''}0 };\nstatic const char *rig_output = ${q(output)};\n`;
   const body = String(code).replace(/^[ \t]*#\s*pragma\s+once\b.*$/m, '');
   const source = `#line 1 "main.cpp"\n${body}\n#line 1 "rig"\n${rig.dirty ? '#define RIG_DIRTY\n' : ''}#include "er301rig.h"\n${defs}#include "er301run.h"\n${drawDef}`;

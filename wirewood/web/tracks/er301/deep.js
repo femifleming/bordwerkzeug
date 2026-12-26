@@ -2,10 +2,7 @@
 //
 //   tone(samples, sr, hz, from, to)        how strong one frequency is (the amplitude of that sine), Hann-windowed
 //   power(samples, from, to)               the mean power of a stretch, through the same window
-//   aliasDb(samples, sr, f0, from, to)     everything that is NOT a harmonic of f0, in dB below the harmonics
 //   sinadDb(samples, sr, hz, from, to)     one sine against everything else (signal over noise and distortion), in dB
-//   thdDb(samples, sr, f0, from, to)       harmonics 2..9 of f0, in dB below the fundamental
-//   peakHz(samples, sr, lo, hi, from, to)  the strongest frequency between lo and hi
 //   repeatError(samples, period, from, to) the biggest difference between the sound and itself one period later
 //   steadiness(samples, sr, from, to)      the quietest 10 ms over the loudest 10 ms (1: perfectly even)
 //   underDb(samples, sr, f0, from)         what lies below a note (30 Hz to 0.85 x f0), in dB below its fundamental
@@ -44,45 +41,11 @@ export function power(samples, from, to) {
 
 const dB = ratio => 10 * Math.log10(Math.max(ratio, 1e-12));
 
-/**
- * Aliasing: the power that is not at a multiple of f0, against the power that is, in dB (more negative is cleaner).
- * A perfect band-limited wave gives about -70 (the 16-bit file and the window stop it there).
- */
-export function aliasDb(samples, sr, f0, from, to) {
-  const total = power(samples, from, to);
-  let harm = 0;
-  for (let k = 1; k * f0 < sr / 2 - 20; k++) { const a = tone(samples, sr, k * f0, from, to); harm += a * a / 2; }
-  if (harm <= 0) return 0;
-  return dB(Math.max(total - harm, 0) / harm);
-}
-
 /** one sine against everything else, in dB (higher is cleaner) */
 export function sinadDb(samples, sr, hz, from, to) {
   const total = power(samples, from, to), a = tone(samples, sr, hz, from, to), p = a * a / 2;
   if (p <= 0) return -120;
   return dB(p / Math.max(total - p, p * 1e-12));
-}
-
-/** harmonics 2..9 against the fundamental, in dB (more negative is purer) */
-export function thdDb(samples, sr, f0, from, to) {
-  const a1 = tone(samples, sr, f0, from, to);
-  if (a1 <= 0) return 0;
-  let h = 0;
-  for (let k = 2; k <= 9 && k * f0 < sr / 2; k++) { const a = tone(samples, sr, k * f0, from, to); h += a * a; }
-  return dB(h / (a1 * a1));
-}
-
-/** the strongest frequency between lo and hi (a coarse scan, then two finer ones) */
-export function peakHz(samples, sr, lo, hi, from, to) {
-  let best = lo, step = (hi - lo) / 64;
-  for (let pass = 0; pass < 3; pass++) {
-    let top = -1, at = best;
-    const a = pass ? Math.max(lo, best - 2 * step * 4) : lo, b = pass ? Math.min(hi, best + 2 * step * 4) : hi;
-    if (pass) step /= 8;
-    for (let f = a; f <= b + 1e-9; f += step) { const v = tone(samples, sr, f, from, to); if (v > top) { top = v; at = f; } }
-    best = at;
-  }
-  return best;
 }
 
 /** the biggest difference between the sound and itself `period` samples later (0 for a wave that repeats exactly) */

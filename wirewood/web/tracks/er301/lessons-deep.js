@@ -1,14 +1,13 @@
-// er301, the deep chapter (lessons 10 to 15 and two puzzles): from "it makes a sound" to "I can write,
+// er301, the deep chapter (it starts with oscillators here and goes on in lessons-deep2.js and lessons-deep3.js): from "it makes a sound" to "I can write,
 // speed up, debug and ship any unit I can think of". Every number said here is measured by a step.
-import * as X from './examples.js';
 import * as D from './examples-deep.js';
-import { measure, goertzel, near } from '../iron/clang.js';
-import { connects, neonAlign } from './sim.js';
-import { tone, aliasDb, underDb, sinadDb, thdDb, peakHz, repeatError, steadiness, softClipPluck, worstDifference } from './deep.js';
+import { near } from '../iron/clang.js';
+import { connects } from './sim.js';
+import { tone, underDb, repeatError } from './deep.js';
+import { heard, seg } from './object.js';
+import { workLessons, workPuzzles } from './lessons-deep2.js';
+import { lifeLessons } from './lessons-deep3.js';
 
-const heard = r => (r.stage === 'compile' ? 'It didn\'t compile yet: the console and the red line say why.' : r.error ? r.error : r.samples ? null : 'No sound came back.');
-const lintErr = r => { const e = (r.lint || []).find(l => l[2] === 'error'); return e ? `line ${e[0]}: ${e[1]}` : null; };
-const seg = (r, a, b) => measure(r.samples, r.sr, a * r.sr, b * r.sr);
 const ranLua = r => (r.unavailable ? null : r.error ? r.error : !r.mono ? 'The unit didn\'t load.' : null);
 const ctl = (u, type) => u && Object.entries(u.controls).find(([, c]) => c.type === type);
 const objOf = (u, cls) => u && (Object.entries(u.objects).find(([, c]) => c === cls) || [])[0];
@@ -45,7 +44,7 @@ export const deepLessons = [
           this, four samples at a time, and first keeps <code>v</code> inside ±1 (±10 V).</p>
           <p>The name matters too: the stock oscillators call the inlet <code>"V/Oct"</code>, and it's an <b>inlet</b>,
           not a parameter, because the sub-chain behind it is a signal. Here it's read once a frame, which is fine for
-          melodies; lesson 13 makes it cheap enough to read every sample.</p>
+          melodies; the next lesson reads one every sample.</p>
           <p>The rig holds V/Oct at 0, then 0.1, then 0.2 (0, 1 and 2 volts). With the fader at 110 Hz that should be
           110, 220 and 440 Hz. This one draws a straight line instead.</p>`,
         task: `Make the frequency double every 0.1: <code>mFreq.value() * expf(6.9314718f * v)</code>.`,
@@ -143,6 +142,8 @@ export const deepLessons = [
     ],
     outro: `A phase, a pitch law, a band-limited edge, a sync inlet, a Pitch control: that's a real VCO. Chloaelis' Cell Filter and Scale String take V/oct the same way.`,
   },
+  ...workLessons,
+  ...lifeLessons,
 ];
 
-export const deepPuzzles = [];
+export const deepPuzzles = [...workPuzzles];
