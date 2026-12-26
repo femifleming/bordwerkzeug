@@ -1,0 +1,12 @@
+/* acoustics: the canvas of the moving pictures, its sliders, the plans */
+.acoustics-canvas { width: 100%; height: auto; display: block; background: #0d0d0c; image-rendering: pixelated; }
+.acoustics-read { font: 12px var(--mono); color: var(--text); margin: 8px 0; min-height: 1.4em; }
+.acoustics-knobs { display: grid; gap: 6px; font: 12px var(--mono); color: var(--dim); }
+.acoustics-knobs label { display: grid; grid-template-columns: 5em 1fr 4em; gap: 10px; align-items: center; }
+.acoustics-knobs b { color: var(--text); font-weight: 500; text-align: right; }
+.acoustics-empty { font: 13px var(--mono); color: var(--faint); padding: 28px 16px; text-align: center; }
+.acoustics-empty:empty { display: none; }
+.acoustics-out > .fig { margin-bottom: 14px; }
+.acoustics-polar { width: 100%; max-width: 420px; display: block; margin: 0 auto; }
+.acoustics-room { fill: none; stroke: var(--text); stroke-width: 2; }
+.acoustics-spot { fill: var(--orange); }
