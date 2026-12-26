@@ -34,13 +34,13 @@ export const PICS = {
       words(g, 'the air: follow one orange speck', 8, 18); words(g, 'the pressure at the same places', 8, H - 8); words(g, '3.43 m', W - 8, H - 8, DIM, 'right');
     } },
   two: {
-    controls: [{ name: 'hz', min: 200, max: 1500, value: 500, step: 10 }, { name: 'seat', min: -1.6, max: 1.6, value: 0, step: 0.02 }],
+    controls: [{ name: 'hz', min: 200, max: 1500, value: 500, step: 10 }, { name: 'seat', min: -1.4, max: 1.4, value: 0, step: 0.02 }],
     state(v) { const a = Math.hypot(4, v.seat - 1), b = Math.hypot(4, v.seat + 1); return { hz: v.hz, seat: v.seat, diff: Math.abs(a - b), level: A.pairLevel(v.hz, Math.abs(a - b)) }; },
     read: s => `${hz(s.hz)}, the paths differ ${(s.diff * 100).toFixed(0)} cm: ${s.level.toFixed(1)} dB next to one speaker`,
     draw(g, W, H, v, t, mem) {
       const w = 150, h = 90, m = 5 / w, Y = y => (y + 1.5) / 3 * H, X = x => (x + 0.5) / 5 * W;
       steady(mem, v.hz, w, h, m, -0.5, -1.5, v.hz, [{ x: 0, y: -1 }, { x: 0, y: 1 }]); turning(g, mem, w, h, W, H, t);
-      for (const y of [-1, 1]) { line(g, [[X(0), Y(y)], [X(4), Y(v.seat * 0.9)]], INK, 1, [5, 5]); box(g, X(0), Y(y), 18, INK); } box(g, X(4), Y(v.seat * 0.9), 20, HOT); words(g, 'you', X(4) + 16, Y(v.seat * 0.9) + 6, INK);
+      for (const y of [-1, 1]) { line(g, [[X(0), Y(y)], [X(4), Y(v.seat)]], INK, 1, [5, 5]); box(g, X(0), Y(y), 18, INK); } box(g, X(4), Y(v.seat), 20, HOT); words(g, 'you', X(4) + 16, Y(v.seat) + 6, INK);
     } },
   wall: {
     controls: [{ name: 'hz', min: 50, max: 400, value: 100, step: 5 }, { name: 'mic', min: 0, max: 4, value: 3, step: 0.02 }],

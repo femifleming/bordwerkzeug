@@ -1,5 +1,5 @@
 /* acoustics: the canvas of the moving pictures, its sliders, the plans */
-.acoustics-canvas { width: 100%; height: auto; display: block; background: #0d0d0c; image-rendering: pixelated; }
+.acoustics-canvas { width: 100%; height: auto; display: block; background: #0d0d0c; }
 .acoustics-read { font: 12px var(--mono); color: var(--text); margin: 8px 0; min-height: 1.4em; }
 .acoustics-knobs { display: grid; gap: 6px; font: 12px var(--mono); color: var(--dim); }
 .acoustics-knobs label { display: grid; grid-template-columns: 5em 1fr 4em; gap: 10px; align-items: center; }

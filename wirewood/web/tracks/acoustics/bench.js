@@ -6,7 +6,7 @@ import { motion } from '../../core/motion.js';
 import { runAir } from './run.js';
 import { PICS, cells } from './pics.js';
 
-const canvas = () => h('canvas', { class: 'acoustics-canvas', width: 800, height: 470 });
+const canvas = () => h('canvas', { class: 'acoustics-canvas', width: 1600, height: 940 });
 function loop(draw) {
   let raf = 0, last = 0, on = true; const t0 = performance.now();
   const go = now => { if (!on) return; if (now - last > 30) { last = now; draw((now - t0) / 1000); } raf = requestAnimationFrame(go); };
@@ -15,7 +15,8 @@ function loop(draw) {
 }
 export function picture(host, name, start, report = () => {}) {
   const P = PICS[name], v = { ...Object.fromEntries(P.controls.map(c => [c.name, c.value])), ...start }, c = canvas(), g = c.getContext('2d'), mem = {}, say = h('div', { class: 'acoustics-read' }), rows = [];
-  const paint = t => { g.fillStyle = '#0d0d0c'; g.fillRect(0, 0, c.width, c.height); P.draw(g, c.width, c.height, v, t, mem); };
+  g.scale(2, 2);
+  const paint = t => { g.fillStyle = '#0d0d0c'; g.fillRect(0, 0, 800, 470); P.draw(g, 800, 470, v, t, mem); };
   const read = () => { say.textContent = P.read(P.state(v)); if (!motion()) paint(0.4); };
   host.append(c, say, h('div', { class: 'acoustics-knobs' }, P.controls.map(k => { const b = h('b', {}, String(v[k.name])), i = h('input', { type: 'range', min: k.min, max: k.max, step: k.step, value: v[k.name], 'aria-label': k.name, oninput: e => { v[k.name] = +e.target.value; b.textContent = e.target.value; read(); report(P.state(v)); } }); rows.push([k.name, i, b]); return h('label', {}, h('span', {}, k.name), i, b); })));
   const stop = loop(paint); read();
@@ -55,7 +56,7 @@ export function airBench(el, ww, ctx) {
     step(s) { clear(); drop(); if (s.pic) live = picture(pic, s.pic, s.start, ctx.report); else out.append(h('div', { class: 'acoustics-empty' }, s.code ? 'run it: numbers go to the console, pictures come here' : '')); },
     load(v) { live && live.set(v); },
     async run(code) {
-      if (typeof code !== 'string') { live && code && live.set(code); return live ? live.state() : { ok: true }; }
+      if (live) { if (code && typeof code === 'object') live.set(code); return live.state(); }
       const r = runAir(code); clear();
       for (const f of r.figs.slice(0, 8)) { if (f.kind === 'plot') { if (f.series.length) { const q = figure(out, f); stops.push(() => q.stop()); } } else stops.push(DRAW[f.kind](out, f)); }
       return r;
