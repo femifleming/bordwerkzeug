@@ -9,6 +9,7 @@ import { roomBench, irBench, cBench } from './bench.js';
 import { MYSTERY, runSpace } from './run.js';
 import * as S from './spatial.js';
 import { deepLessons, deepPuzzles } from './lessons-deep.js';
+import { stageLessons } from './lessons-stage.js';
 import { numbers } from '../iron/clang.js';
 
 const C = String.raw;                 // C code keeps its backslashes (\n) as written
@@ -1449,6 +1450,7 @@ animate((t, dt) => {
       outro: `A walk on a leash, a spring with mass, and the wind turning everything: Neurogrande's wander, and the start of Sondugrande's trajectories. The playground has it all.`,
     },
     ...deepLessons,
+    ...stageLessons,
   ],
 
   playground: { bench: 'room', lang: 'space', file: 'scene.js',
