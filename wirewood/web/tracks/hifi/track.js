@@ -5,6 +5,7 @@
 import { calcBench, labBench as knobsBench } from '../speakers/bench.js';
 import { labBench } from '../spectra/bench.js';
 import { fidelity, levels, gain, bridge, cables } from './lessons-chain.js';
+import { records, digital } from './lessons-sources.js';
 
 export default {
   id: 'hifi', name: 'hifi', tagline: 'the whole chain, from the source to your ears', glyph: '=o=', color: '#c9b8a0', ink: '#14120e', order: 14, hp: 10,
@@ -16,6 +17,6 @@ export default {
     trust what you hear. At the end you specify a whole system and defend it.</p>
     <p>Every product in it is made up, and prices are points. No brands are recommended.</p>`,
   benches: { calc: calcBench, knobs: knobsBench, lab: labBench },
-  lessons: [fidelity, levels, gain, bridge, cables],
+  lessons: [fidelity, levels, gain, bridge, cables, records, digital],
   puzzles: [],
 };

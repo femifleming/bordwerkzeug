@@ -9,7 +9,7 @@ let n = 0; const long = [];
 const all = [...track.lessons.flatMap(l => l.steps.map((s, i) => [`${l.id} ${i + 1}`, s, s.bench || l.bench])), ...track.puzzles.map(p => [p.id, p, p.bench])];
 for (const [at, s, bench] of all) {
   assert(!/—/.test(JSON.stringify(s)), at + ': em dash');
-  for (const line of String(s.solution || '').split('\n').concat(String(s.code || '').split('\n'))) if (line.length > 64) long.push(`${at}: ${line}`);
+  for (const line of String(s.solution || '').split('\n').concat(String(s.code || '').split('\n'))) if (line.length > 58) long.push(`${at}: ${line}`);
   if (s.quiz) { assert(Object.keys(s.quiz.wrong || {}).length === s.quiz.options.length - 1 && !(s.quiz.answer in s.quiz.wrong), at + ': a wrong option has no text'); continue; }
   if (!s.check) { assert(s.fig, at + ': nothing to do and nothing to see'); continue; }
   const t0 = Date.now(), good = s.check(RUN[bench](s.solution, s));

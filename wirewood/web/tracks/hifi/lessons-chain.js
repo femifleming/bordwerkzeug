@@ -35,10 +35,10 @@ export const fidelity = {
     'Write both functions. Check yourself: twice the volts and four times the watts should print the same number.',
     `
 function dbVolts(v, reference) {
-  ⟪return 20 * Math.log10(v / reference)¦return v / reference       // your turn⟫
+  ⟪return 20 * Math.log10(v / reference)¦return v / reference  // your turn⟫
 }
 function dbWatts(w, reference) {
-  ⟪return 10 * Math.log10(w / reference)¦return w / reference       // your turn⟫
+  ⟪return 10 * Math.log10(w / reference)¦return w / reference  // your turn⟫
 }
 print('2 V against 1 V:', dbVolts(2, 1), 'dB')
 print('4 W against 1 W:', dbWatts(4, 1), 'dB')
@@ -56,10 +56,10 @@ print('100 W against 50 W:', dbWatts(100, 50), 'dB')
 const levels = [-9, -3, 0, 1, 0, -1, 2, 1, 0, -4]
 
 function tolerance(levels) {
-  ⟪return (Math.max(...levels) - Math.min(...levels)) / 2¦return Math.max(...levels)     // your turn⟫
+  ⟪return (Math.max(...levels) - Math.min(...levels)) / 2¦return Math.max(...levels)  // your turn⟫
 }
-print('everything: plus or minus', tolerance(levels), 'dB')
-print('without the ends:', tolerance(levels.slice(1, 9)), 'dB')
+print('all of it: +/-', tolerance(levels), 'dB')
+print('no ends: +/-', tolerance(levels.slice(1, 9)), 'dB')
 `, [['tolerance([-9, -3, 0, 1, 2, -4])', 5.5, 'From −9 up to 2 is 11 dB, and half of that is 5.5.'], ['tolerance([0, -1, 2, -3])', 2.5, 'The highest is 2 and the lowest −3.'], ['tolerance([4, 5])', 0.5, 'A speaker that is 4 to 5 dB up everywhere is nearly flat: only the differences count.']],
     ['<code>Math.max(...levels)</code> spreads the list out and gives the biggest.', 'Subtract the smallest from the biggest, then halve.']),
     lab(`<p>Second failure: new tones. Send one clean tone in, and a box that bends the wave gives back extra tones at 2, 3, 4 times
@@ -72,13 +72,13 @@ print('without the ends:', tolerance(levels.slice(1, 9)), 'dB')
 let x = new Float64Array(SR / 2)
 for (let n = 0; n < x.length; n++) {
   let s = 0.5 * Math.sin(2 * Math.PI * 1000 * n / SR)
-  x[n] = s + 0.12 * s * s + 0.2 * s * s * s   // a bent box
+  x[n] = s + 0.12 * s * s + 0.2 * s * s * s  // a bent box
 }
 
 function thd(x, f) {
   let sum = 0
   for (let h = 2; h <= 6; h++) {
-    ⟪sum += strength(x, h * f) ** 2¦sum += 0        // your turn⟫
+    ⟪sum += strength(x, h * f) ** 2¦sum += 0  // your turn⟫
   }
   ⟪return Math.sqrt(sum) / strength(x, f)¦return sum⟫
 }
@@ -101,7 +101,7 @@ show(x, { top: 7000 })
     `
 function total(levels) {
   let power = 0
-  for (const level of levels) ⟪power += 10 ** (level / 10)¦power += level        // your turn⟫
+  for (const level of levels) ⟪power += 10 ** (level / 10)¦power += level  // your turn⟫
   return ⟪10 * Math.log10(power)¦power⟫
 }
 print('phono, preamp, amp:', total([-70, -95, -100]))
@@ -132,7 +132,7 @@ export const levels = {
       <p>To go back from dB to volts, turn the formula round: <code>reference * 10 ** (dB / 20)</code>.</p>`,
     'Write the two that turn dB into volts.',
     `
-const U = Math.sqrt(0.6)       // 0.7746 V, the reference of dBu
+const U = Math.sqrt(0.6)  // 0.7746 V, for dBu
 
 function voltsFromDbv(db) { return ⟪10 ** (db / 20)¦db⟫ }
 function voltsFromDbu(db) { return ⟪U * 10 ** (db / 20)¦db⟫ }
@@ -161,10 +161,10 @@ print(difference(4, -10), 'dB too hot')
     'Write <code>gainDb(have, want)</code> and compare what the two kinds of cartridge need.',
     `
 function gainDb(have, want) {
-  return ⟪20 * Math.log10(want / have)¦0        // your turn⟫
+  return ⟪20 * Math.log10(want / have)¦0  // your turn⟫
 }
 print('MM, 5 mV to 0.316 V:', gainDb(0.005, 0.316), 'dB')
-print('MC, 0.3 mV to 0.316 V:', gainDb(0.0003, 0.316), 'dB')
+print('MC to line:', gainDb(0.0003, 0.316), 'dB')
 `, [['gainDb(0.005, 0.316)', 36.01, 'Volts wanted over volts you have, then 20 log10.', 0.3], ['gainDb(0.0003, 0.316)', 60.45, 'A thousand times is 60 dB.', 0.3], ['gainDb(2, 1)', -6.0206, 'If you have more than you want, the gain is negative.', 0.3]],
     ['<code>20 * Math.log10(want / have)</code>']),
     lab(`<p>A long cable is an antenna for mains hum. An ordinary RCA cable, <b>unbalanced</b>, carries one signal wire and a
@@ -183,7 +183,7 @@ for (let n = 0; n < SR; n++) {
 function receive(hot, cold) {
   let out = new Float64Array(hot.length)
   for (let n = 0; n < out.length; n++) {
-    out[n] = ⟪hot[n] - cold[n]¦hot[n]           // your turn⟫
+    out[n] = ⟪hot[n] - cold[n]¦hot[n]  // your turn⟫
   }
   return out
 }
@@ -262,7 +262,7 @@ print('MM on the MC setting:', firstClip(0.025, chain))
       expensive transistors.</p>`,
     'Repair <code>noiseAtInput</code>: it forgets to divide by the gain that came before.',
     `
-// noise in volts at each stage's own input; gain as a factor
+// noise: volts at the stage's own input; gain: a factor
 function noiseAtInput(stages) {
   let before = 1, sum = 0
   for (const s of stages) {
@@ -274,8 +274,8 @@ function noiseAtInput(stages) {
 const quiet = { gain: 100, noise: 0.5e-6 }
 const rough = { gain: 10, noise: 10e-6 }
 // times a million: in microvolts
-print('quiet one first:', noiseAtInput([quiet, rough]) * 1e6)
-print('rough one first:', noiseAtInput([rough, quiet]) * 1e6)
+print('quiet first:', noiseAtInput([quiet, rough]) * 1e6)
+print('rough first:', noiseAtInput([rough, quiet]) * 1e6)
 `, [['noiseAtInput([{ gain: 100, noise: 5e-7 }, { gain: 10, noise: 1e-5 }]) * 1e6', 0.5099, 'The second noise, 10 µV, stands behind a gain of 100: it counts as 0.1 µV.'], ['noiseAtInput([{ gain: 10, noise: 1e-5 }, { gain: 100, noise: 5e-7 }]) * 1e6', 10.0001, 'With the rough stage first its noise counts in full.', 0.1]],
     ['<code>before</code> holds the gain of everything earlier in the chain.', '<code>sum += (s.noise / before) ** 2</code>']),
     calc(`<p>The volume knob shows whether your gains fit. Suppose full power needs 1.2 V at the power amp, the preamp has 12 dB of gain and the
@@ -286,11 +286,11 @@ print('rough one first:', noiseAtInput([rough, quiet]) * 1e6)
     `
 function knobAtFull(source, gain, sensitivity) {
   ⟪const atAmp = source * 10 ** (gain / 20)
-  return 20 * Math.log10(sensitivity / atAmp)¦return 0        // your turn⟫
+  return 20 * Math.log10(sensitivity / atAmp)¦return 0  // your turn⟫
 }
 print('2 V player, 12 dB preamp:', knobAtFull(2, 12, 1.2))
-print('the same with a 0 dB preamp:', knobAtFull(2, 0, 1.2))
-print('a quiet phono stage, 0.3 V:', knobAtFull(0.3, 12, 1.2))
+print('with a 0 dB preamp:', knobAtFull(2, 0, 1.2))
+print('phono stage, 0.3 V:', knobAtFull(0.3, 12, 1.2))
 `, [['knobAtFull(2, 12, 1.2)', -16.437, 'The preamp would give about 8 V with the knob fully up, and 1.2 are needed.', 0.5], ['knobAtFull(2, 0, 1.2)', -4.437, 'Without the preamp gain the knob goes 12 dB higher.', 0.5], ['knobAtFull(0.3, 12, 1.2)', 0.0412, 'With 0.3 V this chain just reaches full power.', 5]],
     ['First the volts that would arrive with the knob fully up.', 'Then 20 log10 of what is needed over what arrives.']),
     quiz('<p>With nothing playing you hear a soft hiss from the tweeter. You turn the volume all the way down. The hiss stays exactly as it was.</p>', 'Where does the hiss come from?', [
@@ -313,7 +313,7 @@ export const bridge = {
     'Write <code>lossDb(zs, zl)</code>: how many dB the pair loses, as a negative number.',
     `
 function lossDb(zs, zl) {
-  return ⟪20 * Math.log10(zl / (zs + zl))¦0        // your turn⟫
+  return ⟪20 * Math.log10(zl / (zs + zl))¦0  // your turn⟫
 }
 print('100 ohm into 47k:', lossDb(100, 47000), 'dB')
 print('ten times as big:', lossDb(1000, 10000), 'dB')
@@ -329,9 +329,9 @@ print('equal:', lossDb(600, 600), 'dB')
     'Write <code>corner(r, c)</code>. Then look what a 10k input does to this made-up tube preamp.',
     `
 function corner(r, c) {
-  return ⟪1 / (2 * Math.PI * r * c)¦0        // your turn⟫
+  return ⟪1 / (2 * Math.PI * r * c)¦0  // your turn⟫
 }
-const c = 0.47e-6                    // the capacitor inside
+const c = 0.47e-6  // the capacitor inside
 print('into 47k:', corner(47000, c), 'Hz')
 print('into 10k:', corner(10000, c), 'Hz')
 
@@ -388,7 +388,7 @@ export const cables = {
 const RHO_CU = 1.72e-8
 
 function resistance(metres, mm2) {
-  const area = mm2 * 1e-6              // from mm2 to m2
+  const area = mm2 * 1e-6  // from mm2 to m2
   return RHO_CU * ⟪2 * metres¦metres⟫ / area
 }
 print('5 m of 1.5 mm2:', resistance(5, 1.5), 'ohm')
@@ -402,11 +402,11 @@ print('5 m of 0.5 mm2:', resistance(5, 0.5), 'ohm')
     `
 function ripple(r, zmin, zmax) {
   ⟪const at = z => 20 * Math.log10(z / (z + r))
-  return at(zmax) - at(zmin)¦return 0        // your turn⟫
+  return at(zmax) - at(zmin)¦return 0  // your turn⟫
 }
 // a speaker that moves between 3.5 and 25 ohms
 print('0.11 ohm:', ripple(0.11, 3.5, 25), 'dB')
-print('0.7 ohm, thin and long:', ripple(0.7, 3.5, 25), 'dB')
+print('0.7 ohm, long:', ripple(0.7, 3.5, 25), 'dB')
 `, [['ripple(0.11, 3.5, 25)', 0.23072, 'About 0.27 dB lost at 3.5 ohms and 0.04 at 25.', 2], ['ripple(0.7, 3.5, 25)', 1.3442, 'The thin one bends the response by more than a decibel.', 2], ['ripple(1, 8, 8)+1', 1, 'A speaker with the same impedance everywhere loses the same everywhere: no ripple.']],
     ['Write the loss at one impedance first: <code>20 * Math.log10(z / (z + r))</code>.', 'Subtract the loss at <code>zmin</code> from the loss at <code>zmax</code>.']),
     calc(`<p>Turn it round and design. You allow a certain loss at the lowest impedance and want to know how thick the copper must be.</p>`,
@@ -416,7 +416,7 @@ const RHO_CU = 1.72e-8
 
 function area(metres, zmin, maxDb) {
   // the most resistance the cable may have
-  const r = ⟪zmin * (10 ** (maxDb / 20) - 1)¦1                  // your turn⟫
+  const r = ⟪zmin * (10 ** (maxDb / 20) - 1)¦1  // your turn⟫
   return RHO_CU * 2 * metres / r * 1e6
 }
 print('3 m, 4 ohm, 0.2 dB:', area(3, 4, 0.2), 'mm2')
@@ -432,10 +432,10 @@ print('12 m, 4 ohm, 0.2 dB:', area(12, 4, 0.2), 'mm2')
 function trebleLoss(f, zs, metres, pfPerMetre) {
   ⟪const c = metres * pfPerMetre * 1e-12
   const corner = 1 / (2 * Math.PI * zs * c)
-  return -10 * Math.log10(1 + (f / corner) ** 2)¦return 0        // your turn⟫
+  return -10 * Math.log10(1 + (f / corner) ** 2)¦return 0  // your turn⟫
 }
-print('player, 100 ohm, 5 m:', trebleLoss(20000, 100, 5, 100))
-print('passive volume, 5 m:', trebleLoss(20000, 10000, 5, 100))
+print('player, 5 m:', trebleLoss(20000, 100, 5, 100))
+print('passive, 5 m:', trebleLoss(20000, 10000, 5, 100))
 `, [['trebleLoss(20000, 10000, 10, 100)', -4.1121, '10k and 1000 pF have their corner at 15.9 kHz.'], ['trebleLoss(20000, 10000, 5, 100)', -1.4447, 'Half the cable moves the corner up to 31.8 kHz.'], ['trebleLoss(20000, 100, 5, 100) * 1e4', -1.7144, 'With 100 ohms the loss is under a thousandth of a dB.', 2]],
     ['First the total capacitance in farads, then the corner, then the level.', '<code>1 / (2 * Math.PI * zs * c)</code>']),
     calc(`<p>Some cables are sold against the <b>skin effect</b>: fast currents crowd towards the outside of a wire, so its middle does less work. The
@@ -447,7 +447,7 @@ print('passive volume, 5 m:', trebleLoss(20000, 10000, 5, 100))
 const RHO_CU = 1.72e-8, MU = 4 * Math.PI * 1e-7
 
 function skin(f) {
-  return ⟪Math.sqrt(RHO_CU / (Math.PI * f * MU)) * 1000¦0       // your turn⟫
+  return ⟪Math.sqrt(RHO_CU / (Math.PI * f * MU)) * 1000¦0  // your turn⟫
 }
 print('at 20 kHz:', skin(20000), 'mm')
 print('at 1 kHz:', skin(1000), 'mm')
