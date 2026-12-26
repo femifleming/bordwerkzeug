@@ -248,10 +248,10 @@ export function ring(size = MAX_EVENTS) {
  */
 export function raceRun(chip, fire, take, { triggers = 2000, seed = 7, chance = 0.35 } = {}) {
   const rand = rng(seed), posted = [], got = [];
-  let k = 0, points = 0, held = 0, longest = 0;
+  let k = 0, points = 0, held = 0, longest = 0, inside = 0, taking = false;
   chip.enabled = true;
   chip.strike = () => {
-    points++;
+    points++; if (taking) inside++;
     if (!chip.enabled) { held++; if (held > longest) longest = held; return; }
     held = 0;
     if (k < triggers && rand() < chance) {
@@ -264,11 +264,12 @@ export function raceRun(chip, fire, take, { triggers = 2000, seed = 7, chance = 
   let idle = 0;
   for (let guard = 0; guard < triggers * 60 && (k < triggers || idle < 3); guard++) {
     held = 0;
-    const e = take();
+    taking = true; const e = take(); taking = false;
     if (e === null || e === undefined) { idle++; chip.strike(); } else { idle = 0; got.push(e); }
   }
   chip.strike = null;
-  return { posted, got, points, longest };
+  for (let e, n = 0; n < 100 && (e = take()) != null; n++) got.push(e);      // what came in at the very end
+  return { posted, got, points, inside, longest };
 }
 
 // ------------------------------------------------------------------ 5. the II bus

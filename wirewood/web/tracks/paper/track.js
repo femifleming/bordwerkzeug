@@ -3,6 +3,7 @@
 // PostScript is a stack language like Forth, made in 1984 to tell printers what to draw. Here
 // Ghostscript runs it on your Mac and the bench shows the page. Then, because PostScript can write
 // any bytes it likes, it writes a WAV file too: the guide's bytebeat.ps.
+import { deepLessons1 } from './lessons-deep.js';
 import { paperBench } from './bench.js';
 import { bytebeat } from './ps.js';
 
@@ -624,6 +625,7 @@ setfont               % use it
       ],
       outro: `A printer language, writing sound. Small languages go further than they look.`,
     },
+    ...deepLessons1,
   ],
 
   playground: { bench: 'page', lang: 'ps', file: 'sketch.ps',

@@ -437,7 +437,7 @@ const curves = {
         if (drew(r)) return drew(r);
         const green = (x, y) => { const p = r.pixel(x, y); return p[1] > 180 && p[0] < 190 && p[2] < 220 && p[1] - p[0] > 50; };
         if (!green(200, 200)) return 'The trace should still cross the middle of the screen.';
-        const out = [[30, 387], [370, 13], [100, 387], [300, 13]].filter(([x, y]) => inked(r, x, y, 8, 0.02)).length;
+        const out = [[20, 354], [380, 46], [50, 334], [350, 66]].filter(([x, y]) => inked(r, x, y, 6, 0.02)).length;
         if (out) return 'The trace still pokes out past the screen. Order: gsave, the circle, clip, newpath, the trace, grestore.';
         const frame = [[200, 10], [200, 390], [10, 200], [390, 200]].filter(([x, y]) => inked(r, x, y, 4, 0.1)).length;
         return frame === 4 ? true : 'Now the frame round the page, after grestore. If it only shows inside the circle, the clip is still on.';

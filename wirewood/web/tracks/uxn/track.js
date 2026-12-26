@@ -1,5 +1,6 @@
 // uxn: uxn and Uxntal from zero. The app isn't written in Uxntal: it teaches it, on a little
 // Varvara written in JavaScript (uxn.js + uxnasm.js), with the real uxnasm/uxncli/uxnemu one button away.
+import { lessonsA } from './lessons-deep.js';
 import { uxnBench, replay } from './bench.js';
 const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 import { assemble } from './uxnasm.js';
@@ -606,6 +607,7 @@ POP</pre>`,
       ],
       outro: 'You built an OS on a computer that fits in your head. Keep it, change it, boot it in uxnemu.',
     },
+    ...lessonsA,
   ],
 
   playground: { bench: 'uxn', lang: 'tal', file: 'sketch.tal',

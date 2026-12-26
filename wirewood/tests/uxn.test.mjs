@@ -70,6 +70,7 @@ function realRom(src) {
   return { rom: fs.readFileSync(path.join(tmp, 'a.rom')) };
 }
 function realOut(limitBytes = 0) {
+  for (const f of fs.readdirSync(tmp)) if (!/^a\.(rom|tal)/.test(f)) fs.rmSync(path.join(tmp, f), { recursive: true });   // no files left by the program before
   const r = spawnSync('/bin/sh', ['-c', `"${UXNCLI}" a.rom </dev/null` + (limitBytes ? ` | head -c ${limitBytes}` : '')], { cwd: tmp, timeout: 5000 });
   return r.stdout;
 }

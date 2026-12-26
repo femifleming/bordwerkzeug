@@ -3,12 +3,13 @@
 // triggers and a metronome, PRE), then the evaluator in C, then follow your own Orca Seaflake port
 // from C source to a .hex on the module. The bench tests your functions against a reference
 // interpreter (tt.js) and draws a faceplate from your interpreter's state.
+import { deepLessons, deepPuzzles, DEEP_NAMES, deepTests } from './lessons-deep.js';
 import { cBench, passes } from './lab.js';
 import { ttLab } from './bench.js';
 import { simulate, compileLine, N as refN } from './tt.js';
 import * as P from './parts.js';
 
-const NAMES = ['FLASH', 'RAM', 'percentOfFlash', 'tokenize', 'isNumber', 'splitLine', 'evaluate', 'OPS', 'vars', 'now', 'outputs',
+const NAMES = [...DEEP_NAMES, 'FLASH', 'RAM', 'percentOfFlash', 'tokenize', 'isNumber', 'splitLine', 'evaluate', 'OPS', 'vars', 'now', 'outputs',
   'scripts', 'loadScene', 'runLine', 'runScript', 'handle', 'tick', 'metro', 'queue', 'everyCount', 'parseHexLine', 'checksum'];
 
 // ------------------------------------------------------------------ test helpers
@@ -555,6 +556,7 @@ dfu-programmer at32uc3b0512 start</pre>
       ],
       outro: `Source, cross-compiler, linker script, .hex, bootloader: the road from your text editor to a module in a case. You've walked all of it.`,
     },
+    ...deepLessons,
   ],
 
   playground: { bench: 'machine', lang: 'js', file: 'my-teletype.js',
@@ -564,6 +566,7 @@ dfu-programmer at32uc3b0512 start</pre>
     starter: P.CORE + '\n' + P.PRE + '\n' + P.HANDLE + '\n' + P.TICK + `\nloadScene(\`${LIVE}\`)\nrunScript('I')\n` },
 
   puzzles: [
+    ...deepPuzzles,
     { id: 'tt-rand', title: 'add RAND', bench: 'lab', lang: 'js',
       say: '<p>Give your interpreter <code>RAND n</code>: a random whole number from 0 to n, both included. <code>Math.random()</code> gives a fraction from 0 up to (not including) 1.</p>',
       task: 'Add <code>OPS.RAND</code>.',
@@ -607,7 +610,7 @@ dfu-programmer at32uc3b0512 start</pre>
       solution: `function checksum(line) {\n  let sum = 0\n  for (let k = 1; k < line.length; k += 2) sum += parseInt(line.slice(k, k + 2), 16)\n  return ((256 - sum % 256) % 256).toString(16).toUpperCase().padStart(2, '0')\n}\n\nprint(checksum(':0200000480' + '00'))\n` },
   ],
 
-  tests: [
+  tests: [ ...deepTests,
     { name: 'the reference interpreter reads prefix and runs scripts', run: async () => {
       const r = simulate('MUL ADD 1 2 4\n#1\nCV 1 N 7\nTR.P 1', { triggers: [[0, 1]], ms: 200 });
       return r.ok && r.prints[0].value === 12 && r.notes[0].semis === 7 ? true : JSON.stringify(r).slice(0, 200);

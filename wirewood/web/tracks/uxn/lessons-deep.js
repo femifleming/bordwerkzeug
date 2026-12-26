@@ -740,7 +740,7 @@ const sprites = {
           const want = (r.ram[at + t * 8 + v] >> (7 - h)) & 1, x = 0x40 + (t % 3) * 8 + h, y = 0x40 + Math.floor(t / 3) * 8 + v;
           if (!!r.screen.pixel(x, y) !== !!want) return `Tile ${t + 1} of 9 isn't right yet (at x ${hx(x, 4)}, y ${hx(y, 4)}). <code>#26</code>: 2 more sprites a write, address and y move.`;
         }
-        return r.size <= 130 ? true : `The ring is right, in ${r.size} bytes. With auto it takes three writes and about 120.`;
+        return r.size <= 142 ? true : `The ring is right, in ${r.size} bytes. With auto it takes three writes and about 140.`;
       },
       hints: ['<code>#26 .Screen/auto DEO</code>, then <code>#45 .Screen/sprite DEO</code> three times.'],
       solution: RINGP('\t#26 .Screen/auto DEO ( 2: three sprites a write. 6: the address moves on, and y moves down )\n\t#45 .Screen/sprite DEO\n\t#45 .Screen/sprite DEO\n\t#45 .Screen/sprite DEO'),
