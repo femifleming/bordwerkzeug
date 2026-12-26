@@ -1,0 +1,93 @@
+/* The colours, the same five sets as Flugschreiber: flight (the first look), ink, sand, cobalt and signal, each dark and
+   light. The body carries data-scheme and data-theme, and so may any element inside it: a module's own device stays
+   dark (core/look.js), whatever the page around it does. A set is values and nothing else: no rule asks which is on.
+   --field-a is the page, --field-b a field on it, --field-c where the work happens. --orange is the set's one signal
+   as a fill, --signal the same as type. --t-* are the editor's hues, --fig-* the lines of a plot. */
+[data-scheme='flight'][data-theme='dark'] {
+  --field-a: #252321; --field-b: #1a1917; --field-c: #0d0d0c;
+  --text: #e9e5dc; --dim: #a39d95; --faint: #948f88; --rule: rgba(233, 229, 220, 0.13); --veil: rgba(233, 229, 220, 0.07); --sel: rgba(242, 167, 29, 0.32);
+  --orange: #f2a71d; --on-orange: #131311; --signal: #f2a71d;
+  --bad: #ff6a56; --on-bad: #131311; --good: #8fd18a; --blue: #8c9dff;
+  --head: #0d0d0c; --head-ink: #e9e5dc; --head-signal: #f2a71d;
+  --t-s: #e8b673; --t-k: #ef9a7b; --t-n: #c3b3f6; --t-f: #8fc7e8; --t-m: #e0a3cd; --t-v: #9fd6b0;
+}
+[data-scheme='flight'][data-theme='light'] {
+  --field-a: #b5aea9; --field-b: #d3cec6; --field-c: #edeae2;
+  --text: #131311; --dim: #3d3a36; --faint: #403c39; --rule: rgba(19, 19, 17, 0.16); --veil: rgba(19, 19, 17, 0.07); --sel: rgba(242, 167, 29, 0.42);
+  --orange: #f2a71d; --on-orange: #131311; --signal: #573400;
+  --bad: #860e02; --on-bad: #fff; --good: #1d5e25; --blue: #1c2f9e;
+  --head: #131311; --head-ink: #edeae2; --head-signal: #f2a71d;
+  --t-s: #6b4300; --t-k: #8f2a10; --t-n: #5230a8; --t-f: #0f4a78; --t-m: #8a1f63; --t-v: #17552f;
+}
+[data-scheme='ink'][data-theme='dark'] {
+  --field-a: #000; --field-b: #0b0b0b; --field-c: #141414;
+  --text: #f4f4f4; --dim: #a0a0a0; --faint: #828282; --rule: #2c2c2c; --veil: rgba(244, 244, 244, 0.07); --sel: rgba(242, 167, 29, 0.34);
+  --orange: #f2a71d; --on-orange: #000; --signal: #f2a71d;
+  --bad: #ff5a46; --on-bad: #000; --good: #8fd18a; --blue: #7089ff;
+  --head: #000; --head-ink: #f4f4f4; --head-signal: #f2a71d;
+  --t-s: #e8b673; --t-k: #ef9a7b; --t-n: #c3b3f6; --t-f: #8fc7e8; --t-m: #e0a3cd; --t-v: #9fd6b0;
+}
+[data-scheme='ink'][data-theme='light'] {
+  --field-a: #fff; --field-b: #f4f4f4; --field-c: #e8e8e8;
+  --text: #000; --dim: #505050; --faint: #666; --rule: #cfcfcf; --veil: rgba(0, 0, 0, 0.07); --sel: rgba(242, 167, 29, 0.42);
+  --orange: #f2a71d; --on-orange: #000; --signal: #8a5800;
+  --bad: #c01c08; --on-bad: #fff; --good: #1d5e25; --blue: #2340d9;
+  --head: #000; --head-ink: #e8e8e8; --head-signal: #f2a71d;
+  --t-s: #6b4300; --t-k: #8f2a10; --t-n: #5230a8; --t-f: #0f4a78; --t-m: #8a1f63; --t-v: #17552f;
+}
+[data-scheme='sand'][data-theme='dark'] {
+  --field-a: #33291c; --field-b: #251d13; --field-c: #17120b;
+  --text: #f0e4cd; --dim: #b8a98d; --faint: #a89a80; --rule: rgba(240, 228, 205, 0.14); --veil: rgba(240, 228, 205, 0.07); --sel: rgba(255, 107, 26, 0.36);
+  --orange: #ff6b1a; --on-orange: #17120b; --signal: #ff8a47;
+  --bad: #ff7f7f; --on-bad: #17120b; --good: #8fd18a; --blue: #9fb0ff;
+  --head: #17120b; --head-ink: #f0e4cd; --head-signal: #ff6b1a;
+  --t-s: #e8b673; --t-k: #ef9a7b; --t-n: #c3b3f6; --t-f: #8fc7e8; --t-m: #e0a3cd; --t-v: #9fd6b0;
+}
+[data-scheme='sand'][data-theme='light'] {
+  --field-a: #e4d8bd; --field-b: #eee5d0; --field-c: #f7f1e3;
+  --text: #17120b; --dim: #5a503d; --faint: #615641; --rule: rgba(23, 18, 11, 0.16); --veil: rgba(23, 18, 11, 0.07); --sel: rgba(255, 107, 26, 0.32);
+  --orange: #ff6b1a; --on-orange: #17120b; --signal: #963500;
+  --bad: #b01232; --on-bad: #fff; --good: #1d5e25; --blue: #2438a8;
+  --head: #17120b; --head-ink: #f7f1e3; --head-signal: #ff6b1a;
+  --t-s: #6b4300; --t-k: #8f2a10; --t-n: #5230a8; --t-f: #0f4a78; --t-m: #8a1f63; --t-v: #17552f;
+}
+[data-scheme='cobalt'][data-theme='dark'] {
+  --field-a: #14308f; --field-b: #0e2575; --field-c: #081a59;
+  --text: #eef1ff; --dim: #b4c1f2; --faint: #aab8ee; --rule: rgba(238, 241, 255, 0.17); --veil: rgba(238, 241, 255, 0.07); --sel: rgba(255, 194, 26, 0.32);
+  --orange: #ffc21a; --on-orange: #081a59; --signal: #ffc21a;
+  --bad: #ffa294; --on-bad: #081a59; --good: #8fd18a; --blue: #b5c3ff;
+  --head: #081a59; --head-ink: #eef1ff; --head-signal: #ffc21a;
+  --t-s: #e8b673; --t-k: #ef9a7b; --t-n: #c3b3f6; --t-f: #8fc7e8; --t-m: #e0a3cd; --t-v: #9fd6b0;
+}
+[data-scheme='cobalt'][data-theme='light'] {
+  --field-a: #d3dcf8; --field-b: #e2e9fc; --field-c: #f1f4ff;
+  --text: #081a59; --dim: #3f5194; --faint: #475a9e; --rule: rgba(8, 26, 89, 0.17); --veil: rgba(8, 26, 89, 0.07); --sel: rgba(255, 194, 26, 0.5);
+  --orange: #ffc21a; --on-orange: #081a59; --signal: #704800;
+  --bad: #b01a04; --on-bad: #fff; --good: #1d5e25; --blue: #1b36b8;
+  --head: #081a59; --head-ink: #f1f4ff; --head-signal: #ffc21a;
+  --t-s: #6b4300; --t-k: #8f2a10; --t-n: #5230a8; --t-f: #0f4a78; --t-m: #8a1f63; --t-v: #17552f;
+}
+[data-scheme='signal'][data-theme='dark'] {
+  --field-a: #221c1b; --field-b: #181413; --field-c: #0d0a0a;
+  --text: #f1e9e7; --dim: #a89d9a; --faint: #978c89; --rule: rgba(241, 233, 231, 0.13); --veil: rgba(241, 233, 231, 0.07); --sel: rgba(255, 69, 48, 0.4);
+  --orange: #ff4530; --on-orange: #0d0a0a; --signal: #ff6552;
+  --bad: #ffc21a; --on-bad: #0d0a0a; --good: #8fd18a; --blue: #93a3ff;
+  --head: #0d0a0a; --head-ink: #f1e9e7; --head-signal: #ff4530;
+  --t-s: #e8b673; --t-k: #ef9a7b; --t-n: #c3b3f6; --t-f: #8fc7e8; --t-m: #e0a3cd; --t-v: #9fd6b0;
+}
+[data-scheme='signal'][data-theme='light'] {
+  --field-a: #e0dad8; --field-b: #ebe7e5; --field-c: #f6f3f2;
+  --text: #140d0c; --dim: #5a504d; --faint: #615653; --rule: rgba(20, 13, 12, 0.16); --veil: rgba(20, 13, 12, 0.07); --sel: rgba(255, 69, 48, 0.28);
+  --orange: #ff4530; --on-orange: #140d0c; --signal: #ad1400;
+  --bad: #6b4900; --on-bad: #fff; --good: #1d5e25; --blue: #2036a6;
+  --head: #140d0c; --head-ink: #f6f3f2; --head-signal: #ff4530;
+  --t-s: #6b4300; --t-k: #8f2a10; --t-n: #5230a8; --t-f: #0f4a78; --t-m: #8a1f63; --t-v: #17552f;
+}
+[data-scheme][data-theme] {
+  color: var(--text);
+  --head-dim: color-mix(in srgb, var(--head-ink) 66%, var(--head)); --head-hover: color-mix(in srgb, var(--head-ink) 16%, var(--head));
+  /* the names the modules' own style sheets use */
+  --bg: var(--field-c); --bg2: var(--field-b); --bg3: var(--field-a); --line: var(--rule); --lamp: var(--orange);
+  --fig-0: var(--signal); --fig-1: var(--text); --fig-2: var(--t-f); --fig-3: var(--good); --fig-4: var(--t-n); --fig-5: var(--t-k); --fig-6: var(--t-m); --fig-7: var(--dim);
+}
+[data-theme='dark'] { color-scheme: dark; } [data-theme='light'] { color-scheme: light; }

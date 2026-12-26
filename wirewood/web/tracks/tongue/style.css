@@ -38,7 +38,7 @@
 /* the grid */
 .tongue-grid { display: inline-flex; flex-direction: column; gap: 2px; background: var(--bg); padding: 8px; border: 0; max-width: 100%; overflow-x: auto; }
 .tongue-row { display: flex; gap: 2px; }
-.tongue-grid .g { width: 22px; height: 24px; display: grid; place-items: center; font: 14px var(--mono); color: #4b443c; }
+.tongue-grid .g { width: 22px; height: 24px; display: grid; place-items: center; font: 14px var(--mono); color: color-mix(in srgb, var(--text) 52%, var(--field-c)); }
 .tongue-grid .g.n { color: #d68fc0; } .tongue-grid .g.d { color: var(--lamp); }
 .tongue-grid .g.on { background: #d68fc0; color: #2a0f22; }
 

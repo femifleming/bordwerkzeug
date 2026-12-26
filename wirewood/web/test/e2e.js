@@ -3,6 +3,8 @@
 //   Wirewood --e2e            everything but a plug-in build
 //   Wirewood --e2e plugin     ... and a real plug-in build (minutes)
 //   Wirewood --e2e verify     after a run: is what it saved still there after a restart?
+//   Wirewood --e2e looks      only the colours
+// WIREWOOD_QUIET=1 keeps the window behind the others, so you can go on working.
 // It uses its own progress file (progress-e2e.json), so yours is never touched.
 const lines = []; let failed = 0;
 const errors = [];
@@ -64,6 +66,7 @@ export async function run({ main, tracks, ww }) {
   progress.data = { done: {}, sparks: 0, days: [], made: 0, puzzles: {} }; progress.save();
 
   const t0 = Date.now();
+  if (q.has('looks')) { await looks(main, ww); log(errors.length === 0, 'no uncaught errors', errors.join(' | ')); restore(); return api('selftest.done', { lines, failed }); }
   await rack(main, tracks);
   await trackPages(main, tracks);
   await aLessonLikeAPerson(main, ww);
@@ -72,6 +75,7 @@ export async function run({ main, tracks, ww }) {
   await today(main, ww);
   await warmup(main, ww);
   await files(main);
+  await looks(main, ww);
   await sound(ww);
   await tools(ww, q.has('plugin'));
   await everyStep(main, tracks, ww);
@@ -100,6 +104,29 @@ async function trackPages(main, tracks) {
     const n = $$('.lesson-list li').length;
     log(n === t.lessons.length && n > 0 && watchErrors() === e, `${t.id}: its page lists ${n} lessons`, errors.slice(e).join(' | '));
   }
+}
+
+// ---------------------------------------------------------------- the colours
+async function looks(main, ww) {
+  const { progress } = ww, body = document.body, on = () => body.dataset.scheme + ' ' + body.dataset.theme;
+  const ground = () => getComputedStyle(body).backgroundColor + getComputedStyle($('header')).backgroundColor + getComputedStyle(body).color;
+  await go(main, '#/colours');
+  log($$('.look-set').length === 5 && $$('.look-modes button').length === 3, 'five sets of colours, and dark, light and auto');
+  const seen = new Set();
+  for (const s of ['flight', 'ink', 'sand', 'cobalt', 'signal']) for (const t of ['dark', 'light']) {
+    $(`[data-set=${s}]`).click(); $(`[data-mode=${t}]`).click();
+    if (on() === `${s} ${t}` && $('.look-set.on').dataset.set === s && $('.look-modes .on').dataset.mode === t) seen.add(ground());
+  }
+  log(seen.size === 10, 'the ten looks are ten different looks', seen.size);
+  $('[data-mode=auto]').click();
+  log(body.dataset.theme === (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), 'auto follows the computer');
+  $('[data-set=sand]').click(); $('[data-mode=dark]').click(); $('.look-set.on').focus(); key($('.look-set.on'), 'ArrowDown');
+  log(on() === 'cobalt dark' && document.activeElement === $('.look-set.on'), 'the arrow keys walk through the sets', on());
+  key(body, 'D', { shiftKey: true, metaKey: true });
+  log(on() === 'cobalt light' && progress.data.look.theme === 'light', 'shift cmd D turns dark to light', on());
+  await go(main, '#/learn/orca/' + (await import('../tracks/orca/track.js')).default.lessons[0].id);
+  const b = $('.bench');
+  log(b && b.dataset.theme === 'dark' && b.dataset.scheme === 'cobalt' && on() === 'cobalt light', 'a device keeps a dark ground in the same set', b && b.dataset.theme);
 }
 
 // ---------------------------------------------------------------- one whole lesson, like a person
@@ -420,6 +447,7 @@ async function verify({ main, tracks, ww }) {
   const { progress, api } = ww;
   log(progress.isDone('signal', 'hello'), 'after a restart: the finished lesson is still done');
   log(((progress.data.keys || {}).runs || []).length >= 1, 'after a restart: the typing run is still there');
+  log((progress.data.look || {}).scheme === 'cobalt' && document.body.dataset.scheme === 'cobalt' && document.body.dataset.theme === 'light', 'after a restart: the colours are still the chosen ones', JSON.stringify(progress.data.look));
   await go(main, '#/');
   const signal = $$('.module').find(m => /signal/.test(m.textContent));
   log(signal && $$('.led.lit', signal).length === 1, 'after a restart: its LED is still lit');

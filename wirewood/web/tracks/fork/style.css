@@ -66,5 +66,5 @@
 .fork-lcd.bad { color: var(--bad); background: var(--bg); }
 .fork-hex { font: 10px/1.6 var(--mono); letter-spacing: -0.02em; color: var(--dim); background: var(--bg); border: 0; padding: 8px 10px; overflow-x: auto; white-space: pre; }
 .fork-hex i { font-style: normal; color: var(--faint); }
-.fork-hex span.z { color: #4d463e; }
+.fork-hex span.z { color: color-mix(in srgb, var(--text) 52%, var(--field-c)); }
 .fork-hex span.chg { color: #1a170a; background: #e8d27a; }

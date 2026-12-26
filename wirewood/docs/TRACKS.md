@@ -177,9 +177,18 @@ every module is on it once and that nothing leans on something later. A new modu
 
 ## The look
 
-One dark ground, hairlines, one orange for the one thing that matters, warm greys, small lower-case labels, one huge thing at most.
+Hairlines, one orange for the one thing that matters, warm greys, small lower-case labels, one huge thing at most.
 Square corners only: nothing rounded, slanted, rotated, glowing or shadowed. A picture explains or it isn't there. Colours come from
-the variables in `web/css/wirewood.css` (`--field-a --field-b --field-c --text --dim --faint --rule --orange --on-orange --good --bad --blue`).
+the variables in `web/css/themes.css` (`--field-a --field-b --field-c --text --dim --faint --rule --orange --on-orange --signal --good --bad --on-bad --blue`,
+and `--fig-0` to `--fig-7` for a figure's lines).
+
+There are five sets of colours, each dark and light, so:
+- `--orange` is a ground or a mark, with `--on-orange` for the words on it. Words in the signal colour are `--signal`.
+- Your bench is a device: it keeps a dark ground in every set, so its own fixed colours are safe there. A bench made only of
+  the variables and `fig.js` can follow the page instead: return `page: true` with its other functions.
+- Everything outside the bench (lesson text, the intro, notes, your classes in them) is on the page's ground, which can be light: only variables there.
+- `Wirewood --selftest colours:<id>` measures every word of every step in all ten looks (4.5:1 on the page, 3:1 in a device).
+  A photograph in another set: `make shot PAGE='#/learn/<id>/<lesson>?scheme=sand&theme=light'`.
 
 ## Testing (do all of these before you report)
 

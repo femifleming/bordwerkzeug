@@ -1,8 +1,8 @@
 /* pixels: an OLED in a dark bezel */
 .pix-bezel { position: relative; background: var(--bg3); border: 0; padding: 12px 14px 16px; }
-.pix-label { display: flex; justify-content: space-between; font: 10.5px var(--mono); letter-spacing: .02em; color: #7f8a91; margin: 0 6px 8px; }
-.pix-spec { color: #9fd3e6; }
-.pix-bezel.oct .pix-spec { color: #ffd36e; }
+.pix-label { display: flex; justify-content: space-between; font: 10.5px var(--mono); letter-spacing: .02em; color: var(--dim); margin: 0 6px 8px; }
+.pix-spec { color: var(--text); }
+
 .pix-screw { position: absolute; width: 7px; height: 7px; top: 6px; display: none; }
 .pix-screw.a { left: 6px; } .pix-screw.b { right: 6px; }
 .pix-glass { position: relative; background: #07090b; padding: 0; display: flex; justify-content: center; align-items: center; overflow: hidden; min-height: 120px; }

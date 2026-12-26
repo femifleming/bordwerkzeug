@@ -94,6 +94,7 @@ export function pythonBench(base = {}) {
       stage.append(h('div', { class: 'py-tests' }, r.tests.map(t => h('div', { class: t.ok ? 'ok' : t.ok === false ? 'no' : 'skip' }, h('i'), h('span', {}, t.name), t.ok === false ? h('small', {}, (t.why || '').split('\n').pop().replace(/^E\s+/, '')) : null))));
     };
     return {
+      page: true,
       step(s) { step = s || {}; open = null; paint(); clear(); foot.textContent = ''; draw(step.fig); if (!step.fig) stage.append(h('div', { class: 'py-idle' }, h('span', {}, step.py && step.py.pytest ? 'the tests report here' : 'what your program draws appears here'))); },
       async run(code, s) {
         step = s || step;
@@ -115,7 +116,7 @@ export function figureBench() {
     let stop = null;
     const clear = () => { stop && stop(); stop = null; el.replaceChildren(); };
     return {
-      noRun: true, ownsEditor: false,
+      noRun: true, ownsEditor: false, page: true,
       step(s) { clear(); const box = h('div', { class: 'py' }); el.append(box); if (typeof s.fig === 'function') { const f = s.fig(box, ww, ctx); stop = typeof f === 'function' ? f : f && f.stop ? () => f.stop() : null; } else if (s.fig) { const f = figure(box, s.fig); stop = () => f.stop(); } },
       load(v) { ctx._load = v; }, async run(code) { return { ok: true, code }; }, stop() {}, destroy() { clear(); },
     };

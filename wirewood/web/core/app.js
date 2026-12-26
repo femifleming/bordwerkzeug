@@ -1,7 +1,9 @@
 // Wirewood's pages. The address after # says which one: #/ the rack, #/track/orca, #/learn/orca/2,
 // #/play/orca, #/today, #/selftest. Each page is a function that fills <main>.
 import ww, { h, api, audio, progress, toast, celebrate } from './ww.js';
-import { editor, addLanguage } from './editor.js';
+import { editor, addLanguage, paint } from './editor.js';
+import { figure } from './fig.js';
+import { applyLook, flipLook, groundOf, lookPage } from './look.js';
 import { TRACKS } from '../tracks/index.js';
 import { route as layRoute, stopsOf } from './path.js';
 import { scramble, typewriter, rise, grow, countTo, blockwipe } from './motion.js';
@@ -17,13 +19,13 @@ async function loadTracks() {
   const loaded = await Promise.all(TRACKS.map(async id => {
     try {
       const m = await import(`../tracks/${id}/track.js`);
-      const t = m.default;
+      const t = m.default; t.color = t.color || '#c8bfa9';
       for (const [name, def] of Object.entries(t.languages || {})) Array.isArray(def) ? addLanguage(name, def) : addLanguage(name, def.rules || [], def);   // rules, or { rules, words, snippets, comment, pairs }
       if (t.css) document.head.append(h('link', { rel: 'stylesheet', href: t.css }));   // a module's own look
       return t;
     } catch (e) {
       console.error('track', id, e);
-      return { id, name: id, broken: String(e && e.stack || e), color: '#553', lessons: [], benches: {} };
+      return { id, name: id, broken: String(e && e.stack || e), color: '#a39a86', lessons: [], benches: {} };
     }
   }));
   stages = layRoute(loaded);
@@ -48,7 +50,8 @@ function topbar() {
       h('a', { href: '#/' }, 'the route'),
       h('a', { href: '#/today' }, "today's patch"),
       h('a', { href: '#/warmup' }, 'warm-up'),
-      h('a', { href: '#/files' }, 'my files')),
+      h('a', { href: '#/files' }, 'my files'),
+      h('a', { href: '#/colours' }, 'colours')),
     h('div', { class: 'meters' },
       streakEl,
       sparks,
@@ -70,7 +73,7 @@ function footbar() {
 }
 
 // which tab is lit, the counter beside it, and the line under the bar that slides to it
-const TABS = { rack: 1, track: 1, learn: 1, play: 1, today: 2, warmup: 3, files: 4 };
+const TABS = { rack: 1, track: 1, learn: 1, play: 1, today: 2, warmup: 3, files: 4, colours: 5 };
 function chrome(page) {
   const n = TABS[page] || 0, links = [...document.querySelectorAll('header.top nav a')];
   links.forEach((a, i) => a.classList.toggle('on', i + 1 === n));
@@ -187,7 +190,7 @@ function trackPage(id) {
 function mountBench(t, name, el, ctx) {
   const make = name && t.benches && t.benches[name];
   if (!make) { el.replaceChildren(); return null; }
-  try { return make(el, ww, ctx) || null; }
+  try { groundOf(el, false); const b = make(el, ww, ctx) || null; groundOf(el, !!(b && b.page)); return b; }
   catch (e) { el.replaceChildren(h('pre', { class: 'err' }, 'this bench broke: ' + e)); return null; }
 }
 
@@ -493,6 +496,12 @@ async function selftestPage() {
   let failed = 0;
   const log = (ok, what) => { const l = (ok ? 'ok   ' : 'FAIL ') + what; lines.push(l); out.textContent += l + '\n'; if (!ok) failed++; };
   const only = new URLSearchParams(location.hash.split('?')[1] || '').get('track');
+  if (only && only.split(':')[0] === 'colours') {                    // can every word be read, in all ten looks?
+    const home = location.hash, show = p => { history.replaceState(null, '', p); route(); };
+    await (await import('../test/colours.js')).run({ only: only.split(':')[1], tracks, log, go: show, lessonView, stop: () => { current && current.stop && current.stop(); } });
+    history.replaceState(null, '', home); main.dataset.view = 'selftest'; main.replaceChildren(h('h1', {}, 'self-test'), out);
+    api('selftest.done', { lines, failed }); return;
+  }
   for (const t of tracks) {
     if (only && t.id !== only) continue;
     if (t.broken) { log(false, `${t.id}: didn't load: ${t.broken.split('\n')[0]}`); continue; }
@@ -542,6 +551,7 @@ function route() {
   const [, page, a, b] = (location.hash.split('?')[0] || '#/').split('/');
   window.scrollTo(0, 0);
   document.body.dataset.page = page || 'rack';
+  applyLook();
   chrome(page || 'rack');
   if (page === 'track') return trackPage(a);
   if (page === 'learn') return lessonPage(a, b);
@@ -549,18 +559,22 @@ function route() {
   if (page === 'today') return todayPage();
   if (page === 'warmup') return warmupPage();
   if (page === 'files') return filesPage();
+  if (page === 'colours') { current = lookPage(main, { figure, paint }); return; }
   if (page === 'selftest') return selftestPage();
   if (page === 'e2e' && globalThis.WIREWOOD_E2E) return import('../test/e2e.js').then(m => m.run({ main, tracks, ww, editor }));
   return rackPage();
 }
 
 (async function start() {
+  applyLook();
   await progress.load();
+  applyLook();
   await loadTracks();
   if (globalThis.WIREWOOD_SHOT) audio.out.gain.value = 0;   // a screenshot (--shot) may run a lesson's code, but never out loud
   document.body.prepend(topbar());
   document.body.append(footbar());
   addEventListener('hashchange', route);
+  addEventListener('keydown', e => { if (e.shiftKey && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); flipLook(); } });
   if (document.fonts && document.fonts.load) document.fonts.load('11px Plex').then(() => chrome(document.body.dataset.page), () => {});   // the line under the tabs, once the type has its real width
   // the first click anywhere lets sound play (browsers start quiet)
   addEventListener('pointerdown', () => audio.ctx, { once: true });

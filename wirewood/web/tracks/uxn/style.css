@@ -17,7 +17,7 @@
 .uxn-mem { font: 11px/1.6 var(--mono); background: var(--bg); border: 0; padding: 4px 6px; margin-bottom: 6px; overflow: hidden; }
 .uxn-memrow { display: flex; gap: 3px; white-space: nowrap; }
 .uxn-addr { color: var(--faint); margin-right: 4px; }
-.uxn-b { color: var(--text); } .uxn-b.zero { color: #4a443c; }
+.uxn-b { color: var(--text); } .uxn-b.zero { color: color-mix(in srgb, var(--text) 52%, var(--field-c)); }
 .uxn-b.here { background: var(--orange); color: var(--on-orange); }
 .uxn-console { margin: 0; min-height: 44px; max-height: 120px; overflow: auto; background: var(--bg); border: 0; padding: 6px 8px; font: 12px/1.45 var(--mono); color: var(--text); white-space: pre-wrap; }
 .uxn-scope { width: 100%; height: 90px; display: block; background: #17112b; image-rendering: pixelated; }

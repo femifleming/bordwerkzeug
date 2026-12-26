@@ -15,7 +15,7 @@ import WebKit
 
 let fm = FileManager.default
 let e2eMode = CommandLine.arguments.contains("--e2e")      // the end-to-end test: its own progress file
-let quietRun = CommandLine.arguments.contains("--shot") || CommandLine.arguments.contains("--selftest")   // these stay in the background
+let quietRun = CommandLine.arguments.contains("--shot") || CommandLine.arguments.contains("--selftest") || (e2eMode && ProcessInfo.processInfo.environment["WIREWOOD_QUIET"] != nil)   // these stay in the background
 let home = fm.homeDirectoryForCurrentUser
 let support = home.appendingPathComponent("Library/Application Support/Wirewood")
 let documents = home.appendingPathComponent("Documents/Wirewood")       // what you make: yours to open and keep

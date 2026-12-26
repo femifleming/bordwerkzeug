@@ -17,7 +17,7 @@
 import { h } from './ww.js';
 import { motion, grow, rise, crosshair, scramble } from './motion.js';
 
-export const COLORS = ['#f2a71d', '#e9e5dc', '#7fb2e5', '#8fd18a', '#b9a6f2', '#ef9a7b', '#d68fc0', '#8e8982'];
+export const COLORS = Array.from({ length: 8 }, (_, i) => `var(--fig-${i})`);     // css/themes.css has them, for each set of colours
 export function svg(tag, attrs = {}, ...kids) {
   const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); }
@@ -34,7 +34,7 @@ function ticks(lo, hi, n = 5) {
 const spread = list => { let lo = Infinity, hi = -Infinity; for (const l of list) for (const v of l) if (isFinite(v) && v !== null) { if (v < lo) lo = v; if (v > hi) hi = v; } return lo === Infinity ? [0, 1] : lo === hi ? [lo - 1, hi + 1] : [lo, hi]; };
 
 function plot(host, d) {
-  const W = d.w || 460, H = d.h || 230, L = 44, R = 12, T = 10, B = 30;
+  const W = d.w || 460, H = d.h || 230, L = 44, R = 12, T = d.ylabel ? 24 : 10, B = 30;
   const S = (d.series || []).map(s => ({ ...s, x: s.x || s.y.map((_, i) => i) }));
   const bars = S.some(s => s.as === 'bars');
   let xr = d.xr || spread(S.map(s => s.x)), yr = d.yr || spread([...S.map(s => s.y), ...(bars ? [[0]] : [])]);
@@ -48,7 +48,7 @@ function plot(host, d) {
   else for (const v of ticks(xr[0], xr[1], 6)) g.append(svg('text', { x: px(v), y: H - B + 13, class: 'fig-num mid' }, num(v)));
   g.append(svg('line', { x1: L, x2: W - R, y1: py(Math.max(yr[0], Math.min(yr[1], 0))), y2: py(Math.max(yr[0], Math.min(yr[1], 0))), class: 'fig-axis' }));
   if (d.xlabel) g.append(svg('text', { x: W - R, y: H - 4, class: 'fig-num end' }, d.xlabel));
-  if (d.ylabel) g.append(svg('text', { x: L + 4, y: T + 6, class: 'fig-num' }, d.ylabel));
+  if (d.ylabel) g.append(svg('text', { x: 4, y: 11, class: 'fig-num' }, d.ylabel));
   const nb = S.filter(s => s.as === 'bars').length; let b = 0;
   const drawn = [];
   S.forEach((s, i) => {
@@ -85,7 +85,7 @@ function matrix(host, d) {
   host.append(h('div', { class: 'fig-matrix' + (show ? '' : ' dense'), style: { 'grid-template-columns': (d.rowNames ? 'auto ' : '') + `repeat(${n}, minmax(${show ? 34 : 3}px, 1fr))` } },
     d.colNames ? [d.rowNames ? h('b', {}) : null, d.colNames.map(c => h('b', {}, c))] : null,
     d.rows.map((r, i) => [d.rowNames ? h('b', { class: 'row' }, d.rowNames[i] ?? '') : null,
-      r.map((v, j) => h('i', { style: { background: shade(v), color: typeof v === 'number' && Math.abs(v) / top > 0.55 ? 'var(--on-orange)' : '' }, class: (d.marks || []).some(m => m[0] === i && m[1] === j) ? 'look' : '', title: `${d.rowNames ? d.rowNames[i] : i}, ${d.colNames ? d.colNames[j] : j}: ${num(v)}` }, show ? (typeof v === 'number' ? (d.digits != null ? v.toFixed(d.digits) : num(+v.toFixed(2))) : String(v ?? '')) : ''))])));
+      r.map((v, j) => h('i', { style: { background: shade(v), color: typeof v === 'number' && Math.abs(v) / top > 0.55 ? (v < 0 ? 'var(--on-bad)' : 'var(--on-orange)') : '' }, class: (d.marks || []).some(m => m[0] === i && m[1] === j) ? 'look' : '', title: `${d.rowNames ? d.rowNames[i] : i}, ${d.colNames ? d.colNames[j] : j}: ${num(v)}` }, show ? (typeof v === 'number' ? (d.digits != null ? v.toFixed(d.digits) : num(+v.toFixed(2))) : String(v ?? '')) : ''))])));
 }
 function table(host, d) {
   const rows = d.rows.slice(0, 200);
