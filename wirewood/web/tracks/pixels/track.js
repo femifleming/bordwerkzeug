@@ -8,6 +8,7 @@ import { oledBench, oledCBench, dreamPanel } from './bench.js';
 import { W, H, px, count, diff, centroid, greys, mean, tops, bestShift, runProgram, parseFrames, dreamFrame, runOledC, SINE64, WORDS } from './pix.js';
 import DREAM_C from './dreamc.js';
 import { motionBench } from './motionbench.js';
+import DEEP from './lessons-deep.js';
 import { MOTION_LESSONS, MOTION_PUZZLES } from './lessons-motion.js';
 
 const C = String.raw;
@@ -995,6 +996,7 @@ int main(void)
     },
     // ------------------------------------------------------------------ 9, 10, 11: motion graphics (lessons-motion.js)
     ...MOTION_LESSONS,
+    ...DEEP,
   ],
 
   playground: {
