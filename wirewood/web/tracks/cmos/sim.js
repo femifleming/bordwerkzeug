@@ -84,6 +84,10 @@ export const PARTS = {
   ext: { name: 'a signal from outside', outs: ['o'], ins: [] },
   inp: { name: 'input stage', what: 'a jack and up to three resistors: series, to VDD, to VSS', outs: ['o'], ins: ['i'] },
   npn: { name: 'transistor input', what: 'an NPN transistor that turns any gate over 0.65 V into a full-swing (upside-down) logic signal', outs: ['o'], ins: ['i'] },
+  cmp: { name: 'comparator', what: 'half an LM393: a sound comes in, a clean logic square comes out', outs: ['o'], ins: ['i'] },
+  slope: { name: 'slope', what: 'a voltage that climbs and falls at set speeds, and says when it is done', outs: ['o', 'e'], ins: ['t', 'cv'] },
+  vac: { name: 'vactrol', what: 'a lamp and a photocell in one dark tube: a voltage sets how much sound gets through', outs: ['o'], ins: ['a', 'c'] },
+  amp: { name: 'LM386', what: 'a power amplifier for a small 8 ohm speaker', outs: ['o'], ins: ['a', 'b'] },
 };
 export const isChip = t => !!CHIPS[t];
 /** the 40106's inverter n: [input pin, output pin] */
@@ -148,7 +152,8 @@ export function pinName(board, key) {
   if (!chip) return key;
   if (CHIPS[chip.type]) return `${id} pin ${pin} (${CHIPS[chip.type].pin[pin]})`;
   if (chip.type === 'inp' || chip.type === 'npn') return id + (pin === 'i' ? ' in' : ' out');
-  return id + (chip.type === 'dac' ? ' ' + pin : '');
+  const say = { t: 'trigger', cv: 'speed', e: 'END', a: 'in', b: 'second in', c: 'light', i: 'in', o: 'out' };
+  return id + (chip.type === 'dac' ? ' ' + pin : PARTS[chip.type].ins.length ? ' ' + (say[pin] || pin) : '');
 }
 
 /** the amplifier (if any) whose input is this pin: a CD4069UB inverter with a feedback resistor */
@@ -310,7 +315,7 @@ export class Sim {
     const rd = ([s, d]) => (s >= 0 ? v[s] : d);
     const slot = (c, pin) => idx.get(c.id + '.' + pin);
     const typeAt = key => { const x = b.chips.find(q => q.id === splitKey(key).id); return x ? x.type : ''; };
-    const analog = key => key && (key.startsWith('DAC.') || ['inp', 'ext'].includes(typeAt(key)) || (typeAt(key) === '4046' && splitKey(key).pin === '13')
+    const analog = key => key && (key.startsWith('DAC.') || ['inp', 'ext'].includes(typeAt(key)) || (typeAt(key) === '4046' && splitKey(key).pin === '13') || (['slope', 'vac'].includes(typeAt(key)) && splitKey(key).pin === 'o')
       || (typeAt(key) === '4066' && !!((b.chips.find(q => q.id === splitKey(key).id).hold || {})[splitKey(key).pin])) || !!ampAt(b, splitKey(key).id + '.' + (Object.values(CELL).find(u => u[1] === +splitKey(key).pin) || [])[0]));
     // a counter on a real board with no decoupling capacitor: now and then an oscillator's edge elsewhere looks like a clock
     const glitchy = c => real && !pw.decouple[c.id];
@@ -536,7 +541,7 @@ export class Sim {
           return () => {
             const t = sim.t / sr, ph = (t * hz) % 1;
             const x = wave === 'sine' ? (lo + hi) / 2 + (hi - lo) / 2 * Math.sin(2 * Math.PI * ph) : wave === 'tri' ? lo + (hi - lo) * (ph < 0.5 ? ph * 2 : 2 - ph * 2)
-              : wave === 'steps' ? seq[Math.floor(t * hz) % seq.length] : wave === 'dc' ? hi : ph < duty ? hi : lo;
+              : wave === 'voice' ? (lo + hi) / 2 + (hi - lo) / 4 * (Math.sin(2 * Math.PI * ph) + 1.2 * Math.sin(6 * Math.PI * ph) + 0.2 * (sim.rand() - 0.5)) : wave === 'steps' ? seq[Math.floor(t * hz) % seq.length] : wave === 'dc' ? hi : ph < duty ? hi : lo;
             nv[s] = x / (V * sim.rail);
           };
         }
@@ -557,6 +562,41 @@ export class Sim {
           // switches it on and pulls the output to 0 V; otherwise the output rests at VDD. Full swing, upside down.
           const i = input(c, 'i'), s = slot(c, 'o');
           return () => { nv[s] = rd(i) * V * sim.rail > VBE ? 0 : 1; };
+        }
+        case 'cmp': {
+          // an LM393 behind a capacitor: the signal swings round the threshold. A low-pass (fc) in front, hysteresis (volts) around it.
+          const i = input(c, 'i'), s = slot(c, 'o'), k = c.fc > 0 ? 1 - Math.exp(-2 * Math.PI * c.fc / sr) : 1, kd = 2 * Math.PI * 2 / sr, h = (c.hyst || 0) / 2;
+          return () => {
+            const x = rd(i) * V * sim.rail; st.dc += (x - st.dc) * kd; st.lp += (x - st.dc - st.lp) * k;
+            if (st.lp > h) st.on = 1; else if (st.lp < -h) st.on = 0;
+            nv[s] = st.on;
+          };
+        }
+        case 'slope': {
+          // up in `rise` seconds, down in `fall`; triggers are ignored until it is done (END high). cv: up to 3 octaves faster.
+          const t = input(c, 't'), cv = input(c, 'cv'), so = slot(c, 'o'), se = slot(c, 'e'), up = 1 / (Math.max(c.rise, 1e-4) * sr), dn = 1 / (Math.max(c.fall, 1e-4) * sr);
+          return () => {
+            const g = rd(t) > 0.5, q = cv[0] >= 0 ? 2 ** (3 * Math.max(0, Math.min(1, rd(cv)))) : 1;
+            if (g && !st.t && !st.go) st.go = 1;
+            st.t = g;
+            if (st.go === 1) { st.x += up * q; if (st.x >= 1) { st.x = 1; st.go = 2; } } else if (st.go === 2) { st.x -= dn * q; if (st.x <= 0) { st.x = 0; st.go = 0; } }
+            nv[so] = st.x; nv[se] = st.go ? 0 : 1;
+          };
+        }
+        case 'vac': {
+          // the photocell follows the lamp fast upwards (about 5 ms) and slowly down (`fall`)
+          const a = input(c, 'a'), k = input(c, 'c'), s = slot(c, 'o'), up = 1 / (0.005 * sr), dn = 1 / ((c.fall || 0.05) * sr);
+          return () => { const w = Math.max(0, Math.min(1, rd(k))); st.g += (w - st.g) * (w > st.g ? up : dn); nv[s] = rd(a) * st.g; };
+        }
+        case 'amp': {
+          // LM386: two inputs through equal resistors, a pad (÷ 23), the volume pot, gain 20 to 200; it runs out about 1.7 V from each rail
+          const a = input(c, 'a'), b2 = input(c, 'b'), s = slot(c, 'o'), n = (a[0] >= 0) + (b2[0] >= 0) || 1, g = (c.vol ?? 0.5) * (c.gain || 20) / (c.pad ? 23 : 1) / n, kd = 2 * Math.PI * 5 / sr;
+          return () => {
+            const x = (rd(a) + rd(b2)) * V * sim.rail; if (st.dc === null) st.dc = a[0] >= 0 && typeAt(drv.get(c.id + '.a')) !== 'ext' ? x : 0; st.dc += (x - st.dc) * kd;
+            const top = Math.max(0, V * sim.rail / 2 - 1.7), want = (x - st.dc) * g, y = Math.max(-top, Math.min(top, want));
+            if (sim.t > sr * 0.4) { st.n++; st.sq += y * y; if (Math.abs(want) > top) st.clip++; if (Math.abs(y) > st.peak) st.peak = Math.abs(y); }
+            nv[s] = 0.5 + y / (V * sim.rail);
+          };
         }
         default: return () => {};
       }
@@ -664,6 +704,10 @@ function fresh(c) {
     case '4094': return { bits: 0, latch: 0, qs2: 0, clk: false, shifts: 0 };
     case '4046': return { ph: 0, pc: 0, vc: 0.3, sig: false, comp: false, vin: 0, cap: 0, loop: 0 };
     case 'inp': return { peak: 0 };
+    case 'cmp': return { on: 0, lp: 0, dc: 0 };
+    case 'slope': return { x: 0, go: 0, t: true };
+    case 'vac': return { g: 0 };
+    case 'amp': return { dc: null, n: 0, sq: 0, clip: 0, peak: 0 };
     default: return {};
   }
 }
@@ -857,6 +901,9 @@ export function analyse(boardIn, { seconds = null, sr = SR } = {}) {
     const top = x.wave === 'steps' ? Math.max(...(x.seq || [0])) : x.hi ?? 5, bot = x.wave === 'steps' ? Math.min(...(x.seq || [0])) : x.wave === 'dc' ? top : x.lo ?? 0;
     clamp[z] = Math.max(0, top - V - VDIODE, -bot - VDIODE) / EXT_OUT * 1000;
   }
+  // the LM386s: volts at the 8 ohm speaker's peak, watts into it, and how much of the time the amplifier has run out
+  const amps386 = {};
+  for (const c of board.chips) if (c.type === 'amp') { const a = sim.state.get(c.id), k = a.n || 1; amps386[c.id] = { peak: a.peak, watts: a.sq / k / 8, clipped: a.clip / k }; }
   const margins = [];
   for (const [a, z] of board.wires) {
     const { id, pin } = splitKey(z), c = board.chips.find(q => q.id === id), p = pins[a];
@@ -883,7 +930,7 @@ export function analyse(boardIn, { seconds = null, sr = SR } = {}) {
     ok: true, board, freq, cells, toOut, wired: board.wires.map(w => w[0] + '>' + w[1]), steps, melody, dac, leds,
     loud: Math.sqrt(sum2 / n), seconds: secs, warnings: inspect(board), dacLevels: [...levels].sort((a, b) => a - b), mux: addrs,
     pc2: board.chips.filter(c => c.type === '4046').map(c => ({ id: c.id, vin: sim.state.get(c.id).vin })),
-    f2, pins, wave, sr, peaks: toOut.length ? spectrum(wave, sr) : [], env: { lo: envLo === Infinity ? 0 : envLo, hi: envHi }, probe, reg, pll,
+    f2, pins, wave, sr, peaks: toOut.length ? spectrum(wave, sr) : [], env: { lo: envLo === Infinity ? 0 : envLo, hi: envHi }, probe, reg, pll, amps: amps386,
     out: { vpp: toOut.length ? oHi - oLo : 0, vrms: Math.sqrt(Math.max(0, oSum2 / m - (oSum / m) ** 2)), dc: oSum / m, gain: stage ? stage.gain : 1, fc: stage ? stage.fc : 19 },
     rail: { lo: rLo, hi: rHi, mean: rSum / m }, moves, clamp, margins, ma: amps * 1000, floats: fl, fights: sim.fight / n,
   };

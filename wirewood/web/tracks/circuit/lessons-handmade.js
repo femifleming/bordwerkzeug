@@ -95,7 +95,7 @@ const S1 = { ...FIRST, rin: 1e6 }, S2 = { ...S1, rf: 33e3 }, S3 = { ...S2, toneC
 const NOTES = { rin: 'from the disc to ground, ohms', r1: 'gain = 1 + rf / r1', rf: '', toneR: 'the tone filter', toneC: '', cout: 'from the LM386 to the speaker', volume: '0 to 1', amp: 'the LM386: 20, 50 or 200', pack: "'block' or 'six'" };
 const lit = v => (typeof v === 'string' ? `'${v}'` : v !== 0 && Math.abs(v) < 1e-3 ? v.toExponential().replace('e-', 'e-') : String(v));
 const DESIGN = (d, more = '') => `let design = {\n${Object.entries(d).map(([k, v]) => `  ${k}: ${lit(v)},${NOTES[k] ? '   // ' + NOTES[k] : ''}`).join('\n')}\n}\n${more}`;
-const TELL = `\nlet r = instrument(design)\nprint('hears from', Math.round(r.low), 'to', Math.round(r.high), 'Hz')\nprint('gentle tap', r.soft.toFixed(2), 'V, hard', r.hard.toFixed(2), 'V')\nprint(r.watts.toFixed(2), 'W,', Math.round(r.hours), 'hours')\n`;
+const TELL = `\nlet r = instrument(design)\nprint('hears from', Math.round(r.low), 'to', Math.round(r.high), 'Hz')\nprint('gentle', r.soft.toFixed(2), 'V, hard', r.hard.toFixed(2), 'V')\nprint(r.watts.toFixed(2), 'W,', Math.round(r.hours), 'hours')\n`;
 const measured = f => r => {
   if (!r.ok) return 'It didn\'t run yet: the console says why.';
   const d = r.vars.design;
@@ -628,7 +628,6 @@ export const handLessons = [
         solution: `function reservoir(ma, sag) {\n  return ma / 1000 * 0.01 / sag * 1e6\n}\n\nprint(reservoir(100, 1), 'uF')\n`,
       },
       {
-        bench: null,
         say: '<p>Sooner or later somebody snaps the battery on backwards. Most chips die from that in under a second.</p>',
         quiz: {
           q: 'A diode protects an instrument that runs on four AA cells and stops working below 4.5 V. Which way?',
@@ -638,7 +637,6 @@ export const handLessons = [
         },
       },
       {
-        bench: null,
         say: `<p>From breadboard to <b>perfboard</b>: heat the joint, not the solder. Iron on pad and leg for a second, feed solder into the joint, take the solder away, then the iron. A good joint is a shiny little volcano. A ball means the pad was cold. Open a window, wash your hands, wear glasses when you cut legs.</p>`,
         quiz: {
           q: 'In which order do you fill the board?',
@@ -721,7 +719,7 @@ export const handLessons = [
         say: `<p>Then the battery. Playing one second in five, it draws the idle current of both chips plus the speaker's share. A 9 V block holds about 500 mAh, an AA cell about 2000. The voltage is the same for six AA in a row; the weight isn't.</p>`,
         task: `It should last a <b>40-hour</b> exhibition week, with everything else still right.`,
         code: DESIGN(S4, TELL),
-        check: measured(m => bandOk(m) || (m.clipped ? 'It clips again.' : m.watts < 0.25 ? `Only ${m.watts.toFixed(2)} W: don't buy hours with silence.` : m.hours < 40 ? `${Math.round(m.hours)} hours.` : true)),
+        check: measured(m => bandOk(m) || (m.clipped ? 'It clips again.' : m.watts < 0.25 ? `Only ${m.watts.toFixed(2)} W: don't buy hours with silence.` : m.hours < 40 ? `It lasts ${Math.round(m.hours)} hours: the week needs 40.` : true)),
         hints: ['Count: 500 mAh divided by about 26 mA.', "pack: 'six'"],
         solution: DESIGN(S5, TELL),
       },

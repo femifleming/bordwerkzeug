@@ -5,6 +5,7 @@
 import { cmosBench } from './bench.js';
 import * as S from './sim.js';
 import { deepLessons, deepPuzzles, deepTests } from './lessons-deep.js';
+import { handLessons, handPuzzles, handTests } from './lessons-handmade.js';
 
 // ---- building boards for the steps
 const osc = (r, c, x = {}) => ({ r, c, ...x });
@@ -694,6 +695,7 @@ export default {
       outro: 'You can read a CMOS schematic, build a Lunetta module safely, and patch it into an instrument. Go and make something that buzzes.',
     },
     ...deepLessons,
+    ...handLessons,
   ],
 
   playground: { bench: 'board', file: 'board.json',
@@ -755,6 +757,7 @@ export default {
       solution: seqBoard(140e3, [['U1.4', 'OUT'], ['U1.2', 'U2.14'], ['U2.10', 'U2.15']], [45e3, 30e3, 0, 35e3, 45e3, 35e3, 25e3, 20e3, 55e3, 33e3]),
       sim: { fit: false } },
     ...deepPuzzles,
+    ...handPuzzles,
   ],
 
   tests: [
@@ -820,9 +823,11 @@ export default {
       return new Set(r.dac).size >= 3 ? true : r.dac.join(',');
     } },
     ...deepTests,
+    ...handTests,
   ],
 
-  links: [['Nicolas Collins: Handmade Electronic Music', 'https://www.nicolascollins.com/handmade.htm'],
+  links: [['LM393 comparator, data sheet', 'https://www.ti.com/lit/gpn/lm393'], ['LM386 power amplifier, data sheet', 'https://www.ti.com/lit/gpn/lm386'],
+    ['Nicolas Collins: Handmade Electronic Music', 'https://www.nicolascollins.com/handmade.htm'],
     ['Rob Hordijk\'s Benjolin and its Rungler: schematics', 'https://electro-music.com/forum/topic-38081.html'],
     ['Ciat-Lonbarde (Peter Blasser)', 'https://ciat-lonbarde.net/'],
     ['the Lunetta forum', 'https://electro-music.com/forum/forum-160.html'],

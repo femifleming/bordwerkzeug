@@ -8,9 +8,17 @@
 // see sim.js: measured frequencies, the oscillators' R, C and pitch, wires, the 4017's steps...
 import * as S from './sim.js';
 
-const PALETTE = ['40106', '4093', '4040', '4024', '4013', '4017', '4070', '4081', '4071', '4066', '4051', '4046', '4094', '4015', '4069', 'switch', 'led', 'dac', 'ext', 'inp', 'npn'];
-const PART_NAME = { switch: 'switch', led: 'led', dac: 'ladder', ext: 'outside signal', inp: 'input stage', npn: 'transistor input' };
-const PART_W = { dac: 120, ext: 96, inp: 96, npn: 96 };
+const PALETTE = ['40106', '4093', '4040', '4024', '4013', '4017', '4070', '4081', '4071', '4066', '4051', '4046', '4094', '4015', '4069', 'switch', 'led', 'dac', 'ext', 'inp', 'npn', 'cmp', 'slope', 'vac', 'amp'];
+const PART_NAME = { switch: 'switch', led: 'led', dac: 'ladder', ext: 'outside signal', inp: 'input stage', npn: 'transistor input', cmp: 'comparator', slope: 'slope', vac: 'vactrol', amp: 'LM386' };
+/** the parts of the handmade chapter: every pin in a row [pin, label, side, what it is] */
+const HAND = {
+  cmp: [['i', 'in', 'in', 'in: a sound, any level from a few tenths of a volt'], ['o', 'out', 'out', 'out: high while the sound is above its middle']],
+  slope: [['t', 'trig', 'in', 'trigger: a rising edge starts it, if it is done'], ['cv', 'speed', 'in', 'speed: a voltage here makes it up to eight times faster'], ['o', 'out', 'out', 'out: the slope itself, 0 V up to the supply and back'], ['e', 'END', 'out', 'END: high when the slope is done, low while it moves']],
+  vac: [['a', 'in', 'in', 'in: the sound'], ['c', 'light', 'in', 'light: the voltage on the lamp'], ['o', 'out', 'out', 'out: the sound, as loud as the light lets it']],
+  amp: [['a', 'in 1', 'in', 'in 1: through its own resistor'], ['b', 'in 2', 'in', 'in 2: through its own resistor'], ['o', 'out', 'out', 'out: to the speaker']],
+};
+const HAND_SAY = { cmp: 'sound in, square out', slope: 'up, down, done', vac: 'light opens it', amp: 'to an 8 ohm speaker' };
+const PART_W = { dac: 120, ext: 96, inp: 96, npn: 96, cmp: 96, slope: 120, vac: 96, amp: 96 };
 /** what an outside signal is, in a few words: "0 to 5 V, 4 Hz" */
 const volt = x => (x < 0 ? '−' : '') + +Math.abs(x).toFixed(2);
 const extSays = c => c.wave === 'dc' ? `${volt(c.hi ?? 5)} V, steady` : c.wave === 'steps' ? `steps, ${S.hz(c.hz ?? 1)}` : `${volt(c.lo ?? 0)} to ${volt(c.hi ?? 5)} V`;
@@ -115,6 +123,7 @@ function pinXY(board, L, key) {
   if (c.type === 'dac') return pin === 'V' ? { x: p.x + 108, y: p.y + 6, side: -1 } : { x: p.x + 14 + (+pin) * 28, y: p.y + 6, side: -1 };
   if (c.type === 'ext') return { x: p.x + 32, y: p.y + 6, side: -1 };
   if (c.type === 'inp' || c.type === 'npn') return { x: p.x + (pin === 'i' ? 16 : 80), y: p.y + 6, side: -1 };
+  if (HAND[c.type]) { const l = HAND[c.type], i = l.findIndex(q => q[0] === pin); return i < 0 ? null : { x: p.x + 16 + i * (PART_W[c.type] - 32) / (l.length - 1), y: p.y + 6, side: -1 }; }
   return null;
 }
 
@@ -227,6 +236,8 @@ export function cmosBench(el, ww, ctx) {
     if (want.includes('steps')) for (const [id, m] of Object.entries(r.moves)) rows.push([id, m > 0 ? `${m.toFixed(1)} steps a second` : 'not stepping']);
     if (want.includes('clamp')) for (const [k, ma] of Object.entries(r.clamp)) rows.push([k, ma > 0 ? `${ma.toFixed(2)} mA through a protection diode` : 'no current through the protection diodes']);
     if (want.includes('supply')) rows.push(['supply', `${r.rail.mean.toFixed(2)} V (${r.rail.lo.toFixed(1)} to ${r.rail.hi.toFixed(1)}), about ${r.ma < 0.1 ? r.ma.toFixed(3) : r.ma.toFixed(1)} mA`]);
+    if (want.includes('amp')) for (const [id, a] of Object.entries(r.amps)) rows.push([id, `${a.peak.toFixed(2)} V peak, ${a.watts.toFixed(2)} W into 8 Ω, ${a.clipped > 0.001 ? 'clipped ' + Math.round(a.clipped * 100) + '% of the time' : 'not clipping'}`]);
+    if (want.includes('ends')) for (const c of board.chips) if (c.type === 'slope') rows.push([c.id, `finishes ${hz(r.f2[c.id + '.e'])}`]);
     // a picture: the first moments of the settled signal at the probe (or the jack), or the control voltage over the whole run
     const tr = opts.trace, sig = tr === 'glide' ? (Object.values(r.pll)[0] || {}).track : tr ? (r.probe || r).wave : null;
     const pic = sig && sig.length ? h('canvas', { class: 'scope cmos-trace', width: 700, height: 90 }) : null;
@@ -504,6 +515,10 @@ export function cmosBench(el, ww, ctx) {
         kids.push(E('text', { x: x + 16, y: y + 19, class: 'cmos-modname' }, `${c.id} · ${PART_NAME[c.type]}`), E('text', { x: x + 16, y: y + 78, class: 'cmos-modwhat start' }, say),
           jack(c.id + '.i', x + 36, y + 44, 'in', 'in', `${c.id} in: the jack the outside signal arrives at`), E('text', { x: x + 92, y: y + 48, class: 'cmos-arrow' }, '→'),
           jack(c.id + '.o', x + PW - 40, y + 44, 'out', 'out', `${c.id} out: ${c.type === 'npn' ? 'high while the input is under 0.65 V, low above it' : 'what is left after the resistors: safe for a chip'}`));
+      } else if (HAND[c.type]) {
+        const l = HAND[c.type];
+        kids.push(E('text', { x: x + 16, y: y + 19, class: 'cmos-modname' }, `${c.id} · ${PART_NAME[c.type]}`), E('text', { x: x + 16, y: y + 78, class: 'cmos-modwhat start' }, HAND_SAY[c.type]),
+          ...l.map(([pin, label, side, what], i) => jack(c.id + '.' + pin, x + 30 + i * (PW - 60) / (l.length - 1), y + 44, side, label, `${c.id} ${what}`)));
       } else if (c.type === 'out') {
         kids.push(E('text', { x: x + 16, y: y + 19, class: 'cmos-modname' }, 'OUT · mixer'),
           E('text', { x: x + 70, y: y + 76, class: 'cmos-modwhat start' }, 'every cable here is mixed'),
@@ -616,6 +631,11 @@ export function cmosBench(el, ww, ctx) {
         E('text', { x: p.x + 48, y: p.y + 45, class: 'cmos-partt mid' }, c.type === 'npn' ? 'upside down' : 'resistors'),
         pinEl(c.id + '.i', p.x + 16, p.y + 6, 'in', '', `${c.id} in: the jack the outside signal arrives at`),
         pinEl(c.id + '.o', p.x + 80, p.y + 6, 'out', '', `${c.id} out: ${c.type === 'npn' ? 'high while the input is under 0.65 V, low above it' : 'what is left after the resistors: safe for a chip'}`));
+    } else if (HAND[c.type]) {
+      const w = PART_W[c.type], l = HAND[c.type];
+      g.push(E('rect', { x: p.x, y: p.y + 18, width: w, height: 34, class: 'cmos-partbox' }), E('text', { x: p.x + w / 2, y: p.y + 32, class: 'cmos-partt mid' }, `${c.id} · ${PART_NAME[c.type]}`),
+        E('text', { x: p.x + w / 2, y: p.y + 45, class: 'cmos-partt mid' }, l.map(q => q[1]).join(' ')),
+        ...l.map(([pin, , side, what], i) => pinEl(c.id + '.' + pin, p.x + 16 + i * (w - 32) / (l.length - 1), p.y + 6, side, '', `${c.id} ${what}`)));
     }
     return E('g', {}, ...g);
   }
@@ -694,6 +714,7 @@ export function cmosBench(el, ww, ctx) {
       else if (S.AMP_CELLS[c.type]) kids.push(card4069(c));
       else if (c.type === '4066' && (opts.hold || opts.add || c.hold)) kids.push(card4066(c));
       else if (c.type === 'ext' || c.type === 'inp' || c.type === 'npn') kids.push(cardOutside(c));
+      else if (HAND[c.type]) kids.push(cardHand(c));
     }
     if (opts.mix && outWires().length) kids.push(mixCard());
     if (opts.out && board.outStage) kids.push(outCard());
@@ -708,12 +729,13 @@ export function cmosBench(el, ww, ctx) {
   }
   function addPart(t) {
     const b = clone();
-    const prefix = S.CHIPS[t] ? 'U' : { switch: 'S', led: 'LED', ext: 'X', inp: 'J', npn: 'T' }[t] || 'DAC';
+    const prefix = S.CHIPS[t] ? 'U' : { switch: 'S', led: 'LED', ext: 'X', inp: 'J', npn: 'T', cmp: 'K', slope: 'E', vac: 'V', amp: 'A' }[t] || 'DAC';
     if (t === 'dac' && b.chips.some(c => c.type === 'dac')) { msg = 'one ladder is enough here'; draw(); return; }
     let k = 1; while (b.chips.some(c => c.id === (t === 'dac' ? 'DAC' : prefix + k))) k++;
     const id = t === 'dac' ? 'DAC' : prefix + k;
     if (S.CHIPS[t] && b.chips.filter(c => S.isChip(c.type)).length >= 6) { msg = 'the breadboard is full: six chips at most'; draw(); return; }
-    b.chips.push(S.OSC_CELLS[t] ? { id, type: t, cells: {} } : t === '4017' ? { id, type: t, steps: [60e3, 50e3, 40e3, 30e3, 45e3, 35e3, 25e3, 20e3, 55e3, 33e3] } : t === '4046' ? { id, type: t, r1: 10e3, c1: 47e-9, cv: 0.5 } : t === 'switch' ? { id, type: t, on: 0 } : t === '4069' ? { id, type: t, cells: {} } : t === 'ext' ? { id, type: t, lo: 0, hi: 5, hz: 2, wave: 'square' } : t === 'inp' ? { id, type: t, ra: 100e3, rb: 0, rc: 0 } : { id, type: t });
+    const made = { cmp: { fc: 1000, hyst: 0.1 }, slope: { rise: 0.005, fall: 0.2 }, vac: { fall: 0.05 }, amp: { vol: 0.3, gain: 20, pad: 1 } }[t];
+    b.chips.push(made ? { id, type: t, ...made } : S.OSC_CELLS[t] ? { id, type: t, cells: {} } : t === '4017' ? { id, type: t, steps: [60e3, 50e3, 40e3, 30e3, 45e3, 35e3, 25e3, 20e3, 55e3, 33e3] } : t === '4046' ? { id, type: t, r1: 10e3, c1: 47e-9, cv: 0.5 } : t === 'switch' ? { id, type: t, on: 0 } : t === '4069' ? { id, type: t, cells: {} } : t === 'ext' ? { id, type: t, lo: 0, hi: 5, hz: 2, wave: 'square' } : t === 'inp' ? { id, type: t, ra: 100e3, rb: 0, rc: 0 } : { id, type: t });
     msg = `added ${id}`;
     change(b);
   }
@@ -778,7 +800,7 @@ export function cmosBench(el, ww, ctx) {
     if (!c) return false;
     if (c.type === '4066') return !!(c.hold || {})[pin];
     if (S.AMP_CELLS[c.type]) return Object.entries(c.cells).some(([n, x]) => x.rf > 0 && S.CELL[n][1] === +pin);
-    return ['dac', 'ext', 'inp'].includes(c.type) || (c.type === '4046' && pin === '13');
+    return ['dac', 'ext', 'inp', 'vac'].includes(c.type) || (c.type === 'slope' && pin === 'o') || (c.type === '4046' && pin === '13');
   }
   function removeBtn(c) {
     return opts.add ? h('button', { class: 'cmos-x', title: 'take this off the board', onclick: () => {
@@ -897,6 +919,16 @@ export function cmosBench(el, ww, ctx) {
       kids.push(knob('how fast', inp, rv));
     }
     return h('div', { class: 'cmos-card' }, h('div', { class: 'cmos-cardh' }, `${c.id} · from another instrument`, removeBtn(c)), h('div', { class: 'cmos-note' }, extHelp(c).replace(c.id + ': ', '')), kids.length ? h('div', { class: 'cmos-knobs' }, kids) : null);
+  }
+  /** the handmade chapter's parts: a few choices each */
+  function cardHand(c) {
+    const pick = (k, list, say) => { const s = h('select', { class: 'cmos-sel' }, list.map(v => h('option', { value: v, selected: v === c[k] ? true : null }, say(v)))); s.addEventListener('change', () => set(b => { chipOf(b, c.id)[k] = +s.value; })); return s; };
+    const sec = v => (v < 1 ? +(v * 1000).toPrecision(3) + ' ms' : v + ' s'), T = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2];
+    const rows = c.type === 'cmp' ? [knob('low-pass in front', pick('fc', [0, 100, 330, 1000, 3300], v => (v ? S.hz(v) : 'none')), ''), knob('hysteresis', pick('hyst', [0, 0.02, 0.05, 0.1, 0.2, 0.5, 2], v => (v ? v + ' V' : 'none')), '')]
+      : c.type === 'slope' ? [knob('rise', pick('rise', T, sec), ''), knob('fall', pick('fall', T, sec), '')]
+      : c.type === 'vac' ? [knob('how slowly it goes dark', pick('fall', [0.02, 0.05, 0.1, 0.2, 0.5], sec), '')]
+      : [knob('volume', pick('vol', [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1], v => Math.round(v * 100) + '%'), ''), knob('gain', pick('gain', [20, 50, 200], v => '× ' + v), ''), knob('220 kΩ before the pot', pick('pad', [0, 1], v => (v ? 'yes: ÷ 23' : 'no')), '')];
+    return h('div', { class: 'cmos-card' }, h('div', { class: 'cmos-cardh' }, `${c.id} · ${PART_NAME[c.type]}`, removeBtn(c)), h('div', { class: 'cmos-knobs' }, rows));
   }
   function mixCard() {
     return h('div', { class: 'cmos-card' }, h('div', { class: 'cmos-cardh' }, 'the mixer: a resistor for each wire into OUT'), h('div', { class: 'cmos-knobs' }, outWires().map(w => knob(S.pinName(board, w[0]), mixSelect(w), ''))));
