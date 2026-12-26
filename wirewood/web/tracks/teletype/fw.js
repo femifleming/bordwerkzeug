@@ -267,8 +267,9 @@ export function raceRun(chip, fire, take, { triggers = 2000, seed = 7, chance = 
     taking = true; const e = take(); taking = false;
     if (e === null || e === undefined) { idle++; chip.strike(); } else { idle = 0; got.push(e); }
   }
-  chip.strike = null;
+  chip.strike = () => { inside++; };
   for (let e, n = 0; n < 100 && (e = take()) != null; n++) got.push(e);      // what came in at the very end
+  chip.strike = null;
   return { posted, got, points, inside, longest };
 }
 
