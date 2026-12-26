@@ -1351,6 +1351,6 @@ listen(sound)
 
   links: [['KiwiSDR receivers map', 'http://rx.kiwisdr.com/'], ["The Scientist and Engineer's Guide to DSP", 'https://www.dspguide.com/'],
     ['Open-Meteo API', 'https://open-meteo.com/en/docs'], ['NOAA SWPC: planetary K index', 'https://www.swpc.noaa.gov/products/planetary-k-index'],
-    ['N0NBH solar data (hamqsl.com)', 'https://www.hamqsl.com/solar.html'], ['NOAA Weather Radio SAME', 'https://www.weather.gov/nwr/sameinfo'],
+    ['N0NBH solar data (hamqsl.com)', 'https://www.hamqsl.com/solar.html'], ['NOAA Weather Radio SAME', 'https://www.weather.gov/nwr/nwrsame'],
     ['The Goertzel algorithm', 'https://en.wikipedia.org/wiki/Goertzel_algorithm']],
 };

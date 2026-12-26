@@ -563,7 +563,7 @@ export default {
     ['Nicolas Collins: Handmade Electronic Music', 'https://www.nicolascollins.com/handmade.htm'],
     ['Doepfer: the Eurorack bus', 'https://doepfer.de/a100_man/a100t_e.htm'],
     ['Horowitz and Hill: The Art of Electronics', 'https://artofelectronics.net/'],
-    ['NXP: the I2C-bus specification (UM10204)', 'https://www.nxp.com/docs/en/user-guide/UM10204.pdf'],
+    ['Texas Instruments: Understanding the I2C bus', 'https://www.ti.com/lit/an/slva704/slva704.pdf'],
     ['Sleepcousonique: the SP-1 firmware these lessons read from', 'https://github.com/femifleming/sleepcousonique'],
   ],
 };

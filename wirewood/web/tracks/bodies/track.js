@@ -828,6 +828,6 @@ export default {
   links: [['Julius O. Smith: Physical Audio Signal Processing', 'https://ccrma.stanford.edu/~jos/pasp/'],
     ['Karplus & Strong (1983): Digital synthesis of plucked-string and drum timbres', 'https://www.jstor.org/stable/3680062'],
     ['Stefan Bilbao: Numerical Sound Synthesis', 'https://www.wiley.com/en-us/Numerical+Sound+Synthesis-p-9780470510469'],
-    ['Verplank, Mathews, Shaw: Scanned synthesis', 'https://www.nime.org/proceedings/2001/nime2001_037.pdf'],
+    ['Scanned synthesis in Csound', 'https://csound.com/docs/manual/scantable.html'],
     ['Mutable Instruments Rings', 'https://pichenettes.github.io/mutable-instruments-documentation/modules/rings/']],
 };

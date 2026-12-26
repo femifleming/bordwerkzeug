@@ -700,6 +700,5 @@ setfont               % use it
     ['PostScript Language Tutorial and Cookbook (the blue book)', 'https://www-cdf.fnal.gov/offline/PostScript/BLUEBOOK.PDF'],
     ['PostScript Language Reference (the red book)', 'https://www.adobe.com/jp/print/postscript/pdfs/PLRM.pdf'],
     ['bytebeat (viznut, 2011)', 'http://countercomplex.blogspot.com/2011/10/algorithmic-symphonies-from-one-line-of.html'],
-    ['Thinking in PostScript', 'https://www.rightbrain.com/pages/books.html'],
   ],
 };

@@ -823,7 +823,7 @@ export default {
   ],
 
   links: [['Nicolas Collins: Handmade Electronic Music', 'https://www.nicolascollins.com/handmade.htm'],
-    ['Rob Hordijk: the Rungler', 'https://www.hordijk-synths.info/'],
+    ['Rob Hordijk\'s Benjolin and its Rungler: schematics', 'https://electro-music.com/forum/topic-38081.html'],
     ['Ciat-Lonbarde (Peter Blasser)', 'https://ciat-lonbarde.net/'],
     ['the Lunetta forum', 'https://electro-music.com/forum/forum-160.html'],
     ['CD40106 datasheet (TI)', 'https://www.ti.com/product/CD40106B']],
