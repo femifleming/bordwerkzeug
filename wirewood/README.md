@@ -5,7 +5,7 @@ begins with your hands on the keyboard and a first line of JavaScript, and goes 
 circuits, small languages, maths and sound, instruments and firmware of your own, training a language model, and the
 services and agents around one.
 
-41 modules, 603 lessons, each step checked as you go: you write or repair something, it runs, and the check looks at what
+46 modules, LESSONS lessons, each step checked as you go: you write or repair something, it runs, and the check looks at what
 it did. If it's wrong it says what it saw. Every step has hints and a solution.
 
 ## The route
@@ -15,8 +15,8 @@ it did. If it's wrong it says what it saw. Every step has hints and a solution.
 | first steps | keys, the terminal, a first language (JavaScript), git |
 | the programmer | Python, TypeScript, the rest of JavaScript, git with others, algorithms with testing and debugging, Go |
 | the machine | circuits, Lunetta CMOS, C and C++, assembly, Forth, microcontroller boards, the SP-1 |
-| small languages | Lua, Forth inside out, Uxntal, PostScript, pixels, your own language, Lisp |
-| maths and sound | linear algebra, calculus and chance, DSP, physical modelling, spatial audio, radio |
+| small languages | Lua, Forth inside out, Uxntal, PostScript, pixels, live-coded pictures (hydra), your own language, Lisp |
+| maths and sound | linear algebra, calculus and chance, DSP, physical modelling, acoustics, loudspeakers and horns, amplifiers with tubes and transistors, hi-fi, spatial audio, radio |
 | instruments | a grid engine, Teletype-style firmware, norns, plug-ins, the ER-301, forking firmware, releasing |
 | learning machines | machine learning, networks for sound, a language model from counting to serving |
 | services | web APIs and streaming, databases, infrastructure |
@@ -62,7 +62,7 @@ Windows `%APPDATA%\Wirewood`, Linux `~/.local/share/Wirewood`); what you make go
 ## The tools the lessons use
 
 Nothing is bundled: Wirewood finds what is installed and says how to get what isn't. Many modules (keys, shell, signal,
-types, gopher, circuit, cmos, bodies, space, spectra, neural, radio, tongue, ship...) need nothing at all: the terminal in
+types, gopher, circuit, cmos, bodies, hydra, acoustics, speakers, amps, hifi, space, spectra, neural, radio, tongue, ship...) need nothing at all: the terminal in
 `shell` is a pretend computer, TypeScript's own compiler comes along, and Go runs in a small interpreter made for these lessons.
 
 | module needs | macOS | Windows | Linux (Debian/Ubuntu) |
@@ -132,6 +132,8 @@ Wirewood is MIT licensed (`LICENSE` in this folder).
   (`web/vendor/typescript`, with its licence and notices).
 - The deeper `plug` lessons compile against a small subset of the [CLAP](https://github.com/free-audio/clap) headers by
   Alexandre Bique, MIT (`web/tracks/plug/sim/clap/clap.h`, with its notice).
+- The `hydra` module speaks the language of [Hydra](https://hydra.ojack.xyz) by Olivia Jack and contributors on a small engine
+  written for these lessons; none of Hydra's own code (AGPL-3.0) is in it.
 - Short excerpts of other people's code are quoted in some lessons to read and learn from, each marked with where it
   comes from and its licence: Mutable Instruments / Émilie Gillet (MIT), Peter Blasser's shbobo (MIT), the Wingie2
   firmware by Meng Qi (GPLv3, a few lines of pin setup quoted from wingie-alt). They keep their own licences.

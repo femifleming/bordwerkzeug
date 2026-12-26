@@ -58,3 +58,7 @@ chapters of pixels, plug, radio and er301.)
 > this site needs to be a resource it goes extremely in depth, make sure it works and you can use it as a resource : https://www.cowanaudio.com/
 
 (`make selftest` now runs six modules at a time: over four times faster on a quiet computer.)
+
+> forget the supercollder lessons for the next version. finish whats here for now.
+
+(0.5.0 has hydra, acoustics, speakers, amps and hifi, and new chapters in circuit, cmos, spectra, signal and space.)
