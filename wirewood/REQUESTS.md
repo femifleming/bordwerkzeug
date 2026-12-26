@@ -50,3 +50,11 @@ chapters of pixels, plug, radio and er301.)
 > all of these should get deep lessons too, go deep with all of them.
 
 (Planned for 0.5.0.)
+
+> also read my thesis book and see if theres anything you should add to wirewood anywhere. start on the new stuff while youre at it, split the tasks into agents that save chapter by chapter.
+
+> in the speakers chapeter i want to understand all aspects of hifi including tubes, tube amps, class a/b, class c amps solid state amps transitor amps etc, all the techncial amp stuff as well, you can choose where these chapters go or in what module these chapters go, i want to be really good at hifi/ audiophile level by the end of these lessons.
+
+> this site needs to be a resource it goes extremely in depth, make sure it works and you can use it as a resource : https://www.cowanaudio.com/
+
+(`make selftest` now runs six modules at a time: over four times faster on a quiet computer.)

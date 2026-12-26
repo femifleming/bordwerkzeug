@@ -31,10 +31,13 @@ jobs:
         run: make
       - name: self-test (modules that need no outside tools, and Python; every lesson's solution through its check)
         run: |
+          # three modules at a time; each writes its own file, and its exit code last
+          echo keys signal circuit shell types gopher python acoustics speakers amps hifi hydra supercollider | xargs -n 1 | xargs -P 3 -I% sh -c \
+            'perl -e "alarm 300; exec @ARGV" build/Wirewood.app/Contents/MacOS/Wirewood --selftest % > st-%.txt; echo "exit $?" >> st-%.txt'
           fail=0
-          for t in keys signal circuit shell types gopher python; do
-            perl -e 'alarm 300; exec @ARGV' build/Wirewood.app/Contents/MacOS/Wirewood --selftest $t > st-$t.txt || fail=1
-            grep '^FAIL' st-$t.txt || true; tail -1 st-$t.txt
+          for f in st-*.txt; do
+            echo "== $f $(grep -c '^ok' $f) ok"; grep '^FAIL' $f || true
+            [ "$(tail -1 $f)" = "exit 0" ] && grep -q '^ok' $f || { fail=1; tail -3 $f; }
           done
           exit $fail
       - name: package
