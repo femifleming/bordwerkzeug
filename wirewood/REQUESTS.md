@@ -82,3 +82,7 @@ chapters of pixels, plug, radio and er301.)
 > also make sure audio out works dor the app where nessacary
 
 (`Wirewood --e2e sound` runs every step, presses every "hear it" button and measures the sound at the way out. Charts of loudness in speakers and acoustics can now be heard.)
+
+> dont worry about supercollider
+
+> delete the supercolluider branch, and cleanup whiile the release is building

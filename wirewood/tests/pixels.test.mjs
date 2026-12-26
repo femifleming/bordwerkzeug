@@ -55,6 +55,11 @@ await t('the reference dream looks like the dream', () => {
   assert.ok(count(dreamFrame(200000), v => v > 0, 0, 0, W - 1, 19) > 0, 'stars at night');
 });
 
+await t('the raindrop step passes when two of its drops land just off the glass', async () => {
+  const s = track.lessons.find(l => l.id === 'weather').steps[0], random = Math.random, xs = [.999, .999, .5];
+  try { Math.random = () => xs.shift() ?? .5; assert.equal(await s.check(runProgram(s.solution, { frames: s.frames })), true); }
+  finally { Math.random = random; }
+});
 await t('every JavaScript solution passes its check, and no starter does', async () => {
   const all = [...track.lessons.flatMap(l => l.steps.map((s, i) => [l.id + ' ' + (i + 1), s, s.bench !== undefined ? s.bench : l.bench])), ...track.puzzles.map(p => [p.id, p, p.bench])];
   let k = 0;
