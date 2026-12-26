@@ -12,6 +12,7 @@
 //   deep.js      the reference maths of the second chapter, going deep
 //   lessons-deep.js (poles and zeros, the phase vocoder), lessons-deep2.js (biquads, sines plus noise),
 //   lessons-deep3.js (source and filter, changing rates), lessons-deep4.js (a quell of your own), puzzles-deep.js
+//   lessons-tuning.js   the third chapter: tuning and the ear
 import { labBench, leakBench, cBench, leakage, drawGram } from './bench.js';
 import { runLab } from './lab.js';
 import * as D from './dsp.js';
@@ -24,6 +25,7 @@ import { poles, vocoder } from './lessons-deep.js';
 import { biquads, sinesNoise } from './lessons-deep2.js';
 import { sourceFilter, rates } from './lessons-deep3.js';
 import { quell } from './lessons-deep4.js';
+import { beats, hum, third, backwards, stairs, study } from './lessons-tuning.js';
 import { deepPuzzles } from './puzzles-deep.js';
 
 const JS_RULES = [
@@ -68,11 +70,13 @@ export default {
     <p>The second chapter goes deep. Filters from their poles and zeros, from formulas and from sincs; the phase vocoder
     done properly; a sound as moving sines plus noise; a voice as a buzz through a filter; sample rates changed without
     aliasing. It ends with a resonance suppressor that runs in blocks like a plug-in, after your <b>Quell</b>.</p>
+    <p>The third is about tuning: beats, scales made of ratios, difference tones you can aim, and a glide that never ends.</p>
     <p>No libraries: everything the lab lends you, you'll have written first.</p>`,
   benches: { lab: labBench, leak: leakBench, c: cBench },
 
   lessons: [sines, dftLesson, fftLesson, windows, stftLesson, mel, partials, convolution, freezeFollow, microsound, gainStaging,
-    poles, biquads, vocoder, sinesNoise, sourceFilter, rates, quell],
+    poles, biquads, vocoder, sinesNoise, sourceFilter, rates, quell,
+    beats, hum, third, backwards, stairs, study],
 
   playground: { bench: 'lab', lang: 'spectra', file: 'spectra.js',
     about: `<p>The spectral sketchbook. Everything the lessons built is lent here: <code>fft ifft mags hann stft

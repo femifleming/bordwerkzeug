@@ -256,12 +256,14 @@ for (const l of track.lessons) {
 }
 for (const p of track.puzzles) steps.push({ where: 'puzzle ' + p.id, bench: p.bench, s: p });
 
-await test(`${track.lessons.length} lessons (11 and 6-8 deep ones), ${track.puzzles.length} puzzles (6-9), 3-7 steps each`, () => {
+await test(`${track.lessons.length} lessons (11, 6-8 deep ones, 6 on tuning), ${track.puzzles.length} puzzles (6-9), 3-7 steps each`, () => {
   const at = track.lessons.findIndex(l => l.chapter);
   assert.equal(at, 11, 'the deep chapter starts after the first eleven lessons');
-  assert.equal(track.lessons.filter(l => l.chapter).length, 1);
+  assert.deepEqual(track.lessons.filter(l => l.chapter).map(l => l.id), ['poles', 'beats']);
+  const tuning = track.lessons.findIndex(l => l.id === 'beats');
   assert.deepEqual(track.lessons.slice(0, 11).map(l => l.id), ['sines', 'dft', 'fft', 'windows', 'stft', 'mel', 'partials', 'convolve', 'freeze', 'microsound', 'gainstage']);
-  assert.ok(track.lessons.length - at >= 6 && track.lessons.length - at <= 8);
+  assert.ok(tuning - at >= 6 && tuning - at <= 8);
+  assert.deepEqual(track.lessons.slice(tuning).map(l => l.id), ['beats', 'hum', 'third', 'backwards', 'stairs', 'study']);
   assert.ok(track.puzzles.length >= 6 && track.puzzles.length <= 9);
   for (const what of [track.lessons, track.puzzles]) assert.equal(new Set(what.map(l => l.id)).size, what.length, 'an id is used twice');
   for (const l of track.lessons) assert.ok(l.steps.length >= 3 && l.steps.length <= 7, l.id + ' has ' + l.steps.length);
