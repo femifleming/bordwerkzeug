@@ -1,0 +1,3 @@
+/* hifi has no look of its own: its benches come from speakers (calc, knobs) and spectra (lab) */
+@import '../speakers/style.css';
+@import '../spectra/style.css';
