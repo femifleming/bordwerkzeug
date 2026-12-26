@@ -1360,10 +1360,10 @@ do
   if at then
     local path
     for line in (text:sub(at + 1) .. "\n"):gmatch("([^\n]*)\n") do
-      if line:sub(1, 14) == "--@@wirewood " then
+      if line:sub(1, 13) == "--@@wirewood " then
         program.as = line:match("as=(%S+)") or "main"
         NAME = line:match("name=(%S+)") or NAME
-      elseif line:sub(1, 10) == "--@@file " then path = line:sub(11):gsub("%s+$", ""); program.files[path] = {}
+      elseif line:sub(1, 9) == "--@@file " then path = line:sub(10):gsub("%s+$", ""); program.files[path] = {}
       elseif path then table.insert(program.files[path], line) end
     end
     for p, lines in pairs(program.files) do program.files[p] = table.concat(lines, "\n") end

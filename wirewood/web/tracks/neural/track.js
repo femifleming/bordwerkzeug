@@ -9,6 +9,7 @@ import { makeCBench } from '../iron/cbench.js';
 import { numbers, goertzel, near } from '../iron/clang.js';
 import { words, glossaryPanel } from './words.js';
 import * as S from './code.js';
+import deep from './lessons-deep.js';
 
 const C = String.raw;
 
@@ -75,6 +76,7 @@ export default {
   lessons: [
     // ------------------------------------------------------------------ 1
     {
+      chapter: 'from scratch', chapterNote: 'a neuron to a memory, built by hand',
       id: 'line', title: 'a line that learns', minutes: 14, bench: 'lab',
       blurb: 'a model, a loss, and gradient descent: watch the loss fall',
       steps: [
@@ -566,6 +568,7 @@ export default {
 
     // ------------------------------------------------------------------ 6
     {
+      chapter: 'the instrument', chapterNote: 'maps, memory and sound in real time',
       id: 'latent', title: 'squeeze it: the latent space', minutes: 22, bench: 'lab',
       blurb: 'an autoencoder, a map of your sounds in 2-D, then the VAE: β, KL, and sampling z',
       steps: [
@@ -1197,6 +1200,8 @@ export default {
       ],
       outro: `Trained in JavaScript, played in C: a network of your own, making sound in real time.`,
     },
+
+    ...deep,
   ],
 
   playground: { bench: 'lab', lang: 'js', file: 'brain.js', starter: S.PLAY,

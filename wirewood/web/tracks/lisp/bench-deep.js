@@ -181,10 +181,10 @@ export function deepBench(el, ww, ctx) {
         let out = {};
         if (lab.lisp && lab.demo) { const r = D.judge(lab.demo, lab, { __ww: counter }); out = r.out || {}; if (r.error) { root.replaceChildren(oops(r.error)); return; } }
         root.replaceChildren(h('div', { class: 'lisp-title' }, lab.title || 'for you to look at'),
-          lab.demo ? sec('the example', h('pre', { class: 'lisp-prog' }, String(lab.demo).trim())) : null, ...views(lab, kitF(), out).map(viewEl));
+          ...(lab.demo ? [sec('the example', h('pre', { class: 'lisp-prog' }, String(lab.demo).trim()))] : []), ...views(lab, kitF(), out).map(viewEl));
         return;
       }
-      root.replaceChildren(lab.demo && !lab.lisp ? sec('the example', h('pre', { class: 'lisp-prog' }, String(lab.demo).trim())) : null,
+      root.replaceChildren(...(lab.demo && !lab.lisp ? [sec('the example', h('pre', { class: 'lisp-prog' }, String(lab.demo).trim()))] : []),
         casesView((lab.cases || []).map(c => ({ label: c.label })), true) || h('p', { class: 'lisp-note' }, 'Run it and I\'ll show you what it made.'));
     },
     async run(code, s) {

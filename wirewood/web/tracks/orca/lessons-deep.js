@@ -46,7 +46,12 @@ const vsRef = list => probe(['load', 'frame', 'toText'], (fns, lab) => {
 });
 const step = (say, task, kit, code, solution, names, f, hints, more = {}) =>
   ({ say, task, kit, code, solution, probe: typeof f === 'function' && names ? probe(names, f) : f, check: passes, hints, ...more });
-const quiz = (q, options, why) => ({ quiz: { q, options, why } });
+// the right answer comes first here, and moves to a place of its own on the page
+const quiz = (q, [right, ...others], why) => {
+  const answer = q.length % (others.length + 1), all = [...others];
+  all.splice(answer, 0, right);
+  return { quiz: { q, answer, why, options: all.map(o => o.t || o), wrong: Object.fromEntries(all.flatMap((o, i) => (o.wrong ? [[i, o.wrong]] : []))) } };
+};
 const lesson = o => ({ minutes: 20, bench: 'lab', ...o });
 
 // ------------------------------------------------------------------ 1: order and locks

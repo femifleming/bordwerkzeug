@@ -74,7 +74,7 @@ a.big-go:hover { background: var(--orange); color: var(--on-orange); } a.big-go:
 .legs button:hover, .legs button:focus-visible { background: var(--orange); color: var(--on-orange); } .legs button:hover b { color: inherit; }
 .rack-intro a.warm { margin: 0; background: none; height: 28px; padding: 0 12px; font: 400 14px/28px var(--sans); text-decoration: none; }
 .rack-intro a.warm:hover { background: var(--orange); color: var(--on-orange); }
-.rack { flex: 1; min-width: 0; background: var(--field-b); overflow-y: auto; position: relative; }
+.rack { flex: 1; min-width: 0; background: var(--field-b); overflow: hidden auto; position: relative; }
 .stage { display: flex; align-items: baseline; gap: 12px; padding: 20px 14px 6px 12px; position: sticky; top: -12px; z-index: 2; background: var(--field-b); border-bottom: 1px solid var(--faint); white-space: nowrap; }
 .stage b { width: 26px; flex: none; font: 400 11px var(--mono); color: var(--dim); }
 .stage-name { font: 500 15px var(--sans); }
@@ -82,7 +82,7 @@ a.big-go:hover { background: var(--orange); color: var(--on-orange); } a.big-go:
 .stage small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 400 12px var(--sans); color: var(--dim); }
 .stage i { font: 400 11px var(--mono); color: var(--dim); }
 .leg:last-child { padding-bottom: 40vh; }
-.module { display: grid; grid-template-columns: 38px 46px minmax(0, 1fr) minmax(90px, 210px) 62px 108px; align-items: center; height: 30px; padding: 0 14px 0 12px; position: relative; font: 400 17px var(--mono); white-space: nowrap; border-bottom: 1px solid var(--rule); }
+.module { display: grid; grid-template-columns: 38px 46px minmax(0, 1fr) minmax(90px, 210px) 62px 118px; align-items: center; height: 30px; padding: 0 14px 0 12px; position: relative; font: 400 17px var(--mono); white-space: nowrap; border-bottom: 1px solid var(--rule); }
 .module > * { grid-row: 1; }
 .mod-no { grid-column: 1; font: 400 11px var(--mono); color: var(--dim); pointer-events: none; z-index: 1; }
 .mod-glyph { grid-column: 2; justify-self: start; min-width: 34px; text-align: center; font: 500 10px/1 var(--mono); padding: 3px 4px; background: var(--c); color: var(--ink); pointer-events: none; z-index: 1; }

@@ -159,7 +159,7 @@ async function aLessonLikeAPerson(main, ww) {
   log(!!await until(() => next() && !next().disabled), 'the answer passes');
   next().click(); await sleep(200);
   // step 4: the quiz
-  const opts = $$('.quiz .opt');
+  const opts = [0, 1].map(k => $(`.quiz .opt[data-k="${k}"]`));   // by their place in the lesson: the page shuffles them
   opts[0].click(); await sleep(80);
   log(opts[0].classList.contains('wrong') && next().disabled, 'a wrong quiz answer is marked and doesn\'t pass');
   opts[1].click(); await sleep(80);

@@ -5,6 +5,7 @@ import { nornsBench, matronBench } from './bench.js';
 import { Session, runScript } from './session.js';
 import { stats, rowLit, diff } from './oled.js';
 import { NORNS_LANG, pre } from '../lua/lang.js';
+import deep from './lessons-deep.js';
 
 const code = r => r.code || '';
 const snap = (r, i) => (r.snaps || [])[i] || { texts: [], sounds: [], screen: new Uint8Array(8192), params: {} };
@@ -82,6 +83,7 @@ const TRACK = {
   lessons: [
     // ------------------------------------------------------------------ 1
     { id: 'layers', title: 'what an instrument OS is', minutes: 12, bench: 'norns',
+      chapter: 'from script to system', chapterNote: 'a first script, then the layers under it',
       blurb: 'hardware, drivers, system, app, script: norns and its cousins',
       steps: [
         { demo: DEMO,
@@ -238,7 +240,8 @@ const TRACK = {
       outro: 'The emulator\'s params are a simplified copy of norns\' own (no PSET files here), but the calls are the real ones.' },
 
     // ------------------------------------------------------------------ 6
-    { id: 'matron', title: 'build matron: C that runs Lua', minutes: 20, bench: 'matron', lang: 'c',
+    { id: 'matron', title: 'build matron: C that runs Lua',
+      chapter: 'under the script', chapterNote: 'matron, Linux, and a design of your own', minutes: 20, bench: 'matron', lang: 'c',
       blurb: 'a lua_State, C functions Lua can call, and an event loop calling the script',
       steps: [
         { say: `<p>Time to build the layer under the script. matron is a C program that <b>embeds</b> Lua: Lua is a
@@ -340,6 +343,8 @@ const TRACK = {
           solution: "--[[ my instrument OS\nname: lullaby\nfor: a bedside drone box that draws slow weather\nhardware: Pi Zero 2, a 128x64 OLED, two encoders, one key\nlayers: Raspberry Pi OS Lite, a C host owning screen + clock, Lua scripts on top\nscript API: os.clear, os.dot, os.say, os.show, os.tone\n]]\nengine.name = 'PolyPerc'\n\nlocal os = {}\n\nfunction os.clear() screen.clear() end\nfunction os.dot(x, y, bright)\n  screen.level(bright)\n  screen.rect(x, y, 2, 2)\n  screen.fill()\nend\nfunction os.say(x, y, words)\n  screen.level(15)\n  screen.move(x, y)\n  screen.text(words)\nend\nfunction os.show() screen.update() end\nfunction os.tone(hz) engine.hz(hz) end\n\nfunction key(n, z) if z == 1 then os.tone(110 * n) end end\n\nfunction redraw()\n  os.clear()\n  for i = 0, 40 do\n    os.dot((i * 37) % 128, (i * 13) % 50 + 12, i % 15 + 1)\n  end\n  os.say(4, 8, \"lullaby\")\n  os.show()\nend\n" },
       ],
       outro: 'You designed an instrument OS and wrote its first script. Take it to a Pi, or to the SP-1: the layers are the same.' },
+
+    ...deep,
   ],
 
   playground: { bench: 'norns', lang: 'norns', file: 'mine.lua',

@@ -7,7 +7,7 @@ const fill = (code, pairs) => pairs.reduce((s, [from, to]) => {
   return s.replace(from, () => to);
 }, code);
 
-// ================================================================== 12 better ways downhill
+// ================================================================== better ways downhill
 
 const RAVINE = `// the loss surface: a ravine. Gentle along p[0], a hundred times steeper along p[1]
 function loss(p) {
@@ -73,21 +73,6 @@ const RMSP = fill(RMS_OPEN, [[`    // your turn, two lines:
     //   s.v[i] keeps s.decay of itself and adds (1 - s.decay) of g[i] * g[i]     (how big this slope usually is, squared)
     //   p[i] goes down by s.rate * g[i] / (Math.sqrt(s.v[i]) + s.eps)`, `    s.v[i] = s.decay * s.v[i] + (1 - s.decay) * g[i] * g[i]
     p[i] -= s.rate * g[i] / (Math.sqrt(s.v[i]) + s.eps)`]]);
-const RMS_TRY = `
-let rolling = descend(momentum, { rate: 0.018, mu: 0.9, m: [0, 0] }, 100)
-let scaled = descend(rmsprop, { rate: 0.05, decay: 0.9, eps: 1e-8, v: [0, 0] }, 100)
-
-boundary((x, y) => Math.min(1, Math.sqrt(loss([x, y])) / 8))
-path(rolling.trail)
-path(scaled.trail)
-curve(rolling.losses, 'momentum')
-curve(scaled.losses, 'rmsprop')
-print('after 100 steps   momentum:', rolling.end, '  rmsprop:', scaled.end)
-print('rmsprop, its first three points:', scaled.trail.slice(0, 3))
-`;
-export const L12_RMS_START = RAVINE + MOM + RMS_OPEN + RMS_TRY;
-export const L12_RMS = RAVINE + MOM + RMSP + RMS_TRY;
-
 const ADAM_OPEN = `
 function adam(p, g, s) {
   s.t++                                     // which step this is: 1, 2, 3 ...
@@ -238,7 +223,7 @@ export const L12_CLIP = CLIP(`  if (norm > max) {
     for (let i = 0; i < g.length; i++) g[i] *= max / norm
   }`);
 
-// ================================================================== 13 not fooling yourself
+// ================================================================== trained in one room
 
 const DRUM_TOP = `let book = drumBook()     // four drums (kick, tom, snare, hat) as takes: 24 to train on, 32 to validate, 100 to test
 
@@ -261,127 +246,6 @@ function putBack(net, copy) {                // and the copy put back into a net
   })
 }
 `;
-const STOP = body => DRUM_TOP + `
-let net = mlp([16, 24, 4], 'tanh', 'linear')
-let rate = 0.05, patience = 10
-let trainLoss = [], validLoss = []
-let best = Infinity, bestEpoch = 0, saved = null, waited = 0
-
-for (let epoch = 0; epoch < 300; epoch++) {
-  for (let take of book.train) {             // one epoch: every training take once
-    let p = softmax(net.forward(take.x))
-    p[take.label] -= 1                       // p - target
-    net.backward(p)
-    net.step(rate)
-  }
-  let v = lossOn(net, book.valid)
-  trainLoss.push(lossOn(net, book.train))
-  validLoss.push(v)
-${body}
-}
-if (saved) putBack(net, saved)               // back to the best epoch's weights
-
-curve(trainLoss, 'train')
-curve(validLoss, 'validation')
-print('ran', validLoss.length, 'epochs. Best validation loss', best, 'at epoch', bestEpoch)
-print('validation loss of the net as it is now:', lossOn(net, book.valid))
-`;
-export const L13_STOP_START = STOP(`  // your turn: early stopping
-  //   if v is under best: best becomes v, bestEpoch becomes epoch, saved = copyOf(net), and waited goes back to 0
-  //   otherwise: waited goes up by 1, and once it reaches patience: break (leave the loop)`);
-export const L13_STOP = STOP(`  if (v < best) {
-    best = v
-    bestEpoch = epoch
-    saved = copyOf(net)
-    waited = 0
-  } else {
-    waited++
-    if (waited >= patience) break
-  }`);
-
-const DECAY = body => DRUM_TOP + `
-function shrink(net, rate, decay) {
-  for (let L of net.layers) {
-    for (let row of L.W) {
-${body}
-    }
-  }
-}
-function sizeOf(net) {                       // how big the weights are, all in one number: the root of the sum of their squares
-  let total = 0
-  for (let L of net.layers) for (let row of L.W) for (let w of row) total += w * w
-  return Math.sqrt(total)
-}
-
-let rate = 0.05
-let start = copyOf(mlp([16, 24, 4], 'tanh', 'linear'))
-
-function fit(decay) {
-  let net = mlp([16, 24, 4], 'tanh', 'linear'), losses = []
-  putBack(net, start)                        // both runs begin from the very same weights
-  for (let epoch = 0; epoch < 200; epoch++) {
-    for (let take of book.train) {
-      let p = softmax(net.forward(take.x))
-      p[take.label] -= 1
-      net.backward(p)
-      shrink(net, rate, decay)               // first every weight gives up a sliver of itself
-      net.step(rate)                         // then the ordinary step
-    }
-    losses.push(lossOn(net, book.valid))
-  }
-  return { net: net, losses: losses }
-}
-
-let free = fit(0), held = fit(0.02)
-curve(free.losses, 'no decay')
-curve(held.losses, 'decay 0.02')
-print('validation loss after 200 epochs   no decay:', free.losses[199], '  decay 0.02:', held.losses[199])
-print('size of the weights                no decay:', sizeOf(free.net), '  decay 0.02:', sizeOf(held.net))
-`;
-export const L13_DECAY_START = DECAY(`      // your turn: every weight row[i] becomes (1 - rate * decay) times itself`);
-export const L13_DECAY = DECAY(`      for (let i = 0; i < row.length; i++) row[i] *= 1 - rate * decay`);
-
-const DROP = body => DRUM_TOP + `
-// a mask for n neurons: each one silenced (0) with chance p, the others made a little louder
-function dropMask(n, p) {
-  let mask = []
-${body}
-  return mask
-}
-
-let rate = 0.05
-let start = copyOf(mlp([16, 24, 4], 'tanh', 'linear'))
-
-function fit(p) {
-  let net = mlp([16, 24, 4], 'tanh', 'linear'), losses = []
-  let l1 = net.layers[0], l2 = net.layers[1]
-  putBack(net, start)
-  for (let epoch = 0; epoch < 200; epoch++) {
-    for (let take of book.train) {
-      let mask = dropMask(24, p)                         // a fresh mask for every take
-      let h = l1.forward(take.x).map((v, j) => v * mask[j])
-      let out = softmax(l2.forward(h))
-      out[take.label] -= 1
-      let dh = l2.backward(out)
-      l1.backward(dh.map((v, j) => v * mask[j]))         // the gradient takes the same road back
-      net.step(rate)
-    }
-    losses.push(lossOn(net, book.valid))                 // measuring: no mask, every neuron plays
-  }
-  return losses
-}
-
-let whole = fit(0), dropped = fit(0.3)
-curve(whole, 'no dropout')
-curve(dropped, 'dropout 0.3')
-print('validation loss after 200 epochs   no dropout:', whole[199], '  dropout 0.3:', dropped[199])
-print('one mask:', dropMask(8, 0.3))
-`;
-export const L13_DROP_START = DROP(`  // your turn: n numbers. Each is 0 when random() < p, and 1 / (1 - p) otherwise
-  for (let i = 0; i < n; i++) mask.push(1)`);
-export const L13_DROP = DROP(`  for (let i = 0; i < n; i++) mask.push(random() < p ? 0 : 1 / (1 - p))`);
-
-// the trained classifier the next steps measure: decay 0.02, 60 epochs (stopped early by hand)
 const DRUM_FIT = DRUM_TOP + `
 function fit(set) {                          // a fresh net trained on a list of takes
   let net = mlp([16, 24, 4], 'tanh', 'linear'), rate = 0.05
@@ -406,71 +270,6 @@ function accuracy(net, set) {                // the share of a set it gets right
   return right / set.length
 }
 `;
-const CONF = (a, b, c) => DRUM_FIT + `
-let net = fit(book.train)
-
-// m[truth][guess]: how often a drum that really was "truth" got called "guess"
-function confusion(net, set) {
-  let m = []
-  for (let k = 0; k < 4; k++) m.push([0, 0, 0, 0])
-${a}
-  return m
-}
-// of the takes that really were drum k, the share the net found
-function recall(m, k) {
-${b}
-}
-// of the takes the net called drum k, the share that really were
-function precision(m, k) {
-${c}
-}
-
-let m = confusion(net, book.test)
-heat(m, 'confusion: the real drum across, the guess up (kick, tom, snare, hat)')
-print('accuracy on the test takes:', accuracy(net, book.test))
-for (let k = 0; k < 4; k++) print(book.names[k], m[k], '  recall', recall(m, k), '  precision', precision(m, k))
-`;
-export const L13_CONF_START = CONF(`  // your turn: for every take in set, add 1 to m[take.label][guessOf(net, take.x)]`,
-  `  // your turn: m[k][k] divided by the sum of row k
-  return 0`,
-  `  // your turn: m[k][k] divided by the sum of column k (m[0][k] + m[1][k] + ...)
-  return 0`);
-export const L13_CONF = CONF(`  for (let take of set) m[take.label][guessOf(net, take.x)]++`,
-  `  let row = 0
-  for (let j = 0; j < m[k].length; j++) row += m[k][j]
-  return row > 0 ? m[k][k] / row : 0`,
-  `  let col = 0
-  for (let j = 0; j < m.length; j++) col += m[j][k]
-  return col > 0 ? m[k][k] / col : 0`);
-
-const FOLD = body => DRUM_FIT + `
-let all = book.train.concat(book.valid)      // 56 takes: everything that isn't the test set
-
-// fold f of k: which takes to train on, which to hold out (as lists of indexes into all)
-function fold(n, k, f) {
-  let train = [], valid = []
-${body}
-  return { train: train, valid: valid }
-}
-
-let k = 5, scores = []
-for (let f = 0; f < k; f++) {
-  let parts = fold(all.length, k, f)
-  let net = fit(parts.train.map(i => all[i]))
-  scores.push(accuracy(net, parts.valid.map(i => all[i])))
-}
-let mean = scores.reduce((a, b) => a + b, 0) / k
-let spread = Math.sqrt(scores.reduce((a, b) => a + (b - mean) ** 2, 0) / k)
-
-bars(scores, 'accuracy on each of the 5 folds')
-print('the folds:', scores)
-print('mean', mean, ' spread', spread)
-`;
-export const L13_FOLD_START = FOLD(`  // your turn: for every i from 0 to n - 1: held out (valid) when i % k === f, trained on otherwise`);
-export const L13_FOLD = FOLD(`  for (let i = 0; i < n; i++) {
-    if (i % k === f) valid.push(i)
-    else train.push(i)
-  }`);
 
 const AUG = (a, b) => DRUM_FIT + `
 // a new version of a take: the same hit, as if recorded another day
@@ -502,7 +301,7 @@ export const L13_AUG_START = AUG(`  let gain = 1          // your turn: somewher
   `  let hiss = 0          // your turn: a little noise, a different amount each time: 0.008 * random()`);
 export const L13_AUG = AUG(`  let gain = Math.pow(10, -26 * random() / 20)`, `  let hiss = 0.008 * random()`);
 
-// ================================================================== 14 convolution
+// ================================================================== convolution
 
 const LOUD = `// a little drum pattern, and how loud each frame of it is
 let parts = [synth('kick', 0, 0.3), synth('hat', 0, 0.25), synth('pluck', 330, 0.35), synth('kick', 0, 0.3)]
@@ -530,81 +329,6 @@ play(s)
 `;
 export const L14_CONV_START = CONV1(`    // your turn: add k[j] * x[t + j] for every j in the kernel`);
 export const L14_CONV = CONV1(`    for (let j = 0; j < k.length; j++) sum += k[j] * x[t + j]`);
-
-const STRIDE = (a, b) => LOUD + `
-// how many numbers come out: n in, a kernel of K, stepping by stride, with pad zeros added at each end
-function outLength(n, K, stride, pad) {
-${a}
-}
-
-function conv(x, k, stride, pad) {
-  let out = []
-  for (let at = -pad; at + k.length <= x.length + pad; at += stride) {     // at: where the kernel's first number sits
-    let sum = 0
-    for (let j = 0; j < k.length; j++) {
-      let i = at + j
-${b}
-    }
-    out.push(sum)
-  }
-  return out
-}
-
-let k = [-1, 0, 1]
-for (let [stride, pad] of [[1, 0], [1, 1], [2, 0], [2, 1], [4, 1]]) {
-  print('stride', stride, 'pad', pad, ':', conv(loud, k, stride, pad).length, 'out. outLength says', outLength(loud.length, 3, stride, pad))
-}
-curve(loud, 'loudness')
-curve(conv(loud, k, 1, 1), 'rising, stride 1, pad 1')
-`;
-export const L14_STRIDE_START = STRIDE(`  return n      // your turn: Math.floor((n + 2 * pad - K) / stride) + 1`,
-  `      // your turn: add k[j] * x[i], but only when i is inside x (i >= 0 and i < x.length). Outside counts as 0`);
-export const L14_STRIDE = STRIDE(`  return Math.floor((n + 2 * pad - K) / stride) + 1`, `      if (i >= 0 && i < x.length) sum += k[j] * x[i]`);
-
-const LAYER14 = (a, b) => `let clip = sweepBook().early[1]       // a quarter second with one rising chirp in it: 15 frames of 16 mel bands
-let x = clip.x
-play(clip.s)
-
-// three kernels, each 2 frames long and 16 bands tall: minus the frame before, plus the frame after = "what just arrived?"
-let W = [[], [], []]
-for (let j = 0; j < 2; j++) {
-  let sign = j === 0 ? -1 : 1
-  W[0].push(Array.from({ length: 16 }, () => sign / 16))                     // anything arriving
-  W[1].push(Array.from({ length: 16 }, (v, c) => (c < 8 ? sign / 8 : 0)))    // bass arriving
-  W[2].push(Array.from({ length: 16 }, (v, c) => (c >= 8 ? sign / 8 : 0)))   // treble arriving
-}
-let b = [0, 0, 0]
-
-// x[t][c]: frame t, band c.  W[o][j][c]: kernel o, its frame j, band c.  out[t][o]: kernel o's answer at frame t
-function convLayer(x, W, b) {
-  let K = W[0].length, out = []
-  for (let t = 0; t + K <= x.length; t++) {
-    let row = []
-    for (let o = 0; o < W.length; o++) {
-      let z = b[o]
-${a}
-      row.push(Math.max(0, z))               // ReLU
-    }
-    out.push(row)
-  }
-  return out
-}
-
-// how many knobs a convolution layer has
-function count(nIn, nOut, K) {
-${b}
-}
-
-let maps = convLayer(x, W, b)
-heat(maps, 'three feature maps: time across; anything, bass, treble arriving')
-print('this layer:', count(16, 3, 2), 'weights')
-print('a dense layer from the same 15 x 16 picture to the same 14 x 3 answers:', 15 * 16 * 14 * 3 + 14 * 3)
-`;
-export const L14_LAYER_START = LAYER14(`      // your turn: add W[o][j][c] * x[t + j][c] for every kernel frame j (0 to K - 1) and every band c`,
-  `  return 0      // your turn: each of the nOut kernels has K * nIn weights, and one bias`);
-export const L14_LAYER = LAYER14(`      for (let j = 0; j < K; j++) {
-        for (let c = 0; c < x[0].length; c++) z += W[o][j][c] * x[t + j][c]
-      }`, `  return nOut * (K * nIn + 1)`);
 
 const POOL = (a, b) => `// x: frames x channels. Every size frames become one, each channel keeping its biggest value
 function maxPool(x, size) {
@@ -642,54 +366,6 @@ export const L14_POOL = POOL(`    for (let j = 1; j < size; j++) {
       for (let c = 0; c < row.length; c++) if (x[t + j][c] > row[c]) row[c] = x[t + j][c]
     }`, `    r += (K - 1) * jump
     jump *= stride`);
-
-const BACK14 = body => `function conv(x, k) {
-  let out = []
-  for (let t = 0; t + k.length <= x.length; t++) {
-    let sum = 0
-    for (let j = 0; j < k.length; j++) sum += k[j] * x[t + j]
-    out.push(sum)
-  }
-  return out
-}
-
-// backward: dOut[t] says how much the loss moves per nudge of out[t]. Hand that on to the kernel and to the input
-function convBack(x, k, dOut) {
-  let dk = new Array(k.length).fill(0), dx = new Array(x.length).fill(0)
-  for (let t = 0; t < dOut.length; t++) {
-    for (let j = 0; j < k.length; j++) {
-${body}
-    }
-  }
-  return { dk: dk, dx: dx }
-}
-
-// the gradient check: a loss made from the output, its slope found by nudging, against yours
-let x = [0.2, -0.5, 0.9, 0.4, -0.3, 0.8, 0.1], k = [0.5, -1, 0.25]
-function lossOf(x, k) {
-  let total = 0
-  for (let v of conv(x, k)) total += v * v / 2      // so dLoss/dOut[t] is just out[t]
-  return total
-}
-let mine = convBack(x, k, conv(x, k)), h = 0.0001
-for (let j = 0; j < k.length; j++) {
-  let up = k.slice(), down = k.slice()
-  up[j] += h
-  down[j] -= h
-  print('kernel', j, '  backward', mine.dk[j], '  nudging', (lossOf(x, up) - lossOf(x, down)) / (2 * h))
-}
-for (let i of [0, 3, 6]) {
-  let up = x.slice(), down = x.slice()
-  up[i] += h
-  down[i] -= h
-  print('input', i, '   backward', mine.dx[i], '  nudging', (lossOf(up, k) - lossOf(down, k)) / (2 * h))
-}
-`;
-export const L14_BACK_START = BACK14(`      // your turn: out[t] was made with k[j] * x[t + j]. So:
-      //   dk[j] gets dOut[t] * x[t + j] added
-      //   dx[t + j] gets dOut[t] * k[j] added`);
-export const L14_BACK = BACK14(`      dk[j] += dOut[t] * x[t + j]
-      dx[t + j] += dOut[t] * k[j]`);
 
 const NET14 = body => `let book = sweepBook()        // clips with one chirp each: label 0 falls, 1 rises. early: the chirp is near the start. late: near the end
 
@@ -764,79 +440,7 @@ play(book.late[1].s)
 export const L14_NET_START = NET14(`    // your turn: find the frame t where y[t][c] is biggest, and keep it in b`);
 export const L14_NET = NET14(`    for (let t = 1; t < y.length; t++) if (y[t][c] > y[b][c]) b = t`);
 
-// ================================================================== 15 sequences
-
-const RNN = body => `// a recurrent cell, one number wide. h is its memory: what it knew before this step
-function rnnStep(h, x, P) {
-${body}
-}
-
-function run(xs, P) {                        // feed a whole sequence through, remembering every state
-  let h = 0, states = []
-  for (let x of xs) {
-    h = rnnStep(h, x, P)
-    states.push(h)
-  }
-  return states
-}
-
-// one hit at step 0, then thirty steps of silence: how long does the cell remember the hit?
-let xs = [1]
-for (let t = 0; t < 30; t++) xs.push(0)
-
-curve(run(xs, { wx: 1, wh: 0.9, b: 0 }), 'wh 0.9')
-curve(run(xs, { wx: 1, wh: 0.5, b: 0 }), 'wh 0.5')
-print('wh 0.9, the state at steps 0, 10, 20, 30:', [0, 10, 20, 30].map(t => run(xs, { wx: 1, wh: 0.9, b: 0 })[t]))
-`;
-export const L15_RNN_START = RNN(`  return 0      // your turn: Math.tanh of (P.wx * x + P.wh * h + P.b)`);
-export const L15_RNN = RNN(`  return Math.tanh(P.wx * x + P.wh * h + P.b)`);
-
-const RNN_FNS = `function rnnStep(h, x, P) {
-  return Math.tanh(P.wx * x + P.wh * h + P.b)
-}
-function run(xs, P) {
-  let h = 0, states = []
-  for (let x of xs) {
-    h = rnnStep(h, x, P)
-    states.push(h)
-  }
-  return states
-}
-`;
-const VANISH = body => RNN_FNS + `
-// how much does the last state move when the first state moves a hair? The chain rule, walked backwards:
-// every step from the end down to step 1 multiplies in its own little slope
-function gradThrough(states, P) {
-  let g = 1
-  for (let t = states.length - 1; t >= 1; t--) {
-${body}
-  }
-  return g
-}
-
-let P = { wx: 1, wh: 0.9, b: 0 }
-let xs = []
-for (let t = 0; t < 60; t++) xs.push(0.5 * Math.sin(0.3 * t))      // a slow wobble going in
-
-// the same thing by nudging: start from a given first state, run the rest, see where the last state lands
-function lastFrom(h0, n) {
-  let h = h0
-  for (let t = 1; t < n; t++) h = rnnStep(h, xs[t], P)
-  return h
-}
-
-let sizes = []
-for (let n of [2, 5, 10, 20, 40, 60]) {
-  let states = run(xs.slice(0, n), P), e = 0.0001
-  let nudged = (lastFrom(states[0] + e, n) - lastFrom(states[0] - e, n)) / (2 * e)
-  print(n, 'steps:   backwards', gradThrough(states, P), '  nudging', nudged)
-}
-for (let n = 2; n <= 60; n++) sizes.push(Math.abs(gradThrough(run(xs.slice(0, n), P), P)))
-curve(sizes, 'the gradient that reaches back n steps')
-print('and with no squash and wh = 1.2, 40 steps multiply to', Math.pow(1.2, 40))
-`;
-export const L15_VANISH_START = VANISH(`    // your turn: g is multiplied by P.wh * (1 - states[t] * states[t])     (the tanh's slope, times the weight)`);
-export const L15_VANISH = VANISH(`    g *= P.wh * (1 - states[t] * states[t])`);
+// ================================================================== a network that keeps time
 
 const GRU = (a, b, c) => `function sigmoid(z) {
   return 1 / (1 + Math.exp(-z))
@@ -979,240 +583,7 @@ play(book.hear(dreamt.slice(0, 32)))
 export const L15_DREAM_START = DREAM15(`    guess = net.next(frames[t])              // then one more step`);
 export const L15_DREAM = DREAM15(`    guess = net.next(guess)                  // then one more step, fed its own guess`);
 
-// ================================================================== 16 attention
-
-const ATT_TOP = `function softmax(z) {
-  let m = Math.max(...z), e = z.map(v => Math.exp(v - m)), sum = e.reduce((a, b) => a + b, 0)
-  return e.map(v => v / sum)
-}
-function dot(a, b) {                         // the dot product: matching numbers multiplied, all added up
-  let s = 0
-  for (let i = 0; i < a.length; i++) s += a[i] * b[i]
-  return s
-}
-`;
-const ATTEND = (a, b) => ATT_TOP + `
-function attend(q, keys, values) {
-  let d = q.length
-  let scores = []
-${a}
-  let weights = softmax(scores)
-  let out = new Array(values[0].length).fill(0)
-${b}
-  return { weights: weights, out: out }
-}
-
-// four remembered moments. The key is what a moment can be found by; the value is what it gives back
-let keys = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0.7, 0.7, 0, 0]]
-let values = [[110, 0.2], [220, 0.9], [330, 0.5], [440, 0.1]]       // say: a pitch and a brightness
-
-let found = attend([4, 0, 0, 0], keys, values)
-bars(found.weights, 'how much each memory gets')
-print('weights', found.weights)
-print('what comes back', found.out)
-`;
-export const L16_ATTEND_START = ATTEND(`  // your turn: for every key k, push dot(q, k) / Math.sqrt(d)`,
-  `  // your turn: for every memory i and every number j: out[j] gets weights[i] * values[i][j] added`);
-export const L16_ATTEND = ATTEND(`  for (let k of keys) scores.push(dot(q, k) / Math.sqrt(d))`,
-  `  for (let i = 0; i < values.length; i++) {
-    for (let j = 0; j < out.length; j++) out[j] += weights[i] * values[i][j]
-  }`);
-
-const TIE = body => ATT_TOP + `
-// Neurosonde's grain picker, from the memory lesson: closer keys score higher
-function recall(q, keys, beta) {
-  let scores = []
-  for (let k of keys) {
-    let d2 = 0
-    for (let j = 0; j < q.length; j++) d2 += (q[j] - k[j]) ** 2
-    scores.push(-0.5 * beta * d2)
-  }
-  return softmax(scores)
-}
-
-// the same thing written with dot products
-function dotScores(q, keys, beta) {
-  let scores = []
-  for (let k of keys) {
-${body}
-  }
-  return scores
-}
-
-let keys = [[0, 0], [1, 0], [0, 2], [-1, -1], [0.9, 0.3]]
-let q = [0.8, 0.2]
-print('by distance:   ', recall(q, keys, 3))
-print('by dot product:', softmax(dotScores(q, keys, 3)))
-bars(softmax(dotScores(q, keys, 3)), 'the same weights, by dot product')
-`;
-export const L16_TIE_START = TIE(`    // your turn: beta * dot(q, k), minus 0.5 * beta * dot(k, k)
-    scores.push(0)`);
-export const L16_TIE = TIE(`    scores.push(beta * dot(q, k) - 0.5 * beta * dot(k, k))`);
-
-const SELF = idx => ATT_TOP + `function times(W, x) {                       // a matrix times a vector: one dot product per row
-  return W.map(row => dot(row, x))
-}
-
-// self-attention: every row of X asks, every row answers
-function selfAttention(X, Wq, Wk, Wv) {
-  let Q = X.map(x => times(Wq, x))           // each row's question
-  let K = X.map(x => times(Wk, x))           // each row's label: what it can be found by
-  let V = X.map(x => times(Wv, x))           // each row's content: what it gives when found
-  let T = X.length, d = Q[0].length, A = [], out = []
-  for (let t = 0; t < T; t++) {
-    let scores = []
-    for (let s = 0; s < T; s++) scores.push(dot(Q[t], K[s]) / Math.sqrt(d))
-    A.push(softmax(scores))                  // row t of A: how much step t listens to every step s
-  }
-  for (let t = 0; t < T; t++) {
-    let o = new Array(V[0].length).fill(0)
-    for (let s = 0; s < T; s++) {
-      for (let j = 0; j < o.length; j++) o[j] += ${idx} * V[s][j]
-    }
-    out.push(o)
-  }
-  return { A: A, out: out }
-}
-
-// a test with a known answer. Every row of X ends in a 1, and Wv picks out just that 1:
-// so every value is [1], and any honest mix of them must come out as exactly 1
-let X = [[0.5, -1, 1], [2, 0.3, 1], [-1, 1.5, 1], [0.2, 0.2, 1]]
-let Wq = [[1, 0, 0], [0, 1, 0]], Wk = [[0, 2, 0], [2, 0, 0]], Wv = [[0, 0, 1]]
-let r = selfAttention(X, Wq, Wk, Wv)
-heat(r.A, 'attention: who listens to whom')
-print('each of these should be exactly 1:', r.out.map(o => o[0]))
-`;
-export const L16_SELF_START = SELF('A[s][t]');
-export const L16_SELF = SELF('A[t][s]');
-
-const POS = body => `// where am I in the sequence? d numbers for position pos: pairs of sin and cos, each pair turning slower
-function posEnc(pos, d) {
-  let pe = []
-  for (let j = 0; j < d; j++) {
-    let pair = Math.floor(j / 2)                       // numbers 0 and 1 are pair 0, 2 and 3 are pair 1 ...
-    let speed = 1 / Math.pow(10000, 2 * pair / d)      // pair 0 turns fastest
-${body}
-  }
-  return pe
-}
-
-let table = []
-for (let pos = 0; pos < 48; pos++) table.push(posEnc(pos, 16))
-heat(table, 'positions 0 to 47 across; the 16 numbers of each, up')
-print('position 0:', posEnc(0, 8))
-print('position 1:', posEnc(1, 8))
-print('position 2:', posEnc(2, 8))
-`;
-export const L16_POS_START = POS(`    // your turn: an even j gets Math.sin(pos * speed), an odd j gets Math.cos(pos * speed)
-    pe.push(0)`);
-export const L16_POS = POS(`    pe.push(j % 2 === 0 ? Math.sin(pos * speed) : Math.cos(pos * speed))`);
-
-const POS_FN = `function posEnc(pos, d) {
-  let pe = []
-  for (let j = 0; j < d; j++) {
-    let speed = 1 / Math.pow(10000, 2 * Math.floor(j / 2) / d)
-    pe.push(j % 2 === 0 ? Math.sin(pos * speed) : Math.cos(pos * speed))
-  }
-  return pe
-}
-`;
-const FORMER = pos => POS_FN + `
-// the task: a motif of 6 notes (4 pitches, numbered 0 to 3) played backwards. A retrograde
-let T = 6
-function motif() {
-  let m = []
-  for (let t = 0; t < T; t++) m.push(Math.floor(random() * 4))
-  return m
-}
-function backwards(m) {
-  return m.slice().reverse()
-}
-
-// one transformer block: 16 numbers a note. pos says how a position is written into them (null: not at all)
-let model = former({ d: 16, symbols: 4, length: T, pos: ${pos} })
-
-let losses = []
-for (let step = 0; step < 800; step++) {
-  let m = motif()
-  losses.push(model.learn(m, backwards(m)))  // forward, cross-entropy on all 6 notes, backward, one Adam step
-}
-curve(losses, 'cross-entropy')
-
-let right = 0
-for (let k = 0; k < 100; k++) {
-  let m = motif(), g = model.forward(m).guess, want = backwards(m)
-  for (let t = 0; t < T; t++) if (g[t] === want[t]) right++
-}
-print('notes right:', right, 'of', 100 * T)
-
-let show = [0, 1, 2, 3, 3, 1]
-let f = model.forward(show)
-print(show, 'backwards, says the model:', f.guess)
-heat(f.attention, 'attention: the note being written across, the note it listens to up')
-print(model.count(), 'weights')
-
-let hz = [220, 277, 330, 415]                // hear it: the motif, then the model's answer
-for (let note of show.concat(f.guess)) play(synth('pluck', hz[note], 0.18))
-`;
-export const L16_FORMER_START = FORMER('null');
-export const L16_FORMER = FORMER('posEnc');
-
-const BLOCK = (a, b) => ATT_TOP + `function times(W, x) {
-  return W.map(row => dot(row, x))
-}
-function add(a, b) {                         // two vectors added, number by number
-  return a.map((v, j) => v + b[j])
-}
-` + POS_FN + `
-function selfAttention(X, Wq, Wk, Wv) {
-  let Q = X.map(x => times(Wq, x)), K = X.map(x => times(Wk, x)), V = X.map(x => times(Wv, x))
-  let d = Q[0].length
-  let A = Q.map(q => softmax(K.map(k => dot(q, k) / Math.sqrt(d))))
-  return A.map(w => {
-    let o = new Array(d).fill(0)
-    w.forEach((a, s) => { for (let j = 0; j < d; j++) o[j] += a * V[s][j] })
-    return o
-  })
-}
-
-// train the kit's block on the retrograde, as before
-let T = 6
-let model = former({ d: 16, symbols: 4, length: T, pos: posEnc })
-for (let step = 0; step < 800; step++) {
-  let m = []
-  for (let t = 0; t < T; t++) m.push(Math.floor(random() * 4))
-  model.learn(m, m.slice().reverse())
-}
-let w = model.weights()                      // every learned matrix, as plain lists: E, Wq, Wk, Wv, W1, b1, W2, b2, Wo, bo
-
-// the whole block, by hand, from those weights
-function block(notes) {
-  // 1. each note's embedding (a learned row of E), plus its position
-  let X = notes.map((note, t) => add(w.E[note], posEnc(t, 16)))
-  // 2. self-attention, added back on to what came in: a residual connection
-  let att = selfAttention(X, w.Wq, w.Wk, w.Wv)
-${a}
-  // 3. a little two-layer network on every row (ReLU in the middle), added back on as well
-  let x2 = x1.map(x => {
-    let hidden = add(times(w.W1, x), w.b1).map(v => Math.max(0, v))
-    let m = add(times(w.W2, hidden), w.b2)
-${b}
-  })
-  // 4. a last layer scores the four pitches for every row
-  return x2.map(x => softmax(add(times(w.Wo, x), w.bo)))
-}
-
-let show = [2, 0, 3, 3, 1, 0]
-let mine = block(show).map(p => p.indexOf(Math.max(...p)))
-print('the motif        ', show)
-print('the kit\\'s block  ', model.forward(show).guess)
-print('yours, by hand   ', mine)
-`;
-export const L16_BLOCK_START = BLOCK(`  let x1 = att                               // your turn: every row of X plus its row of att: X.map((x, t) => add(x, att[t]))`,
-  `    return m                                 // your turn: add(x, m)`);
-export const L16_BLOCK = BLOCK(`  let x1 = X.map((x, t) => add(x, att[t]))`, `    return add(x, m)`);
-
-// ================================================================== 17 small and fast
+// ================================================================== small enough for a chip
 
 const QUANT = (a, b) => `// a real number to an 8-bit whole number and back
 function quantise(x, scale, zero) {
@@ -1397,36 +768,6 @@ export const L17_FIXED_START = FIXED(`        /* your turn: add W1[o * 16 + i] *
 export const L17_FIXED = FIXED(`        for (int i = 0; i < 16; i++) acc += W1[o * 16 + i] * x[i];`,
   `        v = (int32_t)(((int64_t)acc * M1 + (1 << 14)) >> 15);`);
 
-const CHIP = w => C`#include <stdint.h>
-
-/* the same network, compiled for the SP-1's chip (a Cortex-M4F). No main, no printf: just the tables and the code */
-` + Q_TABLES(w) + C`
-#define M1 ${Q.m1}
-
-int classify(const int8_t *x)
-{
-    int8_t h[12];                                  /* the only working memory: 12 bytes on the stack */
-    for (int o = 0; o < 12; o++) {
-        int32_t acc = b1[o];
-        for (int i = 0; i < 16; i++) acc += W1[o * 16 + i] * x[i];
-        int32_t v = (int32_t)(((int64_t)acc * M1 + (1 << 14)) >> 15);
-        if (v < 0) v = 0;
-        if (v > 127) v = 127;
-        h[o] = (int8_t)v;
-    }
-    int best = 0;
-    int32_t top = 0;
-    for (int o = 0; o < 4; o++) {
-        int32_t acc = b2[o];
-        for (int i = 0; i < 12; i++) acc += W2[o * 12 + i] * h[i];
-        if (o == 0 || acc > top) { top = acc; best = o; }
-    }
-    return best;
-}
-`;
-export const L17_CHIP_START = CHIP('int8_t ');
-export const L17_CHIP = CHIP('const int8_t ');
-
 const BUDGET = (a, b) => `// a dense network as a list of sizes, like [16, 12, 4]
 
 // multiply-adds in one pass: every weight is used once
@@ -1459,104 +800,193 @@ export const L17_BUDGET_START = BUDGET(`  // your turn: for each layer k, add si
 export const L17_BUDGET = BUDGET(`  for (let k = 0; k + 1 < sizes.length; k++) total += sizes[k] * sizes[k + 1]`,
   `  return macs(sizes) * perMac / (mhz * 1000)`);
 
-const CARD = body => RELU_NET + `
-// measure it, once, on takes nothing has touched
-let m = []
-for (let k = 0; k < 4; k++) m.push([0, 0, 0, 0])
+// ------------------------------------------------------------------ one room
+
+const LEVEL = body => `let book = drumBook()
+
+// how loud a sound is, in decibels below full scale
+function rmsDb(s) {
+${body}
+}
+
+function median(list) {
+  let v = list.slice().sort((a, b) => a - b)
+  return v[Math.floor(v.length / 2)]
+}
+let close = book.test.map(t => rmsDb(t.s)), far = book.far.map(t => rmsDb(t.s))
+print('median level, close:', median(close), 'dB   across the room:', median(far), 'dB')
+curve(close, 'close takes, dB')
+curve(far, 'far takes, dB')
+play(book.test[0].s)
+play(book.far[0].s)
+`;
+export const ROOM_LEVEL_START = LEVEL(`  return 0      // your turn: 20 * Math.log10 of the root of the mean of s[i] * s[i]`);
+export const ROOM_LEVEL = LEVEL(`  let sum = 0
+  for (let v of s) sum += v * v
+  return 20 * Math.log10(Math.sqrt(sum / s.length))`);
+
+const SPLIT = body => `let book = drumBook()
+
+function augment(s) {                        // a light new version: a touch quieter, a touch of noise
+  let gain = Math.pow(10, -3 * random() / 20)
+  return s.map(v => gain * v + 0.001 * randn())
+}
+
+// 56 takes, and two copies of each. id says which hit a take came from
+let takes = []
+book.train.concat(book.valid).forEach((t, i) => {
+  takes.push({ id: i, label: t.label, x: t.x })
+  for (let c = 0; c < 2; c++) takes.push({ id: i, label: t.label, x: book.features(augment(t.s)) })
+})
+
+// hold out about a quarter for validation
+function split(takes) {
+  let train = [], valid = []
+${body}
+  return { train: train, valid: valid }
+}
+
+// the simplest classifier there is: answer with the label of the closest stored take
+function guess(stored, x) {
+  let best = 1e9, label = 0
+  for (let t of stored) {
+    let d = 0
+    for (let j = 0; j < x.length; j++) d += (x[j] - t.x[j]) ** 2
+    if (d < best) { best = d; label = t.label }
+  }
+  return label
+}
+function accuracy(stored, set) {
+  return set.filter(t => guess(stored, t.x) === t.label).length / set.length
+}
+
+let parts = split(takes)
+print('validation:', accuracy(parts.train, parts.valid))
+print('the 100 untouched test takes:', accuracy(parts.train, book.test))
+`;
+export const ROOM_SPLIT_START = SPLIT(`  for (let i = 0; i < takes.length; i++) {
+    if (i % 4 === 3) valid.push(takes[i])
+    else train.push(takes[i])
+  }`);
+export const ROOM_SPLIT = SPLIT(`  for (let t of takes) {
+    if (Math.floor(t.id / 4) % 4 === 3) valid.push(t)   // ids go kick, tom, snare, hat
+    else train.push(t)
+  }`);
+
+// ------------------------------------------------------------------ streaming
+
+const STREAM = body => `// a filter a network learned, run two ways: on the whole clip at once, and block by block as audio arrives
+let kernel = [0.5, -0.25, 1, -0.75, 0.25, 0.5, -0.5]      // 7 weights
+let K = kernel.length
+
+// causal: out[t] looks at x[t] and the K - 1 samples before it, never ahead. Before the start counts as 0
+function whole(x) {
+  let out = []
+  for (let t = 0; t < x.length; t++) {
+    let sum = 0
+    for (let j = 0; j < K; j++) {
+      let i = t - (K - 1) + j
+      if (i >= 0) sum += kernel[j] * x[i]
+    }
+    out.push(sum)
+  }
+  return out
+}
+
+// history: the last K - 1 samples seen, oldest first. It lives outside process( )
+let history = new Array(K - 1).fill(0)
+function process(block) {
+${body}
+}
+function reset() { history = new Array(K - 1).fill(0) }
+
+let x = []
+for (let t = 0; t < 96; t++) x.push(Math.sin(t * 0.35) + 0.3 * Math.sin(t * 1.9))
+let want = whole(x), got = []
+reset()
+for (let at = 0; at < x.length; at += 16) got.push(...process(x.slice(at, at + 16)))
+let worst = 0
+for (let t = 0; t < x.length; t++) worst = Math.max(worst, Math.abs(got[t] - want[t]))
+curve(want, 'whole clip')
+curve(got, 'block by block')
+print('worst difference:', worst)
+`;
+export const STREAM_START = STREAM(`  let buf = new Array(K - 1).fill(0).concat(block)
+  let out = []
+  for (let t = 0; t < block.length; t++) {
+    let sum = 0
+    for (let j = 0; j < K; j++) sum += kernel[j] * buf[t + j]
+    out.push(sum)
+  }
+  return out`);
+export const STREAM_OK = STREAM(`  let buf = history.concat(block)
+  let out = []
+  for (let t = 0; t < block.length; t++) {
+    let sum = 0
+    for (let j = 0; j < K; j++) sum += kernel[j] * buf[t + j]
+    out.push(sum)
+  }
+  history = buf.slice(buf.length - (K - 1))
+  return out`);
+
+// ------------------------------------------------------------------ the capstone
+
+const SHIP = (aug, card) => RELU_NET.replace('let net = mlp', 'let unused = mlp').replace(/for \(let epoch = 0; epoch < 60[\s\S]*?\n\}\nfunction/, 'function') + `
+// 1. another day, another room: a new version of a take
+function augment(s) {
+${aug}
+}
+
+// 2. train on the takes and two new versions of each
+let set = book.train.slice()
+for (let take of book.train) {
+  for (let c = 0; c < 2; c++) set.push({ x: book.features(augment(take.s)), label: take.label })
+}
+let net = mlp([16, 24, 4], 'relu', 'linear')
+for (let epoch = 0; epoch < 60; epoch++) {
+  for (let take of set) {
+    let p = softmax(net.forward(take.x))
+    p[take.label] -= 1
+    net.backward(p)
+    for (let L of net.layers) for (let row of L.W) for (let i = 0; i < row.length; i++) row[i] *= 1 - 0.03 * 0.02
+    net.step(0.03)
+  }
+}
+
+// 3. shrink it: every weight to one of 255 levels, a scale per layer
+for (let L of net.layers) {
+  let top = 0
+  for (let row of L.W) for (let v of row) top = Math.max(top, Math.abs(v))
+  let scale = top / 127
+  for (let row of L.W) for (let i = 0; i < row.length; i++) row[i] = Math.round(row[i] / scale) * scale
+}
+
+// 4. measure what you will actually ship
+let close = accuracy(net, book.test), far = accuracy(net, book.far)
+let m = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
 for (let take of book.test) m[take.label][guessOf(net, take.x)]++
 let recalls = m.map((row, k) => row[k] / row.reduce((a, b) => a + b, 0))
-
-print('test accuracy', accuracy(net, book.test), '  across the room', accuracy(net, book.far))
-for (let k = 0; k < 4; k++) print(book.names[k], m[k], '  recall', recalls[k])
-print(net.count(), 'weights')
+print('close', close, '  across the room', far)
+for (let k = 0; k < 4; k++) print(book.names[k], 'recall', recalls[k])
 heat(m, 'confusion: the real drum across, the guess up')
 
-// the model card: what someone needs to know before they trust this model
+// 5. the model card
 let card = {
-${body}
+${card}
 }
 for (let key in card) print(key + ':', card[key])
 `;
-export const L17_CARD_START = CARD(`  name: '',           // what you call it
-  does: '',           // one sentence: what goes in, what comes out
-  data: '',           // what it learned from, and how much of it
-  accuracy: 0,        // on the 100 test takes, as measured above (0 to 1)
-  far: 0,             // and on the takes from across the room
-  worst: '',          // the drum it misses most often: the name with the lowest recall
-  fails: '',          // where it fails, in your own words: what would you warn a friend about?
-  bytes: 0,           // its size as int8: one byte a weight`);
-export const L17_CARD = CARD(`  name: 'four drums, small',
-  does: 'Takes 16 mel bands averaged over a 128 ms drum hit and says kick, tom, snare or hat.',
-  data: '24 synthetic takes, six of each drum, all recorded close and loud. Validated on 32 more, tested on 100.',
-  accuracy: accuracy(net, book.test),
-  far: accuracy(net, book.far),
+const SHIP_EMPTY = `  close: 0,           // accuracy on the 100 close takes, as measured
+  far: 0,             // and across the room
+  worst: '',          // the drum with the lowest recall, by name
+  bytes: 0,           // size of the weights as int8: one byte each
+  data: '',           // what it learned from, and how much
+  fails: '',          // where it fails: what would you warn a friend about?`;
+export const SHIP_START = SHIP(`  return s      // your turn: a random gain (0 to -26 dB) and a little random noise`, SHIP_EMPTY);
+export const SHIP_OK = SHIP(`  let gain = Math.pow(10, -26 * random() / 20), hiss = 0.008 * random()
+  return s.map(v => gain * v + hiss * randn())`, `  close: close,
+  far: far,
   worst: book.names[recalls.indexOf(Math.min(...recalls))],
-  fails: 'Mixes up kicks and low toms. From across the room (20 dB quieter, more hiss) it is right little more than half the time: it never heard a quiet take.',
-  bytes: net.count(),`);
-
-// ================================================================== puzzles
-
-const ADAMW = body => `// two weights that start the same. One sits on a steep slope (big gradients), one on a gentle one.
-// Their gradients here pull neither up nor down on average: only the decay should move them
-function run(rule) {
-  let p = [1, 1], s = { rate: 0.01, b1: 0.9, b2: 0.999, eps: 1e-8, decay: 0.1, t: 0, m: [0, 0], v: [0, 0] }
-  for (let t = 0; t < 500; t++) {
-    let wobble = Math.sin(t)                 // a gradient that averages out to nothing
-    rule(p, [100 * wobble, 0.01 * wobble], s)
-  }
-  return p
-}
-
-// the old way: the decay is added to the gradient, and goes through Adam's scaling with it
-function adamL2(p, g, s) {
-  s.t++
-  for (let i = 0; i < p.length; i++) {
-    let gi = g[i] + s.decay * p[i]
-    s.m[i] = s.b1 * s.m[i] + (1 - s.b1) * gi
-    s.v[i] = s.b2 * s.v[i] + (1 - s.b2) * gi * gi
-    let mhat = s.m[i] / (1 - Math.pow(s.b1, s.t)), vhat = s.v[i] / (1 - Math.pow(s.b2, s.t))
-    p[i] -= s.rate * mhat / (Math.sqrt(vhat) + s.eps)
-  }
-}
-
-// AdamW: the decay kept apart from the gradient
-function adamW(p, g, s) {
-  s.t++
-  for (let i = 0; i < p.length; i++) {
-    s.m[i] = s.b1 * s.m[i] + (1 - s.b1) * g[i]
-    s.v[i] = s.b2 * s.v[i] + (1 - s.b2) * g[i] * g[i]
-    let mhat = s.m[i] / (1 - Math.pow(s.b1, s.t)), vhat = s.v[i] / (1 - Math.pow(s.b2, s.t))
-${body}
-  }
-}
-
-print('decay through the gradient: steep, gentle =', run(adamL2))
-print('AdamW:                      steep, gentle =', run(adamW))
-`;
-export const P_ADAMW_START = ADAMW(`    p[i] -= s.rate * mhat / (Math.sqrt(vhat) + s.eps)      // your turn: the weight should also lose s.rate * s.decay * p[i]`);
-export const P_ADAMW = ADAMW(`    p[i] -= s.rate * (mhat / (Math.sqrt(vhat) + s.eps) + s.decay * p[i])`);
-
-export const P_FIELD = stack => `// a snare lasts about 200 ms. Frames are 32 ms long and a new one starts every 16 ms,
-// so a network has to see at least 12 frames at once to hear a whole one.
-// Design the stack: each layer is [kernel, stride, channels out]. The picture going in is 32 frames of 16 bands.
-let stack = ${stack}
-
-let r = 1, jump = 1, frames = 32, bands = 16, weights = 0
-for (let [K, stride, out] of stack) {
-  r += (K - 1) * jump
-  jump *= stride
-  frames = Math.floor((frames - K) / stride) + 1
-  weights += out * (K * bands + 1)
-  bands = out
-}
-print('sees', r, 'frames:', (r - 1) * 16 + 32, 'ms')
-print(frames, 'frames come out,', weights, 'weights')
-`;
-export const P_FIELD_START = P_FIELD(`[
-  [3, 1, 8],
-]`);
-export const P_FIELD_SOLVED = P_FIELD(`[
-  [3, 2, 6],
-  [3, 2, 6],
-  [3, 1, 6],
-]`);
+  bytes: net.layers.reduce((n, L) => n + L.W.length * L.W[0].length, 0),
+  data: '24 synthetic takes, six of each drum, recorded close, plus two louder or quieter noisy versions of each.',
+  fails: 'Synthetic drums only. It has not heard a real room, a real microphone or two drums at once.',`);

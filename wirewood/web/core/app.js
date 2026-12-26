@@ -288,10 +288,19 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
     if (ed && !document.activeElement?.closest('.story')) setTimeout(() => ed && ed.focus(), 50);
   }
 
+  // the options in an order of their own, the same at every visit, so the place of an answer gives nothing away
+  function shuffled(q) {
+    const order = q.options.map((_, k) => k);
+    if (q.options.some(o => /^(neither|none|both|all)\b/i.test(o))) return order;        // these lean on the options before them
+    let seed = 7; for (const c of q.q) seed = (Math.imul(seed, 31) + c.charCodeAt(0)) >>> 0;
+    for (let i = order.length - 1; i > 0; i--) { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; const j = (seed >>> 16) % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+    return order;
+  }
+
   function quizEl(q, ok) {
     const box = h('div', { class: 'quiz' }, h('div', { class: 'q', html: q.q }));
     const why = h('div', { class: 'why' });
-    q.options.forEach((o, k) => box.append(h('button', { class: 'opt', html: o, onclick: e => {
+    shuffled(q).forEach(k => box.append(h('button', { class: 'opt', 'data-k': k, html: q.options[k], onclick: e => {
       if (k === q.answer) { e.target.classList.add('right'); why.innerHTML = q.why || 'yes.'; ok(); }
       else { e.target.classList.add('wrong'); why.innerHTML = (q.wrong && q.wrong[k]) || 'not that one: try another'; }
     } })));
