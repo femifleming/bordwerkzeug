@@ -12,7 +12,13 @@ import { parseClang, friendlyC } from './clang.js';
 
 const DRIVER = String.raw`import json, os, shutil, subprocess, sys
 spec = json.load(open('spec.json'))
-os.environ['PATH'] = os.environ.get('PATH', '') + ':/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin'
+if sys.platform == 'win32':      # the sanitizers' library sits beside clang, and a missing one must not open a window and wait
+    import ctypes
+    ctypes.windll.kernel32.SetErrorMode(0x8003)
+    if shutil.which('clang'):
+        os.environ['PATH'] += os.pathsep + subprocess.run(['clang', '-print-runtime-dir'], capture_output=True, text=True).stdout.strip()
+else:
+    os.environ['PATH'] = os.environ.get('PATH', '') + ':/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin'
 os.environ.update(spec.get('env') or {})
 here = os.getcwd()
 def have(t):
@@ -121,6 +127,7 @@ export async function runSan(ww, code, step, kit) {
     const p = problem(cc.err, ['main.c', 'rig'], (f, l) => (f === 'rig' ? 0 : l));
     return { ok: false, stage: 'compile', ...p, output: said.split('\n').slice(0, 12).join('\n') };
   }
+  if ((run.status >>> 0) === 0xC0000135) return gone(['clang\'s sanitizers']);      // Windows: a library was not found
   const san = parseSan(run.err), first = san.find(s => s.line);
   return { ok: !run.late, stage: 'run', stdout: run.out, stderr: run.err, san, sanRan: true, cmd: argv.join(' '), line: first ? first.line : undefined, lines: san.filter(s => s.line).map(s => [s.line, s.msg]), error: run.late ? 'It ran for 10 seconds without finishing: is there a loop that never ends?' : undefined };
 }

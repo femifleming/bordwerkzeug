@@ -45,7 +45,7 @@ function defers(s) {
 function hasGo(x) {
   if (Array.isArray(x)) return x.some(hasGo);
   if (!x || typeof x !== 'object' || typeof x.k !== 'string') return false;
-  if (x.k === 'Go') return true;
+  if (x.k === 'Go' || (x.k === 'Sel' && x.sel.v === 'Go')) return true;   // go f(), and wg.Go(f)
   for (const f of ['decls', 'body', 'list', 'then', 'else', 's', 'cases', 'x', 'f', 'args', 'lhs', 'rhs', 'vals', 'call', 'init', 'post', 'elts', 'val', 'v']) {
     const y = x[f];
     if (y && typeof y === 'object' && hasGo(y.k || Array.isArray(y) ? (Array.isArray(y) ? y.map((q) => (q && !q.k && q.body ? { k: 'c', body: q.body } : q && !q.k && q.val ? q.val : q)) : y) : null)) return true;

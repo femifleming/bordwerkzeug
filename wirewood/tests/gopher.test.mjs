@@ -33,6 +33,7 @@ for (const [name, imports, body, out, err] of RUNS) {
 }
 const race = golang(P('', 'n := 0; d := make(chan int); go func() { n++; d <- 1 }(); n++; <-d'));
 if (!race.race || race.race.name !== 'n') bad.push('small Go: the race on n was not seen');
+if (!golang(P('sync', 'n := 0; var wg sync.WaitGroup; for range 2 { wg.Go(func() { n++ }) }; wg.Wait()')).race) bad.push('small Go: the race in wg.Go was not seen');
 if (golang(P('', 'n := 0; d := make(chan int); go func() { n++; d <- 1 }(); <-d; n++')).race) bad.push('small Go: a race where there is none');
 
 // ---- the lessons
