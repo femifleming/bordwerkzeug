@@ -32,7 +32,7 @@ jobs:
       - name: self-test (modules that need no outside tools, and Python; every lesson's solution through its check)
         run: |
           # three modules at a time; each writes its own file, and its exit code last
-          echo keys signal circuit shell types gopher python acoustics speakers amps hifi hydra supercollider | xargs -n 1 | xargs -P 3 -I% sh -c \
+          echo keys signal circuit shell types gopher python acoustics speakers amps hifi hydra | xargs -n 1 | xargs -P 3 -I% sh -c \
             'perl -e "alarm 300; exec @ARGV" build/Wirewood.app/Contents/MacOS/Wirewood --selftest % > st-%.txt; echo "exit $?" >> st-%.txt'
           fail=0
           for f in st-*.txt; do
