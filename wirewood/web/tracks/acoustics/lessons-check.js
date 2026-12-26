@@ -86,7 +86,7 @@ for (let ms of [10, 50, 200, 1000])
     { say: `<p>By one second there would be millions. Nobody hears those as echoes, and nobody has to compute them: from some point on, noise that fades does as well. Many room programs do just that, exact mirrors at the start and smooth noise after. In <b>space</b> you will build such tails.</p>`,
       quiz: quiz('You want to know how a planned gallery will treat a string quartet: 15 by 8 m, flat walls, a curved ceiling. Which method for which question?', ['Mirrors for everything, they are exact', 'A grid for the lowest octaves, mirrors or rays for the first echoes, Sabine or Eyring for the tail', 'A grid up to 20 000 Hz, to be sure', 'Only Sabine, the rest is decoration'], 1,
         'Each method is right in its own area. Waves count when the room is small next to them, single paths count early on, and later only the average is left.',
-        { 0: 'The mirrors are exact for a box with flat hard walls. A curved ceiling has no simple mirror, and at low notes walls don’t act like mirrors.', 2: 'Count the cubes: at 20 000 Hz they are under two millimetres, and there are hundreds of billions.', 3: 'One number says nothing about an echo off the back wall or a boom at 43 Hz.' }) },
+        { 0: 'The mirrors are exact for a box with flat hard walls. A curved ceiling has no simple mirror, and at low notes walls don’t act like mirrors.', 2: 'Count the cubes: at 20 000 Hz they are under two millimetres, and there are about a hundred billion.', 3: 'One number says nothing about an echo off the back wall or a boom at 43 Hz.' }) },
   ],
 };
 mirrors.steps[1].solution = mirrors.steps[1].code.replace('/ (d * d)', '/ d');
@@ -336,7 +336,7 @@ print(hold(18, 4), 'ms')
 ` },
     { say: `<p>The delay fits one listener exactly and others roughly. Check it at the edges of the zone: the helper should come 0 to 25 ms late for all of them.</p>`,
       quiz: quiz('A talk in a stone chapel, T = 3.5 s, 80 people. Which helps the words most?', ['One strong speaker at the front, well turned up', 'Small speakers close to the rows, each fairly soft, delayed to the front', 'Subwoofers, for a fuller voice', 'A little reverb, to blend in'], 1,
-        'Every listener sits inside the critical distance of a nearby speaker, and soft speakers wake the chapel less. Fewer of them per listener is better still.',
+        'Every listener sits inside the critical distance of a nearby speaker, and soft speakers wake the chapel less.',
         { 0: 'Behind the critical distance more volume lifts the words and the wash together.', 2: 'Words live from about 500 to 4000 Hz. Extra bass rings longest in stone and covers them.', 3: 'The chapel has enough of that to give away.' }) },
   ],
 };
@@ -459,7 +459,7 @@ function direct(speakers, seat) {
   return 10 * Math.log10(power)
 }
 
-let rows = [], L = []
+let rows = []
 for (let y = 0.25; y < 9; y += 0.25) {
   let row = []
   for (let x = 0.25; x < 14; x += 0.25)
@@ -474,7 +474,7 @@ for (let x = 3; x <= 13; x += 2) {
 }
 `,
       check: r => (r.ok ? setup(r.vars.speakers) : r.error),
-      hints: ['Add two helpers along the side walls, near x = 8, and two more near x = 12.', 'Side walls: y = 0.3 and y = 8.7 keep them away from the chairs.', 'Delay: (x of the helper - 0.5) / 343 * 1000, plus about 10 ms.'], solution: '' },
+      hints: ['Add two helpers along the side walls, near x = 6, and two more near x = 12. They can be softer than the front: 82 to 86 dB.', 'Side walls: y = 0.3 and y = 8.7 keep them away from the chairs.', 'Delay: (x of the helper - 0.5) / 343 * 1000, plus about 10 ms.'], solution: '' },
     { say: `<p>Last, the ears of your audience. Sixty people for three hours, and some of them will have had a loud day.</p>`,
       task: 'Write the programme as <code>night</code>, a list of <code>[dBA, hours]</code>. It lasts 3 hours in total, has at least half an hour at 92 dBA or more, no part above 100, and at most half of a day\'s dose (50 percent).',
       code: `let night = [[94, 3]]

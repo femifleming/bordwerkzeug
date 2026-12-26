@@ -105,7 +105,7 @@ export const baffle = {
   steps: [
     { say: `<p>A bare driver pushes in front while it pulls behind. The two waves are each other's opposite, and at low notes the back one slips round and cancels the front. So people mount it in a board, a <b>baffle</b>, which makes the way round longer.</p>
         <p>A driver in an open board is a <b>dipole</b>: two opposite sources a distance <code>D</code> apart, the way round. Toward an angle the paths differ <code>D * cos(angle)</code>, and what remains is</p><p><code>2 * |sin(π * f * D * cos(angle) / c)|</code></p><p>where 1 is one source by itself.</p>`,
-      task: 'Write <code>dipole(f, D, deg)</code> and look at the figure of eight.',
+      task: 'Write <code>dipole(f, D, deg)</code> and look at the figure of eight. A number that ends in e-17 is as good as 0.',
       code: `function dipole(f, D, deg) {
   return 1
 }
@@ -504,8 +504,11 @@ print('its neighbour:', next(0, 0, 1, 0.5))
 }
 
 let W = 80, H = 50
-let p = Array(W * H).fill(0)
-p[25 * W + 20] = 1
+// start with a soft bump, a few squares wide
+let p = Array.from({ length: W * H }, (_, i) => {
+  let r = Math.hypot(i % W - 20, Math.floor(i / W) - 25)
+  return Math.exp(-r * r / 6)
+})
 let old = p.slice()
 for (let n = 0; n < 160; n++) {
   let q = step(p, old, W, H)
