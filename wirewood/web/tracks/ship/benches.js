@@ -14,6 +14,9 @@ import { MACHINES, JITTER } from './flaky.js';
 import { kualRows, WAKECLOCK, DRIFT, tablet } from './devices.js';
 import { ARTIFACTS } from './cask.js';
 
+import { runBox, runInno, startBox, listing, WIN_BUILD } from './box.js';
+import { runPipeline } from './pipeline.js';
+
 const LANE = ['#a8c4b8', '#f2c46a', '#7fb2e5', '#e59ac0', '#c8a2f0', '#8fd18a'];
 
 // ------------------------------------------------------------------ git
@@ -298,3 +301,25 @@ export function deviceBench(el, ww, ctx) {
 }
 
 export { ARTIFACTS };
+
+// ------------------------------------------------------------------ releasing: a folder and its signatures, an installer, a whole pipeline
+
+const logLine = h => l => h('div', { class: /^\s*(✗|error|ERROR|.*rror:)/.test(l) ? 'ship-err' : /^\s*(✓|🎉)|accepted|Accepted|worked!|Successful/.test(l) ? 'ship-log-ok' : /^(\$|—|==>)/.test(l) ? 'ship-log-run' : '' }, l || ' ');
+function releaseBench(run, top) {
+  return (el, ww) => {
+    const { h } = ww, card = h('div'), out = h('div', { class: 'ship-log' });
+    el.replaceChildren(card, h('div', { class: 'panel-title', style: { marginTop: '14px' } }, 'what it said'), out);
+    let step = {};
+    const show = r => { card.replaceChildren(...[].concat(top(h, step, r))); out.replaceChildren(...(r ? ((r.output || '') + (r.error ? '\n✗ ' + r.error : '')).trim().split('\n').map(logLine(h)) : [h('div', { class: 'note-empty' }, 'nothing has run yet')])); };
+    return { step(s) { step = s || {}; show(null); }, async run(code, s) { if (s) step = s; const r = run(code, step); show(r); return r; }, stop() {}, destroy() {} };
+  };
+}
+const treeView = (h, S) => h('div', { class: 'ship-tree' }, listing(S).map(r => h('div', { style: { paddingLeft: r.depth * 14 + 'px' } }, r.name + (r.dir ? '/' : ''))));
+export const boxBench = releaseBench(runBox, (h, step, r) => [h('div', { class: 'panel-title' }, (step.box || {}).kind === 'linux' ? 'a Linux build machine' : 'your Mac'), treeView(h, r && r.S || startBox(step.box || {})),
+  r && r.friend ? h('div', { class: 'ship-small hi', style: { marginTop: '10px' } }, 'the friend sees: ' + r.friend.dialog.split('\n')[0]) : null].filter(Boolean));
+export const innoBench = releaseBench(runInno, (h, step, r) => [h('div', { class: 'panel-title' }, 'what the Windows build left behind'), h('div', { class: 'ship-tree' }, WIN_BUILD.map(f => h('div', {}, f)))]);
+export const pipeBench = releaseBench((code, step) => runPipeline(code, step.pipe || {}), (h, step, r) => r && r.runs
+  ? Object.entries(r.runs).map(([k, x]) => h('div', { style: { marginBottom: '10px' } }, h('div', { class: 'panel-title' }, `${r.events[k].label} · ${x.triggered ? x.minutes + ' min' : 'not started'}`),
+    ...x.jobs.map(j => h('div', {}, h('div', { class: !j.ran ? 'ship-small' : j.ok ? 'ship-log-ok' : 'ship-err' }, `${!j.ran ? '○' : j.ok ? '✓' : '✗'} ${j.name} ${j.ran ? j.minutes + ' min' : j.reason}`),
+      ...j.steps.filter(s => s.ran && !s.ok).map(s => h('pre', { class: 'ship-small', style: { whiteSpace: 'pre-wrap' } }, s.log.slice(-6).join('\n')))))))
+  : h('div', { class: 'panel-title' }, 'a push, a tag and a pull request will arrive'));

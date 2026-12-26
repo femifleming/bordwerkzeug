@@ -7,7 +7,8 @@
 // Windows stack crash, the one Homebrew tap, the UNIQLO screen saver and its Fire tablet kiosk,
 // the Kindle Wake Clock.
 import { FURTHER_GIT } from './lessons-git.js';
-import { gitBench, yamlBench, ciBench, flakyBench, jsBench, caskBench, deviceBench } from './benches.js';
+import { RELEASING } from './lessons-release.js';
+import { gitBench, yamlBench, ciBench, flakyBench, jsBench, caskBench, deviceBench, boxBench, innoBench, pipeBench } from './benches.js';
 import { runGit, runYaml, runCi, runTests, runJs, runCask, runDevice, G, ran, call, RELEASES } from './run.js';
 import { commitOnGitHub, treeOf, ancestors } from './git.js';
 import { sha256 } from './sha.js';
@@ -357,7 +358,7 @@ export default {
     <b>reading a red CI log</b> (Neurosonde's real Windows crash), <b>flaky tests</b>, signing,
     <b>Homebrew casks</b> with real sha256s, and shipping to odd places: a <code>.saver</code>, a Kindle's
     KUAL menu, an old Fire tablet over adb.</p>`,
-  benches: { git: gitBench, yaml: yamlBench, ci: ciBench, flaky: flakyBench, js: jsBench, cask: caskBench, device: deviceBench },
+  benches: { git: gitBench, yaml: yamlBench, ci: ciBench, flaky: flakyBench, js: jsBench, cask: caskBench, device: deviceBench, box: boxBench, inno: innoBench, pipe: pipeBench },
 
   lessons: [
     // ------------------------------------------------------------------ 1
@@ -1127,7 +1128,7 @@ export default {
       ],
       outro: `A bundle, a menu.json, an APK: shipping is meeting each place on its own terms.`,
     },
-    ...FURTHER_GIT,
+    ...FURTHER_GIT, ...RELEASING,
   ],
 
   playground: {

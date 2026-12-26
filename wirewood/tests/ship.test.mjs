@@ -272,9 +272,11 @@ await test('devices: JSON errors with lines, KUAL menus, plists, adb', () => {
 });
 
 // ------------------------------------------------------------------ every solution passes its own check (like --selftest)
+const { runBox, runInno } = await import('../web/tracks/ship/box.js'), { runPipeline } = await import('../web/tracks/ship/pipeline.js');
 const RUN = {
   git: (code, s) => runGit(code, s), yaml: code => runYaml(code), ci: (code, s) => runCi(code, s), flaky: code => runTests(code),
   js: (code, s) => runJs(code, s), cask: (code, s) => runCask(code, s), device: (code, s) => runDevice(code, s),
+  box: (code, s) => runBox(code, s), inno: code => runInno(code), pipe: (code, s) => runPipeline(code, s.pipe),
 };
 await test('the track has 6-9 lessons, 3-6 puzzles, a playground, and every check has a solution', () => {
   assert.ok(track.lessons.length >= 6 && track.lessons.length <= 20);
