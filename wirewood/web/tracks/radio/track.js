@@ -8,6 +8,7 @@ import { radioBench, dialBench, cBench, receive, dialState, declared, wrap } fro
 import * as rf from './rf.js';
 import { friendly } from '../signal/bench.js';
 import { goertzel as gz, measure, numbers, near } from '../iron/clang.js';
+import { deepLessons } from './lessons-deep.js';
 import { failWell, honest, reassemble, netTests } from './lessons-net.js';
 
 const J = String.raw;          // code keeps its backslashes exactly as written
@@ -1185,6 +1186,7 @@ s2 = s1,  s1 = s0</pre>
       ],
       outro: `Goertzel, bits, bytes, a header: you can read the warnings a weather radio sings. That's Same.h.`,
     },
+    ...deepLessons,
   ],
 
   playground: { bench: 'radio', lang: 'radio', file: 'receiver.js',

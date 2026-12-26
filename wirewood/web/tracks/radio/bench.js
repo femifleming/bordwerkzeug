@@ -27,11 +27,14 @@
 import { guard } from '../signal/dsp.js';
 import { friendly } from '../signal/bench.js';
 import * as rf from './rf.js';
+import * as modes from './modes.js';
+import * as codes from './codes.js';
 import * as netsim from './net.js';
 import { compileProblem, tidyClang, parseWav, measure } from '../iron/clang.js';
 
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 const GREEN = '#b8e0a0';
+const WORDS = { ...rf, ...modes, ...codes };          // what the learner calls rf
 const NAMES = ['print', 'console', 'band', 'station', 'spectrum', 'waterfall', 'constellation', 'scope', 'listen', 'drone', 'fft', 'rf', 'kiwi', 'sleep', 'fetch', 'net'];
 
 /** the names a program makes at its outer level (function x, let x, const x): the checks get these */
@@ -259,7 +262,7 @@ export function radioBench(el, ww, ctx) {
           }
           return api.listen(Object.assign(s, { rate: 48000 }));
         },
-        fft: rf.fft, rf, net: netsim,
+        fft: rf.fft, rf: WORDS, net: netsim,
         kiwi(path = '/0/SND') {
           if (/^wss?:\/\//.test(path)) {
             if (!live) throw new Error('a real receiver needs the playground\'s "live internet" switch (lessons use the pretend one: kiwi(\'/1234/SND\'))');
@@ -283,7 +286,7 @@ export function radioBench(el, ww, ctx) {
         if (heard.length) bits.push(`heard ${(heard[heard.length - 1].samples.length / heard[heard.length - 1].rate).toFixed(2)} s at ${heard[heard.length - 1].rate} Hz`);
         if (servers.length) bits.push(`socket: ${servers[0].log.length} sent, ${servers[0].frames} frames back`);
         if (fetched.length) bits.push((live ? 'fetched ' : 'fetched (recorded) ') + fetched.length);
-        info.textContent = bits.join(' · ') || (extra.ok ? 'ran: nothing drawn or heard this time' : 'it stopped with a problem: see the console');
+        info.textContent = bits.join(' · ') || (extra.ok ? (prints.length || Object.values(drawn).some(Boolean) ? 'it ran' : 'ran: nothing drawn or heard this time') : 'it stopped with a problem: see the console');
         return out;
       };
       const off = await offset();
