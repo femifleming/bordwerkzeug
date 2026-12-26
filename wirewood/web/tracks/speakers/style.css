@@ -1,0 +1,10 @@
+.speakers-empty { padding: 14px; font: 400 12px var(--mono); color: var(--dim); }
+.speakers-out { margin: 0; padding: 14px; font: 400 13px/1.6 var(--mono); color: var(--text); white-space: pre-wrap; }
+.speakers-read { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 4px 14px 10px; font: 400 12px var(--mono); color: var(--dim); }
+.speakers-read b { font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; }
+.speakers-read .bad b { color: var(--bad); }
+.speakers-verdict { margin: 0; padding: 0 14px 10px; min-height: 1.4em; font: 400 13px/1.4 var(--sans); color: var(--signal); }
+.speakers-draw { display: block; width: 100%; height: auto; }
+.speakers-draw .wood { fill: var(--dim); } .speakers-draw .air { fill: var(--veil); } .speakers-draw .hot { fill: var(--orange); } .speakers-draw .hotline { stroke: var(--orange); fill: none; stroke-width: 2; }
+.speakers-draw .line { stroke: var(--text); fill: none; stroke-width: 1.5; } .speakers-draw .thin { stroke: var(--faint); fill: none; }
+.speakers-draw text { fill: var(--text); font: 400 11px var(--mono); } .speakers-draw text.dim { fill: var(--dim); } .speakers-draw text.hot { fill: var(--signal); }
