@@ -1,10 +1,12 @@
 // Chapter 3, going deep.
 import { js, tries, quiz } from './kit.js';
 import * as M from './model.js';
-import { dipoles, jig, gate, wiring } from './drawings.js';
+import { dipoles, jig, gate, wiring, cabinet, sheet } from './drawings.js';
 const { wren, finch, goose } = M.drivers, W = 2 * Math.PI, one = Math.sqrt(8);
 /** the wren loose on the table */
 const loose = f => M.mag(M.boxAt(wren, f, { le: false }).z);
+/** cone travel of the finished stand speaker at one watt, mm: 22 L tuned to 38 Hz */
+const travel = f => M.boxAt(wren, f, { vb: 0.022, fb: 38, ql: 10, volts: one }).x * 1000;
 const oneWatt = f => M.boxAt(wren, f, { vb: 0.0116, volts: one }).x * 1000;
 const front = (f, x, y) => M.mag(M.edges(f, 0.25, 0.4, x / 100, y / 100));
 
@@ -912,4 +914,146 @@ print(p, 'gives', beside(...p), 'ohm')
         say: '<p>A last one, to be done standing up.</p>', check: null },
     ],
     outro: '<p>Stop when you catch yourself undoing yesterday\'s change. Then it is done, and it is time to play records.</p>' },
+
+  { id: 'whole', title: 'a pair of speakers, from the first line to the last screw', minutes: 45, bench: 'lab', blurb: 'the final piece: one brief, every number inside its limits',
+    steps: [
+      { bench: 'calc', fig: sheet('the brief', [['for', 'a living room of 4 by 5 metres'], ['place', 'on stands, 40 cm from the wall'], ['bass', '3 dB down at 40 Hz or lower'], ['loud', '90 dB at 2.5 m from one speaker'], ['box', 'at most 40 litres outside, no wider than 20 cm'], ['drivers', 'wren and finch (invented for this course)'], ['crossover', 'passive, never below 4 ohm']]),
+        say: `<p>Somebody asks you for a pair of speakers. This is what they wrote down. Every line is a number you can check, and that's what makes it a good brief.</p>
+          <p>First: is it possible at all? The wren gives 87.7 dB for a watt at a metre.</p>`,
+        task: 'Write <code>need(dB, sens, metres)</code>: the watts one speaker needs, leaving the help of the room aside.',
+        code: js`
+function need(dB, sens, metres) {
+  return 1
+}
+
+print('watts for 90 dB at 2.5 m:', need(90, 87.7, 2.5))
+`,
+        solution: js`
+function need(dB, sens, metres) {
+  const more = dB + 20 * Math.log10(metres) - sens
+  return 10 ** (more / 10)
+}
+
+print('watts for 90 dB at 2.5 m:', need(90, 87.7, 2.5))
+`,
+        ...tries(['need(90, 87.7, 2.5)', 10.61, 'What the distance takes, the watts must give.'], ['need(97.7, 87.7, 1)', 10]),
+        hints: ['At 2.5 m you lose <code>20 * Math.log10(2.5)</code> dB.', 'Decibels to watts: <code>10 ** (dB / 10)</code>.', 'Eleven watts. We will design for 15 and have a little left.'] },
+      { lab: { model: 'vented', at: { vb: 30, fb: 50, port: 45, watts: 15, from: 34, ql: 10 }, knobs: ['vb', 'fb', 'port'] },
+        say: `<p>Now the box, at 15 watts. An electric filter in front of the amplifier will keep out everything below 34 Hz, so the cone travel is counted from there up.</p>
+          <p>Nobody gives you the right answer now. There are many, and each pays somewhere. (This time the lab also counts the small losses every real box has, so the bass ends a little higher than before.)</p>`,
+        task: 'Find a box of at most 24 litres: −3 dB at 40 Hz or lower, no peak above 1 dB, port shorter than 32 cm, air slower than 17 m/s, and the cone within its 5 mm.',
+        solution: { vb: 22, fb: 38, port: 64 },
+        check: s => s.vb > 24 ? `${s.vb} litres is too big for the brief.` : s.f3 > 40.5 ? `The bass ends at ${s.f3.toFixed(0)} Hz.` : s.peak > 1 ? `A peak of ${s.peak.toFixed(1)} dB: it will boom.` : s.speed > 17 ? `The port blows at ${s.speed.toFixed(0)} m/s. Make it wider.` : s.len > 32 ? `The port is ${s.len.toFixed(0)} cm long. Narrower, or tuned a little higher.` : s.x > 5 ? `The cone travels ${s.x.toFixed(1)} mm.` : true,
+        hints: ['Start at 22 litres and tune near the driver\'s own fs, 38 Hz.', 'Then only the port is left. Between 60 and 68 mm it is wide enough and still short enough.'] },
+      { bench: 'calc', fig: cabinet, say: `<p>Take 22 litres, 38 Hz, and a port of 64 mm across and 26 cm long. Now wood. The driver takes 1.1 litres inside, the port 1.0, the brace 0.6. The panels are 18 mm thick, the front is 200 mm wide and 380 mm high.</p>
+          <p>And the port must fit: behind its end it needs free air, at least as much as it is wide.</p>`,
+        task: 'Write <code>depth(net, things, w, h, t)</code>, the <b>inner</b> depth in mm. Then <code>outside(d, w, h, t)</code>, the outer volume in litres.',
+        code: js`
+function depth(net, things, w, h, t) {
+  return 0
+}
+function outside(d, w, h, t) {
+  return 0
+}
+
+const d = depth(22, [1.1, 1.0, 0.6], 200, 380, 18)
+print('inside', d, 'mm deep')
+print('outside', outside(d, 200, 380, 18), 'litres')
+print('port fits:', d >= 260 + 64)
+`,
+        solution: js`
+function depth(net, things, w, h, t) {
+  let litres = net
+  for (const x of things) litres += x
+  return litres * 1e6 / ((w - 2 * t) * (h - 2 * t))
+}
+function outside(d, w, h, t) {
+  return (d + 2 * t) * w * h / 1e6
+}
+
+const d = depth(22, [1.1, 1.0, 0.6], 200, 380, 18)
+print('inside', d, 'mm deep')
+print('outside', outside(d, 200, 380, 18), 'litres')
+print('port fits:', d >= 260 + 64)
+`,
+        ...tries(['depth(22, [1.1, 1.0, 0.6], 200, 380, 18)', 437.8, 'All the litres, divided by the inner width and the inner height.', 0.5], ['outside(400, 200, 380, 18)', 33.14, 'Both the front and the back panel add to the depth.', 0.5], ['depth(8, [], 236, 236, 18)', 200, '', 0.5]),
+        hints: ['One litre is a million cubic millimetres.', 'Inside, the width is <code>w - 2 * t</code>.', '36 litres outside. The brief allowed 40.'] },
+      { lab: { model: 'twoWay', at: { l1: 0.5, c1: 10, c2: 10, l2: 0.6, pad: 0, late: 30, flip: 0 }, knobs: ['l1', 'c1', 'c2', 'l2', 'pad', 'flip'] },
+        say: `<p>The crossover. In this box the voice coil of the woofer sits 30 mm behind that of the tweeter, which is more than in the lesson before.</p>
+          <p>(To keep the sliders simple, the lab still counts with a closed box. Above 300 Hz that makes no difference.)</p>`,
+        task: 'Within ± 1.5 dB from 300 Hz to 12 kHz, crossing between 1700 and 2700 Hz, never below 4 ohm, and with one driver turned round a hole of at least 10 dB.',
+        solution: { l1: 0.83, c1: 18, c2: 6.3, l2: 0.27, pad: 2.2, flip: 0 },
+        check: s => !(s.cross >= 1700 && s.cross <= 2700) ? `They cross at ${isFinite(s.cross) ? s.cross.toFixed(0) + ' Hz' : 'no pitch at all'}. The finch wants to stay above 1700, and the wren gets narrow beyond 2700.` : s.zmin < 4 ? `The impedance falls to ${s.zmin.toFixed(1)} ohm.` : s.ripple > 1.5 ? `Still ± ${s.ripple.toFixed(1)} dB.` : s.notch < 10 ? `The hole is only ${s.notch.toFixed(0)} dB deep: they are not in step where they cross.` : true,
+        hints: ['Bring the tweeter down first: a resistor of about 2 ohm.', 'Then the woofer: a coil near 0.8 mH and a cap near 18 µF.', 'Last the tweeter: about 6 µF and 0.27 mH. Move one slider at a time and go round again.'] },
+      { bench: 'calc', say: `<p>Before you play anything loud: how much power can it take? For the coil that's 60 watts. For the cone it depends on the pitch.</p>
+          <p><code>travel(f)</code> gives the millimetres at <b>one watt</b> in our box. Travel goes with the voltage, so four times the watts moves it twice as far. The cone may go 5 mm.</p>`,
+        use: { travel },
+        task: 'Write <code>safe(from)</code>: the most watts the speaker can take at every pitch from <code>from</code> to 200 Hz, and never more than 60.',
+        code: js`
+function safe(from) {
+  let most = 60
+  for (let f = from; f <= 200; f++) {
+    // watts that move the cone 5 mm at this pitch
+  }
+  return most
+}
+
+print('no filter, from 20 Hz:', safe(20), 'W')
+print('filter at 34 Hz:      ', safe(34), 'W')
+plot('travel at one watt, mm', travel, 20, 200)
+`,
+        solution: js`
+function safe(from) {
+  let most = 60
+  for (let f = from; f <= 200; f++) {
+    most = Math.min(most, (5 / travel(f)) ** 2)
+  }
+  return most
+}
+
+print('no filter, from 20 Hz:', safe(20), 'W')
+print('filter at 34 Hz:      ', safe(34), 'W')
+plot('travel at one watt, mm', travel, 20, 200)
+`,
+        ...tries(['safe(20)', Math.min(60, (5 / travel(20)) ** 2), 'The worst pitch decides. Watts go with the square of the travel.'], ['safe(34)', Math.min(...Array.from({ length: 167 }, (_, i) => (5 / travel(34 + i)) ** 2))], ['safe(150)', 60, 'The coil still burns at 60 watts.']),
+        hints: ['At one pitch: <code>(5 / travel(f)) ** 2</code>.', 'Keep the smallest: <code>Math.min(most, ...)</code>.', 'Under two watts without the filter, sixteen with it. One small filter, and the box is almost ten times as strong. Real filters let a little through, so set yours slightly higher.'] },
+      { bench: 'calc', say: `<p>The limiter. The amplifier makes 26 dB. It should never put more than 15 watts, counted on 8 ohms, into the speaker.</p>
+          <p>With the limit this program gives, you would hear almost nothing. Two things are wrong.</p>`,
+        task: 'Repair <code>ceiling(watts, ohm, gain)</code>: the volts (rms) at the <b>input</b> of the amplifier.',
+        code: js`
+function ceiling(watts, ohm, gain) {
+  const out = Math.sqrt(watts / ohm)
+  return out / 10 ** (gain / 10)
+}
+
+print('hold the input below', ceiling(15, 8, 26), 'V')
+`,
+        solution: js`
+function ceiling(watts, ohm, gain) {
+  const out = Math.sqrt(watts * ohm)
+  return out / 10 ** (gain / 20)
+}
+
+print('hold the input below', ceiling(15, 8, 26), 'V')
+`,
+        ...tries(['ceiling(15, 8, 26)', 0.549, 'Try easy numbers: 8 watts in 8 ohm is 8 volts, and 20 dB is ten times the volts.'], ['ceiling(8, 8, 20)', 0.8]),
+        hints: ['Watts = volts² / ohm. Turn that round.', 'Volts count with 20, watts with 10.'] },
+      { bench: 'calc', ...quiz('Both boxes are glued and wired. In which order do you test?',
+          ['Ohms at the terminals, a quiet sweep, impedance of both, then the curves near and gated, then louder, then music', 'Yes. Each test is safe because the one before it went well. A short circuit shows in the first second, a leak or a wrong tuning in the impedance, and both boxes should give the same curves within a decibel.'],
+          ['Music first, loud: then you know at once whether it works', 'You then also know at once whether you had a short circuit, or a tweeter without its capacitor.'],
+          ['The frequency response first, for that is the result', 'If the tweeter is wired wrongly, the first loud sweep is its last.'],
+          ['Measure one, the other will be the same', 'Drivers differ, and so do your solder joints.']),
+        say: '<p>The glue has dried. Your fingers itch.</p>', check: null },
+      { bench: 'calc', ...quiz('The first gated curve is fine, except for a hole of 14 dB at 2.2 kHz, right where the drivers cross. Both play. What do you do?',
+          ['Swap the two wires of the tweeter', 'Yes. That is the hole you saw in the lab with one driver turned round. A minute with the soldering iron, and next time you mark the plus with red before the box is closed.'],
+          ['Raise 2.2 kHz with an equaliser', 'Two drivers that push against each other still cancel when both get more.'],
+          ['Buy another tweeter', 'This one plays. It only plays the wrong way round.'],
+          ['More damping in the box', 'Wool does nothing about polarity.']),
+        say: '<p>And then, of course, something is odd.</p>', check: null },
+      { bench: 'calc', fig: sheet('the finished speaker, as calculated', [['box', '22 L net, 36 L outside, 18 mm board'], ['port', '64 mm across, 26 cm long, 38 Hz'], ['bass', '3 dB down at 40 Hz'], ['crossover', '0.83 mH, 18 µF, 6.3 µF, 0.27 mH, 2.2 ohm'], ['they cross at', '2.2 kHz, in step'], ['even', '± 0.8 dB on the axis, 300 Hz to 12 kHz'], ['power', '15 W with a filter at 34 Hz'], ['loud', '99 dB at 1 m, 91 dB at 2.5 m']]),
+        say: `<p>This is your data sheet. Every line stands on a sum you've written yourself, and beside every line you can write what you measured.</p>
+          <p>The two won't agree entirely. Within 10 % for the tuning and 2 dB for the curve is good work, for these are models and wood is wood. Where they disagree more, there's something to find: a leak, a swapped wire, a driver that isn't like its sheet.</p>
+          <p>When you build a real one, begin again at the brief with the numbers of <b>your</b> drivers. The wren and the finch only live in this course.</p>`, check: null },
+    ],
+    outro: '<p>A brief, a box, a crossover, a limit and a list of tests. That\'s the whole trade, and from here it is practice: build one, measure it, and be honest about the difference.</p>' },
 ];
