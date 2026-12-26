@@ -1,5 +1,5 @@
 // lisp, the deep chapter: the pure parts. No page and no sound card here: node imports this file
-// in tests/lisp-deep.test.mjs. The finished pieces of lessons 11 to 16 live here (the "deep kit"),
+// in tests/lisp-deep.test.mjs. The finished pieces of the deep lessons live here (the "deep kit"),
 // next to the machinery that loads a step's code and tries it on examples.
 //
 //   readAll(text), read(text)            the reader again, with ' ` , ,@ as shorthands
@@ -8,15 +8,14 @@
 //   stackNeed(program)                   how deep a flat program's stack gets, worked out before it runs
 //   makeArena, cons, mark, sweep ...     a fixed arena of cells and a mark-and-sweep collector
 //   fold, simplify, share, rates ...     an optimiser: trees, then a graph, then two rates
-//   fft, spectrum, aliasDb, hfDb ...     measuring sound quality
-//   crc16, frame, receiver, admit ...    the wire: framing, a checksum, a handshake, a budget
+//   crc16, frame, receiver, admit ...    the wire: framing, a checksum, a budget
 //   judge(code, lab, api)                run a step's code and its checks (the bench and the tests share it)
 import * as K from './minnow.js';
 import { analyse } from '../signal/dsp.js';
 
 export const SR = K.SR;
 
-// ------------------------------------------------------------------ lesson 11: the reader, with shorthands
+// ------------------------------------------------------------------ the reader, with shorthands
 const TOKEN = /,@|[()'`,]|[^\s()'`,]+/g;
 const SUGAR = new Map([["'", 'quote'], ['`', 'quasiquote'], [',', 'unquote'], [',@', 'unquote-splicing']]);
 function at(e, line) { if (line && e && typeof e === 'object' && !e.yourLine) e.yourLine = line; return e; }
@@ -89,7 +88,7 @@ export function pretty(v, width = 44, indent = 0) {
   return '(' + head + '\n' + v.slice(from).map(x => pad + pretty(x, width, indent + 2)).join('\n') + ')';
 }
 
-// ------------------------------------------------------------------ lessons 11 and 12: the evaluator
+// ------------------------------------------------------------------ the evaluator
 /** a function the language made: what C would keep (minilisp's TFUNCTION): its names, its body, and the room it was made in */
 export class Closure {
   constructor(params, body, env) { this.params = params; this.body = body; this.env = env; }
@@ -263,14 +262,7 @@ export function runProgram(text, { sound = true, limit = 400000, env = null, mac
   return { value, forms, expanded, env: room, macros: M };
 }
 
-/** every word (string) in a tree */
-export function symbols(x, out = new Set()) {
-  if (typeof x === 'string') out.add(x);
-  else if (Array.isArray(x)) for (const y of x) symbols(y, out);
-  return out;
-}
-
-// ------------------------------------------------------------------ lesson 12: the stack, known before the first sample
+// ------------------------------------------------------------------ the stack, known before the first sample
 /** how many values deep a flat program's stack gets (and an error if an op takes more than is there) */
 export function stackNeed(program) {
   let depth = 0, most = 0;
@@ -295,7 +287,7 @@ export function trampoline(f, ...args) {
   return r;
 }
 
-// ------------------------------------------------------------------ lesson 13: a fixed arena of cells
+// ------------------------------------------------------------------ a fixed arena of cells
 // A value is one whole number: above 0 it is that number; 0 is nil (the empty list, and "false");
 // below 0 it points at a cell: -3 means "cell 3". A cell is two values: car[i] and cdr[i].
 // Free cells are chained through cdr (plain cell numbers; 0 ends the chain), starting at A.free.
@@ -375,21 +367,7 @@ export function cellStates(A) {
   for (const r of A.roots) walk(r);
   return s;
 }
-/** the echo the lesson warns about: a new cell every sample, so the collector runs in the middle of the sound */
-export function naiveEcho(A, len) {
-  A.roots.push(0);
-  const slot = A.roots.length - 1;
-  return {
-    tick(x) {
-      A.roots[slot] = alloc(A, x, A.roots[slot]);     // newest first
-      let v = A.roots[slot], out = 0;
-      for (let k = 0; k < len && v < 0; k++) { if (k === len - 1) { out = A.cdr[-v] < 0 ? A.car[-A.cdr[-v]] : 0; A.cdr[-v] = 0; } v = A.cdr[-v]; }
-      return out;
-    },
-  };
-}
-
-// ------------------------------------------------------------------ lesson 14: an optimiser
+// ------------------------------------------------------------------ an optimiser
 export const PURE = ['mul', 'add', 'range'];           // the same values in, the same value out, no memory
 export const FRESH = ['noise'];                        // every copy is meant to be different: never merge these
 export const BLOCK = 32;
@@ -440,17 +418,6 @@ export function share(tree) {
   visit(tree);
   return nodes;
 }
-/** the same, sharing nothing (what a plain tree walk costs) */
-export function unshared(tree) {
-  const nodes = [];
-  (function visit(x) {
-    if (typeof x === 'number') { nodes.push({ op: 'num', value: x, args: [] }); return nodes.length - 1; }
-    const args = x.slice(1).map(visit);
-    nodes.push({ op: x[0], args });
-    return nodes.length - 1;
-  })(tree);
-  return nodes;
-}
 /** each node's rate: 'const' (worked out once), 'control' (once a block) or 'audio' (every sample) */
 export function rates(nodes) {
   const r = [];
@@ -470,7 +437,6 @@ export function costPerSample(nodes, rate, block = BLOCK) {
   return audio + control / block;
 }
 /** how many ops a graph runs each sample when everything that isn't a number runs every sample */
-export const plainCost = nodes => nodes.filter(n => n.op !== 'num').length;
 
 export const WORK = { n: 0 };
 /** a graph's memory: a value for every node, and each node's own drawer (every noise starts from its own seed) */
@@ -523,96 +489,7 @@ export function renderBlocks(runBlockFn, nodes, rate, seconds = 1, block = BLOCK
   for (let i = 0; i < n; i++) if (!Number.isFinite(out[i])) out[i] = 0;
   return { samples: out, work: n ? (WORK.n - primed) / n : 0 };
 }
-/** a graph written out, one node a line */
-export const nodeText = (node, i) => node.op === 'num' ? `${i}: ${lisp(node.value)}` : `${i}: ${node.op}${node.args.length ? ' ' + node.args.map(a => '#' + a).join(' ') : ''}`;
-
-// ------------------------------------------------------------------ lesson 15: measuring sound quality
-/** a fast Fourier transform, in place (the length must be a power of two) */
-export function fft(re, im) {
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
-  }
-  for (let len = 2; len <= n; len <<= 1) {
-    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
-    for (let i = 0; i < n; i += len) {
-      let cr = 1, ci = 0;
-      for (let k = 0; k < len / 2; k++) {
-        const a = i + k, b = a + len / 2;
-        const xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
-        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
-        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
-      }
-    }
-  }
-}
-/** how strong each frequency is (a full-size sine reads 1). Bin k is k * SR / N hertz. */
-export function spectrum(samples, N = 8192) {
-  const re = new Float64Array(N), im = new Float64Array(N);
-  for (let i = 0; i < N && i < samples.length; i++) re[i] = samples[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
-  fft(re, im);
-  const out = new Float64Array(N / 2);
-  for (let k = 0; k < N / 2; k++) out[k] = 4 * Math.hypot(re[k], im[k]) / N;
-  return out;
-}
-/**
- * How much of a pitched sound is aliasing: the power that isn't on a harmonic of f0, against the
- * power that is, in decibels (more negative is cleaner).
- */
-export function aliasDb(samples, f0, N = 16384) {
-  const m = spectrum(samples, N), hz = SR / N;
-  let on = 0, off = 0;
-  for (let k = 2; k < m.length; k++) {
-    const f = k * hz, h = Math.round(f / f0);
-    if (h >= 1 && Math.abs(f - h * f0) <= 4 * hz) on += m[k] * m[k]; else off += m[k] * m[k];
-  }
-  return 10 * Math.log10((off + 1e-30) / (on + 1e-30));
-}
-/** the power above `hz`, against all of it, in decibels */
-export function hfDb(samples, hz, N = 16384) {
-  const m = spectrum(samples, N), bin = SR / N;
-  let hi = 0, all = 0;
-  for (let k = 1; k < m.length; k++) { const p = m[k] * m[k]; all += p; if (k * bin >= hz) hi += p; }
-  return 10 * Math.log10((hi + 1e-30) / (all + 1e-30));
-}
-/** the biggest step between two neighbouring samples (from a to b) */
-export function maxJump(s, a = 1, b = s.length) {
-  let m = 0;
-  for (let i = Math.max(1, a); i < b && i < s.length; i++) m = Math.max(m, Math.abs(s[i] - s[i - 1]));
-  return m;
-}
-/** is this number too small for a 32-bit float to keep properly (a "denormal"), but not zero? */
-export const FLT_MIN = 1.1754943508222875e-38;
-export const isDenormal = y => y !== 0 && Math.abs(y) < FLT_MIN;
-export function polyblep(t, dt) {
-  if (t < dt) { const x = t / dt; return -(1 - x) * (1 - x); }
-  if (t > 1 - dt) { const x = (t - 1) / dt; return (x + 1) * (x + 1); }
-  return 0;
-}
-export function blepSaw(freq) {
-  let phase = 0;
-  return { tick() { const dt = freq.tick() / SR; const out = phase * 2 - 1 - polyblep(phase, dt); phase = (phase + dt) % 1; return out; } };
-}
-export function smooth(x, ms) {
-  let y = 0;
-  return { tick() { const a = 1 - Math.exp(-1 / (ms.tick() / 1000 * SR)); y += a * (x.tick() - y); return y; } };
-}
-/** a value that moves in steps: holds each of `values` for `hold` samples */
-export function stairs(values, hold) {
-  let i = 0;
-  return { tick() { const v = values[Math.min(values.length - 1, Math.floor(i / hold))]; i++; return v; } };
-}
-/** tick a machine n times */
-export function take(machine, n) {
-  const out = new Float32Array(n);
-  for (let i = 0; i < n; i++) out[i] = machine.tick();
-  return out;
-}
-
-// ------------------------------------------------------------------ lesson 16: the wire
+// ------------------------------------------------------------------ the wire
 /** CRC-16/CCITT-FALSE: polynomial 0x1021, starting from 0xFFFF. crc16 of the text "123456789" is 0x29B1. */
 export function crc16(bytes) {
   let crc = 0xFFFF;
@@ -665,17 +542,6 @@ export function feedAll(rx, bytes) {
   for (const b of bytes) { const m = rx.feed(b); if (m) out.push(m); }
   return out;
 }
-/** ARM's ssat: squeeze a whole number into `bits` bits, sign included (5 bits: -16..15) */
-export function sat(v, bits) {
-  const top = 2 ** (bits - 1);
-  return Math.max(-top, Math.min(top - 1, Math.trunc(v)));
-}
-/** the Shnth's bar filter (JADERPHILTE in sorce/shmat/vectorADC.s), one reading at a time */
-export function barFilter(old, raw) {
-  const dead = sat(raw, 5);
-  const x = (raw - dead) << 6;
-  return sat((old * 14 + x) >> 4, 16);
-}
 /**
  * A price list for the budget: rough cycles for each op on a Cortex-M4F, the VM's own
  * fetch-and-switch included. These are estimates in the right proportions (a call to sinf or
@@ -696,74 +562,14 @@ export function admit(device, patch) {
   if (cost(patch.program) > Math.floor(device.hz / device.sr) * 0.7) return 'budget';
   return 'ok';
 }
-/** assemble with somebody's own opcode table */
-export function assembleWith(program, opcodes) {
-  const bytes = [];
-  for (const [word, n] of program) {
-    if (opcodes[word] === undefined) throw new Error(`"${word}" has no opcode in this table`);
-    if (word === 'num') bytes.push(opcodes.num, ...K.f32(n)); else bytes.push(opcodes[word], n);
-  }
-  bytes.push(opcodes.end);
-  return bytes;
-}
-/** run bytes made with somebody's own opcode table, one sample */
-export function vmWith(bytes, state, opcodes) {
-  const names = {};
-  for (const [w, c] of Object.entries(opcodes)) names[c] = w;
-  const stack = [];
-  let pc = 0;
-  while (bytes[pc] !== opcodes.end) {
-    if (pc >= bytes.length) throw new Error('the bytes ran out before an end byte');
-    const word = names[bytes[pc]];
-    if (word === 'num') { stack.push(K.fromF32(bytes, pc + 1)); pc += 5; continue; }
-    const fn = K.OPS[word];
-    if (!fn) throw new Error(`byte ${bytes[pc]} at ${pc} isn't an opcode in this table`);
-    const n = bytes[pc + 1];
-    stack.push(fn(stack.splice(stack.length - n, n), state, pc));
-    pc += 2;
-  }
-  return stack.pop();
-}
-/**
- * The whole road for a spec: read the patch, fold and simplify it, compile, check the stack, assemble
- * with the spec's opcodes, frame it, push it through a receiver, run what arrived. Gives back
- * everything along the way, or throws with the reason.
- */
-export function road(spec) {
-  const ops = spec.opcodes || {};
-  const tree = simplify(fold(expandPatch(String(spec.patch || ''))));
-  if (!Array.isArray(tree)) throw new Error('the patch boils down to a plain number: nothing would sound');
-  const program = K.compile(tree);
-  const need = stackNeed(program);
-  const bytes = assembleWith(program, ops);
-  const wire = frame(TYPES.patch, bytes);
-  const msgs = feedAll(receiver(Math.max(1, (spec.device && spec.device.maxBytes) || 1024)), wire);
-  const got = msgs[0];
-  if (!got || got.error) throw new Error('the frame did not survive the wire: ' + (got ? got.error : 'nothing came out'));
-  const state = new Array(got.payload.length).fill(0);
-  const samples = K.renderFn(() => vmWith(got.payload, state, ops), 0.5);
-  const ref = K.render(K.build(tree), 0.5);
-  const d = spec.device || {};
-  const perSample = d.hz && d.sr ? Math.floor(d.hz / d.sr) : 0;
-  return { tree, program, need, bytes, wire, received: got.payload, samples, ref, cycles: cost(program), perSample, info: analyse(samples) };
-}
-/** a spec's patch: Lisp text, with the chapter's macros (let, repeat) ready to use */
-export const PRELUDE = '(defmacro let (pairs body)\n  `((lambda ,(map first pairs) ,body) ,@(map second pairs)))\n(defmacro repeat (i n body)\n  `(add ,@(map (lambda (k) `(let ((,i ,k)) ,body)) (iota n))))\n';
-export function expandPatch(text) {
-  const v = runProgram(PRELUDE + text).value;
-  if (!K.isPatch(v)) throw new Error('the patch should end with a sound: a list whose first word is a sound word, like (sine 220)');
-  return v;
-}
-
 // ------------------------------------------------------------------ the machinery
 /** names the deep steps look for in your code, on top of the first chapter's */
-export const COLLECT = ['quasi', 'expand', 'apply', 'trampoline', 'isEven', 'isOdd', 'stackNeed', 'cons', 'mark', 'sweep', 'collect', 'append',
-  'makeRing', 'simplify', 'share', 'rates', 'runBlock', 'polyblep', 'smooth', 'lpStep', 'swap', 'crc16', 'receiver', 'admit', 'barFilter', 'SPEC', 'MAX_DEPTH'];
-export const KIT = { quasi, expand, apply, trampoline, stackNeed, evaluate, env: K.STD, read, readAll, lisp,
+export const COLLECT = ['quasi', 'expand', 'apply', 'trampoline', 'isEven', 'isOdd', 'stackNeed', 'cons', 'mark', 'sweep', 'collect', 'pair',
+  'fold', 'share', 'rates', 'runBlock', 'crc16', 'receiver', 'admit', 'ship'];
+export const KIT = { quasi, expand, apply, trampoline, stackNeed, stackHeights, evaluate, env: K.STD, read, readAll, lisp,
   makeArena, cons, mark, sweep, collect, alloc, freeCount, fromList, toList,
-  PURE, FRESH, BLOCK, fold, simplify, share, rates, step, OPS: K.OPS, compile: K.compile,
-  polyblep, smooth, sine: K.sine, saw: K.saw, mul: K.mul, add: K.add, constant: K.constant,
-  crc16, frame, receiver, sat, cost, PRICE, SYNC, TYPES };
+  PURE, FRESH, BLOCK, fold, simplify, share, rates, step, OPS: K.OPS, compile: K.compile, assemble: K.assemble,
+  crc16, frame, receiver, admit, cost, PRICE, SYNC, TYPES };
 
 /**
  * Run a step's code and its checks. With lab.lisp the code is minnow Lisp (run by the kit, macros

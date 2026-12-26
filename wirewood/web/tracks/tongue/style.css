@@ -58,3 +58,9 @@
 .tongue-case .mark { font-family: var(--mono); width: 1em; }
 .tongue-case.ok .mark { color: var(--good); } .tongue-case.no .mark { color: var(--bad); } .tongue-case.wait { color: var(--dim); }
 .tongue-case small { display: block; color: var(--dim); font: 12px/1.45 var(--mono); margin-top: 2px; word-break: break-word; }
+/* the deep chapter: trees and listings */
+.tongue-tree { overflow-x: auto; }
+.tongue-node { display: flex; flex-direction: column; align-items: center; margin: 0 4px; }
+.tongue-node-label { border: 1px solid var(--line, #555); padding: 1px 8px; }
+.tongue-node-kids { display: flex; align-items: flex-start; border-top: 1px solid var(--line, #555); margin-top: 6px; padding-top: 6px; }
+.tongue-text { white-space: pre; overflow-x: auto; }

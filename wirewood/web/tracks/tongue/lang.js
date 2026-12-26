@@ -170,9 +170,9 @@ export const COLLECT = ['NOTES', 'meaning', 'notes', 'tokenize', 'kind', 'pitch'
  * Runs your code once and gives back what it defined. kitNames: pieces from earlier lessons
  * that are there for you to use (your own definition wins). Throws on mistakes, with .line.
  */
-export function load(code, kitNames = [], api = {}) {
-  const kit = kitNames.map(n => KIT[n]);
-  const ret = COLLECT.map(n => `${JSON.stringify(n)}: typeof ${n} !== 'undefined' ? ${n} : undefined`).join(', ');
+export function load(code, kitNames = [], api = {}, more = null) {   // more: { kit, collect } for the deep chapter
+  const kit = kitNames.map(n => (more ? more.kit : KIT)[n]);
+  const ret = (more ? more.collect : COLLECT).map(n => `${JSON.stringify(n)}: typeof ${n} !== 'undefined' ? ${n} : undefined`).join(', ');
   const body = `"use strict"; let __ww = 0; return (function () {\n${guard(String(code), '__ww', 5e6)}\n;return { ${ret} };\n})()`;
   let f;
   try { f = new Function(...Object.keys(api), ...kitNames, body); }

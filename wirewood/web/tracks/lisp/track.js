@@ -10,6 +10,8 @@
 import * as K from './minnow.js';
 import { lispBench, cBench } from './bench.js';
 import { analyse } from '../signal/dsp.js';
+import { deepBench } from './bench-deep.js';
+import { DEEP_LESSONS, DEEP_PUZZLES } from './lessons-deep.js';
 
 const R = String.raw;
 const pass = r => r.verdict === true ? true : (r.verdict || r.error || 'Press run first.');
@@ -443,12 +445,12 @@ const TRACK = {
     with your own words. All along you'll read Blasser's real code next to yours.</p>
     <p>It builds on <b>signal</b> (JavaScript) and <b>tongue</b> (tokenizers, interpreters, a stack machine): do the first
     few lessons of each first.</p>`,
-  benches: { lab: lispBench, c: cBench },
+  benches: { lab: lispBench, c: cBench, deep: deepBench },
 
   lessons: [
     // ---------------------------------------------------------------- 1
     {
-      id: 'why', title: 'code that is lists', minutes: 12, bench: 'lab',
+      id: 'why', title: 'code that is lists', chapter: 'the language', chapterNote: 'reader, evaluator, sound', minutes: 12, bench: 'lab',
       blurb: 'why Lisp: the tiniest grammar, and real Shnth patches read aloud',
       steps: [
         {
@@ -1025,7 +1027,7 @@ case TBOAT: {
 
     // ---------------------------------------------------------------- 6
     {
-      id: 'compile', title: 'compile once, run many', minutes: 20, bench: 'lab',
+      id: 'compile', title: 'compile once, run many', chapter: 'the machine', chapterNote: 'compiler, bytes, c, dialect', minutes: 20, bench: 'lab',
       blurb: 'a flat list of operations and a stack: what a chip can run',
       steps: [
         {
@@ -1429,6 +1431,7 @@ out  = seed / 2147483648.0 - 1          // 0 .. 2³² → -1 .. 1</pre>
       ],
       outro: `A Lisp of your own, from text to bytes to C, with your own words for it. Keep it growing in the playground.`,
     },
+    ...DEEP_LESSONS,
   ],
 
   playground: { bench: 'lab', lang: 'lispjs', file: 'minnow.js', starter: PLAY_STARTER,
@@ -1535,6 +1538,7 @@ out  = seed / 2147483648.0 - 1          // 0 .. 2³² → -1 .. 1</pre>
       check: pass,
       hints: ['<code>let bytes = [0xFF]</code>, then <code>for (let y of x) bytes.push(...fishBytes(y))</code>, then push 0x00 and return bytes.'],
       solution: `function fishBytes(x) {\n  if (typeof x === 'number') {\n    if (x === 0) return [0xFF, 0x00]     // 0 means "the end", so zero is written ()\n    return [x & 0xFF]                     // -95 & 0xFF is 161: the same eight bits\n  }\n  if (typeof x === 'string') return [shlispCode(x)]\n  let bytes = [0xFF]\n  for (let y of x) bytes.push(...fishBytes(y))\n  bytes.push(0x00)\n  return bytes\n}\n` },
+    ...DEEP_PUZZLES,
   ],
 
   tests: [

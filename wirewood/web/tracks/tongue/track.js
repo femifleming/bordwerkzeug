@@ -3,6 +3,7 @@
 // and plays it. The finished pieces live in lang.js (the "kit"), which node tests.
 import { tongueBench } from './bench.js';
 import { GRID, walk } from './lang.js';
+import { DEEP_LESSONS, DEEP_PUZZLES } from './lessons-deep.js';
 
 const R = String.raw;
 const pass = r => r.verdict === true ? true : (r.verdict || r.error || 'Press run first.');
@@ -191,7 +192,7 @@ const TRACK = {
   lessons: [
     // ---------------------------------------------------------------- 1
     {
-      id: 'meaning', title: 'text into meaning', minutes: 12, bench: 'lab',
+      id: 'meaning', title: 'text into meaning', chapter: 'first languages', chapterNote: 'from words to an interpreter', minutes: 12, bench: 'lab',
       blurb: 'what a language is, and a first one in five lines',
       steps: [
         {
@@ -442,7 +443,7 @@ print(tokenize('c e g'))
 
     // ---------------------------------------------------------------- 4
     {
-      id: 'stack', title: 'a stack machine', minutes: 18, bench: 'lab',
+      id: 'stack', title: 'a stack machine', chapter: 'your own shape', chapterNote: 'stacks, words, grids, design', minutes: 18, bench: 'lab',
       blurb: 'numbers on a stack, words that take them off: Forth in 30 lines',
       steps: [
         {
@@ -876,6 +877,7 @@ function machine(text) {
       ],
       outro: `You designed a language. Name it in the playground, save it, and keep it growing.`,
     },
+    ...DEEP_LESSONS,
   ],
 
   playground: { bench: 'lab', lang: 'tongue', file: 'mylang.js',
@@ -955,6 +957,7 @@ let program = '; a little tune\\n' +
       check: pass,
       hints: ['Arrows sit at positions 1, 3, 5…: <code>for (let i = 1; i + 1 &lt; t.length; i = i + 2)</code>', "<code>t[i][0] === '-' &amp;&amp; t[i].endsWith('>')</code>"],
       solution: `// every word before an arrow feeds the word after it\nfunction chain(line) {\n  let t = line.split(' ').filter(w => w !== '')\n  let pairs = []\n  for (let i = 1; i + 1 < t.length; i = i + 2) {\n    if (t[i][0] === '-' && t[i].endsWith('>')) pairs.push([t[i - 1], t[i + 1]])\n  }\n  return pairs\n}\n\nprint(chain('voice -> fold -> out'))\n` },
+    ...DEEP_PUZZLES,
   ],
 
   tests: [

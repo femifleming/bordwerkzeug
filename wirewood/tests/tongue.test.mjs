@@ -119,9 +119,10 @@ test('trace shows the stack after each word', () => {
 });
 
 // ---------------------------------------------------------------- the lessons: solutions pass, starters don't
+// deep steps (lab.deep) have their own judge: tests/tongue-deep.test.mjs
 const all = [...track.lessons.flatMap(l => l.steps.map((s, i) => [l.id + ' ' + (i + 1), s])), ...track.puzzles.map(p => [p.id, p])];
 for (const [name, s] of all) {
-  if (!s.lab || !s.check) continue;
+  if (!s.lab || !s.check || s.lab.deep) continue;
   test(`${name}: the solution passes, the starter doesn't`, () => {
     const f = L.load(s.solution, s.lab.kit || [], { print() {}, mtof: x => x, Math });
     for (const k of s.lab.need || []) assert.notEqual(f[k], undefined, 'solution defines ' + k);

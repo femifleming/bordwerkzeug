@@ -10,7 +10,6 @@
 //   { title, tree }                      bowls inside bowls    { title, program, heights }  a flat program (and its stack)
 //   { title, nodes, rates }              a graph, node by node { title, cells: arena }      the arena, cell by cell
 //   { title, wave: samples | [[samples, colour]...], whole, play, say }      a scope
-//   { title, spectrum: [[samples, colour, name]...], f0 }                    what frequencies are in it
 //   { title, bytes, roles }              bytes with what each is             { title, rows: [[a, b]...] }   a little table
 //   { title, bars: [[name, value, text]...] }                                numbers side by side
 // each with an optional `note` underneath.
@@ -76,32 +75,6 @@ export function deepBench(el, ww, ctx) {
     const btn = main ? h('button', { class: 'btn ghost small', onclick: () => hear(main) }, '▶ hear it') : null;
     return h('div', {}, canvas, (btn || v.say) ? h('div', { class: 'lisp-under' }, btn, v.say ? h('span', { class: 'lisp-say' }, v.say) : null) : null);
   }
-  function spectrumEl(v) {
-    const canvas = h('canvas', { class: 'lisp-scope lisp-spec', width: 800, height: 220 });
-    const g = canvas.getContext('2d'), w = canvas.width, hh = canvas.height, N = 8192, floor = -90;
-    g.clearRect(0, 0, w, hh);
-    g.font = '18px ui-monospace, Menlo, monospace'; g.fillStyle = 'rgba(255,255,255,0.35)'; g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 1;
-    for (let khz = 0; khz <= 24; khz += 4) { const x = khz / 24 * w; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, hh); g.stroke(); if (khz && khz < 24) g.fillText(khz + 'k', x + 4, hh - 6); }
-    if (v.f0) {                                   // where the real harmonics are
-      g.fillStyle = 'rgba(232,178,106,0.9)';
-      for (let k = 1; k * v.f0 < K.SR / 2; k++) g.fillRect(k * v.f0 / (K.SR / 2) * w - 1, 0, 2, 9);
-    }
-    (v.spectrum || []).forEach(([s, colour]) => {
-      if (!s || !s.length) return;
-      const m = D.spectrum(s, N);
-      g.strokeStyle = colour || GREEN; g.lineWidth = 2; g.beginPath();
-      for (let x = 0; x < w; x++) {
-        const a = Math.floor(x / w * m.length), b = Math.max(a + 1, Math.floor((x + 1) / w * m.length));
-        let top = 0;
-        for (let k = a; k < b; k++) top = Math.max(top, m[k]);
-        const db = Math.max(floor, 20 * Math.log10(top + 1e-12)), y = 12 + (db / floor) * (hh - 16);
-        x ? g.lineTo(x, y) : g.moveTo(x, y);
-      }
-      g.stroke();
-    });
-    const legend = (v.spectrum || []).filter(l => l[2]).map(([, colour, name]) => h('span', { class: 'lisp-key' }, h('i', { style: { background: colour || GREEN } }), name));
-    return h('div', {}, canvas, h('div', { class: 'lisp-under' }, ...legend, v.f0 ? h('span', { class: 'lisp-key' }, h('i', { style: { background: '#e8b26a' } }), 'where the true harmonics are') : null));
-  }
   function treeEl(x, depth = 0, count = { n: 0 }) {
     if (++count.n > 260) return h('span', { class: 'lisp-more' }, '…');
     if (typeof x === 'number') return h('span', { class: 'lisp-num' }, D.lisp(x));
@@ -160,7 +133,6 @@ export function deepBench(el, ww, ctx) {
     let body;
     try {
       if (v.wave !== undefined) body = waveEl(v);
-      else if (v.spectrum) body = spectrumEl(v);
       else if (v.tree !== undefined) body = h('div', { class: 'lisp-tree' }, treeEl(v.tree));
       else if (v.lisp !== undefined) body = h('pre', { class: 'lisp-prog lisp-tall' }, D.pretty(v.lisp));
       else if (v.program !== undefined) body = programEl(v);

@@ -150,7 +150,9 @@ function verdict(code, lab) {
   for (const k of lab.need || []) if (f[k] === undefined) return [{ ok: false, label: 'need ' + k, why: 'missing' }];
   return K.check(f, lab.cases || [], code, () => { counter.n = 0; });
 }
-const all = [...track.lessons.flatMap(l => l.steps.map((s, i) => [l.id + ' ' + (i + 1), s, l])), ...track.puzzles.map(p => [p.id, p, {}])];
+// the deep chapter has its own judge: tests/lisp-deep.test.mjs
+const early = track.lessons.filter(l => l.bench !== 'deep');
+const all = [...early.flatMap(l => l.steps.map((s, i) => [l.id + ' ' + (i + 1), s, l])), ...track.puzzles.filter(p => p.bench !== 'deep').map(p => [p.id, p, {}])];
 for (const [name, s, l] of all) {
   if (!s.check || (s.bench || l.bench) === 'c') continue;
   test(`${name}: the solution passes, the starter doesn't`, () => {
@@ -164,7 +166,7 @@ for (const [name, s, l] of all) {
   });
 }
 test('every step with a check has a solution, and reading steps show something', () => {
-  for (const l of track.lessons) {
+  for (const l of early) {
     assert.ok(l.steps.length >= 3 && l.steps.length <= 7, l.id + ' has 3-7 steps');
     for (const s of l.steps) {
       if (s.check) assert.ok(typeof s.solution === 'string', l.id);

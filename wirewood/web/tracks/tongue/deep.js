@@ -19,12 +19,8 @@
 //   GRAMMAR                        the grammar, written down in EBNF
 //   scope(parent), homeOf(env, name), evaluate(node, env), perform(text, how)    the tree walker
 //   OP, BINOP, compile(program), listing(code), vm(code), fold(tree)             the compiler and the machine
-//   best(work, times, clock), race(n)                                            measuring both
 //   point(text, line, col, message), report(text), golden(cases, run)            errors and golden tests
 //   rng(seed), randomExpr(random, depth), fuzz(seed, count, interpret)           a fuzzer
-//   seq, fast, slow, stack, every, mini(text, seq), ticks(pattern, size, count)  patterns: functions of time
-//   player(pattern), band(text), carry(old, fresh), bar(band)                    live: swapping and keeping state
-//   bf(program, input)                                                           Brainfuck
 
 // ------------------------------------------------------------------ the lexer
 const KEYWORDS = ['let', 'fn', 'if', 'else', 'while'];
@@ -175,7 +171,7 @@ export function parser(tokens, power = POWER) {
   return { peek, next, last, pos: () => pos, expr, statement, block };
 }
 
-/** one expression (lesson 8) */
+/** one expression */
 export function parse(text) {
   const p = parser(lex(text));
   const tree = p.expr(0);
@@ -474,35 +470,6 @@ export function vmTrace(code, most = 40) {
   return out;
 }
 
-// ------------------------------------------------------------------ measuring
-const realClock = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
-/** the quickest of several goes: noise only ever makes a run slower, so the smallest time is the truest */
-export function best(work, times = 3, clock = realClock) {
-  let least = Infinity;
-  for (let k = 0; k < times; k++) {
-    const t0 = clock();
-    work();
-    const t = clock() - t0;
-    if (t < least) least = t;
-  }
-  return least;
-}
-export const RACE = n => `let i = 0\nlet sum = 0\nwhile i < ${n} {\n  sum = sum + i * 3 % 7\n  i = i + 1\n}\nplay(48 + sum % 24)`;
-/** the same loop on the tree walker and on the machine, timed with your best( ) */
-export function race(n = 100000, bestFn = best, clock = realClock) {
-  const program = parseProgram(RACE(n));
-  const code = compile(program);
-  let a = null, b = null, visits = 0;
-  const keep = LIMIT;
-  LIMIT = Infinity;
-  let tree, machine;
-  try {
-    tree = bestFn(() => { const notes = []; const env = world(notes); WORK = 0; for (const s of program) ev(s, env, null); visits = WORK; a = notes; }, 3, clock);
-    machine = bestFn(() => { b = vm(code, Infinity); }, 3, clock);
-  } finally { LIMIT = keep; }
-  return { n, tree, vm: machine, visits, steps: b ? b.steps : 0, agree: !!a && !!b && a.join() === b.notes.join(), note: a ? a[0] : undefined };
-}
-
 // ------------------------------------------------------------------ errors that help
 /** three lines: what and where, the line itself, and a ^ under the spot */
 export function point(text, line, col, message) {
@@ -567,188 +534,7 @@ export function fuzz(seed, count, interpret = perform, make = randomExpr) {
   return crashes;
 }
 
-// ------------------------------------------------------------------ patterns: functions of time
-// A pattern is a function (begin, end) => events. Time is counted in cycles (bars); an event is
-// { start, end, value }, and a pattern answers with the events that START in [begin, end).
-const NOTE = { c: 60, d: 62, e: 64, f: 65, g: 67, a: 69, b: 71 };
-function pitchOf(word) {
-  let p = NOTE[word[0]];
-  for (const ch of word.slice(1)) { if (ch === "'") p += 12; else if (ch === ',') p -= 12; else return undefined; }
-  return p;
-}
-/** the items share each cycle equally; null is a rest; an item that is itself a pattern is squeezed into its share */
-export function seq(items) {
-  return (begin, end) => {
-    const out = [], n = items.length;
-    for (let cycle = Math.floor(begin); cycle < end; cycle++) {
-      for (let i = 0; i < n; i++) {
-        const item = items[i];
-        if (item === null || item === undefined) continue;
-        if (typeof item === 'function') {
-          for (const ev of item(cycle, cycle + 1)) {
-            const start = cycle + (i + (ev.start - cycle)) / n;
-            if (start >= begin && start < end) out.push({ start, end: cycle + (i + (ev.end - cycle)) / n, value: ev.value });
-          }
-        } else {
-          const start = cycle + i / n;
-          if (start >= begin && start < end) out.push({ start, end: cycle + (i + 1) / n, value: item });
-        }
-      }
-    }
-    return out;
-  };
-}
-export function fast(n, pattern) {
-  return (begin, end) => pattern(begin * n, end * n).map(ev => ({ start: ev.start / n, end: ev.end / n, value: ev.value }));
-}
-export function slow(n, pattern) { return fast(1 / n, pattern); }
-export function stack(patterns) {
-  return (begin, end) => { const out = []; for (const p of patterns) out.push(...p(begin, end)); return out; };
-}
-/** every n-th cycle (0, n, 2n...) plays change(pattern) instead */
-export function every(n, change, pattern) {
-  const changed = change(pattern);
-  return (begin, end) => {
-    const out = [];
-    for (let cycle = Math.floor(begin); cycle < end; cycle++) {
-      const which = cycle % n === 0 ? changed : pattern;
-      out.push(...which(Math.max(begin, cycle), Math.min(end, cycle + 1)));
-    }
-    return out;
-  };
-}
-/** the little notation: "c e [g g] ." is four steps, the third split in two. Built with the seq you hand it. */
-export function mini(text, seqFn = seq) {
-  const words = String(text).replace(/\[/g, ' [ ').replace(/\]/g, ' ] ').split(/\s+/).filter(w => w !== '');
-  let pos = 0;
-  function group(closer) {
-    const items = [];
-    while (pos < words.length && words[pos] !== ']') {
-      const w = words[pos++];
-      if (w === '[') { items.push(group(true)); continue; }
-      if (w === '.' || w === '~') { items.push(null); continue; }
-      const p = /^-?\d+(\.\d+)?$/.test(w) ? Number(w) : pitchOf(w);
-      if (p === undefined) fail(`nothing called '${w}' lives in this pattern`);
-      items.push(p);
-    }
-    if (closer) { if (words[pos] !== ']') fail('a [ is missing its ]'); pos++; }
-    else if (pos < words.length) fail('a ] has no [ before it');
-    if (!items.length) fail('an empty pattern has nothing to play');
-    return seqFn(items);
-  }
-  return group(false);
-}
-/** what a player does: ask about one small window after another */
-export function ticks(pattern, size, count, from = 0) {
-  const out = [];
-  let now = from;
-  for (let k = 0; k < count; k++) { out.push(...pattern(now, now + size)); now += size; }
-  return out;
-}
-/** events in the order they sound, as plain text: "0 c | 0.25 e" (for checks and golden tests) */
-export function timeline(events) {
-  return [...events].sort((a, b) => a.start - b.start || a.value - b.value).map(e => +e.start.toFixed(4) + ':' + e.value).join(' ');
-}
-
-// ------------------------------------------------------------------ live: swapping code while it plays
-/** a clock and a pattern. swap( ) changes the pattern at the next bar line; the clock never stops. */
-export function player(pattern) {
-  let now = 0, waiting = null;
-  return {
-    tick(size) {
-      const end = now + size, bar = Math.ceil(now);
-      let events;
-      if (waiting && bar <= end) {
-        events = pattern(now, bar);
-        pattern = waiting; waiting = null;
-        events.push(...pattern(bar, end));
-      } else events = pattern(now, end);
-      now = end;
-      return events;
-    },
-    swap(next) { waiting = next; },
-    now: () => now,
-  };
-}
-/** "the bass is climber 48": a band of named voices, each with a nature and a state of its own */
-export function band(text) {
-  const voices = {};
-  String(text).split('\n').forEach((raw, k) => {
-    const words = raw.split(';')[0].split(' ').filter(w => w !== '');
-    if (!words.length) return;
-    if (words[0] !== 'the' || words[2] !== 'is' || words.length < 5) fail("a voice is written: the NAME is KIND NUMBER", { line: k + 1, col: 1 });
-    if (words[3] !== 'climber' && words[3] !== 'pulse') fail(`nothing called '${words[3]}' lives here`, { line: k + 1, col: 1 });
-    if (isNaN(Number(words[4]))) fail(`'${words[4]}' isn't a number`, { line: k + 1, col: 1 });
-    voices[words[1]] = { kind: words[3], nature: Number(words[4]), state: { step: 0 } };
-  });
-  return voices;
-}
-/** a voice that is still there after the edit (same name, kind and nature) keeps its state */
-export function carry(old, fresh) {
-  for (const name of Object.keys(fresh)) {
-    const was = old && old[name];
-    if (was && was.kind === fresh[name].kind && was.nature === fresh[name].nature) fresh[name].state = was.state;
-  }
-  return fresh;
-}
-/** one bar of a band: a climber plays its nature plus its step and climbs (0..7); a pulse stays put */
-export function bar(voices) {
-  const out = [];
-  for (const name of Object.keys(voices)) {
-    const v = voices[name];
-    out.push(v.kind === 'climber' ? v.nature + v.state.step : v.nature);
-    v.state.step = (v.state.step + 1) % 8;
-  }
-  return out;
-}
-
-// ------------------------------------------------------------------ a classic: Brainfuck (Urban Müller, 1993)
-export function bf(program, input = [], limit = 200000) {
-  program = String(program);
-  const tape = new Array(30000).fill(0), out = [], partner = {}, open = [], feed = [...input];
-  for (let i = 0; i < program.length; i++) {
-    if (program[i] === '[') open.push(i);
-    if (program[i] === ']') {
-      if (!open.length) fail('a ] has no [ before it', { line: 1, col: i + 1 });
-      const j = open.pop(); partner[i] = j; partner[j] = i;
-    }
-  }
-  if (open.length) fail('a [ is missing its ]', { line: 1, col: open[0] + 1 });
-  let p = 0, ip = 0, steps = 0;
-  while (ip < program.length) {
-    if (++steps > limit) fail('this program never ends');
-    const c = program[ip];
-    if (c === '>') { if (++p >= tape.length) fail('the tape has run out on the right'); }
-    else if (c === '<') { if (--p < 0) fail('the tape has run out on the left'); }
-    else if (c === '+') tape[p] = (tape[p] + 1) % 256;
-    else if (c === '-') tape[p] = (tape[p] + 255) % 256;
-    else if (c === '.') out.push(tape[p]);
-    else if (c === ',') tape[p] = feed.length ? feed.shift() & 255 : 0;
-    else if (c === '[' && tape[p] === 0) ip = partner[ip];
-    else if (c === ']' && tape[p] !== 0) ip = partner[ip];
-    ip++;
-  }
-  return out;
-}
-export const HELLO_BF = '++++++++[>++++[>++>+++>+++>+<<<<-]>+>+>->>+[<]<-]>>.>---.+++++++..+++.>>.<-.<.+++.------.--------.>>+.>++.';
-export const SCALE_BF = '++++++++[>++++++++<-]>----.++.++.+.++.++.++.+.';
-
-// ------------------------------------------------------------------ for the capstone: a language reviewed by machine
-/** random programs made from a language's own marks (and a few it has never seen) */
-export function soup(marks, seed = 1, count = 200) {
-  const random = rng(seed), out = [];
-  const pool = [...marks, ...marks, '', ' ', '\n', '?', '(', ']', '-1', '999999', 'zzz'];
-  for (let n = 0; n < count; n++) {
-    const words = [], size = Math.floor(random() * 9);
-    for (let k = 0; k < size; k++) words.push(pool[Math.floor(random() * pool.length)]);
-    out.push(words.join(random() < 0.8 ? ' ' : '\n'));
-  }
-  return out;
-}
-
 export const DEEP_KIT = { lex, fail, POWER, parse, sexp, parser, parseProgram, parseAll, GRAMMAR, scope, homeOf, evaluate, perform, world,
-  OP, BINOP, compile, listing, vm, vmTrace, fold, best, race, point, report, golden, rng, randomExpr, fuzz, seq, fast, slow, stack, every, mini, ticks, timeline,
-  player, band, carry, bar, bf, soup };
-/** more names the bench looks for in your code */
-export const DEEP_COLLECT = ['lex', 'POWER', 'parse', 'parseAll', 'homeOf', 'evaluate', 'compile', 'vm', 'fold', 'best', 'point', 'golden', 'GOLDEN',
-  'randomExpr', 'fuzz', 'call', 'interpret', 'seq', 'fast', 'slow', 'stack', 'every', 'player', 'reload', 'bf'];
+  OP, BINOP, compile, listing, vm, vmTrace, fold, point, report, golden, rng, randomExpr, fuzz, FUZZ_TOP };
+/** the names the bench looks for in your code, on a deep step */
+export const DEEP_COLLECT = ['parse', 'evaluate', 'compile', 'vm', 'loop', 'fold', 'point', 'expect', 'recover', 'golden', 'fuzz', 'call', 'report'];

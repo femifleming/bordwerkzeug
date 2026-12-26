@@ -16,6 +16,8 @@
 //     cases: [{ label, run: (f, code) => value, want | throws | test }] }
 // With no lab (the playground) it works out what to show from what you defined.
 import { KIT, GRID, load, check, trace, walk, friendly, show, stackKind, lineOf } from './lang.js';
+import { DEEP_KIT, DEEP_COLLECT } from './deep.js';
+import { deepView } from './views.js';
 
 export function tongueBench(el, ww, ctx) {
   const { h, audio, mtof } = ww;
@@ -135,6 +137,10 @@ export function tongueBench(el, ww, ctx) {
       if (path.line) out.lines.push([path.line, path.error]);
       out.notes = path.map(p => (typeof p.note === 'number' ? p.note : null));
     }
+    for (const v of pending ? [] : lab.show || []) {
+      const r = safe(v.from, f, demo);
+      kids.push(sec(v.title, r.e ? oops(r.e) : deepView(v.kind, r.v, { h, stackView }).el));
+    }
     if (lab.play && !pending) {
       const r = safe(lab.play, f, demo);
       if (r.e) { kids.push(sec('notes', oops(r.e))); if (r.line) out.lines.push([r.line, r.e]); }
@@ -159,7 +165,7 @@ export function tongueBench(el, ww, ctx) {
       clear();
       const lab = s.lab;
       if (!lab) { root.replaceChildren(h('div', { class: 'tongue-title' }, 'the workshop'), h('p', { class: 'tongue-note' }, 'Run your code: I\'ll try it on example programs and show what it made.')); return; }
-      if (s.code === undefined) { draw(KIT, lab, [], { title: 'the finished machine, for you to look at' }); return; }
+      if (s.code === undefined) { draw(lab.deep ? DEEP_KIT : KIT, lab, [], { title: 'the finished machine, for you to look at' }); return; }
       draw({}, lab, (lab.cases || []).map(c => ({ label: c.label })), { pending: true });
     },
     async run(code, s) {
@@ -168,7 +174,7 @@ export function tongueBench(el, ww, ctx) {
       const api = { print: (...a) => prints.push(a.map(x => typeof x === 'string' ? x : show(x)).join(' ')), mtof: ww.mtof, Math };
       let lab = s && s.lab;
       let f;
-      try { f = load(code, (lab && lab.kit) || [], api); }
+      try { f = load(code, (lab && lab.kit) || [], api, lab && lab.deep ? { kit: DEEP_KIT, collect: DEEP_COLLECT } : null); }
       catch (e) {
         const msg = friendly(e);
         root.replaceChildren(oops(msg));
