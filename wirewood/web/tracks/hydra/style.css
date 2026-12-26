@@ -1,0 +1,14 @@
+/* hydra: a screen, and what is measured under it */
+.hydra-frame { background: #000; line-height: 0; }
+.hydra-screen { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; image-rendering: auto; cursor: crosshair; }
+.hydra-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 10px; font: 12px var(--mono); color: var(--dim); }
+.hydra-row[hidden] { display: none; }
+.hydra-btn { background: var(--veil); color: var(--text); border: 0; font: 12px var(--mono); padding: 5px 10px; min-width: 60px; cursor: pointer; }
+.hydra-num { font-variant-numeric: tabular-nums; color: var(--text); min-width: 52px; }
+.hydra-spot { white-space: pre-wrap; color: var(--dim); }
+.hydra-note { margin-top: 8px; min-height: 2.6em; font: 12px/1.35 var(--mono); color: var(--dim); }
+.hydra-bars { display: flex; gap: 3px; height: 28px; }
+.hydra-bar { width: 12px; height: 28px; background: var(--veil); display: flex; align-items: flex-end; }
+.hydra-bar i { display: block; width: 100%; background: var(--orange); }
+.hydra-goal { width: 160px; height: 90px; }
+.hydra-table td, .hydra-table th { padding: 3px 14px 3px 0; text-align: left; vertical-align: top; }
