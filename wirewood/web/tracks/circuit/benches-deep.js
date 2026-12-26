@@ -40,7 +40,7 @@ export const couplingBench = makeSim({
       <text x="${x0 - 4}" y="28" fill="${FAINT}" font-size="9" text-anchor="end">all</text><text x="${x0 - 4}" y="${20 + H}" fill="${FAINT}" font-size="9" text-anchor="end">none</text>
       <rect x="${x0}" y="20" width="${W}" height="${H}" fill="#060606" stroke="#313131"/>
       <rect x="${lx(20)}" y="20" width="${x0 + W - lx(20)}" height="${H}" fill="${BLUE}" opacity=".07"/>
-      <text x="${lx(20)}" y="${H + 50}" fill="${BLUE}" font-size="9.5" opacity=".8">the shaded part is what you can hear: 20 Hz and up</text>
+      <text x="${x0 + W}" y="${H + 50}" text-anchor="end" fill="${BLUE}" font-size="9.5" opacity=".8">the shaded part is what you can hear: 20 Hz and up</text>
       ${[1, 10, 100, 1000, 10000].map(f => `<line x1="${lx(f)}" y1="20" x2="${lx(f)}" y2="${20 + H}" stroke="#151515"/><text x="${lx(f)}" y="${H + 34}" fill="${FAINT}" font-size="10" text-anchor="middle">${hz(f)}</text>`).join('')}
       <line x1="${fx}" y1="20" x2="${fx}" y2="${20 + H}" stroke="${COLOR}" stroke-dasharray="3 3"/>
       <path d="${p}" fill="none" stroke="${COLOR}" stroke-width="2.4"/></svg>`;

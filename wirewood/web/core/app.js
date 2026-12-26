@@ -430,7 +430,8 @@ function todayPage() {
   // prefer a module you've started, then any
   const started = all.filter(([t]) => lessonsDone(t) > 0);
   const pool = started.length ? started : all;
-  const [t, p] = pool[(day * 7919) % pool.length];
+  const asked = new URLSearchParams(location.hash.split('?')[1] || '').get('puzzle');   // the self-tester opens each one
+  const [t, p] = all.find(([, z]) => asked && z.id === asked) || pool[(day * 7919) % pool.length];
   const solvedToday = progress.data.puzzles[p.id] === new Date().toISOString().slice(0, 10);
   const lesson = { id: '_p_' + p.id, title: p.title, bench: p.bench, lang: p.lang, steps: [Object.assign({}, p)] };
   lessonView(t, lesson, {

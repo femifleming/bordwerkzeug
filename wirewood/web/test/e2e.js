@@ -406,8 +406,28 @@ async function tools(ww, buildPlugin) {
 
 // ---------------------------------------------------------------- every step of every lesson, every button on its bench
 const AWAY = /upload|build|uxnemu|uxncli|send|try|hello|reveal|finder|compile|flash|save|open|play it on|real chip/i;
+/** what a person would see at once: a broken number, a label cut off at the edge of its drawing, a page wider than the window */
+function looksWrong() {
+  for (const el of $$('.bench svg')) {
+    const box = el.getBoundingClientRect(); if (!box.width || getComputedStyle(el).overflow === 'visible') continue;
+    for (const x of $$('text', el)) {
+      const b = x.getBoundingClientRect(); if (!b.width) continue;
+      if (/\bNaN\b|\bundefined\b|\[object /.test(x.textContent)) return `a drawing says "${x.textContent}"`;
+      if (b.left < box.left - 2 || b.right > box.right + 2 || b.top < box.top - 4 || b.bottom > box.bottom + 4) return `"${x.textContent}" is cut off in its drawing`;
+    }
+  }
+  const wide = document.documentElement.scrollWidth - innerWidth;
+  return wide > 1 ? `the page is ${wide} px wider than the window` : '';
+}
+/** every option of a quiz: the wrong ones and the right one all have something to say */
+function everyAnswer(bad) {
+  const opts = $$('.story .quiz .opt');
+  for (const o of opts) { o.click(); if (!$('.story .why').textContent.trim()) bad('a quiz answer says nothing'); }
+  if (opts.length && $$('.story .opt.right').length !== 1) bad('the quiz has no right answer');
+  return opts.length;
+}
 async function everyStep(main, tracks, ww) {
-  let steps = 0, clicks = 0;
+  let steps = 0, clicks = 0, puzzles = 0;
   for (const t of tracks) {
     let bad = [];
     for (const l of t.lessons) {
@@ -427,12 +447,26 @@ async function everyStep(main, tracks, ww) {
         }
         for (const r of $$('.bench input[type=range]')) {
           if (!r.isConnected) continue;
-          r.value = (+r.min + +r.max) / 2; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); clicks++;
+          for (const v of [r.min, r.max, (+r.min + +r.max) / 2]) {
+            if (!r.isConnected) break;
+            r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); clicks++;
+            const odd = looksWrong(); if (odd) bad.push(`${l.id} step ${i + 1}, slider at ${v}: ${odd}`);
+          }
         }
         for (const c of $$('.bench input[type=checkbox]')) { if (c.isConnected) { c.click(); clicks++; } }
+        clicks += everyAnswer(why => bad.push(`${l.id} step ${i + 1}: ${why}`));
         await sleep(60);
+        const odd = looksWrong(); if (odd) bad.push(`${l.id} step ${i + 1}: ${odd}`);
         if (watchErrors() > e) bad.push(`${l.id} step ${i + 1}: ${errors.slice(e).join(' | ')}`);
       }
+    }
+    for (const p of t.puzzles || []) {
+      const e = watchErrors();
+      await go(main, `#/today?puzzle=${encodeURIComponent(p.id)}`, 120);
+      clicks += everyAnswer(why => bad.push(`puzzle ${p.id}: ${why}`));
+      const odd = !$('.crumbs').textContent.includes(p.title) ? 'does not open' : looksWrong();
+      if (odd || watchErrors() > e) bad.push(`puzzle ${p.id}: ${odd || errors.slice(e).join(' | ')}`);
+      puzzles++;
     }
     if (t.playground) {
       const e = watchErrors();
@@ -443,7 +477,7 @@ async function everyStep(main, tracks, ww) {
     log(bad.length === 0, `${t.id}: every step opens, runs its starter, and every bench control works`, bad.slice(0, 4).join(' || '));
   }
   ww.audio.stopAll();
-  lines.push(`(${steps} steps opened, ${clicks} controls pressed)`);
+  lines.push(`(${steps} steps and ${puzzles} puzzles opened, ${clicks} controls pressed)`);
 }
 
 // ---------------------------------------------------------------- after a restart

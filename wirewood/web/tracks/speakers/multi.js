@@ -84,9 +84,9 @@ export const parts = art('a horn from the side', 440, 170,
 export const bins = art('four bass horns, cut open and seen from the side', 460, 330,
   box(20, 20, 60, 90) + p('M80 48C120 46 150 40 184 20M80 82C120 84 150 90 184 110') + r(74, 48, 8, 34, 'hot') + t(100, 132, 'straight: long, and simple', '', 'middle') +
   box(260, 20, 150, 92) + p('M282 50h96M282 82h96M282 50v32') + r(284, 56, 8, 20, 'hot') + p('M298 66h96v-30H270v0M394 66v30H270', 'thin') + p('M410 20v92', 'hotline') + t(335, 132, 'folded, or W: the path turns back', '', 'middle') +
-  box(40, 170, 120, 120) + p('M40 212h66M106 212v46M72 250v40') + r(32, 178, 8, 28, 'hot') + p('M50 192h72v84h-34v-46h-36v46', 'thin') + p('M40 250v40', 'hotline') + t(100, 312, 'scoop: the back of the cone feeds it', '', 'middle') +
+  box(40, 170, 120, 120) + p('M40 212h66M106 212v46M72 250v40') + r(32, 178, 8, 28, 'hot') + p('M50 192h72v84h-34v-46h-36v46', 'thin') + p('M40 250v40', 'hotline') + t(100, 312, 'scoop: fed by the cone\'s back', '', 'middle') +
   box(270, 170, 140, 120) + p('M410 212L300 222M300 252') + r(362, 212, 26, 8, 'hot') + p('M396 190H284v70h118', 'thin') + p('M410 216v74', 'hotline') + t(340, 312, 'tapped: both sides feed it', '', 'middle'));
-export const compression = art('inside a compression driver', 440, 230,
+export const compression = art('inside a compression driver', 490, 230,
   r(40, 30, 22, 170) + r(62, 30, 96, 34) + r(62, 166, 96, 34) + r(62, 84, 60, 62) + r(140, 64, 18, 20) + r(140, 146, 18, 20) +
   p('M132 76q52 39 0 78', 'hotline') + p('M118 76h24M118 154h24', 'hotline') + r(158, 64, 30, 22) + r(158, 144, 30, 22) + p('M150 88L188 100M160 100L188 107M163 115H188M160 130L188 123M150 142L188 130') + p('M188 86L300 98M188 144L300 132') + p('M300 98v34', 'hotline') +
   lead(150, 92, 220, 40, 'dome, 0.05 mm of metal or plastic', 'hot') + lead(176, 108, 250, 66, 'phase plug: slots of equal length') + lead(130, 154, 210, 196, 'coil in the magnet\'s gap', 'hot') + t(308, 119, 'exit: 1, 1.4 or 2 inch') + t(92, 218, 'magnet and iron', 'dim', 'middle'));
@@ -98,8 +98,8 @@ export const mouths = art('horns for high notes, seen from the front', 440, 232,
   eye(10, 122, 'diffraction slot', p('M20 130h100v74h-100zM20 130l48 16M120 130l-48 16M20 204l48-16M120 204l-48-16') + r(68, 146, 4, 42, 'hot')) +
   eye(155, 122, 'bi-radial', p('M165 130q50 14 100 0q-12 37 0 74q-50-14-100 0q12-37 0-74') + p('M190 146q25 6 50 0q-6 21 0 42q-25-6-50 0q6-21 0-42', 'thin') + r(211, 160, 8, 14, 'hot')) +
   eye(300, 122, 'multi-entry', p('M310 126h100v80h-100zM310 126l44 35M410 126l-44 35M310 206l44-35M410 206l-44-35') + r(356, 162, 8, 8, 'hot') + [[342, 148], [372, 148], [342, 178], [372, 178]].map(([x, y]) => r(x, y, 6, 6, 'hot')).join('') + r(324, 158, 8, 16, 'hot') + r(388, 158, 8, 16, 'hot')));
-export const multi = art('a multi-entry horn, cut open and seen from the side', 440, 250,
+export const multi = art('a multi-entry horn, cut open and seen from the side', 470, 268,
   p('M84 114L380 14M84 134L380 234') + r(46, 104, 38, 40) + p('M84 114v20', 'hotline') + t(64, 162, 'tweeter', 'hot', 'middle') +
   [[-1, 118, 103], [1, 118, 145]].map(([s, x, y]) => p(`M${x} ${y}l${24} ${s * 8}l${s * 0 - 6} ${s * 22}l-24 ${s * -8}z`, 'line') + p(`M${x + 9} ${y + s * 3}l6 ${s * 2}`, 'hotline')).join('') +
   [[-1, 232, 64], [1, 232, 184]].map(([s, x, y]) => p(`M${x} ${y}l58 ${s * 19.6}l-12 ${s * 34}l-58 ${s * -19.6}z`, 'line') + p(`M${x + 20} ${y + s * 6.8}l14 ${s * 4.7}`, 'hotline')).join('') +
-  t(116, 66, 'midrange', '', 'middle') + t(210, 40, 'woofer', '', 'middle') + t(388, 128, 'one mouth') + p('M96 124h260M348 120l8 4-8 4', 'thin') + p('M84 240h50M84 236v8M134 236v8', 'hotline') + t(140, 244, 'this distance matters', 'hot'));
+  t(116, 66, 'midrange', '', 'middle') + t(188, 34, 'woofer', '', 'middle') + t(388, 128, 'one mouth') + p('M96 124h260M348 120l8 4-8 4', 'thin') + p('M84 256h50M84 252v8M134 252v8', 'hotline') + t(140, 260, 'this distance matters', 'hot'));

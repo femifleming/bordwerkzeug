@@ -1,9 +1,9 @@
 // Drawings for this module: each is a function(host) for step.fig. Colours come from style.css.
 import { h } from '../../core/ww.js';
-const art = (label, W, H, inside) => host => { const f = h('figure', { class: 'fig' }, h('figcaption', {}, label), h('div', { class: 'fig-box' })); f.lastChild.innerHTML = `<svg class="speakers-draw" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${inside}</svg>`; host.append(f); };
-const t = (x, y, s, c = '', a = 'start') => `<text x="${x}" y="${y}" class="${c}" text-anchor="${a}">${s}</text>`;
-const p = (d, c = 'line') => `<path d="${d}" class="${c}"/>`, r = (x, y, w, h, c = 'wood') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="${c}"/>`;
-const lead = (x, y, x2, y2, s, c) => p(`M${x} ${y}L${x2} ${y2}`, 'thin') + t(x2 + 4, y2 + 4, s, c);
+export const art = (label, W, H, inside) => host => { const f = h('figure', { class: 'fig' }, h('figcaption', {}, label), h('div', { class: 'fig-box' })); f.lastChild.innerHTML = `<svg class="speakers-draw" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">${inside}</svg>`; host.append(f); };
+export const t = (x, y, s, c = '', a = 'start') => `<text x="${x}" y="${y}" class="${c}" text-anchor="${a}">${s}</text>`;
+export const p = (d, c = 'line') => `<path d="${d}" class="${c}"/>`, r = (x, y, w, h, c = 'wood') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="${c}"/>`;
+export const lead = (x, y, x2, y2, s, c) => p(`M${x} ${y}L${x2} ${y2}`, 'thin') + t(x2 + 4, y2 + 4, s, c);
 
 export const driver = art('a driver, cut in half and seen from the side', 420, 236,
   r(52, 50, 10, 140) + r(62, 50, 46, 44) + r(62, 146, 46, 44) + r(62, 106, 60, 28) + r(108, 50, 12, 50) + r(108, 140, 12, 50) +

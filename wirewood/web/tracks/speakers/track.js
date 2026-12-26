@@ -58,6 +58,7 @@ plot('level, dB', {
     ['Synergy Calc: a spreadsheet for flat-sided and multi-entry horns, by Bill Waslo', 'https://libinst.com/SynergyCalc/'],
     ['Ath: waveguides and round horns, by Marcel Batík', 'https://at-horns.eu/'],
     ['An introduction to horn theory, by Björn Kolbrek (PDF)', 'https://www.grc.com/acoustics/an-introduction-to-horn-theory.pdf'],
+    ['Acoustilog: Alan Fierstein on rooms, clubs and noise', 'https://www.acoustilog.com/'],
     ['NIOSH: noise and hearing loss', 'https://www.cdc.gov/niosh/noise/'],
   ],
 };

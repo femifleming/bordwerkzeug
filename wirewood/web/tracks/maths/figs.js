@@ -43,7 +43,8 @@ function plane(host, { r = 4, w = 460, tall = 400, tick = true } = {}) {
     clear() { ink.replaceChildren(); },
     line(a, b, o = {}) { ink.append(svg('line', { x1: X(a[0]), y1: Y(a[1]), x2: X(b[0]), y2: Y(b[1]), stroke: o.color || 'var(--faint)', 'stroke-width': o.width || 1.4, 'stroke-dasharray': o.dash ? '4 4' : null })); },
     box(p, o = {}) { const s = o.size || 7; ink.append(svg('rect', { x: X(p[0]) - s / 2, y: Y(p[1]) - s / 2, width: s, height: s, fill: o.open ? 'none' : o.color || 'var(--text)', stroke: o.open ? o.color || 'var(--orange)' : 'none', 'stroke-width': 2, opacity: o.opacity || 1 })); },
-    text(p, t, o = {}) { ink.append(svg('text', { x: X(p[0]) + (o.dx ?? 8), y: Y(p[1]) + (o.dy ?? -7), class: o.hot ? 'maths-hot' : '', style: o.color ? `fill:${o.color}` : null }, t)); },
+    // a label stays on the paper, also when what it names points off it
+    text(p, t, o = {}) { ink.append(svg('text', { x: Math.max(2, Math.min(w - 8 * String(t).length, X(p[0]) + (o.dx ?? 8))), y: Math.max(14, Math.min(tall - 6, Y(p[1]) + (o.dy ?? -7))), class: o.hot ? 'maths-hot' : '', style: o.color ? `fill:${o.color}` : null }, t)); },
     path(pts, o = {}) { if (pts.length) ink.append(svg('path', { d: 'M' + pts.map(p => `${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('L') + (o.close ? 'Z' : ''), fill: o.fill || 'none', 'fill-opacity': o.fade || 0.25, stroke: o.color || 'var(--faint)', 'stroke-width': o.width || 1.4, 'stroke-dasharray': o.dash ? '4 4' : null })); },
     arrow(a, b, o = {}) { P.line(a, b, { width: 2.4, ...o }); P.box(b, { color: o.color, size: 8 }); if (o.name) P.text(b, o.name, { color: o.color }); },
     /** a square you can drag (or move with the arrow keys): get() is where it is, set(p) moves it, in steps of `snap` */

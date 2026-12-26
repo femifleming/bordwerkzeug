@@ -62,3 +62,19 @@ chapters of pixels, plug, radio and er301.)
 > forget the supercollder lessons for the next version. finish whats here for now.
 
 (0.5.0 has hydra, acoustics, speakers, amps and hifi, and new chapters in circuit, cmos, spectra, signal and space.)
+
+> my really cracked engineering friend had a look at what we're doing here and told me there was like a 10x improvement in runtime speed and I just can't find it. Can you help?
+
+> About 15 of the linked pages and PDFs couldn't be used, because they were blocked, gone, empty or only scanned images. investigate this and look up/ analyzie/scan or figure out a way to view these 15 ones.
+
+> see if you can pull anything from the new stuff youve been able to find and add them to any lessosn where nessacary
+
+> also go over speaker and compression driver horn types and horn design but i dont want to do really complex math so make sure the math is entry level for that section or point me to calculators.
+
+> and go over multi entry horns as well in depth.
+
+> some of these github runs im receiving emails that they failed
+
+> make sure you test all the ui elements and test all the chapters and lessons and make sure it works. you make a good self tester for the old version to make sure you can test all the new stuff too.
+
+(`make e2e` now also answers every quiz, opens every puzzle, moves each slider to both ends and looks for cut-off labels.)
