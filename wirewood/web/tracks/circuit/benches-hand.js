@@ -101,7 +101,7 @@ const SPECS = {
     derive: s => H.touch({ r: 100e3, ...s }),
     draw(view, d) {
       const cyc = Math.min(60, d.hz * 0.004), top = 0.9;
-      const parts = d.where === 1 ? [['clock', '40106', 1], ['its resistor', ohms(d.r)], ['finger', ohms(d.finger)], ['capacitor', '10 nF']] : [['clock', '40106', 1], ['its resistor', ohms(d.r)], ['capacitor', '10 nF'], ['finger, ' + (d.where ? 'on the capacitor' : 'on the resistor'), ohms(d.finger)]];
+      const parts = d.where === 1 ? [['clock', '40106', 1], ['its resistor', ohms(d.r)], ['finger', ohms(d.finger)], ['capacitor', '10 nF']] : [['clock', '40106', 1], ['its resistor', ohms(d.r)], ['capacitor', '10 nF'], [d.where ? 'finger on C' : 'finger on R', ohms(d.finger)]];
       view.innerHTML = svg(178, chain(parts) + plot(60, 76, 480, 74, [[t => (d.hz > 0 && (t * cyc) % 1 < 0.5 ? top : 0.1), COLOR]]) + text(300, 168, 'four thousandths of a second', FAINT, 10, 'middle') + text(54, 88, 'high', FAINT, 10, 'end') + text(54, 148, 'low', FAINT, 10, 'end'));
     },
     read: d => (d.state === 'runs' ? `<span><b>${hz(d.hz)}</b></span><span>${d.times.toFixed(2)} × the untouched pitch</span>` : `<span class="cir-warn">${d.state === 'crashed' ? 'it has stopped: the resistor is as good as shorted' : 'it has stopped: the capacitor never fills far enough'}</span>`) + `<span>resistance at work ${ohms(d.ohms)}</span>`,

@@ -103,7 +103,7 @@ export function socFig(fn) {
     if (p) o.push(`<path d="${p}" fill="none" stroke="${C}" stroke-width="2.2"/>`);
   }
   for (const [mv, p] of D.SOC) o.push(`<circle cx="${lx(mv)}" cy="${ly(p)}" r="3.2" fill="${INK}"/>`);
-  o.push(text(lx(3780) + 10, ly(40) + 16, 'flat in the middle: 0.1 V is 30% of the charge', { size: 9.5, fill: DIM }));
+  o.push(text(lx(3780) + 10, ly(40) + 16, 'flat here: 0.1 V is 30% of the charge', { size: 9.5, fill: DIM }));
   return svg(184, o.join(''));
 }
 

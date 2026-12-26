@@ -131,7 +131,7 @@ export const switchBench = makeSim({
   derive: s => D.bjtSwitch({ ...s, on: s.on !== false }),
   draw(view, d) {
     const share = d.ic / d.load, bar = (v, max) => Math.max(0, Math.min(1, v / max)) * 180;
-    view.innerHTML = `<svg viewBox="0 0 560 196" class="cir-svg">
+    view.innerHTML = `<svg viewBox="0 0 590 196" class="cir-svg">
       <text x="8" y="92" fill="${d.on ? COLOR : DIM}" font-size="11">GPIO ${d.on ? '3.3 V' : '0 V'}</text>
       <path d="${zig(72, 104, 84)}" fill="none" stroke="${INK}" stroke-width="2"/><path d="M20 104 H72" stroke="${d.on ? COLOR : INK}" stroke-width="2"/>
       <text x="114" y="126" fill="${DIM}" font-size="10.5" text-anchor="middle">${E.si(d.rb, 'Ω')}</text>
@@ -145,7 +145,7 @@ export const switchBench = makeSim({
       <g transform="translate(310 22)">
         <text x="0" y="10" fill="${DIM}" font-size="10.5">from the pin, into the base: ${d.ib.toFixed(2)} mA</text>
         <rect x="0" y="16" width="180" height="9" fill="#0a0a0a" stroke="#313131"/><rect x="0" y="16" width="${bar(d.ib, 10)}" height="9" fill="${d.pinOver ? BAD : COLOR}"/>
-        <line x1="90" y1="13" x2="90" y2="28" stroke="${BAD}"/><text x="186" y="25" fill="${FAINT}" font-size="9">5 mA: enough for a pin</text>
+        <line x1="90" y1="13" x2="90" y2="28" stroke="${BAD}"/><text x="186" y="25" fill="${FAINT}" font-size="9">limit 5 mA</text>
         <text x="0" y="58" fill="${DIM}" font-size="10.5">the transistor could pass: ${d.can > 999 ? '> 999' : d.can.toFixed(0)} mA (×100)</text>
         <rect x="0" y="64" width="180" height="9" fill="#0a0a0a" stroke="#313131"/><rect x="0" y="64" width="${bar(d.can, d.load * 20)}" height="9" fill="${BLUE}"/>
         <line x1="9" y1="61" x2="9" y2="76" stroke="${INK}"/><text x="186" y="73" fill="${FAINT}" font-size="9">white: the load</text>

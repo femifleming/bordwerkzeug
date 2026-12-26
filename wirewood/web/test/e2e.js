@@ -11,7 +11,7 @@ const lines = []; let failed = 0;
 const errors = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function log(ok, what, detail = '') {
-  const l = (ok ? 'ok   ' : 'FAIL ') + what + (ok || !detail ? '' : ' -> ' + String(detail).slice(0, 300));
+  const l = (ok ? 'ok   ' : 'FAIL ') + what + (ok || !detail ? '' : ' -> ' + String(detail).slice(0, 2000));
   lines.push(l); if (!ok) failed++;
   const pre = document.querySelector('#e2e-log'); if (pre) { pre.textContent += l + '\n'; }
 }
@@ -474,7 +474,7 @@ async function everyStep(main, tracks, ww) {
       for (const b of $$('.bench button')) { if (b.isConnected && !AWAY.test(b.textContent) && !b.disabled) { b.click(); clicks++; await sleep(15); } }
       if (watchErrors() > e) bad.push(`playground: ${errors.slice(e).join(' | ')}`);
     }
-    log(bad.length === 0, `${t.id}: every step opens, runs its starter, and every bench control works`, bad.slice(0, 4).join(' || '));
+    log(bad.length === 0, `${t.id}: every step opens, runs its starter, and every bench control works`, [...new Map(bad.map(b => [b.replace(/, slider at [^:]*/, ''), b])).values()].join(' || '));
   }
   ww.audio.stopAll();
   lines.push(`(${steps} steps and ${puzzles} puzzles opened, ${clicks} controls pressed)`);
