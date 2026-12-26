@@ -11,12 +11,12 @@
 //   gauss()              a bell-curve random number (mean 0, mostly between -2 and 2)
 //   mystery              the impulse response of a room you haven't seen (the measuring lesson)
 // and, for the second chapter (things the first chapter had you build, or that need the Mac's speed):
-//   rt60(h)              the RT60 of an impulse response, the T20 way (your function from "measuring a room")
-//   fastConvolve(x, h)   convolution by FFT: the same numbers as your convolve, thousands of times sooner
-//   lowpass(x, fc), highpass(x, fc)   what is under / over fc Hz (two one-poles in a row)
-//   hrir(az)             the toy head's [left, right] impulse responses for a direction (64 samples each)
+//   rt60(h), schroeder(h) the RT60 and the decay curve of an impulse response
+//   convolve(x, h), fastConvolve(x, h)   the same numbers, the second by FFT
+//   circular(x, h, n)    FFT convolution at size n (a power of two): what doesn't fit wraps round
+//   spectrum(x, n), accumulate(sum, X, H), signal(sum)   the parts of a partitioned convolver
+//   encode3(az, el), vbap2(az, speakers), hrir(az)       panning and ears, ready made
 //   measure(x)           play x through a small loudspeaker in the mystery room: what the microphone records
-//   stereoRoom()         { LL, LR, RL, RR }: a room's four impulse responses, speaker first, then microphone
 //   loopback(x)          play x out of an audio interface and straight back in through a cable
 //
 // What run gives back: { ok, output, prints, fns (every name your code made with function / let /
@@ -24,8 +24,8 @@
 // your functions with their own numbers.
 import { guard } from '../signal/dsp.js';
 import { friendly } from '../signal/bench.js';
-import { rng, gaussFrom, roomIR, rt60, toyHrir } from './spatial.js';
-import { fastConvolve, measureRoom, stereoRoom, lowpass2, highpass2, late } from './deep.js';
+import { rng, gaussFrom, roomIR, rt60, schroeder, convolve, toyHrir } from './spatial.js';
+import { fastConvolve, circular, spectrum, accumulate, signal, measureRoom, late, encode3, vbap2 } from './deep.js';
 
 export const MYSTERY = roomIR({ rt: 0.85, seed: 7 });
 
@@ -43,14 +43,19 @@ function listOf(x, word) {
   return x;
 }
 export const LOOPBACK = 1337;                           // the cable's round trip, in samples
+/** how often the partitioned convolver's transforms were asked for (a check reads it) */
+export const COUNTS = { spectrum: 0 };
 const DEEP_WORDS = {
   rt60: h => rt60(Float32Array.from(listOf(h, 'rt60( )'))),
+  schroeder: h => schroeder(Float32Array.from(listOf(h, 'schroeder( )'))),
+  convolve: (x, h) => convolve(listOf(x, 'convolve( )'), listOf(h, 'convolve( )')),
   fastConvolve: (x, h) => fastConvolve(listOf(x, 'fastConvolve( )'), listOf(h, 'fastConvolve( )')),
-  lowpass: (x, fc) => lowpass2(Float32Array.from(listOf(x, 'lowpass( )')), fc),
-  highpass: (x, fc) => highpass2(Float32Array.from(listOf(x, 'highpass( )')), fc),
+  circular: (x, h, n) => circular(listOf(x, 'circular( )'), listOf(h, 'circular( )'), n),
+  spectrum: (x, n) => { COUNTS.spectrum++; return spectrum(listOf(x, 'spectrum( )'), n); },
+  accumulate: (sum, X, H) => accumulate(sum, X, H), signal: sum => signal(sum),
+  encode3: (az, el) => encode3(+az || 0, +el || 0), vbap2: (az, spk) => vbap2(+az || 0, spk),
   hrir: az => toyHrir(+az || 0),
   measure: x => measureRoom(listOf(x, 'measure( )'), MYSTERY),
-  stereoRoom: () => stereoRoom(),
   loopback: x => late(Float32Array.from(listOf(x, 'loopback( )'), v => 0.5 * v), LOOPBACK, 2400),
 };
 export const copyScene = s => JSON.parse(JSON.stringify(s));

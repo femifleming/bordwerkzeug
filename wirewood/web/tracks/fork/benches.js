@@ -8,6 +8,7 @@
 //   hex       MOTH OS, a made-up closed image: look, find, poke (with expect), checksum, flash
 import * as L from './logic.js';
 import { REPO, lsRepo, grepRepo } from './repo.js';
+import { runDeep } from './deep.js';
 
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const show = x => typeof x === 'string' ? x : x instanceof Uint8Array ? `[${x.length} bytes]` : typeof x === 'object' && x !== null ? JSON.stringify(x) : String(x);
@@ -428,6 +429,21 @@ export function hexBench(el, ww) {
       const r = L.runJS(code, api, ['fixChecksum', 'findCave', 'addUp']);
       if (view) drawDump(view[0], view[1], view[2], view[3] || new Set(L.diffBytes(ORIG, view[0])));
       return { ok: r.ok, error: r.error, line: r.line, output: prints.join('\n'), answers, finds, pokes, flashed, boots, fns: r.fns, original: ORIG, code };
+    },
+  };
+}
+
+// ---------------------------------------------------------------- MOTH II: your JavaScript against a made-up Cortex-M image
+export function moth2Bench(el, ww) {
+  const { h } = ww;
+  const lcd = h('pre', { class: 'fork-lcd' }, 'MOTH II (a pretend sampler, emulated)\npress ▶ run');
+  el.replaceChildren(h('div', { class: 'panel-title' }, 'what your code printed'), lcd);
+  return {
+    async run(code) {
+      const r = runDeep(code);
+      lcd.textContent = r.error || r.output || 'ran. use print( ) or show(img) to see something here.';
+      lcd.classList.toggle('bad', !r.ok);
+      return r;
     },
   };
 }

@@ -8,6 +8,7 @@
 import { roomBench, irBench, cBench } from './bench.js';
 import { MYSTERY, runSpace } from './run.js';
 import * as S from './spatial.js';
+import { deepLessons, deepPuzzles } from './lessons-deep.js';
 import { numbers } from '../iron/clang.js';
 
 const C = String.raw;                 // C code keeps its backslashes (\n) as written
@@ -204,6 +205,7 @@ export default {
     // ------------------------------------------------------------------ 1
     {
       id: 'pan', title: 'left, right, and the hole in the middle', minutes: 12, bench: 'room',
+      chapter: 'one listener', chapterNote: 'panning, ears and ambisonics',
       blurb: 'two speakers, one phantom sound; linear and equal-power pan laws; from an angle to a pan',
       steps: [
         {
@@ -748,6 +750,7 @@ print(decodeOrder(0, 3, eight))
     // ------------------------------------------------------------------ 5
     {
       id: 'distance', title: 'far away', minutes: 14, bench: 'room',
+      chapter: 'a room around them', chapterNote: 'distance, echoes, tails and movement',
       blurb: 'the inverse distance law, air absorption, Doppler',
       steps: [
         {
@@ -1445,6 +1448,7 @@ animate((t, dt) => {
       ],
       outro: `A walk on a leash, a spring with mass, and the wind turning everything: Neurogrande's wander, and the start of Sondugrande's trajectories. The playground has it all.`,
     },
+    ...deepLessons,
   ],
 
   playground: { bench: 'room', lang: 'space', file: 'scene.js',
@@ -1548,6 +1552,7 @@ animate((t, dt) => {
       hints: ['Under <code>static float g[N];</code> add <code>static float lp[N];</code>', 'In the loop: <code>float v = m[k] * g[k]; lp[k] += 0.35f * (v - lp[k]); line[k][at[k]] = lp[k] + in;</code>'],
       solution: C_FDN.replace('static float g[N];                   /* each line\'s gain (Jot) */', 'static float g[N];                   /* each line\'s gain (Jot) */\nstatic float lp[N];                  /* a one-pole lowpass in each line */')
         .replace('        line[k][at[k]] = m[k] * g[k] + in;\n', '        float v = m[k] * g[k];\n        lp[k] += 0.35f * (v - lp[k]);\n        line[k][at[k]] = lp[k] + in;\n') },
+    ...deepPuzzles,
   ],
 
   tests: [

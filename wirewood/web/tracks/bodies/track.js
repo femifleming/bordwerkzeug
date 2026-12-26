@@ -8,6 +8,7 @@
 import { bodyBench } from './bench.js';
 import { runBody, analyse, pitch, rmsAt, brightAt, goertzel, strongest, lowest } from './phys.js';
 import * as K from './codes.js';
+import { deepLessons, deepPuzzles } from './lessons-deep.js';
 import { makeCBench } from '../iron/cbench.js';
 import { rigBench } from '../plug/benches.js';
 
@@ -68,6 +69,7 @@ export default {
     // ------------------------------------------------------------------ 1
     {
       id: 'spring', title: 'a weight on a spring', minutes: 12, bench: 'body',
+      chapter: 'strings and bars', chapterNote: 'from one mass to a bank of modes',
       blurb: 'stepping through time: displacement, velocity, force, and why simulations blow up',
       steps: [
         {
@@ -380,6 +382,7 @@ export default {
     // ------------------------------------------------------------------ 5
     {
       id: 'membrane', title: 'a drum skin', minutes: 15, bench: 'body',
+      chapter: 'skins, bows and sitar', chapterNote: 'bodies that are pushed around',
       blurb: 'a 2-D mesh: tension, the speed limit of a simulation, and the tabla\'s loaded head',
       steps: [
         {
@@ -733,6 +736,7 @@ export default {
       ],
       outro: `A physical model in C, and a plug-in you can play. From one weight on one spring.`,
     },
+    ...deepLessons,
   ],
 
   playground: {
@@ -791,6 +795,7 @@ export default {
       code: K.C_KS,
       check: r => heard(r) || (r.ok === false ? (r.error || 'It didn\'t run.') : pitchIs(r, 110, 2)),
       solution: K.C_LOW },
+    ...deepPuzzles,
   ],
 
   tests: [

@@ -8,6 +8,7 @@
 //   pickSlotRef, preflightRef       the dual-image boot choice and the before-you-flash checks
 //   findSigRef, stringsRef, xrefsRef, funcStartRef, applyHunkRef   reference answers the checks compare with
 import { assemble, machine, disasm, listing, encBL, encBW, encB, decBL, hx } from './thumb.js';
+import { runJS } from './logic.js';
 
 export const MOTH2 = {
   base: 0x08004000, size: 0x800, slot: 0xC000,           // the app slot: 48 KB after a 16 KB bootloader
@@ -516,3 +517,37 @@ export function installHookRef(img) {
 }
 
 export { assemble, machine, disasm, listing, encBL, encBW, encB, decBL, hx };
+
+// ------------------------------------------------------------------ running the learner's code (the moth2 bench)
+
+/** two broken builds of 2.0 for the fault lesson: a bad address in a literal pool, and RAM used before it is set */
+export function brokenImage(kind) {
+  if (kind === 'bad') {
+    const img = moth2Image();
+    img.set(le32(MOTH2.ram + MOTH2.ramSize), moth2Labels().lit_ram_t - MOTH2.base);
+    return img;
+  }
+  const count = ['ldr r3, lit_ram_m', 'ldr r0, [r3, #16]', 'adds r0, #1', 'str r0, [r3, #16]', 'adds r0, #47', 'bl putc'];
+  const a = assemble(moth2Source().replace('main:\n    push {r4, r5, r6, lr}\n', m => m + count.map(l => '    ' + l + '\n').join('')), MOTH2.base);
+  const img = new Uint8Array(MOTH2.size).fill(0xFF);
+  img.set(a.bytes, 0);
+  return img;
+}
+
+/** the names a lesson may define; checks call them with inputs of their own */
+export const NAMES = ['src', 'setTempo', 'litAddress', 'strings', 'xrefs', 'vectors', 'funcStart', 'bl', 'findSig', 'install',
+  'fixed', 'preflight', 'pickSlot', 'whichCrc', 'pack', 'applyHunk', 'flashByFile', 'release', 'target', 'crc16', 'changed'];
+
+export function runDeep(code) {
+  const out = [], print = (...a) => { if (out.length < 200) out.push(a.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(' ')); };
+  const api = {
+    print, hx, u32: u32le, u32be, assemble, encBL, encBW, decBL, crc, CRC16, BASE: MOTH2.base,
+    load: (v = '2.0') => v === 'bad' || v === 'dirty' ? brokenImage(v) : moth2Image(v),
+    list: (img, addr, n = 12) => print(listing(disasm(img, MOTH2.base, addr, n))),
+    run: (img, opts) => runMoth2(img, opts),
+    show: img => print(describeRun(runMoth2(img))),
+    findFree: findFreeRef, blink: blinkBytes, hook: installHookRef,
+  };
+  const r = runJS(code, api, NAMES);
+  return { ok: r.ok, error: r.error, line: r.line, output: out.join('\n'), fns: r.fns };
+}

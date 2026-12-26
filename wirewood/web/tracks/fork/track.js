@@ -3,7 +3,8 @@
 // the respectful way (AERIA / octabam), licences and credit. Built from the learner's own forks:
 // ~/cirrostratus (Monsoon + Stages), ~/wingie-alt, ~/octa/aeria.
 import * as L from './logic.js';
-import { repoBench, callbackBench, sizeBench, modemBench, wingieBench, hexBench } from './benches.js';
+import deepLessons, { puzzles as deepPuzzles } from './lessons-deep.js';
+import { moth2Bench, repoBench, callbackBench, sizeBench, modemBench, wingieBench, hexBench } from './benches.js';
 
 // ---------------------------------------------------------------- little helpers the checks share
 const said = (r, x) => (r.answers || []).some(a => String(a).trim().toLowerCase() === String(x).toLowerCase());
@@ -406,12 +407,12 @@ export default {
     mode without breaking anyone's saved settings, the toolchain and a nearly full flash (compiled for real, for a
     Cortex-M4F), the audio bootloader that turns firmware into a sound, ESP32 instrument firmware, patching a binary with a
     checksum, and licences and credit. Nothing here ever flashes a real module.</p>`,
-  benches: { repo: repoBench, callback: callbackBench, size: sizeBench, modem: modemBench, wingie: wingieBench, hex: hexBench },
+  benches: { repo: repoBench, callback: callbackBench, size: sizeBench, modem: modemBench, wingie: wingieBench, hex: hexBench, moth2: moth2Bench },
 
   lessons: [
     // ================================================================ 1
     {
-      id: 'map', title: 'a city you didn\'t build', minutes: 12, bench: 'repo',
+      id: 'map', chapter: 'with the source', chapterNote: 'mutable\'s code and your forks of it', title: 'a city you didn\'t build', minutes: 12, bench: 'repo',
       blurb: 'reading a big codebase: where main is, the audio callback, how Mutable\'s code keeps its modes',
       steps: [
         {
@@ -901,7 +902,7 @@ FLASH (rx)   : ORIGIN = 0x08008000, LENGTH = 480K</pre>
 
     // ================================================================ 7
     {
-      id: 'wingie', title: 'ESP32: the Wingie\'s other personalities', minutes: 16, bench: 'wingie',
+      id: 'wingie', chapter: 'other machines', chapterNote: 'esp32, a closed os, licences', title: 'ESP32: the Wingie\'s other personalities', minutes: 16, bench: 'wingie',
       blurb: 'Arduino-ESP32 and FreeRTOS tasks, I2S, and what an alt firmware actually changes',
       steps: [
         {
@@ -1168,6 +1169,7 @@ esptool --chip esp32 --port /dev/cu.usbserial-... --baud 460800 write_flash ... 
       ],
       outro: `Fork, change, prove what you kept, credit who came before, share on the same terms. That's the whole craft.`,
     },
+    ...deepLessons,
   ],
 
   playground: { bench: 'callback', lang: 'js', file: 'my-modes.js',
@@ -1263,6 +1265,7 @@ esptool --chip esp32 --port /dev/cu.usbserial-... --baud 460800 write_flash ... 
       },
       hints: ['<code>sideNote(side, k, oct)</code> adds 12 on the right: subtract 5 there, or write your own: <code>48 + k + ui.oct[side] * 12 + (side ? 7 : 0)</code>.'],
       solution: W_BOTH.replace('mtof(sideNote(side, k, ui.oct[side]))', 'mtof(48 + k + ui.oct[side] * 12 + (side ? 7 : 0))') },
+    ...deepPuzzles,
   ],
 
   tests: [
