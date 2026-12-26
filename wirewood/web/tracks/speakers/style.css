@@ -7,6 +7,6 @@
 .speakers-draw { display: block; width: 100%; height: auto; }
 .speakers-draw .wood { fill: var(--dim); } .speakers-draw .air { fill: var(--veil); } .speakers-draw .hot { fill: var(--orange); } .speakers-draw .hotline { stroke: var(--orange); fill: none; stroke-width: 2; }
 .speakers-draw .line { stroke: var(--text); fill: none; stroke-width: 1.5; } .speakers-draw .thin { stroke: var(--faint); fill: none; }
-.speakers-draw text { fill: var(--text); font: 400 11px var(--mono); } .speakers-draw text.dim { fill: var(--dim); } .speakers-draw text.hot { fill: var(--signal); }
+.speakers-draw text { fill: var(--text); font: 400 11px var(--mono); } .speakers-draw text.dim { fill: var(--dim); } .speakers-draw text.hot { fill: var(--signal); } .speakers-draw text.on { fill: var(--bg); }
 .speakers-sheet { width: 100%; border-collapse: collapse; font: 400 12px/1.5 var(--mono); }
 .speakers-sheet td { padding: 3px 14px; border-top: 1px solid var(--line); color: var(--dim); } .speakers-sheet td + td { color: var(--text); text-align: right; }

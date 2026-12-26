@@ -9,7 +9,7 @@ export const driver = art('a driver, cut in half and seen from the side', 420, 2
   r(52, 50, 10, 140) + r(62, 50, 46, 44) + r(62, 146, 46, 44) + r(62, 106, 60, 28) + r(108, 50, 12, 50) + r(108, 140, 12, 50) +
   r(102, 101, 24, 4, 'hot') + r(102, 135, 24, 4, 'hot') + p('M126 103H164M126 137H164') + p('M164 103L252 40M164 137L252 200') + p('M164 103q24 17 0 34') +
   p('M252 40q9-15 18 0M252 200q9 15 18 0', 'hotline') + p('M160 103l-4-8 8-7-8-7 8-7-8-7 4-8M160 137l-4 8 8 7-8 7 8 7-8 7 4 8', 'hotline') + p('M120 54L160 58L270 24V40M120 186L160 182L270 216V200') +
-  lead(262, 34, 300, 34, 'surround', 'hot') + lead(226, 60, 300, 66, 'cone') + lead(160, 80, 300, 98, 'spider', 'hot') + lead(176, 120, 300, 130, 'dust cap') + lead(114, 137, 300, 162, 'coil, in the gap', 'hot') + lead(200, 199, 300, 194, 'basket') + t(82, 210, 'magnet', 'dim', 'middle') + t(90, 124, 'pole', '', 'middle'));
+  lead(262, 34, 300, 34, 'surround', 'hot') + lead(226, 60, 300, 66, 'cone') + lead(160, 80, 300, 98, 'spider', 'hot') + lead(176, 120, 300, 130, 'dust cap') + lead(114, 137, 300, 162, 'coil, in the gap', 'hot') + lead(200, 194, 300, 194, 'basket') + t(82, 210, 'magnet', 'dim', 'middle') + t(90, 124, 'pole', 'on', 'middle'));
 
 export const spring = art('the same driver as a weight on a spring', 420, 170,
   r(20, 20, 8, 130) + p('M28 62h20l6-12 12 24 12-24 12 24 12-24 12 24 6-12h20', 'hotline') + r(140, 40, 74, 90) + p('M28 108h50M78 96v24M72 92h40v32h-40M78 108h0M112 108h28') +
