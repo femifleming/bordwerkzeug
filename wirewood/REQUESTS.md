@@ -40,3 +40,13 @@ chapters of pixels, plug, radio and er301.)
 > split them into agents that work in quues so you can work faster and more efficiently
 
 (Go got its second half: nine lessons, from interfaces to a pipeline.)
+
+(The deeper chapters of pixels, plug, radio and er301: 30 lessons. 603 in all.)
+
+> can you also add lessons for https://hydra.ojack.xyz/ and for some of your lessosn or new lessons, can you use these pdfs as reference [Handmade Electronic Music] and do a module for supercollider too [A Gentle Introduction To SuperCollider, livecoding, two wiki pages] and do a module on speaker building and acoustics and acousatics of speaker design uning these recources as well. do this once everything youve already done is complete and tested and working, this will be for the next version of the app.
+
+> make sure you read and look at all the pdfs that are linked on the html pages that i linked, they all have very useful information. some are websites, look through all links and pdfs that i sent you for detailed infomation for these lessosn.
+
+> all of these should get deep lessons too, go deep with all of them.
+
+(Planned for 0.5.0.)

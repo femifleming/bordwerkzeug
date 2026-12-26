@@ -5,7 +5,7 @@ begins with your hands on the keyboard and a first line of JavaScript, and goes 
 circuits, small languages, maths and sound, instruments and firmware of your own, training a language model, and the
 services and agents around one.
 
-41 modules, 574 lessons, each step checked as you go: you write or repair something, it runs, and the check looks at what
+41 modules, 603 lessons, each step checked as you go: you write or repair something, it runs, and the check looks at what
 it did. If it's wrong it says what it saw. Every step has hints and a solution.
 
 ## The route
@@ -130,6 +130,8 @@ Wirewood is MIT licensed (`LICENSE` in this folder).
   License 1.1 (`web/fonts/*-OFL.txt`).
 - The `types` module runs the [TypeScript](https://www.typescriptlang.org) compiler by Microsoft, Apache License 2.0
   (`web/vendor/typescript`, with its licence and notices).
+- The deeper `plug` lessons compile against a small subset of the [CLAP](https://github.com/free-audio/clap) headers by
+  Alexandre Bique, MIT (`web/tracks/plug/sim/clap/clap.h`, with its notice).
 - Short excerpts of other people's code are quoted in some lessons to read and learn from, each marked with where it
   comes from and its licence: Mutable Instruments / Émilie Gillet (MIT), Peter Blasser's shbobo (MIT), the Wingie2
   firmware by Meng Qi (GPLv3, a few lines of pin setup quoted from wingie-alt). They keep their own licences.
