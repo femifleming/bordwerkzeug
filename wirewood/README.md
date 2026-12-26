@@ -1,15 +1,37 @@
 # Wirewood
 
-A workbench for learning to write code for sound and hardware, from zero: JavaScript first, then Forth, PostScript,
-Uxntal, C and C++, Lua, assembly; your own grid engine and Teletype-style firmware, synth voices, VST plug-ins,
-microcontroller boards, Lunetta CMOS circuits, the SP-1, the ER-301, DSP, spatial audio, physical modelling and more.
-26 modules ("tracks") of short lessons, each step checked as you go, on a board with one row per module.
+A workbench for learning to program, from nothing to expert, in one order that never uses what you haven't met. It
+begins with your hands on the keyboard and a first line of JavaScript, and goes on to Python, TypeScript, Go and C, chips and
+circuits, small languages, maths and sound, instruments and firmware of your own, training a language model, and the
+services and agents around one.
+
+41 modules, @@N@@ lessons, each step checked as you go: you write or repair something, it runs, and the check looks at what
+it did. If it's wrong it says what it saw. Every step has hints and a solution.
+
+## The route
+
+| stage | what's in it |
+|---|---|
+| first steps | keys, the terminal, a first language (JavaScript), git |
+| the programmer | Python, TypeScript, the rest of JavaScript, git with others, algorithms with testing and debugging, Go |
+| the machine | circuits, Lunetta CMOS, C and C++, assembly, Forth, microcontroller boards, the SP-1 |
+| small languages | Lua, Forth inside out, Uxntal, PostScript, pixels, your own language, Lisp |
+| maths and sound | linear algebra, calculus and chance, DSP, physical modelling, spatial audio, radio |
+| instruments | a grid engine, Teletype-style firmware, norns, plug-ins, the ER-301, forking firmware, releasing |
+| learning machines | machine learning, networks for sound, a language model from counting to serving |
+| services | web APIs and calling a model, databases, infrastructure |
+| AI systems | agents, serving models, evaluation and safety |
+| the work | showing what you made, interviews |
+
+Nothing is locked. The route is a suggestion that gives its reasons: each stop names what it leans on. It lives in
+`web/core/path.js`, and `tests/path.test.mjs` checks that nothing asks for a later module and that no chapter is left out.
 
 Wirewood lives in `wirewood/` of [github.com/femifleming/bordwerkzeug](https://github.com/femifleming/bordwerkzeug),
-the Bordwerkzeug tool kit, and wears that suite's Luftlinie look ([`../kit/LOOK.md`](../kit/LOOK.md)).
+the Bordwerkzeug tool kit, and wears that suite's Luftlinie look ([`../kit/LOOK.md`](../kit/LOOK.md)). Under *colours* you
+choose one of the colour sets it shares with Flugschreiber, dark, light or following the system.
 
 The lessons are plain web pages (`web/`). A small native shell shows them and runs the real tools a web page can't:
-compilers, gforth, Ghostscript, uxn, LuaJIT, avr-gcc / arm-none-eabi-gcc, arduino-cli, the SP-1 over USB serial, and
+compilers, Python, gforth, Ghostscript, uxn, LuaJIT, avr-gcc / arm-none-eabi-gcc, arduino-cli, the SP-1 over USB serial, and
 JUCE plug-in builds.
 
 | | shell | web view |
@@ -39,12 +61,15 @@ Windows `%APPDATA%\Wirewood`, Linux `~/.local/share/Wirewood`); what you make go
 
 ## The tools the lessons use
 
-Nothing is bundled: Wirewood finds what is installed and says how to get what isn't. Many modules (keys, signal,
-circuit, cmos, bodies, space, spectra, neural, radio, tongue, ship...) need nothing at all.
+Nothing is bundled: Wirewood finds what is installed and says how to get what isn't. Many modules (keys, shell, signal,
+types, gopher, circuit, cmos, bodies, space, spectra, neural, radio, tongue, ship...) need nothing at all: the terminal in
+`shell` is a pretend computer, TypeScript's own compiler comes along, and Go runs in a small interpreter made for these lessons.
 
 | module needs | macOS | Windows | Linux (Debian/Ubuntu) |
 |---|---|---|---|
 | C / C++ (iron, plug, pixels, lisp, orca, teletype...) | `xcode-select --install` | LLVM (`winget install LLVM.LLVM`) + Visual Studio Build Tools, or MSYS2 gcc | `sudo apt install clang` (or gcc) |
+| Python 3 (python, algo, api, base, infra, agents, evals...) | `brew install python` | `winget install Python.Python.3.13` | part of the system |
+| numpy, for maths; PyTorch too for learn and llm | `python3 -m pip install numpy torch` (in a virtual environment if pip asks) | same, with `py -m pip` | same |
 | Forth (stack, chip) | `brew install gforth` | Gforth for Windows (gforth.org) | `sudo apt install gforth` |
 | PostScript (paper) | `brew install ghostscript` | Ghostscript (`gswin64c`) | `sudo apt install ghostscript` |
 | Lua (lua, norns) | `brew install luajit` | LuaJIT on PATH | `sudo apt install luajit libluajit-5.1-dev` |
@@ -67,7 +92,7 @@ Everything here is run from `wirewood/`; the suite's workflow `.github/workflows
 every push and publishes the releases.
 
 ```sh
-make test                 # the engines' checks, in node
+make test                 # the engines, the route, and the Python lessons, in node
 ```
 
 **macOS app** (Xcode command-line tools):
@@ -94,7 +119,8 @@ The Tauri app takes the same flags as the Mac app: `--selftest [module]`, `--e2e
 
 ## Writing a module
 
-`docs/TRACKS.md` is the brief: who the learner is, the lesson format, the benches, and every `ww.api` request.
+`docs/TRACKS.md` is the brief: who the learner is, the lesson format, chapters, the benches, how a Python
+step is checked and drawn, and every `ww.api` request.
 
 ## Credits and licences
 
@@ -102,6 +128,8 @@ Wirewood is MIT licensed (`LICENSE` in this folder).
 
 - Fonts: [Inter](https://rsms.me/inter/) and [IBM Plex Mono](https://github.com/IBM/plex), both SIL Open Font
   License 1.1 (`web/fonts/*-OFL.txt`).
+- The `types` module runs the [TypeScript](https://www.typescriptlang.org) compiler by Microsoft, Apache License 2.0
+  (`web/vendor/typescript`, with its licence and notices).
 - Short excerpts of other people's code are quoted in some lessons to read and learn from, each marked with where it
   comes from and its licence: Mutable Instruments / Émilie Gillet (MIT), Peter Blasser's shbobo (MIT), the Wingie2
   firmware by Meng Qi (GPLv3, a few lines of pin setup quoted from wingie-alt). They keep their own licences.
