@@ -2,6 +2,7 @@
 //   read    [[label, text, bad?], ...]             the row of numbers
 //   curves  [{ title, x, series: [{ name, y, dash }], yr: [lo, hi], limit: { y, name }, marks: [{ x, name }] }]    x is a frequency
 import * as M from './model.js';
+import { shapeLab, easyLab, beamLab, lobeLab, entryLab, tapLab, joinLab, planLab } from './multi.js';
 const n1 = v => isFinite(v) ? v.toFixed(Math.abs(v) < 10 ? 1 : 0) : 'none', max = a => Math.max(...a);
 const F = M.freqs(15, 500, 160), T = M.freqs(150, 20000, 180);
 
@@ -37,6 +38,7 @@ export function twoWay(s) {
 }
 
 export const LABS = {
+  shape: shapeLab, easy: easyLab, beam: beamLab, lobe: lobeLab, entry: entryLab, tap: tapLab, join: joinLab, plan: planLab,
   sealed: { measure: box, knobs: { vb: { name: 'box', unit: 'L', min: 3, max: 80, log: true }, watts: { name: 'power', unit: 'W', min: 1, max: 100, log: true } } },
   vented: { measure: box, knobs: { vb: { name: 'box', unit: 'L', min: 5, max: 120, log: true }, fb: { name: 'tuning', unit: 'Hz', min: 20, max: 80, step: 0.5 }, port: { name: 'port across', unit: 'mm', min: 25, max: 200, step: 1 }, watts: { name: 'power', unit: 'W', min: 1, max: 400, log: true } } },
   twoWay: { measure: twoWay, knobs: { l1: { name: 'woofer coil', unit: 'mH', min: 0.1, max: 4, log: true }, c1: { name: 'woofer cap', unit: 'µF', min: 1, max: 60, log: true }, c2: { name: 'tweeter cap', unit: 'µF', min: 1, max: 40, log: true }, l2: { name: 'tweeter coil', unit: 'mH', min: 0.05, max: 3, log: true }, pad: { name: 'tweeter resistor', unit: 'ohm', min: 0, max: 12, step: 0.1 }, late: { name: 'woofer sits back', unit: 'mm', min: 0, max: 60, step: 1 }, flip: { name: 'tweeter turned round', unit: '', min: 0, max: 1, step: 1 } } },

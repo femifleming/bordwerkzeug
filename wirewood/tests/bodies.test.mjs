@@ -12,6 +12,7 @@ import * as K from '../web/tracks/bodies/codes.js';
 import { runC } from '../web/tracks/iron/cbench.js';
 import { parseRecipe, rigSource } from '../web/tracks/plug/examples.js';
 import track from '../web/tracks/bodies/track.js';
+const cpu = () => { const c = process.cpuUsage(); return (c.user + c.system) / 1000; };   // ms of work: the clock would also count waiting for the other tests
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const inc = path.join(here, '../web/examples/c');
@@ -98,10 +99,10 @@ await t('every JavaScript solution passes its check; no starter passes before yo
     if (s.quiz) { counts.quiz++; assert.ok(s.quiz.answer < s.quiz.options.length, where); }
     if (!s.check || bench !== 'body') continue;
     assert.ok(s.solution !== undefined, where + ': no solution');
-    const t0 = Date.now();
+    const t0 = cpu();
     const r = runBody(s.solution);
     assert.equal(await s.check(r, {}), true, where + ': ' + (r.error || '') + ' ' + JSON.stringify(r.info));
-    const ms = Date.now() - t0;
+    const ms = cpu() - t0;
     assert.ok(ms < 4000, where + ' is slow: ' + ms + ' ms');
     if (s.code !== undefined && s.code !== s.solution) {
       const v = await s.check(runBody(s.code), {});

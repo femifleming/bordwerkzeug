@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { runHydra, shot, flashes, FlashMeter, diff, bright, mean, at, spread } from '../web/tracks/hydra/measure.js';
 import { sketch, cues } from '../web/tracks/hydra/engine.js';
 import track from '../web/tracks/hydra/track.js';
+const cpu = () => { const c = process.cpuUsage(); return (c.user + c.system) / 1000; };   // ms of work: the clock would also count waiting for the other tests
 
 let n = 0;
 const only = process.argv[2];
@@ -45,7 +46,7 @@ await t('lesson answers pass, starting code does not', async () => {
   let k = 0;
   for (const [where, s] of steps) {
     if (!s.check) { if (s.code && s.bench !== null) assert.ok(runHydra(s.code).ok, where); continue; }
-    const t0 = Date.now(), o = { sound: s.sound }, good = await s.check(runHydra(s.solution, o)), ms = Date.now() - t0;
+    const t0 = cpu(), o = { sound: s.sound }, good = await s.check(runHydra(s.solution, o)), ms = cpu() - t0;
     const bad = await s.check(runHydra(s.code, o));
     if (good !== true || bad === true || only) console.log(`     ${where}: ${good === true ? 'ok' : 'ANSWER FAILS: ' + good} (${ms} ms) | start: ${bad}`);
     if (good !== true || bad === true) process.exitCode = 1;

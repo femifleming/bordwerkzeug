@@ -23,7 +23,7 @@ const wantsZ = (...list) => r => {
 export const hornLessons = [
   {
     id: 'horns-why', title: 'why a horn is loud', blurb: 'a cone slips through the air; a horn gives it something to push', minutes: 25, bench: 'calc',
-    chapter: 'horns', chapterNote: 'the flare, the mouth, the driver behind it: simulate a horn yourself, fold it, and design a whole one',
+    chapter: 'the maths behind horns', chapterNote: 'only if you want it: you can build a horn without this chapter. Simulate the flare, the mouth and the driver yourself, and design a whole horn',
     steps: [
       {
         say: `<p>Wave your hand through the air: it's easy, and not much happens. Wave it under water: it's hard, and the water moves.

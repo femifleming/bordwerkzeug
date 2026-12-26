@@ -1,6 +1,8 @@
 import { basics } from './lessons-basics.js';
 import { boxes } from './lessons-boxes.js';
 import { deep } from './lessons-deep.js';
+import { hornTypes } from './lessons-horntypes.js';
+import { multiLessons } from './lessons-multi.js';
 import { hornLessons, hornPuzzles } from './lessons-horns.js';
 import { puzzles } from './puzzles.js';
 import { runCalc } from './calc.js';
@@ -13,7 +15,7 @@ export default {
   lang: 'js', css: 'tracks/speakers/style.css',
   about: '<p>How a loudspeaker works, and how to design, build and measure one: the motor, the box, the crossover, the room it plays in.</p><p>You write small programs and move sliders over a model of a driver in its box. All drivers here are invented, with believable numbers, so nothing in these lessons is a data sheet to buy from. Come here after circuits and acoustics. Amplifiers and listening have modules of their own.</p>',
   benches: { calc: calcBench, lab: labBench },
-  lessons: [...basics, ...boxes, ...deep, ...hornLessons],
+  lessons: [...basics, ...boxes, ...deep, ...hornTypes, ...multiLessons, ...hornLessons],
   puzzles: [...puzzles, ...hornPuzzles],
   playground: { bench: 'calc', lang: 'js', file: 'box.js',
     about: `<p>A drawing board for speakers. <code>print</code> writes, <code>plot(title, fn, from, to)</code> draws a function of frequency; give it <code>{ name: fn }</code> for several lines.</p>
@@ -51,6 +53,11 @@ plot('level, dB', {
     ['Audio Engineering Society: the library with the papers of Thiele, Small and Keele', 'https://www.aes.org/e-lib/'],
     ['VituixCAD: free design program for Windows, by Kimmo Saunisto', 'https://kimmosaunisto.net/'],
     ['Room EQ Wizard: free measuring program', 'https://www.roomeqwizard.com/'],
+    ['Exponential horn calculator, in the browser', 'https://www.cmuse.org/?p=71679'],
+    ['Hornresp: free horn simulator for Windows, by David McBean', 'http://www.hornresp.net/'],
+    ['Synergy Calc: a spreadsheet for flat-sided and multi-entry horns, by Bill Waslo', 'https://libinst.com/SynergyCalc/'],
+    ['Ath: waveguides and round horns, by Marcel Batík', 'https://at-horns.eu/'],
+    ['An introduction to horn theory, by Björn Kolbrek (PDF)', 'https://www.grc.com/acoustics/an-introduction-to-horn-theory.pdf'],
     ['NIOSH: noise and hearing loss', 'https://www.cdc.gov/niosh/noise/'],
   ],
 };

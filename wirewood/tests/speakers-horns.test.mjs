@@ -1,5 +1,6 @@
 import assert from 'node:assert';
 import { hornLessons, hornPuzzles } from '../web/tracks/speakers/lessons-horns.js';
+import { hornTypes } from '../web/tracks/speakers/lessons-horntypes.js';
 import { runCalc } from '../web/tracks/speakers/calc.js';
 import { labState } from '../web/tracks/speakers/labs.js';
 import * as H from '../web/tracks/speakers/horns.js';
@@ -43,7 +44,7 @@ near(2 * Math.sqrt(Math.PI * H.mouthArea(100)), C / 100, 1e-6, 'full mouth'); ne
 near(H.qOf(180, 180), 2, 1e-6, 'Q of half of space'); near(H.di(H.qOf(90, 40)), 11, 1.5, 'DI of 90 by 40'); near(H.airDistortion(600, 60, 100), 1.23, 2, 'air distortion');
 // every step: the solution passes, the starting code and empty code don't
 let n = 0;
-for (const l of [...hornLessons, ...hornPuzzles.map(p => ({ id: 'puzzle ' + p.id, bench: p.bench, steps: [p] }))]) for (const [i, st] of l.steps.entries()) {
+for (const l of [...hornTypes, ...hornLessons, ...hornPuzzles.map(p => ({ id: 'puzzle ' + p.id, bench: p.bench, steps: [p] }))]) for (const [i, st] of l.steps.entries()) {
   const bench = st.bench ?? l.bench, at = `${l.id} step ${i + 1}`;
   for (const line of (st.code || '').split('\n').concat(typeof st.solution === 'string' ? st.solution.split('\n') : [])) assert(line.length <= 64, `${at}: a line of ${line.length}: ${line}`);
   if (st.quiz) { assert(st.quiz.why && st.quiz.wrong, at + ': quiz text'); st.quiz.options.forEach((_, k) => assert(k === st.quiz.answer || st.quiz.wrong[k], `${at}: no text for wrong option ${k}`)); }
@@ -55,4 +56,4 @@ for (const l of [...hornLessons, ...hornPuzzles.map(p => ({ id: 'puzzle ' + p.id
   if (bench === 'calc') assert.strictEqual(typeof st.check(run('')), 'string', at + ': empty code passes');
   n++;
 }
-console.log(`speakers-horns: ok (${hornLessons.length} lessons, ${n} solved steps)`);
+console.log(`speakers-horns: ok (${hornTypes.length + hornLessons.length} lessons, ${n} solved steps)`);

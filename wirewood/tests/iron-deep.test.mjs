@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { parseProbes, parseSize, parseAsm, analyseFn, cyclesOf, make, parseMake, residualDb, runLab } from '../web/tracks/iron/lab.js';
 import { splitFiles, parseSan, parseLink, parseHeaders, parseNm } from '../web/tracks/iron/real.js';
 import track from '../web/tracks/iron/track.js';
+const cpu = () => { const c = process.cpuUsage(); return (c.user + c.system) / 1000; };   // ms of work: the clock would also count waiting for the other tests
 
 const inc = path.join(path.dirname(fileURLToPath(import.meta.url)), '../web/examples/c');
 const only = process.argv[2];
@@ -115,11 +116,11 @@ for (const [where, s, , lesson] of all) {
   const wide = [...new Set((s.code + '\n' + s.solution).split('\n').filter(l => l.length > 62))];
   if (wide.length) wrong.push(`${where}: code wider than 62: ${wide[0]}`);
   if (!clang && !s.make) { skipped.set('clang', (skipped.get('clang') || 0) + 1); continue; }
-  const t0 = Date.now();
+  const t0 = cpu();
   const r = await runLab(ww, s.solution, s);
   if (r.missing) { const m = [].concat(r.missing).join(', '); skipped.set(m, (skipped.get(m) || 0) + 1); continue; }
   const v = await s.check(r, { code: s.solution, lesson, track });
-  const ms = Date.now() - t0;
+  const ms = cpu() - t0;
   if (v !== true) { wrong.push(`${where}: ${v}\n    ${(r.error || '') + ' ' + (r.output || '').slice(0, 900)} ${(r.stderr || '').slice(0, 300)}`); continue; }
   if (ms > 8000) wrong.push(`${where} took ${ms} ms`);
   const r0 = await runLab(ww, s.code, s);

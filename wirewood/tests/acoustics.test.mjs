@@ -5,6 +5,7 @@ import * as A from '../web/tracks/acoustics/air.js';
 import { runAir } from '../web/tracks/acoustics/run.js';
 import { PICS } from '../web/tracks/acoustics/pics.js';
 import track from '../web/tracks/acoustics/track.js';
+const cpu = () => { const c = process.cpuUsage(); return (c.user + c.system) / 1000; };   // ms of work: the clock would also count waiting for the other tests
 
 let n = 0;
 const t = (name, f) => { try { f(); n++; } catch (e) { e.message = `${name}: ${e.message}`; throw e; } };
@@ -34,8 +35,8 @@ for (const [where, s] of steps) {
     if (s.quiz) { assert.ok(s.quiz.options.length >= 3 && s.quiz.options[s.quiz.answer] && s.quiz.why, 'quiz'); for (const k of s.quiz.options.keys()) assert.equal(!!s.quiz.wrong[k], k !== s.quiz.answer, 'wrong ' + k); }
     if (s.check) {
       assert.ok(s.solution !== undefined && (s.hints || []).length, 'needs a solution and a hint');
-      const go = v => (s.pic ? PICS[s.pic].state({ ...start, ...v }) : runAir(v)), t0 = Date.now(), r = go(s.solution);
-      assert.equal(s.check(r), true, r.error); assert.ok(Date.now() - t0 < 2500, 'slow: ' + (Date.now() - t0));
+      const go = v => (s.pic ? PICS[s.pic].state({ ...start, ...v }) : runAir(v)), t0 = cpu(), r = go(s.solution);
+      assert.equal(s.check(r), true, r.error); assert.ok(cpu() - t0 < 2500, 'slow: ' + (cpu() - t0));
       const v = s.check(go(s.pic ? {} : s.code)); assert.equal(typeof v, 'string', 'the starting point passes'); assert.ok(v.length > 8 && !/undefined is not|NaN\./.test(v), v);
       if (!s.pic) { const e = s.check(runAir('let x = 1\n')); assert.equal(typeof e, 'string'); assert.equal(typeof s.check(runAir('let = (')), 'string'); assert.ok(runAir(s.code).ok || s.broken, 'the starter stops: ' + runAir(s.code).error); }
     }

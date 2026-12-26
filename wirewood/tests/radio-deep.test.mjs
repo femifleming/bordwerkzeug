@@ -6,6 +6,7 @@ import * as c from '../web/tracks/radio/codes.js';
 import * as rf from '../web/tracks/radio/rf.js';
 import { radioBench } from '../web/tracks/radio/bench.js';
 import { deepLessons } from '../web/tracks/radio/lessons-deep.js';
+const cpu = () => { const c = process.cpuUsage(); return (c.user + c.system) / 1000; };   // ms of work: the clock would also count waiting for the other tests
 
 let n = 0;
 const test = async (name, f) => { await f(); n++; console.log('ok  ', name); };
@@ -56,12 +57,12 @@ for (const l of deepLessons) await test('lesson ' + l.id, async () => {
     if (s.quiz) { assert.ok(s.quiz.answer < s.quiz.options.length); continue; }
     const at = `${l.id} step ${k + 1}`, bench = radioBench(thing, ww, {});
     long.push(...s.solution.split('\n').filter(x => x.length > 64).map(x => at + ': ' + x));
-    const t = Date.now(), good = await bench.run(s.solution);
+    const t = cpu(), good = await bench.run(s.solution);
     assert.equal(s.check(good), true, `${at} solution: ${good.error || s.check(good)}`);
-    assert.ok(Date.now() - t < 4000, `${at} is slow: ${Date.now() - t} ms`);
+    assert.ok(cpu() - t < 4000, `${at} is slow: ${cpu() - t} ms`);
     const bad = s.check(await bench.run(s.code));
     assert.equal(typeof bad, 'string', `${at}: the starting code passes`);
-    if (process.argv.includes('-v')) console.log('     ', at, Date.now() - t, 'ms |', good.output.replace(/\n/g, ' / ').slice(0, 200), '| start:', bad.slice(0, 170));
+    if (process.argv.includes('-v')) console.log('     ', at, cpu() - t, 'ms |', good.output.replace(/\n/g, ' / ').slice(0, 200), '| start:', bad.slice(0, 170));
     bench.destroy();
   }
 });

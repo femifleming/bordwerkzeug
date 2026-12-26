@@ -5,6 +5,7 @@ import { rng, layer, mlp, synth, frames, spectrum, hzToMel, melBands, standardis
   toC, runLab, declared, SR } from '../web/tracks/neural/nn.js';
 import track from '../web/tracks/neural/track.js';
 import { GLOSSARY } from '../web/tracks/neural/words.js';
+const cpu = () => { const c = process.cpuUsage(); return (c.user + c.system) / 1000; };
 
 let n = 0;
 const test = (name, f) => { f(); n++; console.log('ok  ', name); };
@@ -103,9 +104,9 @@ for (const [name, s, bench] of steps) {
   assert.ok(s.solution !== undefined, name + ' has a check but no solution');
   if (bench !== 'lab') { cSteps++; continue; }
   test(`${name}: the solution passes${s.code !== undefined && s.code !== s.solution ? ', the starter doesn\'t' : ''}`, () => {
-    const t = Date.now();
+    const t = cpu();
     const r = runLab(s.solution);
-    const ms = Date.now() - t;
+    const ms = cpu() - t;
     assert.ok(r.ok, r.error);
     assert.equal(s.check(r, {}), true);
     assert.ok(ms < 1500, `took ${ms} ms`);

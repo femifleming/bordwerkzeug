@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as S from '../web/tracks/cmos/sim.js';
 import * as M from '../web/tracks/cmos/measure.js';
 import { deepLessons, deepPuzzles, deepTests } from '../web/tracks/cmos/lessons-deep.js';
+const cpu = () => { const c = process.cpuUsage(); return (c.user + c.system) / 1000; };   // ms of work: the clock would also count waiting for the other tests
 
 let n = 0;
 const failed = [];
@@ -20,7 +21,7 @@ for (const [name, s] of steps) {
   await test(name + ' starts unsolved', () => { const v = s.check(run(s, s.code)); assert.equal(typeof v, 'string', 'the starting board passes'); assert.ok(v.length > 10); });
   await test(name + ' solves', () => assert.equal(s.check(run(s, s.solution)), true));
   await test(name + ' answers an empty board with words', () => assert.equal(typeof s.check(run(s, { ...s.code, wires: [] })), 'string'));
-  await test(name + ' is quick', () => { const t = performance.now(); run(s, s.solution); assert.ok(performance.now() - t < 2000); });
+  await test(name + ' is quick', () => { const t = cpu(); run(s, s.solution); assert.ok(cpu() - t < 2000); });
 }
 for (const t of deepTests) await test(t.name, async () => assert.equal(await t.run(), true));
 
