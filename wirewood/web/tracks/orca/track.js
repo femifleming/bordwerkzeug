@@ -5,10 +5,11 @@
 import { labBench, cBench, passes } from './lab.js';
 import { Orca, simulate, transpose } from './engine.js';
 import * as P from './parts.js';
+import { DEEP, DEEP_NAMES } from './lessons-deep.js';
 
 const NAMES = ['W', 'H', 'cells', 'index', 'inside', 'get', 'set', 'load', 'toText', 'KEYS', 'valueOf', 'keyOf', 'isUpper', 'sleeping',
   'output', 'add', 'clock', 'delay', 'locks', 'lock', 'bangedNear', 'ops', 'frame', 'draw', 'cur', 'key', 'NOTES', 'noteNumber', 'midi',
-  'msPerFrame', 'f', 'timer', 'start', 'stop', 'savePatch'];
+  'msPerFrame', 'f', 'timer', 'start', 'stop', 'savePatch', ...DEEP_NAMES];
 
 // ------------------------------------------------------------------ test helpers
 const show = v => (typeof v === 'string' ? `'${v}'` : v === undefined ? 'nothing' : JSON.stringify(v));
@@ -75,7 +76,7 @@ export default {
   lessons: [
     // ---------------------------------------------------------------- 1
     {
-      id: 'grid', title: 'the grid is data', minutes: 15, bench: 'lab',
+      id: 'grid', title: 'the grid is data', chapter: 'the engine', chapterNote: 'data, glyphs, operators, frames', minutes: 15, bench: 'lab',
       blurb: 'variables, functions and a list of cells: index = y × W + x',
       steps: [
         {
@@ -320,7 +321,7 @@ const H = 8</pre>
 
     // ---------------------------------------------------------------- 5
     {
-      id: 'draw', title: 'drawing the grid', minutes: 12, bench: 'lab',
+      id: 'draw', title: 'drawing the grid', chapter: 'the app', chapterNote: 'screen, keys, sound, time, c', minutes: 12, bench: 'lab',
       blurb: 'your HTML and CSS, made by a function: the grid on the page',
       steps: [
         {
@@ -643,6 +644,7 @@ void sf_frame(uint32_t now) {              // your frame()
       ],
       outro: `You've written the core of a livecoding language twice, in JavaScript and in C. Next door, the teletype module builds an interpreter and walks through putting firmware onto a chip.`,
     },
+    ...DEEP,
   ],
 
   playground: { bench: 'app', lang: 'js', file: 'my-orca.js',

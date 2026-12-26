@@ -6,6 +6,8 @@
 //   save(name, text)                save a text file into ~/Documents/Wirewood/<track>/
 //   screen                          a <div> on the bench that's theirs to draw into
 //   style(css)                      CSS for the screen (their own classes)
+//   step.api                        extra functions a step hands to their code (the reference engine)
+//   step.kit                        code loaded above theirs: what earlier steps built (shown folded)
 //   setInterval / setTimeout ...    the usual ones (stopped when you press stop or leave)
 //
 // A step can say:
@@ -20,9 +22,11 @@ export function labBench(el, ww, ctx, { names = [], title = 'the bench: your cod
   const film = h('div', { class: 'lab-film' });
   const tests = h('div', { class: 'lab-tests' });
   const extraEl = h('div', { class: 'lab-extra' });
+  const kitCode = h('pre', { class: 'lab-c-out' });
+  const kitEl = h('details', { style: { display: 'none' } }, h('summary', {}, 'the code loaded above yours'), kitCode);
   let ttl;
   el.replaceChildren(h('div', { class: 'lab' },
-    h('div', { class: 'panel-title' }, title), sheet, screen, film, ttl = h('div', { class: 'panel-title lab-tt' }, 'tests'), tests, extraEl));
+    h('div', { class: 'panel-title' }, title), sheet, screen, film, ttl = h('div', { class: 'panel-title lab-tt' }, 'tests'), tests, extraEl, kitEl));
   const ext = extra ? extra(extraEl, ww) : null;
   let timers = new Set(), fns = null, quiet = false, played = [], saved = [], filmTimer = 0, live = 0, keyHandler = null, step = {};
 
@@ -51,12 +55,14 @@ export function labBench(el, ww, ctx, { names = [], title = 'the bench: your cod
 
   /** run their code and hand back what it defined (getters, so changing variables stay live) */
   function load(code, prints) {
-    const api = { print: (...a) => prints.push(a.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(' ')), play, save, screen, style, ...T };
+    const api = { print: (...a) => prints.push(a.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(' ')), play, save, screen, style, ...T, ...step.api };
+    if (step.kit) code = step.kit + '\n' + code;
     const body = '"use strict";\n' + code + '\n;return {' + names.map(n => `get ${n}() { return typeof ${n} === 'undefined' ? undefined : ${n} }`).join(',\n') + '}';
     const f = new Function(...Object.keys(api), body);
     return f(...Object.values(api));
   }
-  const lineOf = e => { if (e && e.line > 3) return e.line - 3; const m = String(e && e.stack || '').match(/<anonymous>:(\d+)/) || String(e && e.stack || '').match(/:(\d+):\d+\)?\s*$/m); const n = m ? +m[1] - 3 : 0; return n > 0 ? n : undefined; };
+  const lineOf = e => { const n = rawLine(e) - (step.kit ? step.kit.split('\n').length : 0); return n > 0 ? n : undefined; };
+  const rawLine = e => { if (e && e.line > 3) return e.line - 3; const m = String(e && e.stack || '').match(/<anonymous>:(\d+)/) || String(e && e.stack || '').match(/:(\d+):\d+\)?\s*$/m); const n = m ? +m[1] - 3 : 0; return n > 0 ? n : 0; };
 
   function showTests(list) {
     tests.replaceChildren(...list.map(t => h('div', { class: 'lab-test ' + (t.ok ? 'ok' : 'no') }, h('b', {}, t.ok ? '✓' : '✗'), h('span', { html: t.name }), !t.ok && t.why ? h('i', { html: t.why }) : null)));
@@ -113,7 +119,7 @@ export function labBench(el, ww, ctx, { names = [], title = 'the bench: your cod
   };
 
   return {
-    step(s) { step = s || {}; screen.style.display = step.screen || screenAlways ? '' : 'none'; film.replaceChildren(); tests.replaceChildren(); ext && ext.reset && ext.reset();
+    step(s) { step = s || {}; kitCode.textContent = step.kit || ''; kitEl.style.display = step.kit ? '' : 'none'; kitEl.open = false; screen.style.display = step.screen || screenAlways ? '' : 'none'; film.replaceChildren(); tests.replaceChildren(); ext && ext.reset && ext.reset();
       if (/[?&]run=1/.test(location.hash)) setTimeout(() => { const b = el.closest('.lesson') && el.closest('.lesson').querySelector('.btn.run'); b && b.click(); }, 400);   // screenshots
     },
     async run(code, s = {}) {
