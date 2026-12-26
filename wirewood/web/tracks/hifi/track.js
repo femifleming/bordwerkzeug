@@ -7,6 +7,11 @@ import { labBench } from '../spectra/bench.js';
 import { fidelity, levels, gain, bridge, cables } from './lessons-chain.js';
 import { records, digital } from './lessons-sources.js';
 import { setup, phono, dacs } from './lessons-deep1.js';
+import { headphones, match, room, listening } from './lessons-deep2.js';
+import { claims, places, used, system } from './lessons-deep3.js';
+import { puzzles, playground } from './puzzles.js';
+import { judge, briefs } from './judge.js';
+import { runCalc } from '../speakers/calc.js';
 
 export default {
   id: 'hifi', name: 'hifi', tagline: 'the whole chain, from the source to your ears', glyph: '=o=', color: '#c9b8a0', ink: '#14120e', order: 14, hp: 10,
@@ -18,6 +23,22 @@ export default {
     trust what you hear. At the end you specify a whole system and defend it.</p>
     <p>Every product in it is made up, and prices are points. No brands are recommended.</p>`,
   benches: { calc: calcBench, knobs: knobsBench, lab: labBench },
-  lessons: [fidelity, levels, gain, bridge, cables, records, digital, setup, phono, dacs],
-  puzzles: [],
+  lessons: [fidelity, levels, gain, bridge, cables, records, digital, setup, phono, dacs,
+    headphones, match, room, listening, claims, places, used, system],
+  puzzles, playground,
+  tests: [
+    { name: 'the judge takes a system that fits and names what does not', run: async () => {
+      const good = { speaker: 'plover', amp: 'forty', sub: 'none', table: 'middle', cartridge: 'finch', stage: 'plain' };
+      return judge(good, briefs.home) === true && /3.2|A\./.test(judge({ ...good, speaker: 'heron' }, briefs.home)) || 'the judge is wrong';
+    } },
+    { name: 'the playground runs', run: async () => { const r = runCalc(playground.code); return r.ok && r.plots.length === 1 || r.error; } },
+  ],
+  links: [
+    ['Rod Elliott: Elliott Sound Products, articles on audio electronics', 'https://sound-au.com/'],
+    ['ITU-R BS.1116: listening tests for small impairments', 'https://www.itu.int/rec/R-REC-BS.1116/en'],
+    ['NIOSH: noise and hearing loss', 'https://www.cdc.gov/niosh/noise/'],
+    ['WHO: making listening safe', 'https://www.who.int/activities/making-listening-safe'],
+    ['Floyd Toole: Sound Reproduction (book)', 'https://www.routledge.com/search?kw=toole+sound+reproduction'],
+    ['Further reading: Douglas Self, Small Signal Audio Design (book)', 'https://www.routledge.com/search?kw=small+signal+audio+design'],
+  ],
 };
