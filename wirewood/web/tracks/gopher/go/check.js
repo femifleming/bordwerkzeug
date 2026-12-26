@@ -358,7 +358,7 @@ export class Checker {
       t.resolve = () => {
         t.busy = true;
         t.u = this.inside({ ...ctx, scope: inner }, () => {
-          const r = this.typ(d.type);
+          const r = this.typ(d.type, 'constraint');
           if (r.k === 'tparam') { this.err(d.type.p, 'cannot use a type parameter as RHS in type declaration'); return T.invalid; }
           if (r === T.invalid) return r;
           if (r.k === 'named' && !r.u && r.busy) { this.err(o.p, r === t ? `invalid recursive type: ${o.name} refers to itself` : `invalid recursive type ${o.name}`); return T.invalid; }
@@ -525,7 +525,7 @@ export class Checker {
       case 'MapT': {
         const k = this.typ(x.key); const v = this.typ(x.val);
         if (k === T.invalid || v === T.invalid) return T.invalid;
-        const test = () => { if (!Y.comparable(k)) this.err(x.key.p, `invalid map key type ${this.ts(k)}${k.k === 'tparam' ? ' (missing comparable constraint)' : ''}`); };
+        const test = () => { if (!(k.k === 'tparam' && !k.constraint) && !Y.comparable(k)) this.err(x.key.p, `invalid map key type ${this.ts(k)}${k.k === 'tparam' ? ' (missing comparable constraint)' : ''}`); };
         if (k.k === 'named' && !k.u) this.later(test); else test();
         return Y.mapOf(k, v);
       }
@@ -657,7 +657,7 @@ export class Checker {
   // ---- names
 
   declare(o) {
-    if (o.name === '_') return o;
+    if (o.name === '_' || !o.name) return o;
     const was = this.scope.names.get(o.name);
     if (was) { this.err(o.p, `${o.name} redeclared in this block\n\t${this.where(was.p)}: other declaration of ${o.name}`); return o; }
     this.scope.names.set(o.name, o);

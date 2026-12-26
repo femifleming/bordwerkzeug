@@ -773,13 +773,13 @@ export const expressions = {
         if (!e.key) { this.err(e.val.p, 'mixture of field:value and value elements in struct literal'); this.expr(e.val); continue; }
         if (e.key.k !== 'Name') { this.err(e.key.p, `invalid field name ${show(e.key)} in struct literal`); this.expr(e.val); continue; }
         const name = e.key.v;
-        const f = u.fields.find((q) => q.name === name && (Y.exported(name) || q.pkg === this.pkg));
+        const f = u.fields.find((q) => q.name === name && (Y.exported(name) || q.pkg.path === this.pkg.path));
         if (!f) {
           const alt = u.fields.find((q) => q.name.toLowerCase() === name.toLowerCase());
           let msg = `unknown field ${name} in struct literal of type ${this.ts(t)}`;
           if (alt) {
             if (alt.name === name) msg = `cannot refer to unexported field ${name} in struct literal of type ${this.ts(t)}`;
-            else if (alt.pkg === this.pkg || Y.exported(alt.name)) msg += `, but does have ${alt.name}`;
+            else if (alt.pkg.path === this.pkg.path || Y.exported(alt.name)) msg += `, but does have ${alt.name}`;
             else if (alt.name.slice(1) === name.slice(1)) msg += `, but does have unexported ${alt.name}`;
           }
           this.err(e.key.p, msg);
@@ -799,7 +799,7 @@ export const expressions = {
       const f = u.fields[i];
       this.expr(e.val, f ? f.type : null, true);
       if (!f) { if (i === u.fields.length) this.err(e.val.p, `too many values in struct literal of type ${this.ts(t)}`); return; }
-      if (!Y.exported(f.name) && f.pkg !== this.pkg) { this.err(e.val.p, `implicit assignment to unexported field ${f.name} in struct literal of type ${this.ts(t)}`); return; }
+      if (!Y.exported(f.name) && f.pkg.path !== this.pkg.path) { this.err(e.val.p, `implicit assignment to unexported field ${f.name} in struct literal of type ${this.ts(t)}`); return; }
       e.field = f;
       this.assign(e.val, f.type, 'struct literal');
     });
@@ -968,7 +968,7 @@ export const expressions = {
         const [q] = s.terms;
         const have = env.get(t);
         const before = env.size;
-        if (have) Y.unify(q.type, q.tilde ? under(have) : have, set, env);
+        if (have) Y.unify(q.type, q.tilde ? Y.core(have) || under(have) : have, set, env);
         else if (!Y.mentions(q.type, new Set(tparams.filter((w) => !env.get(w))))) env.set(t, Y.subst(q.type, env, this.inst));
         if (env.size !== before) again = true;
       }

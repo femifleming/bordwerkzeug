@@ -257,7 +257,7 @@ export function lookup(t, name, pkg) {
     return r && r.method ? null : r;
   }
   if (t.k === 'ptr') { start = t.elem; isPtr = true; if (isIface(start) || start.k === 'tparam') return null; }
-  const mine = (n, p) => n === name && (upper(n) || !pkg || !p || p === pkg);
+  const mine = (n, p) => n === name && (upper(n) || !pkg || !p || p.path === pkg.path);
   let level = [{ t: start, path: [], ind: isPtr }];
   const seen = new Set();
   while (level.length) {
@@ -360,7 +360,7 @@ export function mentions(t, set) {
 
 /** Match a parameter type against an argument type, filling `env`. */
 export function unify(p, a, set, env) {
-  if (p === a) return true;
+  if (p === a && !mentions(p, set)) return true;
   if (p.k === 'tparam' && set.has(p)) {
     const had = env.get(p);
     if (!had) { env.set(p, a); return true; }
