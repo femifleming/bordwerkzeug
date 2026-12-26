@@ -35,6 +35,7 @@ export default {
   ],
   links: [
     ['Rod Elliott: Elliott Sound Products, articles on audio electronics', 'https://sound-au.com/'],
+    ['Lansing Heritage: old JBL and Altec catalogues and drawings', 'https://www.audioheritage.org/'],
     ['ITU-R BS.1116: listening tests for small impairments', 'https://www.itu.int/rec/R-REC-BS.1116/en'],
     ['NIOSH: noise and hearing loss', 'https://www.cdc.gov/niosh/noise/'],
     ['WHO: making listening safe', 'https://www.who.int/activities/making-listening-safe'],

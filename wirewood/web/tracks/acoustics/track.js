@@ -71,6 +71,8 @@ for (let n = 0; n < 260; n++) {
     ['Eberhard Sengpiel: calculators for sound', 'https://sengpielaudio.com/Calculations03.htm'],
     ['Earl Geddes: papers on directivity and small rooms', 'http://www.gedlee.com/Papers/papers.aspx'],
     ['Cowan Audio: a listening room worked through, dipoles, panels', 'https://www.cowanaudio.com/'],
+    ['rstaudio: home-made active bass absorbers and diffusers', 'https://www.rstaudio.de/en/'],
+    ['Acoustilog: Alan Fierstein on rooms, clubs and noise', 'https://www.acoustilog.com/'],
     ['NIOSH: noise and hearing loss', 'https://www.cdc.gov/niosh/noise/'],
     ['WHO: making listening safe', 'https://www.who.int/activities/making-listening-safe'],
     ['R. Murray Schafer: A Sound Education, 100 exercises in listening', 'https://monoskop.org/R._Murray_Schafer'],

@@ -536,6 +536,28 @@ bars(d.map((v, i) => i), d, 'depth of each well, m')
       quiz: quiz('A small rehearsal room, 3 by 4 m, booms at the low end and sounds dull at the top. The walls are full of 3 cm foam. What do you advise?', ['More foam, for the boom', 'Take part of the foam away, and build a few deep absorbers in the corners', 'Diffusers on all the walls, 40 cm deep', 'Turn the treble up on the amplifier'], 1,
         'The foam works from about 2900 Hz fully, and somewhat below, so it ate the top and left the bass. Deep absorbers in corners work where every mode has its pressure peak and there is depth to spare.',
         { 0: 'The boom has waves of several metres. 3 cm of foam doesn’t meet moving air there, however much you hang.', 2: 'In a room of 3 m you sit too close for them to work, and they eat the floor space. They don’t take away a boom either.', 3: 'This changes what goes into the room, while the lingering of the bass stays.' }) },
+    { say: `<p>There is a fourth tool, and it has a plug: an <b>active absorber</b>. A closed box with a loudspeaker stands in a corner, with a small microphone right in front of the cone. When the pressure rises, the amplifier pulls the cone back a little. For low notes the corner now behaves like a hole in the wall.</p>
+        <p>Nelson Pass wrote about the idea in 1988, and rstaudio.de (see the links) shows a home-made one with a 30 cm driver, 100 watts and a small sound processor that is tuned at the listening seat. Tuned wrongly, the loop of microphone and speaker howls, so begin quietly.</p>
+        <p>What does it bring? A mode that rings for <code>T</code> seconds is <code>2.2 / T</code> Hz wide. An absorber makes it wider, and a wider mode rings shorter.</p>`,
+      task: 'Write <code>rings(T, extra)</code>: how long the mode rings once the absorber has added <code>extra</code> Hz to its width.',
+      code: `function rings(T, extra) {
+  let width = 2.2 / T
+  return 2.2 / width
+}
+
+for (let extra of [0, 1, 3, 6])
+  print(extra, 'Hz wider:', rings(1.1, extra), 's')
+`,
+      check: fn('rings', (T, e) => 2.2 / (2.2 / T + e), [[1.1, 3], [0.8, 1]], 'Add the extra width first, then turn it back into seconds.'),
+      hints: ['return 2.2 / (width + extra)'],
+      solution: `function rings(T, extra) {
+  let width = 2.2 / T
+  return 2.2 / (width + extra)
+}
+
+for (let extra of [0, 1, 3, 6])
+  print(extra, 'Hz wider:', rings(1.1, extra), 's')
+` },
   ],
 };
 

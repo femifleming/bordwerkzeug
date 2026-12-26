@@ -772,6 +772,58 @@ print('4 and 8 on an 8 ohm tweeter:', seen(4, 8, 8))
 `,
         ...tries(['seen(4, 8, 8)', 8, 'Rp stands beside the tweeter, not behind it.'], ['seen(2, 24, 8)', 8]),
         hints: ['Two things side by side: product over sum.', 'Then add what is in the line.'] },
+      { say: `<p>A horn is often much louder than the woofer beside it, and turning it down by 6 dB in resistors burns three quarters of its power. There is a part that hardly burns anything: one coil on an iron core, with taps along the winding. It's an <b>autotransformer</b>.</p>
+          <p>A tap halfway gives half the voltage. The amplifier then sees more ohms, because the driver takes half the current at twice the voltage: <code>Z / a²</code>, where <code>a</code> is the part of the voltage that is left.</p>`,
+        task: 'Write <code>tap(dB, Z)</code> and give back <code>[a, ohms the filter sees]</code>.',
+        code: js`
+function tap(dB, Z) {
+  const a = 10 ** (-dB / 20)
+  return [a, Z]
+}
+
+for (const dB of [3, 6, 9])
+  print(dB, 'dB down on 16 ohm:', tap(dB, 16))
+`,
+        solution: js`
+function tap(dB, Z) {
+  const a = 10 ** (-dB / 20)
+  return [a, Z / a ** 2]
+}
+
+for (const dB of [3, 6, 9])
+  print(dB, 'dB down on 16 ohm:', tap(dB, 16))
+`,
+        ...tries(['tap(6, 16)', [0.5012, 63.7], 'Half the voltage: four times the ohms.'], ['tap(9, 16)', [0.3548, 127.1]]),
+        hints: ['<code>Z / a ** 2</code>', 'The woofer keeps a direct line to the amplifier, and the driver behind the tap still feels a low resistance behind it. Resistors in the line would take that away.'] },
+      { say: `<p>So a different tap means different ohms, and you know what that does to a crossover. A capacitor of 13 µF in front of 32 ohm starts at 383 Hz. Move the tap 3 dB down and it sees 64 ohm: the start drops a whole octave.</p>
+          <p>The cure is a resistor of about 10 ohm across the input of the transformer. The filter then sees the two side by side, and the 10 ohm does most of the talking. It gets hot, because it takes most of the watts. A sensitive horn needs so few that this is a fair price.</p>`,
+        task: 'Write <code>seen(Z, R)</code>: the ohms of a tap <code>Z</code> with a resistor <code>R</code> beside it. Watch how far the crossover still moves.',
+        code: js`
+function seen(Z, R) {
+  return Z
+}
+
+const start = (ohm, uF) => 1e6 / (2 * Math.PI * uF * ohm)
+print('without, tap 1:', start(32, 13), 'Hz')
+print('without, tap 2:', start(64, 13), 'Hz')
+// 8 ohm now, so the capacitor has to be bigger
+print('with 10 ohm, tap 1:', start(seen(32, 10), 50), 'Hz')
+print('with 10 ohm, tap 2:', start(seen(64, 10), 50), 'Hz')
+`,
+        solution: js`
+function seen(Z, R) {
+  return Z * R / (Z + R)
+}
+
+const start = (ohm, uF) => 1e6 / (2 * Math.PI * uF * ohm)
+print('without, tap 1:', start(32, 13), 'Hz')
+print('without, tap 2:', start(64, 13), 'Hz')
+// 8 ohm now, so the capacitor has to be bigger
+print('with 10 ohm, tap 1:', start(seen(32, 10), 50), 'Hz')
+print('with 10 ohm, tap 2:', start(seen(64, 10), 50), 'Hz')
+`,
+        ...tries(['seen(32, 10)', 7.619, 'Side by side: product over sum.'], ['seen(64, 10)', 8.649]),
+        hints: ['<code>Z * R / (Z + R)</code>', 'The octave shrinks to about two semitones. Now you can turn the horn up and down by ear and the crossover stays where it is.'] },
       { ...quiz('Your friend puts the padding resistor between the amplifier and the whole speaker, woofer included, "because it is easier to reach". What happens to the bass?',
           ['It gets boomier: the amplifier loses its grip and Qes goes up', 'Yes. Resistance in series with the driver adds to Re, and Qes grows along with it. A long thin cable does the same on a small scale, and so does a woofer coil wound with thin wire.'],
           ['Nothing, everything gets equally quieter', 'It would, if the impedance were the same at every pitch. It has a hump at the resonance, so there less is lost.'],

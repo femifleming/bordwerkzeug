@@ -285,6 +285,35 @@ print('triode', watts(1))
         hints: ['A tap near 43%.', 'Tap 43, grid -33.'], solution: { tap: 43, grid: -33 },
       },
       {
+        say: `<p>Now a real data sheet. The KT88 is a big beam tube, and this is what Genalex promised in 1959. The last column is a pair in push-pull. Every rating is a border, and a tube that sits on one all day doesn't get old. Builders often let it idle at about 70% of its plate heat.</p>`,
+        fig: { kind: 'table', title: 'KT88, after the 1959 sheet', columns: ['one tube, at most', '', 'a pair gives', ''], rows: [['plate heat', '35 W', 'cathode resistors, 425 V', '50 W'], ['plate and screen together', '40 W', 'fixed bias, 550 V', '100 W'], ['plate volts', '600 V', 'wired as triodes, 425 V', '27 W'], ['glass', '250 °C', 'grid resistor, fixed bias', '100k']] },
+        task: 'Write <code>idle(volts, heat, share)</code>: the plate current in mA that uses that share of the heat. How much may a KT88 idle at 550 V?',
+        code: `function idle(volts, heat, share) {
+  return heat / volts
+}
+
+print('KT88 at 550 V:', idle(550, 35, 0.7), 'mA')
+print('KT88 at 425 V:', idle(425, 35, 0.7), 'mA')
+print('EL34 at 400 V:', idle(400, 25, 0.7), 'mA')
+`,
+        ...tabled('idle', [[550, 35, 0.7], [425, 35, 0.7], [400, 25, 1]], (v, h, s) => h * s / v * 1000, { tol: 0.01 }),
+        hints: ['Watts over volts gives amps. Times the share, times 1000.', 'return heat * share / volts * 1000'],
+        solution: `function idle(volts, heat, share) {
+  return heat * share / volts * 1000
+}
+
+print('KT88 at 550 V:', idle(550, 35, 0.7), 'mA')
+print('KT88 at 425 V:', idle(425, 35, 0.7), 'mA')
+print('EL34 at 400 V:', idle(400, 25, 0.7), 'mA')
+`,
+      },
+      {
+        say: `<p>The same two tubes give 50 W or 100 W, and the sheet doesn't call either one better. With a resistor under each cathode a tube corrects itself: more current, more bias. With <b>fixed bias</b> the grid gets its minus 80 V or so from a supply of its own.</p>`,
+        quiz: { q: 'What do you take on when you build the 100 W version?', options: ['nothing, it is a free doubling', 'a higher voltage and a bias supply that you must set and check, for 3 dB more', 'a second pair of tubes', 'twice the loudness, so it is worth any trouble'], answer: 1,
+          why: 'At 550 V everything is nearer its border, and no resistor saves a tube that starts to run away. That is also why the grid resistor has to be smaller there, 100k where the self-correcting circuit may have 220k. And 100 W against 50 W is 3 dB: you hear it, but it is a modest step.',
+          wrong: { 0: 'The supply, the transformer and the setting all change.', 2: 'It is the same pair, driven from more volts.', 3: 'Twice the watts is 3 dB. For twice as loud most people want about 10.' } },
+      },
+      {
         say: `<p>Notice how the two tubes hand over: with more idle current the swap is smooth. It is the same crossover question as in the transistor chapter, only softer, because tubes switch off gradually.</p>`,
         quiz: { q: 'A friend\'s amplifier has a triode/pentode switch. In triode mode it is said to sound "sweeter". What is the fairest test?', options: ['switch while listening and trust the first impression', 'match the loudness of both to a fraction of a dB, then compare without knowing which is on', 'measure the power: the stronger one is better', 'look at the price of the tubes'], answer: 1,
           why: 'Triode mode is a few dB weaker and has a lower output resistance, so level and tonal balance both change. A louder version nearly always seems better, so level comes first. Then the ear can judge. The module on hi-fi listening goes on from here.',

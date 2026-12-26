@@ -99,6 +99,26 @@ print('near the label:', sway(0.5, 60), 'cents')
 print('at the edge:   ', sway(0.5, 146), 'cents')
 `, [['sway(0.5, 60)', 14.367, 'Near the label the same error is a bigger part of the circle.'], ['sway(0.5, 146)', 5.919, 'At the edge it is a smaller part.'], ['sway(1, 100)', 17.226, 'Twice the error should be twice the sway.']],
     ['Work out the part by hand: 0.5 of 60.', 'The line with <code>part</code> should be only <code>e / r</code>.']),
+    calc(`<p>The floor shakes the needle too: footsteps, and the bass of your own speakers. If that bass comes back through the needle and out of the speakers again, it
+      builds up to a howl. So a turntable stands or hangs on something soft. Weight on a spring once more, and this time you want it slow.</p>
+      <p>How slow, you can read from a ruler: if the springs give <code>mm</code> under the weight, it swings at about <code>15.8 / √mm</code> Hz. Well above that pitch little gets
+      through. The shaking shrinks by a factor <code>(f / f0)² − 1</code>.</p>
+      <p>The Paradise Garage, a club in New York, hung its turntables on rubber bands that swung at about 2 Hz.</p>`,
+    'Write the two lines: <code>slow(mm)</code> in Hz, and <code>calmer(f, mm)</code>, how many dB weaker a shake at <code>f</code> arrives.',
+    `
+function slow(mm) {
+  return ⟪15.8 / Math.sqrt(mm)¦0⟫
+}
+function calmer(f, mm) {
+  const shrink = ⟪(f / slow(mm)) ** 2 - 1¦1⟫
+  return 20 * Math.log10(shrink)
+}
+print('gives 62 mm:', slow(62), 'Hz')
+print('  a drum at 30 Hz:', calmer(30, 62), 'dB weaker')
+print('rubber feet, 1 mm:', slow(1), 'Hz')
+print('  the same drum:', calmer(30, 1), 'dB weaker')
+`, [['slow(62)', 2.007, 'The root of the millimetres, under 15.8.'], ['calmer(30, 62)', 46.95, 'Frequency over the slow pitch, squared, minus one.'], ['calmer(30, 1)', 8.32, 'Stiff feet do little at 30 Hz.', 2]],
+    ['<code>15.8 / Math.sqrt(mm)</code>', '<code>(f / slow(mm)) ** 2 - 1</code>', 'Near its own pitch a soft support makes things worse, so keep it far below the 8 to 12 Hz of the arm. Real rubber is stiffer for quick movements than the ruler says.']),
     quiz(`<p>The arm is offset, and friction pulls the needle along the groove. Together they pull the arm towards the middle. This is <b>skating</b>, and a small
       weight or spring pulls back. On your system loud passages crackle, only in the right channel. That channel is cut in the outer wall.</p>`, 'What do you try first?', [
       'Lower the tracking force, because the needle presses too hard', 'Turn the anti-skate up a little, with the force at the middle of the maker\'s range', 'Swap the speaker cables, because one of them is bad'], 1,

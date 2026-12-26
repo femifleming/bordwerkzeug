@@ -858,6 +858,116 @@ for (const l of [85, 94, 100, 106])
     ],
     outro: '<p>Big boxes are heavy and tall stacks fall: strap them, lift with two, tape the cables, keep the exits free. A good night is one where the only thing people remember is the music.</p>' },
 
+  { id: 'garage', title: 'a room people still talk about', minutes: 22, bench: 'calc', blurb: 'the Paradise Garage in New York: a dance floor worked out with sums you know, and a wire that was the wrong way round',
+    steps: [
+      { say: `<p>The Paradise Garage was a club in a former parking garage in New York, open from 1977 to 1987. Richard Long built the sound system and Alan Fierstein worked on the acoustics. They described it together in an article, "State-of-the-art discotheque sound systems". The numbers in this lesson come from there, unless I say otherwise.</p>
+          <p>An earlier club of theirs had failed because the room was left bare, so here the room came first. The dance floor was about 465 m². They computed almost 3000 sabins of absorption. A <b>sabin</b> is one square foot of perfect absorption, 0.0929 m².</p>
+          <p>Sabine's rule gives the seconds a sound needs to fade by 60 dB: <code>0.161 × volume / absorption</code>, in metres.</p>`,
+        task: 'Write <code>fade(floor, height, sabins)</code> in seconds. I don\'t know the height of the ceiling; the 4 metres are my guess.',
+        code: js`
+function fade(floor, height, sabins) {
+  const volume = floor * height
+  return 0
+}
+
+print('treated:', fade(465, 4, 3000), 's')
+print('a fifth of it:', fade(465, 4, 600), 's')
+`,
+        solution: js`
+function fade(floor, height, sabins) {
+  const volume = floor * height
+  return 0.161 * volume / (sabins * 0.0929)
+}
+
+print('treated:', fade(465, 4, 3000), 's')
+print('a fifth of it:', fade(465, 4, 600), 's')
+`,
+        ...tries(['fade(465, 4, 3000)', 1.0745, 'Sabins to square metres first: times 0.0929.'], ['fade(465, 4, 600)', 5.372]),
+        hints: ['<code>sabins * 0.0929</code> is the absorption in m².', 'They measured 1 second, within 5 percent from 250 Hz to 2 kHz, after three rounds of measuring and moving things. Panels hung in V shapes from more than a thousand hooks, and the skylights were stuffed to catch bass.'] },
+      { say: `<p>For the lowest notes there were horns with two 18-inch drivers each. The path was folded in a W and ended in a mouth of 8 by 3.5 feet: 2.6 m².</p>
+          <p>A rule of thumb for a full-size mouth: its rim is one wavelength long. For a round mouth that is an area of <code>wavelength² / (4π)</code>. A floor acts as a mirror, so next to it half is enough. Every further wall halves it again. (The chapter on horns explains why.)</p>`,
+        task: 'Write <code>mouth(f, sides)</code> in m²: <code>sides</code> counts the floor and the walls that the mouth touches.',
+        code: js`
+function mouth(f, sides) {
+  const wave = 343 / f
+  return wave ** 2 / (4 * Math.PI)
+}
+
+for (const sides of [0, 1, 2, 3])
+  print('30 Hz,', sides, 'sides:', mouth(30, sides), 'm2')
+`,
+        solution: js`
+function mouth(f, sides) {
+  const wave = 343 / f
+  return wave ** 2 / (4 * Math.PI) / 2 ** sides
+}
+
+for (const sides of [0, 1, 2, 3])
+  print('30 Hz,', sides, 'sides:', mouth(30, sides), 'm2')
+`,
+        ...tries(['mouth(30, 2)', 2.6005, 'Halve it once for each side.'], ['mouth(60, 0)', 2.6005]),
+        hints: ['Divide by <code>2 ** sides</code>.', 'With a floor and a wall you land on 2.6 m², the size they built, and the article gives 30 Hz as the lowest note.'] },
+      { say: `<p>The music was split four ways with slopes of 18 dB per octave. The subs played from 20 to 100 Hz, and the DJ could turn them up by as much as 16 dB. That is 40 times the watts.</p>
+          <p>It also moves the crossover. A filter like this takes away <code>10 × log10(1 + (f / 100)⁶)</code> dB, but a boost lifts the whole slope.</p>`,
+        task: 'Write <code>sub(f, boost)</code>: the level of the subs in dB. Look at where the lifted one crosses 0 dB.',
+        code: js`
+function sub(f, boost) {
+  return boost
+}
+
+print('at 200 Hz, flat:', sub(200, 0), 'dB')
+print('at 200 Hz, lifted:', sub(200, 16), 'dB')
+plot('level of the subs, dB', {
+  'flat': f => sub(f, 0),
+  '16 dB up': f => sub(f, 16),
+}, 20, 400)
+`,
+        solution: js`
+function sub(f, boost) {
+  return boost - 10 * Math.log10(1 + (f / 100) ** 6)
+}
+
+print('at 200 Hz, flat:', sub(200, 0), 'dB')
+print('at 200 Hz, lifted:', sub(200, 16), 'dB')
+plot('level of the subs, dB', {
+  'flat': f => sub(f, 0),
+  '16 dB up': f => sub(f, 16),
+}, 20, 400)
+`,
+        ...tries(['sub(200, 0)', -18.13, 'An octave above the corner: about 18 dB less.'], ['sub(100, 16)', 12.99, 'At the corner itself a filter like this takes 3 dB.']),
+        hints: ['The boost minus what the filter takes.', 'Lifted, the subs reach up to about 180 Hz. The DJ\'s controls covered only the two ends of the range, and the middle was left alone.'] },
+      { say: `<p>Two years after the opening they tested the system with short pulses. One of the four sub horns turned out to be wired the wrong way round: it pulled while the other three pushed. It had slipped through until then.</p>
+          <p>Subs close together add as pressures. A reversed one counts as minus one.</p>`,
+        task: 'Write <code>level(right, wrong)</code>: dB against a single sub.',
+        code: js`
+function level(right, wrong) {
+  return 20 * Math.log10(right + wrong)
+}
+
+print('four, all right:', level(4, 0), 'dB')
+print('three and a reversed one:', level(3, 1), 'dB')
+print('two:', level(2, 0), 'dB')
+`,
+        solution: js`
+function level(right, wrong) {
+  return 20 * Math.log10(right - wrong)
+}
+
+print('four, all right:', level(4, 0), 'dB')
+print('three and a reversed one:', level(3, 1), 'dB')
+print('two:', level(2, 0), 'dB')
+`,
+        ...tries(['level(3, 1)', 6.021, 'The reversed one takes one away.'], ['level(4, 0)', 12.04]),
+        hints: ['<code>right - wrong</code>', 'Four horns did the work of two, for the price and the power of four.'] },
+      { ...quiz('You set up four subs for a party. How do you make sure none of them is reversed?',
+          ['Send each one the same pulse and see that every cone first moves the same way, then add them one by one and check that the bass gets louder each time', 'Yes. Two checks of a few minutes. If a sub makes the bass weaker when it joins, swap its two wires. On a direct cone a 1.5 volt battery does it too: plus on plus, and the cone should jump outwards. Keep batteries off compression drivers.'],
+          ['Look at the colours of the wires', 'That shows what somebody meant to do. The mistake can sit inside the box or inside the plug.'],
+          ['Listen for distortion', 'A reversed sub sounds perfectly clean. There is just less bass.'],
+          ['Turn up the bass until it is enough', 'That is how it went unnoticed for two years. The amplifiers pay for it.']),
+        say: '<p>The turntables hung on rubber bands, so that the floor and the bass couldn\'t shake them. The hi-fi module does that sum in its lesson on setting up a turntable.</p>', check: null },
+    ],
+    outro: '<p>First the room, then the horns, then measuring until it was right. And a pulse on every box, because a good system can hide a wrong wire for years.</p>' },
+
   { id: 'voice', title: 'voicing a crossover', minutes: 14, bench: 'lab', blurb: 'the last decibel, by ear and with a pencil',
     steps: [
       { lab: { model: 'twoWay', at: { l1: 1, c1: 21, c2: 6.4, l2: 0.32, pad: 2.6, late: 20, flip: 0 }, knobs: ['pad'] },
