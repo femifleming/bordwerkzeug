@@ -1,10 +1,15 @@
 // pixels, going deep. The checks measure frames, or ask the learner's own functions for values (probe, in deep.js).
 import { count } from './pix.js';
 import { fill } from '../../core/fill.js';
-import { ran, need, near, probe } from './deep.js';
+import { ran, need, near, n2, probe } from './deep.js';
+import wireframes from './lessons-deep-space.js';
+import dithering from './lessons-deep-grey.js';
+import edges from './lessons-deep-edges.js';
+import feedback from './lessons-deep-feedback.js';
+import fast from './lessons-deep-fast.js';
+import scene from './lessons-deep-scene.js';
 
 const S = String.raw;
-const n2 = v => (typeof v === 'number' ? String(+v.toFixed(2)) : v === undefined ? 'nothing' : JSON.stringify(v));
 
 const particles = {
   id: 'particles', title: 'particles that keep time', minutes: 24, bench: 'oled',
@@ -198,4 +203,4 @@ function draw(screen, frame) {
   outro: 'Rain, snow, dust and sparks are all this loop with other forces. In an instrument the same fixed slice has another name: the control rate.',
 };
 
-export default [particles];
+export default [particles, wireframes, dithering, edges, feedback, fast, scene];

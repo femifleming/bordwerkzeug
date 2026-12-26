@@ -664,7 +664,8 @@ export default {
           check: r => {
             if (need(r, 120)) return need(r, 120);
             const seen = r.frames.filter(f => count(f, v => v >= 12, 0, 0, 127, 43) > 0).length;
-            return seen > 100 && count(F(r, 119), v => v >= 12, 0, 0, 127, 43) > 0 ? true : 'The drop falls once and is gone: if (drop.y > 44) { drop.y = 0; drop.x = Math.random() * W }';
+            // one fall takes 30 frames, and a new x can land just off the glass for the length of a fall
+            return seen > 60 ? true : 'The drop falls once and is gone: if (drop.y > 44) { drop.y = 0; drop.x = Math.random() * W }';
           },
           solution: `let drop = { x: 64, y: 0, speed: 1.5 }\n\nfunction draw(screen, frame) {\n  clear()\n  line(0, 44, 127, 44, 3)\n  drop.y = drop.y + drop.speed\n  if (drop.y > 44) {\n    drop.y = 0\n    drop.x = Math.random() * W\n  }\n  line(drop.x, drop.y, drop.x, drop.y + 3, 12)\n}\n`,
         },
