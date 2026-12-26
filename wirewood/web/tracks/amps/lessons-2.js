@@ -15,7 +15,7 @@ const MULTI = schem({ title: 'the bias maker (Vbe multiplier) between the two ba
   ['w', 8, 3, 14, 3, '!'], ['t', 14.4, 3, 'to the base that pushes', '!'], ['w', 8, 9, 14, 9, '!'], ['t', 14.4, 9, 'to the base that pulls', '!'], ['t', 14.4, 6, 'about 1.2 V apart', '!']] });
 const WHOLE = schem({ title: 'nearly every transistor amplifier', w: 23, h: 7.5, parts: [
   ['box', 3, 2, 4, 2.6, 'pair'], ['box', 9, 2, 4, 2.6, 'voltage'], ['box', 15, 2, 4, 2.6, 'output'], ['w', 1, 2.8, 3, 2.8], ['t', 0.6, 2.1, 'in'], ['w', 7, 3.3, 9, 3.3], ['w', 13, 3.3, 15, 3.3], ['w', 19, 3.3, 22, 3.3], ['t', 20.6, 2.6, 'out'], ['dot', 20.5, 3.3],
-  ['w', 20.5, 3.3, 20.5, 6, 12, 6, '!'], ['r', 11, 6, 'h', '', '!'], ['w', 10, 6, 2, 6, 2, 4, 3, 4, '!'], ['t', 14, 5.5, 'feedback: a small share of the output', '!'], ['t', 3.2, 1.3, '1 compares'], ['t', 9.2, 1.3, '2 makes volts'], ['t', 15.2, 1.3, '3 makes amps']] });
+  ['w', 20.5, 3.3, 20.5, 6, 12, 6, '!'], ['r', 11, 6, 'h', '', '!'], ['w', 10, 6, 2, 6, 2, 4, 3, 4, '!'], ['t', 11, 7, 'feedback: a small share of the output', 'mid', '!'], ['t', 3.2, 1.3, '1 compares'], ['t', 9.2, 1.3, '2 makes volts'], ['t', 15.2, 1.3, '3 makes amps']] });
 
 export const two = [
   {

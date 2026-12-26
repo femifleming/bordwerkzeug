@@ -12,9 +12,9 @@ export const claims = {
     read(`<p>Hi-fi is full of statements, and many come from people who listen with care. A statement can be wrong while the listener is honest: what we hear is mixed with what we expect, in everybody.</p>
       <p>Sort a claim by two questions. Is there a way it could work, with a number? And did anyone hear it with the names hidden and the levels equal?</p>`,
     table('some claims, sorted', ['claim', 'where it stands'], [
-      ['tube amplifiers sound different', 'measured: often a high output resistance bends the response, and there is more low-order distortion'], ['long thin speaker cable matters', 'measured: resistance'], ['cartridge loading matters', 'measured: you did it'],
-      ['old capacitors spoil an amplifier', 'measured: they dry out'], ['high-rate files sound better', 'plausible through a different master or a filter; small at best in blind tests'], ['a mains filter helps', 'plausible where the mains is dirty and the supply poor; measure the noise'],
-      ['cables have a direction for sound', 'not shown, and no way it could work with alternating current. A shield tied at one end is another matter'], ['a digital cable makes the bass warmer', 'not shown: the bits arrive or they don\'t']])),
+      ['tube amplifiers sound different', 'measured: often a high output resistance bends the response,\nand there is more low-order distortion'], ['long thin speaker cable matters', 'measured: resistance'], ['cartridge loading matters', 'measured: you did it'],
+      ['old capacitors spoil an amplifier', 'measured: they dry out'], ['high-rate files sound better', 'plausible through a different master or a filter;\nsmall at best in blind tests'], ['a mains filter helps', 'plausible where the mains is dirty and the supply poor;\nmeasure the noise'],
+      ['cables have a direction for sound', 'not shown, and no way it could work with alternating current.\nA shield tied at one end is another matter'], ['a digital cable makes the bass warmer', 'not shown: the bits arrive or they don\'t']])),
     lab(`<p>The strongest test needs no ears. Record what box A does and what box B does, make them equally loud, and subtract one from the other. What's left is <i>all</i> the difference there is. This is a
       <b>null test</b>.</p>
       <p>The best gain for b is <code>sum(a·b) / sum(b·b)</code>. The two have to be lined up in time as well; here they are.</p>`,

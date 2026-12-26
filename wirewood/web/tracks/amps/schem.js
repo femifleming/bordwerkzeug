@@ -29,7 +29,7 @@ export const schem = d => host => {
     } else if (k === 'triode' || k === 'pentode') {                 // leads: grid x-1.5 (or mirrored), plate up, cathode down, screen on the other side
       const m = b === 'mirror' ? -1 : 1; G.append(svg('circle', { cx: P(x), cy: P(y), r: P(1.05) }));
       line(x, y - 1.5, x, y - 0.6); line(x - 0.5, y - 0.6, x + 0.5, y - 0.6); line(x - 0.5, y + 0.6, x + 0.5, y + 0.6); line(x, y + 0.6, x, y + 1.5);
-      const mesh = yy => { for (const q of [-0.5, -0.12, 0.26]) line(x + q, yy, x + q + 0.24, yy); };
+      const mesh = yy => { for (const q of [-0.5, -0.12, 0.26]) line(x + q, y + yy, x + q + 0.24, y + yy); };
       mesh(k === 'triode' ? 0 : 0.25); line(x - 1.5 * m, k === 'triode' ? y : y + 0.25, x - 0.5 * m, k === 'triode' ? y : y + 0.25);
       if (k === 'pentode') { mesh(-0.15); line(x + 0.5 * m, y - 0.15, x + 1.5 * m, y - 0.15); }
       text(x + 1.2 * m, y + 0.75, a, m < 0 ? 'end' : '');

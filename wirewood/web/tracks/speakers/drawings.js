@@ -42,10 +42,10 @@ export const dipoles = art('an open baffle and a ripole, seen from above', 440, 
 
 export const cabinet = art('a box, taken apart', 440, 210,
   r(150, 20, 130, 12) + r(150, 176, 130, 12) + r(150, 34, 12, 140) + r(268, 34, 12, 140) + r(164, 98, 102, 10, 'hot') + t(215, 14, 'top', '', 'middle') + t(215, 204, 'bottom', '', 'middle') + t(144, 108, 'side', '', 'end') + t(286, 90, 'side') + t(215, 92, 'brace', 'hot', 'middle') +
-  r(24, 26, 12, 156) + t(30, 200, 'front', '', 'middle') + r(384, 26, 12, 156) + t(390, 200, 'back', '', 'middle') + p('M150 32H162M268 32H280', 'hotline') + t(215, 60, 'top and bottom', 'dim', 'middle') + t(215, 73, 'lie over the sides', 'dim', 'middle'));
+  r(24, 26, 12, 156) + t(30, 200, 'front', '', 'middle') + r(384, 26, 12, 156) + t(390, 200, 'back', '', 'middle') + p('M150 32H162M268 32H280', 'hotline') + t(215, 56, 'top, bottom', 'dim', 'middle') + t(215, 68, 'overlap', 'dim', 'middle'));
 
 export const gate = art('the direct sound comes first, the floor a little later', 440, 190,
-  r(20, 166, 400, 5) + r(50, 60, 26, 60) + r(56, 120, 14, 46) + r(330, 90, 4, 76) + `<circle cx="332" cy="86" r="5" class="hot"/>` + p('M76 86H326', 'hotline') + p('M76 86L201 166L326 86', 'thin') + t(200, 78, 'direct', 'hot', 'middle') + t(200, 150, 'by way of the floor', 'dim', 'middle') + t(342, 90, 'microphone') + t(24, 184, 'floor', 'dim'));
+  r(20, 166, 400, 5) + r(50, 60, 26, 60) + r(56, 120, 14, 46) + r(330, 90, 4, 76) + `<circle cx="332" cy="86" r="5" class="hot"/>` + p('M76 86H326', 'hotline') + p('M76 86L201 166L326 86', 'thin') + t(200, 78, 'direct', 'hot', 'middle') + t(200, 184, 'by way of the floor', 'dim', 'middle') + t(342, 90, 'microphone') + t(24, 184, 'floor', 'dim'));
 
 export const wiring = art('four 8 ohm drivers on one amplifier', 440, 170,
   p('M20 30h60v14M80 64v30M80 114v26H20M80 30h110v14M190 64v30M190 114v26H80') + spk(72, 54, '8') + spk(72, 104, '8') + spk(182, 54, '8') + spk(182, 104, '8') + t(270, 60, 'each row: 8 + 8 = 16', 'dim') + t(270, 78, 'two rows side by side: 8', 'dim') + t(270, 104, 'the amplifier sees 8 ohms', 'hot'));
