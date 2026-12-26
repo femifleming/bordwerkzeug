@@ -19,6 +19,7 @@
 //   loops, tick(k), click(i), press(key) }. tick/click/press replay your loop, a button or a key
 //   silently and give back the tones that would have played (so checks work with the sound off).
 import { analyse, beat, due, guard, render } from './dsp.js';
+import { blame } from './modules.js';
 
 export function signalBench(el, ww, ctx) {
   const { h, audio, scope, mtof } = ww;
@@ -149,11 +150,12 @@ export function signalBench(el, ww, ctx) {
         return out;
       };
       try {
-        const f = new Function(...Object.keys(api), '"use strict"; let __ww = 0;\n' + guard(code));
+        let f;                                               // in a block, so your code may reuse a name of ours (let note = 60)
+        try { f = new Function(...Object.keys(api), '"use strict"; let __ww = 0; {\n' + guard(code) + '\n}'); } catch (e) { throw blame(e, code); }
         f(...Object.values(api));
       } catch (e) {
         stopLoops();
-        const line = e.line ? e.line - 3 : (String(e.stack).match(/<anonymous>:(\d+)/) || [])[1] - 3;
+        const line = e.at ? e.at : e.kind ? 0 : e.line ? e.line - 3 : (String(e.stack).match(/<anonymous>:(\d+)/) || [])[1] - 3;
         return done({ ok: false, error: friendly(e), line: line > 0 ? line : undefined });
       }
       return done({ ok: true });
@@ -172,6 +174,7 @@ export function friendly(e) {
   }
   if (/Unexpected end of script|Unexpected end of input/.test(m)) return 'The code stops in the middle: is a ( { or " missing its partner?';
   if (/Unexpected token|Unexpected identifier|SyntaxError/.test(m)) return 'Something is written in a way JavaScript can\'t read: ' + m;
+  if (/Assignment to constant variable|readonly property/.test(m)) return 'This can\'t get a new value: it was made with const, it came in through an import, or it is frozen. (' + m + ')';
   if (/is not a function/.test(m)) return m + ': check the spelling, and that you used ( ) only after a function\'s name';
   if (/undefined is not an object|Cannot read propert/.test(m)) return m + ': something here is empty (undefined). A list index past the end? A name that was never given a value?';
   return m;

@@ -1,4 +1,4 @@
-// signal, the second chapter ("fluent"): the lab's pure parts. No page and no sound card here, so
+// signal, the second chapter ("going deep"): the lab's pure parts. No page and no sound card here, so
 // node can test all of it (tests/signal-deep.test.mjs). The lab bench (lab.js) adds the real
 // Web Audio graph and the pictures.
 //
@@ -13,6 +13,7 @@
 //   show(x)                    how print( ) writes a value
 import { guard, render, SR } from './dsp.js';
 import { friendly } from './bench.js';
+import { blame, plan, splitFiles } from './modules.js';
 
 export const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -119,10 +120,27 @@ function lab(message) { const e = new Error(message); e.lab = true; return e; }
 
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 
-/** your code as an async function (so `await` works at the top), with a loop guard; the names in `wants` come back */
+/** your code as an async function (so `await` works at the top), with a loop guard; the names in `wants` come back.
+ *  It sits in a block of its own, so your code may use a name the lab also has (let play = ...). */
 export function compile(code, names, wants = []) {
   const tail = wants.length ? '\n;return {' + wants.map(w => `${w}: typeof ${w} === 'undefined' ? undefined : ${w}`).join(', ') + '}' : '';
-  return new AsyncFunction(...names, '"use strict"; let __ww = 0;\n' + guard(code) + tail);
+  try { return new AsyncFunction(...names, '"use strict"; let __ww = 0; {\n' + guard(code) + tail + '\n}'); } catch (e) { throw blame(e, code); }
+}
+
+/** one file of a program in modules: padded so its lines keep their numbers in the editor */
+function compileFile(f, names) {
+  const take = f.imports.map((im, i) => (im.names.length ? `const { ${im.names.map(([a, b]) => a + ': ' + b).join(', ')} } = __from[${i}]; ` : '') + (im.all ? `const ${im.all} = __from[${i}]; ` : '')).join('');
+  const give = '\n;return Object.freeze(Object.defineProperties({}, {' + f.star.map(id => `...__each(${id})`).concat(f.exports.map(([out, ours]) => `${JSON.stringify(out)}: { enumerable: true, get: () => ${ours} }`)).join(', ') + '}))';
+  const pad = '\n'.repeat(f.line);
+  try { return new AsyncFunction(...names, '__from', '__each', '"use strict"; let __ww = 0; { ' + take + '\n' + pad + guard(f.code) + give + '\n}'); } catch (e) { throw blame(e, pad + f.code); }
+}
+const each = m => Object.fromEntries(Object.keys(m).map(k => [k, { enumerable: true, get: () => m[k] }]));
+
+/** run the files of a program, the ones the others need first; gives back { 'name.js': what it exports } */
+async function runFiles(files, words) {
+  const { order } = plan(files), done = {};
+  for (const f of order) done[f.name] = await compileFile(f, Object.keys(words))(...Object.values(words), f.imports.map(im => done[im.name]), each);
+  return done;
 }
 
 /** the function names in a stack, innermost first, down to (not including) the program itself. Reads Safari's and Chrome's formats */
@@ -135,6 +153,7 @@ export function traceNames(stack) {
     else if ((m = raw.match(/^(?:async )?([^@]*)@(.*)$/))) [, name, where] = m;                   // Safari:  name@file:1:2
     else continue;
     name = name.trim().replace(/^Object\./, '');
+    if (/^(new )?(Async)?Function$/.test(name)) continue;                                          // the code was never read, let alone run
     const ours = /\.m?js[:?]/.test(where) && !/<anonymous>/.test(where);                          // a frame in the app's own files
     if (ours) break;
     if (name === 'anonymous' || name === 'global code' || name === 'module code') break;          // the program itself
@@ -147,7 +166,7 @@ export function traceNames(stack) {
 /** an error, said kindly, with its line in the learner's code and the trail of functions that led there */
 export function explain(e) {
   const stack = String(e && e.stack || '');
-  const raw = e && e.lab ? 0 : e && e.line ? e.line - 3 : (stack.match(/<anonymous>:(\d+)/) || [])[1] - 3;
+  const raw = e && e.at ? e.at : e && e.lab ? 0 : e && e.line ? e.line - 3 : (stack.match(/<anonymous>:(\d+)/) || [])[1] - 3;
   const trail = traceNames(stack);
   return { error: friendly(e) + (trail.length ? '\n  the trail, innermost first: ' + trail.join(' ← ') + ' ← your code' : ''),
     line: raw > 0 ? raw : undefined, trail, name: e && e.name, message: String(e && e.message || e) };
@@ -174,37 +193,145 @@ export function show(x, depth = 0) {
 const base = name => String(name).split(/[?#]/)[0].split('/').pop();
 const level = x => { x = +x; return x === x ? Math.max(0, Math.min(1, x)) : 1; };
 
+// ------------------------------------------------------------------ the audio thread, pretended
+
+const TYPED = ['Float32Array', 'Float64Array', 'Int8Array', 'Uint8Array', 'Uint8ClampedArray', 'Int16Array', 'Uint16Array', 'Int32Array', 'Uint32Array'];
+
+/** the typed array makers, each counting what it makes (st.made) */
+function countedArrays(st) {
+  const out = {};
+  for (const name of TYPED) {
+    const Real = globalThis[name];
+    const P = new Proxy(Real, { construct(T, args, target) { st.made++; return Reflect.construct(T, args, target === P ? T : target); } });
+    out[name] = P;
+  }
+  return out;
+}
+/** a block handed to process( ): the copies it can make of itself count as made too */
+function block(st, n = 128) {
+  const b = new Float32Array(n);
+  for (const k of ['slice', 'map', 'filter']) Object.defineProperty(b, k, { value: (...a) => { st.made++; return Float32Array.prototype[k].apply(b, a); } });
+  return b;
+}
+
+/** AudioWorkletProcessor, registerProcessor and runProcessor: process( ) called for every 128 samples, as the audio thread does */
+function audioThread(st, worklets, play) {
+  const known = new Map();
+  class AudioWorkletProcessor { constructor() { this.port = { onmessage: null, postMessage() {} }; } }
+  return {
+    AudioWorkletProcessor,
+    registerProcessor(name, C) {
+      if (typeof C !== 'function') throw lab('registerProcessor( ) wants a name, then the class');
+      if (!(C.prototype instanceof AudioWorkletProcessor)) throw lab('the class has to say: extends AudioWorkletProcessor');
+      if (typeof C.prototype.process !== 'function') throw lab('the class needs a method called process(inputs, outputs, parameters)');
+      known.set(String(name), C);
+    },
+    /** params: numbers, or functions of the time in seconds; input: samples to feed in */
+    runProcessor(name, seconds = 1, { params = {}, input = null } = {}) {
+      const C = known.get(String(name));
+      if (!C) throw lab(`no processor called '${name}' yet: registerProcessor('${name}', YourClass) comes first`);
+      const node = new C({ processorOptions: {} }), blocks = Math.ceil(Math.min(10, Math.max(0, +seconds || 0)) * SR / 128);
+      const out = new Float32Array(blocks * 128), given = {};
+      for (const d of C.parameterDescriptors || []) given[d.name] = d.defaultValue || 0;
+      Object.assign(given, params);
+      let made = 0, ran = 0;
+      for (let b = 0; b < blocks; b++) {
+        const o = block(st), i = block(st), p = {};
+        if (input) for (let k = 0; k < 128; k++) i[k] = +input[b * 128 + k] || 0;
+        for (const [k, v] of Object.entries(given)) p[k] = typeof v === 'function' ? Float32Array.from({ length: 128 }, (_, s) => +v((b * 128 + s) / SR) || 0) : Float32Array.of(+v || 0);
+        const was = st.made, keep = node.process(input ? [[i]] : [[]], [[o]], p);
+        made += st.made - was; ran++;
+        for (let k = 0; k < 128; k++) out[b * 128 + k] = o[k];
+        if (!keep && b + 1 < blocks && !input) break;                       // no `return true`: the browser may stop calling
+      }
+      worklets.push({ name: String(name), made, blocks: ran, asked: blocks, samples: out });
+      play(out);
+      return out;
+    },
+  };
+}
+
+/** `document`, as the learner's code sees it: the real one, but its listeners are kept so the next run starts clean */
+export function pretendDocument(doc, page) {
+  const mine = [];
+  const ours = e => { const t = e.target; return t && t.closest && t.closest('textarea, input, select, [contenteditable]') && !(page && page.contains(t)); };
+  const over = {
+    addEventListener(type, fn, o) {
+      const f = e => { if (!ours(e)) fn.call(proxy, e); };                  // typing in the editor is not playing the instrument
+      mine.push({ type, fn, f }); doc.addEventListener(type, f, o);
+    },
+    removeEventListener(type, fn, o) {
+      const i = mine.findIndex(m => m.type === type && m.fn === fn);
+      if (i >= 0) { doc.removeEventListener(type, mine[i].f, o); mine.splice(i, 1); }
+    },
+    querySelector: q => page.querySelector(q), querySelectorAll: q => page.querySelectorAll(q),
+  };
+  const proxy = new Proxy(doc, {
+    get(t, k) { if (k in over) return over[k]; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; },
+    set(t, k, v) { t[k] = v; return true; },
+  });
+  return { document: proxy, mine, clear() { for (const m of mine.splice(0)) doc.removeEventListener(m.type, m.f); } };
+}
+
+/** let an event happen on an element; an error in a listener comes back instead of going to the browser's console */
+export function dispatch(target, type, init = {}) {
+  const G = globalThis;
+  const Kind = /^key/.test(type) && G.KeyboardEvent || /^pointer/.test(type) && G.PointerEvent || /^(click|dblclick|mouse)/.test(type) && G.MouseEvent || G.Event;
+  let bad = null;
+  const caught = e => { bad = bad || e.error || new Error(e.message); e.preventDefault && e.preventDefault(); };
+  if (G.addEventListener) G.addEventListener('error', caught);
+  try { target.dispatchEvent(new Kind(type, { bubbles: true, cancelable: true, ...init })); }
+  finally { if (G.removeEventListener) G.removeEventListener('error', caught); }
+  if (bad) throw bad;
+}
+
 /**
  * Run a program in a fresh world. `host(world)` gives the sound: { ctx, starts, tone(freq, dur, when, loud),
  * drum(kind, when, loud), play(samples, when) }; without one the notes are only written down.
- * Gives back { ok, error, line, trail, prints, output, tones, plays, starts, fetched, got, seconds, world, audio, replay }.
+ * `page` and `document` are handed on when a step has a page. `live` ({ tone, drum, play, print, setTimeout, clearTimeout })
+ * is what the words do after the run, when someone clicks a button the program made.
+ * Gives back { ok, error, line, trail, prints, output, tones, plays, starts, fetched, got, files, worklets, seconds, world, audio, replay, fire }.
  */
-export async function labRun(code, { wants = [], seconds = 8, host = null, files = labFiles } = {}) {
+export async function labRun(code, { wants = [], seconds = 8, host = null, files = labFiles, page = null, document = null, live = null } = {}) {
   const world = makeWorld({ limit: seconds });
   const audio = host ? host(world) : null;
-  const tones = [], plays = [], fetched = [], prints = [];
-  const st = { rec: tones, dry: false };
-  const say = (...a) => { if (prints.length < 400) prints.push(a.map(x => show(x)).join(' ')); };
+  const tones = [], plays = [], fetched = [], prints = [], worklets = [];
+  const st = { rec: tones, mode: 'run', made: 0 };           // mode: run, then after (someone may click), or replay (a check is trying things)
+  const after = k => st.mode === 'after' && live && live[k];
+  const say = (...a) => {
+    const text = a.map(x => show(x)).join(' ');
+    if (st.mode === 'run') { if (prints.length < 400) prints.push(text); }
+    else if (st.mode === 'replay') st.said.push(text);
+    else if (after('print')) live.print(text);
+  };
+  const table = x => {
+    if (!x || typeof x !== 'object') return say(x);
+    for (const [k, v] of Object.entries(x)) say(k + '  |  ' + (v && typeof v === 'object' ? Object.entries(v).map(([a, b]) => a + ' ' + show(b, 1)).join('  |  ') : show(v, 1)));
+  };
   const words = {
     print: say,
-    console: { log: say, info: say, warn: (...a) => say('warning:', ...a), error: (...a) => say('error:', ...a) },
+    console: { log: say, info: say, debug: say, table, warn: (...a) => say('warning:', ...a), error: (...a) => say('error:', ...a),
+      assert: (ok, ...a) => { if (!ok) say('assertion failed:', ...a); } },
     tone(freq, secs = 0.3, at = 0, loud = 1) {
       freq = +freq; secs = +secs; at = +at || 0; loud = level(loud);
       const when = world.now + at;
+      if (after('tone')) return live.tone(freq, secs, at, loud);
       st.rec.push({ freq, dur: secs, at: when, loud });
-      if (!st.dry && audio && freq > 0 && secs > 0) audio.tone(freq, secs, when, loud);
+      if (st.mode === 'run' && audio && freq > 0 && secs > 0) audio.tone(freq, secs, when, loud);
     },
     note: (m, secs = 0.3, at = 0, loud = 1) => words.tone(mtof(+m), secs, at, loud),
     drum(kind = 'kick', at = 0, loud = 1) {
       at = +at || 0; loud = level(loud);
       const when = world.now + at;
+      if (after('drum')) return live.drum(kind, at, loud);
       st.rec.push({ freq: kind === 'kick' ? 50 : kind === 'hat' ? 8000 : 1500, dur: 0.05, at: when, drum: kind, loud });
-      if (!st.dry && audio) audio.drum(kind, when, loud);
+      if (st.mode === 'run' && audio) audio.drum(kind, when, loud);
     },
     play(samples, at = 0) {
       if (!samples || typeof samples.length !== 'number' || typeof samples === 'string') throw lab('play( ) wants a list of samples, like play(new Float32Array(SR))');
       const when = world.now + (+at || 0);
-      if (!st.dry) { plays.push({ at: when, samples }); if (audio) audio.play(samples, when); }
+      if (st.mode === 'run') { plays.push({ at: when, samples }); if (audio) audio.play(samples, when); }
+      else if (after('play')) live.play(samples);
       return samples;
     },
     sound(fn, secs = 1) {
@@ -213,7 +340,9 @@ export async function labRun(code, { wants = [], seconds = 8, host = null, files
     },
     ctx: audio ? audio.ctx : { get currentTime() { return world.now; }, sampleRate: SR },
     AudioContext: function () { return words.ctx; },
-    setTimeout: world.setTimeout, setInterval: world.setInterval, clearTimeout: world.clear, clearInterval: world.clear,
+    setTimeout: (fn, ms, ...a) => after('setTimeout') ? live.setTimeout(fn, ms, ...a) : world.setTimeout(fn, ms, ...a),
+    clearTimeout: id => after('clearTimeout') ? live.clearTimeout(id) : world.clear(id),
+    setInterval: world.setInterval, clearInterval: world.clear,
     performance: { now: () => world.now * 1000 },
     busy: ms => world.busy(ms),
     fetch(name) {
@@ -226,30 +355,43 @@ export async function labRun(code, { wants = [], seconds = 8, host = null, files
           json: async () => JSON.parse(new TextDecoder().decode(body)) });
       }));
     },
-    mtof, SR, Math,
+    mtof, SR, sampleRate: SR, Math, ...countedArrays(st),
   };
+  Object.assign(words, audioThread(st, worklets, s => words.play(s)));
+  if (page) Object.assign(words, { page, document });
 
-  let got = {}, state = 0, failure = null;
+  let got = {}, exported = null, state = 0, failure = null;
   try {
-    const fn = compile(code, Object.keys(words), wants);
-    fn(...Object.values(words)).then(v => { got = v || {}; state = 1; }, e => { failure = e; state = 2; });
+    const several = splitFiles(code);
+    const going = several ? runFiles(several, words).then(f => { exported = f; }) : compile(code, Object.keys(words), wants)(...Object.values(words)).then(v => { got = v || {}; });
+    going.then(() => { state = 1; }, e => { failure = e; state = 2; });
     await world.run(() => state);
   } catch (e) { failure = e; }
   failure = failure || world.error;
-  st.dry = true;                                             // from here on (the checks), notes are only written down
-  const out = { ok: !failure, prints, tones, plays, fetched, got, code, seconds: world.now, world, audio,
+  st.mode = 'after';                                         // from here on a click is live, and the checks' tries are silent
+  const out = { ok: !failure, prints, tones, plays, fetched, got, files: exported || {}, worklets, code, seconds: world.now, world, audio, page,
     starts: audio ? audio.starts : [],
-    /** run something silently and give back the notes it would have played */
+    /** run something silently and give back the notes it would have played (and .said, what it would have printed) */
     replay(f) {
-      const was = st.rec; st.rec = [];
-      try { f(); } catch (e) { st.rec.error = friendly(e); }
-      const rec = st.rec; st.rec = was;
+      const was = [st.rec, st.mode, st.said];
+      const rec = st.rec = []; st.mode = 'replay'; rec.said = st.said = [];
+      try { f(); } catch (e) { rec.error = friendly(e); rec.thrown = e; }
+      [st.rec, st.mode, st.said] = was;
       return rec;
-    } };
+    },
+    /** while the checks try things out nothing may sound or print */
+    hush(on) { st.mode = on ? 'replay' : 'after'; st.rec = []; st.said = []; },
+    /** let an event happen, silently: the notes it would have played */
+    fire: (target, type, init) => out.replay(() => dispatch(target, type, init)) };
   if (failure) Object.assign(out, explain(failure));
   else if (world.stuck) prints.push('… still waiting at the end: an await (or a .then) never got its answer');
   out.output = prints.join('\n');
   return out;
+}
+
+/** how late each start was: against a perfect grid of so many seconds, or ('asked') against the time it was asked for */
+export function lateness(events, grid) {
+  return events.map((e, i) => Math.max(0, grid === 'asked' ? e.at - (e.asked === undefined ? e.at : e.asked) : e.at - events[0].at - i * grid));
 }
 
 // ------------------------------------------------------------------ watching the graph
@@ -331,6 +473,17 @@ export function goertzel(s, freq, t0 = 0, t1 = Infinity, sr = SR) {
   let s1 = 0, s2 = 0;
   for (let i = a; i < b; i++) { const s0 = s[i] + c * s1 - s2; s2 = s1; s1 = s0; }
   return 2 * Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - c * s1 * s2)) / (b - a);
+}
+/** the pitch of a clean wave: whole cycles between the first and the last rise through zero */
+export function freqIn(s, t0 = 0, t1 = Infinity, sr = SR) {
+  const [a, b] = span(s, t0, Math.min(t1, s ? s.length / sr : 0), sr);
+  let first = -1, last = -1, n = 0;
+  for (let i = a + 1; i < b; i++) if (s[i - 1] < 0 && s[i] >= 0) {
+    const x = i - s[i] / (s[i] - s[i - 1]);
+    if (first < 0) first = x; else n++;
+    last = x;
+  }
+  return n ? n * sr / (last - first) : 0;
 }
 /** brightness: how fast the wave moves for its size (rms of the sample-to-sample change over rms) */
 export function bright(s, t0, t1, sr = SR) {

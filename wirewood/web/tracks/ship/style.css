@@ -92,7 +92,7 @@
 .ship-fire-wrap { display: flex; flex-direction: column; gap: 8px; }
 .ship-fire { width: 300px; max-width: 100%; aspect-ratio: 16 / 10; margin: 0 auto; background: #121212; padding: 12px 16px; }
 .ship-screen { width: 100%; height: 100%; background: #2b3b4a; color: #cfe0ea; display: grid; place-items: center; font: 13px var(--sans); text-align: center; }
-.ship-screen.off { background: #050505; color: #333; font: 11px var(--mono); }
+.ship-screen.off { background: #050505; color: #8a8a8a; font: 11px var(--mono); }
 .ship-screen.uq { background: #c8102e; color: #fff; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
 .ship-screen.uq b { font: bold 12px var(--sans); letter-spacing: .3em; }
 .ship-uq-clock { font: 300 40px var(--sans); line-height: 1; }

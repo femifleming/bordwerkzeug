@@ -127,7 +127,7 @@ export function assemble(text) {
       }
       while ((m = src.match(/^([A-Za-z_][\w.]*):\s*(.*)$/))) {                 // loop:
         const name = m[1];
-        if (REGS.includes(name.toUpperCase()) || FIRST.has(name.toUpperCase())) fail(`"${name}" can't be a label: it's a ${REGS.includes(name.toUpperCase()) ? 'register' : 'instruction'} name.`);
+        if (REGS.includes(name.toUpperCase()) || FIRST.has(name.toUpperCase())) fail(`"${name}" can't be a label: it's ${REGS.includes(name.toUpperCase()) ? 'a register' : 'an instruction'}.`);
         if (labels.has(name) && !(name in PORTS)) fail(`There are two labels called ${name}. Each name only once.`);
         labels.set(name, addr);
         items.push({ line, label: name, addr, size: 0 });

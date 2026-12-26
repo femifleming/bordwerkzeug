@@ -3,31 +3,38 @@
 //          their bytes over wren's bytes, what their machine printed over what wren printed.
 //   real:  sends the learner's C to the Mac, which compiles it for a real chip (ww.api('mcu.size')), and shows
 //          the disassembly one function at a time, with every instruction said in plain words.
-import { load, tryEncode, tryAssemble, tryVM, tryChain, verdict, LINES, COUNTDOWN } from './tools.js';
-import { compile, TARGETS } from './realasm.js';
+import { load, tryEncode, tryAssemble, tryVM, tryChain, tryCalls, tryPlay, verdict, LINES, COUNTDOWN } from './tools.js';
+import { toAudio } from './bench.js';
+import { TARGETS, compile, fromAsm, problem } from './realasm.js';
 
 const hx = b => (Number.isInteger(b) && b >= 0 && b <= 255 ? b.toString(16).padStart(2, '0') : String(b));
 
-/** what a step shows and is judged on: step.show is 'encode' | 'asm' | 'vm' | 'chain', step.programs the tests */
+/** what a step shows and is judged on: step.show is 'encode' | 'asm' | 'vm' | 'chain' | 'play' (step.programs the tests)
+ *  or 'calls' (step.call the function's name, step.calls its tests) */
 export function judgeTools(code, step = {}) {
-  const L = load(code);
+  const L = load(code, step.call ? [step.call] : []);
   const out = Object.assign({}, L, { source: code, rows: [], show: step.show || 'asm' });
   if (!L.ok) return out;
   const programs = step.programs || [['countdown', COUNTDOWN]];
   out.rows = out.show === 'encode' ? tryEncode(L.fns, step.lines || LINES)
     : out.show === 'vm' ? tryVM(L.fns, programs)
     : out.show === 'chain' ? tryChain(L.fns, programs)
+    : out.show === 'calls' ? tryCalls(L.fns, step.call, step.calls)
+    : out.show === 'play' ? tryPlay(L.fns)
     : tryAssemble(L.fns, programs);
   out.verdict = verdict(out.rows);
   const good = out.rows.filter(r => r.ok).length;
-  out.output = [...L.prints, `${good} of ${out.rows.length} ${out.show === 'encode' ? 'lines' : 'programs'} come out the same as wren`].join('\n');
+  out.output = [...L.prints, out.show === 'play' ? (good ? `♪ ${out.rows[0].samples.length} samples from your own machine, every one the same as wren's` : 'not the same as wren yet')
+    : out.show === 'calls' ? `${good} of ${out.rows.length} answers are right`
+    : `${good} of ${out.rows.length} ${out.show === 'encode' ? 'lines' : 'programs'} come out the same as wren`].join('\n');
   return out;
 }
 
 export function toolsBench(el, ww) {
-  const { h } = ww;
-  const box = h('div', { class: 'chip-tools' }, h('div', { class: 'chip-tools-empty' }, 'press ▶ run: your code is tried on a few programs, next to the real wren'));
-  el.replaceChildren(h('div', { class: 'chip-bench' }, h('div', { class: 'panel-title' }, 'your tool, beside the real wren'), box));
+  const { h, audio, scope } = ww;
+  const title = h('div', { class: 'panel-title' }, 'your tool, beside the real wren');
+  const box = h('div', { class: 'chip-tools' }, h('div', { class: 'chip-tools-empty' }, 'press ▶ run: your code is tried on a few examples, next to the right answers'));
+  el.replaceChildren(h('div', { class: 'chip-bench' }, title, box));
 
   const bytesRow = (label, bytes, other, cls) => h('div', { class: 'chip-tb ' + cls },
     h('span', { class: 'chip-tb-who' }, label),
@@ -44,6 +51,19 @@ export function toolsBench(el, ww) {
       const kids = [h('div', { class: 'chip-tt' }, h('span', { class: 'lamp' + (row.ok ? ' on' : '') }), ' ', row.name.includes('\n') ? 'a program' : row.name)];
       if (row.text && row.text.trim() !== row.name) kids.push(h('pre', { class: 'chip-tsrc' }, row.text.replace(/\n+$/, '')));
       if (row.error) kids.push(h('div', { class: 'chip-terr' }, row.error));
+      if (row.samples) {
+        const canvas = h('canvas', { class: 'scope', width: 800, height: 140 });
+        kids.push(canvas);
+        const n = Math.min(row.samples.length, 400);
+        requestAnimationFrame(() => scope(canvas, Float32Array.from({ length: n * 4 }, (_, i) => (row.samples[i >> 2] - 128) / 128), { color: '#7f9be0' }));
+        return h('div', { class: 'chip-tcard' + (row.ok ? ' ok' : '') }, kids);
+      }
+      if (row.answer) {
+        const say = v => (typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v));
+        if (!row.error) kids.push(h('div', { class: 'chip-tb mine' }, h('span', { class: 'chip-tb-who' }, 'yours'), h('span', { class: 'chip-tb-bytes' }, h('i', { class: row.ok ? '' : 'diff' }, say(row.mine)))));
+        if (!row.ok) kids.push(h('div', { class: 'chip-tb real' }, h('span', { class: 'chip-tb-who' }, 'wanted'), h('span', { class: 'chip-tb-bytes' }, h('i', {}, say(row.real)))));
+        return h('div', { class: 'chip-tcard' + (row.ok ? ' ok' : '') }, kids);
+      }
       if (Array.isArray(row.mine)) kids.push(bytesRow('yours', row.mine, row.real, 'mine'), bytesRow('wren', row.real, null, 'real'));
       else if (row.mine) {
         if (out.show === 'chain' && row.bytes) kids.push(bytesRow('bytes', row.bytes, null, 'real'));
@@ -53,8 +73,16 @@ export function toolsBench(el, ww) {
     }));
   }
   return {
-    async run(code, step = {}) { const out = judgeTools(code, step); draw(out); return out; },
-    stop() {}, destroy() {},
+    async run(code, step = {}) {
+      audio.stopAll();
+      const out = judgeTools(code, step);
+      title.textContent = out.show === 'calls' ? 'your function, on a few examples' : out.show === 'play' ? 'your song, on your own tools' : 'your tool, beside the real wren';
+      draw(out);
+      const row = out.rows[0];
+      if (row && row.samples && row.ok && !audio.muted) audio.play(toAudio(Uint8Array.from(row.samples)), 48000);
+      return out;
+    },
+    stop() { audio.stopAll(); }, destroy() {},
   };
 }
 
@@ -70,7 +98,7 @@ const WHO = {
 
 export function realBench(el, ww) {
   const { h, api } = ww;
-  const box = h('div', { class: 'chip-real' }, h('div', { class: 'chip-tools-empty' }, 'press ▶ run: the Mac compiles your C for a real chip and shows what the compiler made'));
+  const box = h('div', { class: 'chip-real' }, h('div', { class: 'chip-tools-empty' }, 'press ▶ run: your C is compiled for a real chip, here on this computer, and you see what came out'));
   el.replaceChildren(h('div', { class: 'chip-bench' }, box));
   function draw(r) {
     if (!r.ok) { box.replaceChildren(h('div', { class: 'chip-terr' }, r.error || 'that did not compile')); return; }
@@ -92,11 +120,36 @@ export function realBench(el, ww) {
   }
   return {
     async run(code, step = {}) {
-      const r = await compile(api, code, step.targets || ['avr']);
-      r.source = code;
+      const r = await judgeReal(api, code, step);
       draw(r);
       return r;
     },
     stop() {}, destroy() {},
   };
+}
+
+/** compile for the step's chips; when the step has a trial (a C main that calls the learner's function), run that on this
+ *  computer too. A compiler that isn't here never blocks: the recorded listing of the step is shown when there is one. */
+export async function judgeReal(api, code, step = {}) {
+  const targets = step.targets || ['avr'];
+  let r = await compile(api, code, targets);
+  const gone = !r.ok && /isn.t installed|not installed|not found/i.test(r.error || '') && !r.line;
+  if (gone) {
+    const tool = [...new Set(targets.map(t => TARGETS[t].cc.split(' ')[0]))];
+    const rec = step.recorded, same = which => rec && rec[which] && code.trim() === step[which === 'start' ? 'code' : 'solution'].trim();
+    const which = ['start', 'solution'].find(same);
+    r = which ? fromAsm(rec[which], code) : Object.assign(r, { error: `the compiler for this chip (${tool.join(', ')}) isn't on this computer: read the step, and go on` });
+    if (which) r.output = `${tool.join(' and ')} isn't on this computer, so this is a listing recorded earlier from the same code.`;
+    if (!step.trial) r.missing = tool;
+  }
+  r.source = code;
+  if (step.trial && (r.ok || gone)) {
+    const t = await api('c.run', { code: code + '\n#line 1 "trial.c"\n' + step.trial, lang: 'c', mode: 'main' });
+    if (/isn.t installed|not installed|not found/i.test((t && (t.errors || t.error)) || '') && !/error:/.test(t.errors || '')) r.missing = ['a C compiler'];
+    else if (!t || !t.ok) { const p = problem(t && (t.errors || t.error || t.stderr)); r.trialError = p.message; if (p.line) r.line = p.line; }
+    else r.trial = String(t.stdout || '').trim();
+    if (gone && !r.missing) { r.ok = true; r.error = null; r.output = r.output || 'the compiler for the chip isn\'t here, so only your function\'s answers are tried'; }
+    r.output += '\n' + (r.trialError ? '✗ ' + r.trialError : r.trial || '');
+  }
+  return r;
 }

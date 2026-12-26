@@ -54,6 +54,10 @@ const ARM = {
   push: 'push registers', pop: 'pop registers', ldr: 'load a 32-bit word from memory', ldrb: 'load a byte from memory', ldrh: 'load 16 bits from memory',
   ldrsb: 'load a signed byte', ldrsh: 'load signed 16 bits', str: 'store a 32-bit word', strb: 'store a byte', strh: 'store 16 bits',
   uxtb: 'keep only the low 8 bits (the C type is a byte)', uxth: 'keep only the low 16 bits', sxtb: 'stretch a signed byte to 32 bits', sxth: 'stretch signed 16 bits to 32',
+  ssat: 'saturate: hold a signed value inside so many bits', usat: 'saturate: hold a value between 0 and the top of so many bits',
+  ubfx: 'pick out a run of bits', sbfx: 'pick out a run of bits, keeping the sign', uxtab: 'add the low 8 bits', uxtah: 'add the low 16 bits', sxtah: 'add signed 16 bits',
+  smull: 'multiply, 64-bit answer in two registers', umull: 'multiply, 64-bit answer in two registers', smulbb: 'multiply two signed 16-bit halves',
+  ldmia: 'load several registers', stmia: 'store several registers', stmdb: 'store several registers, stepping down: a push', ldrd: 'load two words', strd: 'store two words',
   cbz: 'branch if the register is zero', cbnz: 'branch if the register is not zero', nop: 'nothing', wfi: 'sleep until an interrupt',
   '.word': 'not an instruction: a number kept after the code',
 };
@@ -66,8 +70,17 @@ export function baseOp(op, target) {
   if (b.length > 1 && b[0] === 'b' && COND[b.slice(1)]) return b;                 // bne, beq...
   if (b[0] === 'i' && /^it[te]*$/.test(b)) return 'it';
   if (!ARM[b] && b.endsWith('s') && ARM[b.slice(0, -1)]) b = b.slice(0, -1);      // adds, lsls, movs: the s means "and set the flags"
+  if (!ARM[b] && COND[b.slice(-2)]) {                                              // movcs, uxtbhi: after an it, only if
+    const c = b.slice(0, -2);
+    if (ARM[c]) b = c;
+  }
   return b;
 }
+/** the condition an instruction after an `it` carries: movcs -> 'cs' */
+const onlyIf = (op, b) => { const o = String(op).toLowerCase().replace(/\.[nw]$/, ''), c = o.slice(-2); return b !== 'b' && COND[c] && o === b + c ? c : ''; };
+
+/** the I/O registers of the ATmega328P that the lessons touch (from avr-libc's iom328p.h) */
+const IO = { '0x006f': 'TIMSK1', '0x0080': 'TCCR1A', '0x0081': 'TCCR1B', '0x0088': 'OCR1AL', '0x0089': 'OCR1AH', '0x00b0': 'TCCR2A', '0x00b1': 'TCCR2B', '0x00b3': 'OCR2A', '0x00b4': 'OCR2B' };
 
 /** one instruction in plain words */
 export function gloss(op, args = '', target = 'avr') {
@@ -76,6 +89,8 @@ export function gloss(op, args = '', target = 'avr') {
     let s = AVR[b] || '';
     const two = a.split(',').map(x => x.trim());
     if (b === 'eor' && two.length === 2 && two[0] === two[1]) s = 'exclusive or with itself: the register becomes 0';
+    if ((b === 'cp' || b === 'cpc' || b === 'cpse') && two[1] === 'r1') s = s.replace('compare', 'compare with r1, which always holds 0').replace('with r1, which always holds 0 the next byte up', 'the next byte up with r1 (always 0)');
+    if (b === 'and' && two[0] === two[1]) s = 'and with itself: changes nothing, but sets the flags (is it 0?)';
     if (b === 'adc' && two[1] === 'r1') s = 'add only the carry (r1 always holds 0)';
     if (b === 'adc' && two.length === 2 && two[0] === two[1]) s = 'add a register to itself plus the carry: a shift left with the carry coming in';
     if ((b === 'in' || b === 'out') && /0x3f/i.test(a)) s += ': 0x3f is SREG, the flags';
@@ -97,6 +112,8 @@ export function gloss(op, args = '', target = 'avr') {
   if (/^(ldr|str)/.test(b) && /\], #/.test(a)) s += ', then step the pointer on';
   if (b === 'ldr' && /\[pc/.test(a)) s = 'load a number kept just after the code (an address, usually)';
   if (b === 'bl' && /linker/.test(a)) s = 'call: the way back goes into lr';
+  const c = onlyIf(op, b);
+  if (c && s) s += ', but only if ' + COND[c];
   return s;
 }
 
@@ -132,7 +149,7 @@ export function parseAsm(text, target = 'avr', code = '') {
       if (b === 'rcall' && /^\.\+0$/.test(args)) note = '';
       else if (/^(br\w+|rjmp|rcall)$/.test(b) && /^\.[+-]/.test(args) && to) { args = to[1]; note = ''; }           // rjmp .-16 ; 0xea -> rjmp ea
       else if (/^(call|jmp)$/.test(b) && sym) { args = sym; note = ''; cur.calls.push(sym.replace(/\+.*/, '')); }
-      else if (/^(lds|sts)$/.test(b) && sym) note = sym;                                                    // the C name of the address
+      else if (/^(lds|sts)$/.test(b)) { const io = IO[(args.match(/0x[0-9A-Fa-f]{4}/) || [''])[0].toLowerCase()]; note = io || (/^__DATA/.test(sym) ? '' : sym); }                                                   // the C name of the address
       else if (/^\d+$/.test(note)) note = /0x/i.test(args) ? '= ' + note : '';
       else if (sym) note = sym;
     } else {

@@ -19,7 +19,7 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
 const has = (r, a, z) => (r.wired || []).includes(S.normKey(a) + '>' + S.normKey(z));
 const typeOf = (r, id) => ((r.board && r.board.chips) || []).find(c => c.id === id)?.type;
 const fromType = (r, key, type) => { const w = (r.board.wires || []).find(x => x[1] === key); return w && typeOf(r, S.splitKey(w[0]).id) === type ? w[0] : null; };
-const noOut = 'Nothing is wired to OUT yet: click an output pin (orange ring), then the OUT jack.';
+const noOut = 'Nothing is wired to OUT yet: drag from an output pin (orange ring) to the OUT jack, or click one and then the other.';
 
 // ---- the boards the lessons start from
 const SEQ_STEPS = [45e3, 60e3, 30e3, 40e3, 25e3, 35e3, 50e3, 20e3, 55e3, 33e3];
@@ -104,10 +104,11 @@ export default {
             forum borrowed his name for any homemade synth in that spirit, and shared hundreds of schematics: oscillators,
             dividers, sequencers, chaos.</p>
             <p>On the right is a tiny Lunetta, drawn as a panel: an oscillator module, a divider module, and the output.
-            Orange jacks are outputs, blue jacks are inputs: patch from orange to blue.</p>`,
+            Orange jacks are outputs, blue jacks are inputs: drag from an orange one to a blue one and a cable follows (clicking one, then
+            the other, does the same).</p>`,
           task: 'Press ⏻ to switch on and listen. Then patch one more cable: the divider\'s <b>Q2</b> jack to <b>OUT</b>.',
           code: B([U('U1', '40106', { cells: { 1: osc(rFor(330, 47e-9), 47e-9) } }), U('U2', '4040')], [['U1.2', 'OUT'], ['U1.2', 'U2.10'], ['U2.9', 'OUT']]),
-          check: r => outs(r).length >= 3 ? true : 'Click the jack labelled Q2 on the 4040 module, then the jack on OUT.',
+          check: r => outs(r).length >= 3 ? true : 'Drag from the jack labelled Q2 on the 4040 module to the jack on OUT (or click one, then the other).',
           hints: ['Q2 is the second orange jack after the arrow on the 4040 module. Hover a jack to see its name.'],
           solution: B([U('U1', '40106', { cells: { 1: osc(rFor(330, 47e-9), 47e-9) } }), U('U2', '4040')], [['U1.2', 'OUT'], ['U1.2', 'U2.10'], ['U2.9', 'OUT'], ['U2.7', 'OUT']]),
           sim: { fit: false, view: 'panel' },
@@ -136,11 +137,11 @@ export default {
         {
           say: `<p>Why CMOS? Each output is a pair of transistors, one to the supply and one to ground, never both on. A gate that
             isn't switching draws almost nothing (millionths of an amp), so a battery lasts for ages. And the 4000 series runs on
-            anything from <b>3 V to 15 V</b> (18 V breaks it): relaxed, slow and forgiving, which is just what a homemade
+            anything from <b>3 V to 18 V</b> (20 V is the limit it must never pass): relaxed, slow and forgiving, which is just what a homemade
             instrument needs.</p>`,
           quiz: { q: 'Which battery can run a Lunetta on its own?', options: ['one 1.5 V AA cell', 'a 9 V battery', 'two 12 V batteries in series (24 V)'], answer: 1,
-            why: 'Right: 9 V sits happily inside 3 to 15 V. It\'s the classic Lunetta supply.',
-            wrong: { 0: '1.5 V is under the 3 V minimum: the transistors won\'t switch properly.', 2: '24 V is past the 18 V absolute maximum: smoke.' } },
+            why: 'Right: 9 V sits happily inside 3 to 18 V. It\'s the classic Lunetta supply.',
+            wrong: { 0: '1.5 V is under the 3 V minimum: the transistors won\'t switch properly.', 2: '24 V is past the 20 V absolute maximum: smoke.' } },
         },
       ],
       outro: 'Logic levels, patch cables, and a chip family that runs on a battery. Next: the module every Lunetta starts with.',

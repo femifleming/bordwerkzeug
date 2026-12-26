@@ -1,7 +1,8 @@
 // spectra, going deep: the reference maths for the second chapter. No page, no sound card (node tests it in
-// tests/spectra-deep.test.mjs). The lessons have the learner write each of these; the checks compare or measure.
+// tests/spectra.test.mjs). The lessons have the learner write each of these; the checks compare or measure.
 //
 //   filter(b, a, x)  response(b, a, f)  roots(poly)  resonator(f0, r)  notch(f0, r)  sincLowpass(taps, fc)
+//   lowpass(f0, Q)  peaking(f0, Q, gainDb)  biquad({ b, a })   cookbook biquads, and one that remembers between blocks
 //   wrap(angle)  trueFreq(x, at, k, N, hop)  pvStretch(x, factor, { lock })  readAt(x, ratio)  pitchShift(x, semis)
 //   findPeaks(m, N)  trackPeaks(frames, maxJump)  oscBank(tracks, hop, len, offset)  splitFrame / sinesPlusNoise(x)
 //   autocorr(x, p)  levinson(r, p)  lpc(x, p)  formants(a)  cepstrum(m)  cepEnvelope(m, L)  cepPitch(m)  crossSynth(a, b)
@@ -102,6 +103,38 @@ export function firCentred(h, x) {
     y[n] = s;
   }
   return y;
+}
+
+// ------------------------------------------------------------------ biquads by formula
+// The formulas are Robert Bristow-Johnson's "Audio EQ Cookbook" (a W3C note since 2021), with a[0] divided out.
+
+const cook = (b, a) => ({ b: b.map(v => v / a[0]), a: a.map(v => v / a[0]) });
+
+/** a second-order low-pass; its gain at f0 is Q */
+export function lowpass(f0, Q = Math.SQRT1_2, sr = SR) {
+  const w = TAU * f0 / sr, c = Math.cos(w), al = Math.sin(w) / (2 * Q);
+  return cook([(1 - c) / 2, 1 - c, (1 - c) / 2], [1 + al, -2 * c, 1 - al]);
+}
+
+/** a bell of an equaliser: gainDb at f0, nothing far away */
+export function peaking(f0, Q, gainDb, sr = SR) {
+  const w = TAU * f0 / sr, c = Math.cos(w), al = Math.sin(w) / (2 * Q), A = Math.pow(10, gainDb / 40);
+  return cook([1 + al * A, -2 * c, 1 - al * A], [1 + al / A, -2 * c, 1 - al / A]);
+}
+
+/** a biquad that remembers: a function you hand one block after another (transposed direct form II, two memories) */
+export function biquad({ b, a }) {
+  let s1 = 0, s2 = 0;
+  return x => {
+    const y = new Float64Array(x.length);
+    for (let n = 0; n < x.length; n++) {
+      const v = b[0] * x[n] + s1;
+      s1 = b[1] * x[n] - a[1] * v + s2;
+      s2 = b[2] * x[n] - a[2] * v;
+      y[n] = v;
+    }
+    return y;
+  };
 }
 
 // ------------------------------------------------------------------ 13. the phase vocoder

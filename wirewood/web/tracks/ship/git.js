@@ -58,10 +58,10 @@ export function resolve(w, name) {
   if (!name) return null;
   const at = /^(?:HEAD)?@\{(\d+)\}$/.exec(name);
   if (at) { const e = w.reflog[w.reflog.length - 1 - +at[1]]; return e ? e.id : null; }
-  const hat = /^(.*)\^$/.exec(name);
-  if (hat) { const id = resolve(w, hat[1]); return id ? w.commits[id].parents[0] || null : null; }
-  const m = /^(.*)~(\d+)$/.exec(name);
-  if (m) { let id = resolve(w, m[1]); for (let i = 0; i < +m[2] && id; i++) id = w.commits[id].parents[0] || null; return id; }
+  const hat = /^(.+)\^(\d*)$/.exec(name);                       // X^ is X's first parent, X^2 the second parent of a merge
+  if (hat) { const id = resolve(w, hat[1]); return id ? w.commits[id].parents[(hat[2] || 1) - 1] || null : null; }
+  const m = /^(.+)~(\d*)$/.exec(name);
+  if (m) { let id = resolve(w, m[1]); for (let i = 0; i < +(m[2] || 1) && id; i++) id = w.commits[id].parents[0] || null; return id; }
   if (name === 'HEAD') return headId(w);
   if (w.branches[name]) return w.branches[name];
   if (w.tags[name]) return w.tags[name];
@@ -72,6 +72,7 @@ export function resolve(w, name) {
 
 /** .gitignore: one pattern a line; "dir/" is a folder, * matches within a name, # is a comment */
 export function ignored(w, path) {
+  if (path.startsWith('.git/')) return true;                  // git's own folder is never part of a commit
   const text = w.files['.gitignore'];
   if (text == null) return false;
   for (let p of text.split('\n')) {
@@ -138,22 +139,49 @@ export function stat(from, to) {
 
 // ------------------------------------------------------------------ three-way merge of one file
 
-export function merge3(base, ours, theirs, name) {
+function matching(A, B) {                                     // for each line of A, the line of B it's kept as (or -1)
+  const n = A.length, m = B.length, L = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const map = new Array(n).fill(-1); let i = 0, j = 0;
+  while (i < n && j < m) { if (A[i] === B[j]) map[i++] = j++; else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
+  return map;
+}
+/** base, ours, theirs (text, or undefined for "no file") -> { text, conflict }. Like git: changes to the same lines, or to
+ *  lines right next to each other, are a conflict; lines both sides agree on stay outside the markers. */
+export function merge3(base, ours, theirs, name = 'theirs', mine = 'HEAD') {
   if (ours === theirs) return { text: ours };
   if (ours === base) return { text: theirs };
   if (theirs === base) return { text: ours };
-  if (ours == null || theirs == null) return { conflict: true, text: ours ?? theirs };   // changed on one side, deleted on the other
-  const B = lines(base ?? ''), O = lines(ours), T = lines(theirs);
-  if (base != null && B.length === O.length && B.length === T.length) {        // the same lines, edited: merge line by line
-    const out = []; let conflict = false;
-    for (let i = 0; i < B.length; i++) {
-      if (O[i] === T[i] || T[i] === B[i]) out.push(O[i]);
-      else if (O[i] === B[i]) out.push(T[i]);
-      else { conflict = true; out.push('<<<<<<< HEAD', O[i], '=======', T[i], '>>>>>>> ' + name); }
+  if (ours == null || theirs == null) return { conflict: true, gone: true, text: ours ?? theirs };   // changed on one side, deleted on the other
+  const B = lines(base ?? ''), O = lines(ours), T = lines(theirs), mo = matching(B, O), mt = matching(B, T);
+  const parts = [], eq = (a, b) => a.length === b.length && a.every((x, k) => x === b[k]);
+  const plain = ls => { if (!ls.length) return; const p = parts[parts.length - 1]; if (p && p.same) p.same.push(...ls); else parts.push({ same: [...ls] }); };
+  let b = 0, o = 0, t = 0;
+  const flush = (b2, o2, t2) => {
+    const cb = B.slice(b, b2), co = O.slice(o, o2), ct = T.slice(t, t2);
+    b = b2; o = o2; t = t2;
+    if (eq(co, ct) || eq(ct, cb)) return plain(co);
+    if (eq(co, cb)) return plain(ct);
+    const mm = matching(co, ct); let i = 0, j = 0;             // inside a conflict, pull out the lines both sides wrote
+    for (let k = 0; k <= co.length; k++) {
+      if (k < co.length && mm[k] < 0) continue;
+      const k2 = k < co.length ? mm[k] : ct.length;
+      if (k > i || k2 > j) parts.push({ ours: co.slice(i, k), theirs: ct.slice(j, k2) });
+      if (k < co.length) plain([co[k]]);
+      i = k + 1; j = k2 + 1;
     }
-    return { text: out.join('\n') + '\n', conflict };
+  };
+  for (let i = 0; i < B.length; i++) {
+    if (mo[i] < 0 || mt[i] < 0) continue;                      // not a line all three share
+    flush(i, mo[i], mt[i]); plain([B[i]]); b = i + 1; o = mo[i] + 1; t = mt[i] + 1;
   }
-  return { conflict: true, text: ['<<<<<<< HEAD', ...O, '=======', ...T, '>>>>>>> ' + name].join('\n') + '\n' };
+  flush(B.length, O.length, T.length);
+  for (let k = 1; k < parts.length - 1; k++) {                 // two conflicts at most 3 lines apart are shown as one
+    const [x, m, y] = [parts[k - 1], parts[k], parts[k + 1]];
+    if (m.same && m.same.length <= 3 && x.ours && y.ours) { parts.splice(k - 1, 3, { ours: [...x.ours, ...m.same, ...y.ours], theirs: [...x.theirs, ...m.same, ...y.theirs] }); k--; }
+  }
+  const out = parts.flatMap(p => p.same || ['<<<<<<< ' + mine, ...p.ours, '=======', ...p.theirs, '>>>>>>> ' + name]);
+  return { text: out.length ? out.join('\n') + '\n' : '', conflict: parts.some(p => p.ours) };
 }
 
 // ------------------------------------------------------------------ the commands
@@ -238,7 +266,7 @@ function push(w, args) {
   const pos = args.filter(a => !a.startsWith('-'));
   const tagsToo = args.includes('--tags'), follow = args.includes('--follow-tags'), setUp = args.includes('-u') || args.includes('--set-upstream');
   const lease = args.includes('--force-with-lease');
-  if (args.includes('--force') || args.includes('-f')) fail('This little git doesn\'t do --force: on GitHub it throws away other people\'s (or your other computer\'s) commits. Pull first instead.');
+  const force = args.includes('--force') || args.includes('-f');
   const remote = pos[0] || 'origin';
   const { url, gh } = remoteRepo(w, remote);
   let refs = pos.slice(1);
@@ -253,12 +281,13 @@ function push(w, args) {
       const mine = w.branches[ref], theirs = gh.branches[ref];
       if (lease && theirs && theirs !== mine && !isAncestor(w, theirs, mine) && theirs !== w.tracking[remote + '/' + ref])
         fail(`To ${url}\n ! [rejected]        ${ref} -> ${ref} (stale info)\nerror: failed to push some refs to '${url}'\n(GitHub's ${ref} has moved since your last fetch: someone else pushed. The lease protected their work; fetch and look before you try again.)`);
-      if (EXT.prePush) EXT.prePush(w, gh, mine, url);
-      const forced = lease && theirs && theirs !== mine && !isAncestor(w, theirs, mine);
+      if (EXT.prePush) EXT.prePush(w, gh, mine, url, ref);
+      const forced = (lease || force) && theirs && theirs !== mine && !isAncestor(w, theirs, mine);
       if (forced) out.push(` + ${short(theirs)}...${short(mine)} ${ref} -> ${ref} (forced update)`);
       else if (theirs && theirs !== mine && !isAncestor(w, theirs, mine)) {
-        out.push(` ! [rejected]        ${ref} -> ${ref} (fetch first)`, `error: failed to push some refs to '${url}'`,
-          `hint: Updates were rejected because the remote contains work that you do not`, `hint: have locally. Integrate the remote changes (e.g.`, `hint: 'git pull') before pushing again.`);
+        out.push(` ! [rejected]        ${ref} -> ${ref} (${theirs === w.tracking[remote + '/' + ref] ? 'non-fast-forward' : 'fetch first'})`, `error: failed to push some refs to '${url}'`,
+          ...(theirs === w.tracking[remote + '/' + ref] ? ['hint: Updates were rejected because the tip of your current branch is behind', 'hint: its remote counterpart. If you want to integrate the remote changes,', "hint: use 'git pull' before pushing again."]
+            : ['hint: Updates were rejected because the remote contains work that you do not', 'hint: have locally. If you want to integrate the remote changes, use', "hint: 'git pull' before pushing again."]));
         fail(out.join('\n'));
       }
       if (!forced) out.push(theirs === mine ? `   ${short(mine)}  ${ref} -> ${ref} (up to date)` : theirs ? `   ${short(theirs)}..${short(mine)}  ${ref} -> ${ref}` : ` * [new branch]      ${ref} -> ${ref}`);
@@ -272,6 +301,7 @@ function push(w, args) {
   return out.join('\n');
 }
 function pushTag(w, gh, t, out) {
+  if (EXT.prePush) EXT.prePush(w, gh, w.tags[t], '', null);
   if (gh.tags[t] && gh.tags[t] !== w.tags[t]) fail(` ! [rejected]        ${t} -> ${t} (already exists)\n(that tag already means another commit on GitHub: make a new version instead of moving an old one)`);
   if (gh.tags[t] === w.tags[t]) return;
   gh.tags[t] = w.tags[t];
@@ -279,9 +309,10 @@ function pushTag(w, gh, t, out) {
   out.push(` * [new tag]         ${t} -> ${t}`);
 }
 
-function fetch(w, remote = 'origin') {
+function fetch(w, remote = 'origin', prune = false) {
   const { url, gh } = remoteRepo(w, remote);
   const out = [];
+  if (prune) for (const t of Object.keys(w.tracking)) if (t.startsWith(remote + '/') && !gh.branches[t.slice(remote.length + 1)]) { delete w.tracking[t]; out.push(` - [deleted]         (none)     -> ${t}`); }
   for (const [b, id] of Object.entries(gh.branches)) {
     const was = w.tracking[remote + '/' + b];
     if (was !== id) out.push(was ? `   ${short(was)}..${short(id)}  ${b}       -> ${remote}/${b}` : ` * [new branch]      ${b}       -> ${remote}/${b}`);
@@ -291,15 +322,19 @@ function fetch(w, remote = 'origin') {
   return out.length ? `From ${url}\n` + out.join('\n') : '';
 }
 
-function doMerge(w, name, label = name) {
+/** how: { noff, ffonly, squash, msg } */
+function doMerge(w, name, label = name, how = {}) {
   const theirs = resolve(w, name);
   if (!theirs) fail(`merge: ${name} - not something we can merge`);
   const ours = headId(w);
   if (w.merging) fail('error: Merging is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use \'git add <file>\'\nhint: as appropriate to mark resolution and make a commit.');
   if (isAncestor(w, theirs, ours)) return 'Already up to date.';
-  if (!ours || isAncestor(w, ours, theirs)) {
+  const ahead = !ours || isAncestor(w, ours, theirs);
+  if (how.ffonly && !ahead) fail("hint: Diverging branches can't be fast-forwarded, you need to either:\nhint:\nhint: \tgit merge --no-ff\nhint:\nhint: or:\nhint:\nhint: \tgit rebase\nfatal: Not possible to fast-forward, aborting.");
+  if (ahead && !how.noff) {
     const from = headTree(w), to = treeOf(w, theirs);
     moveTo(w, from, to, 'merge');
+    if (how.squash) return `Updating ${short(ours)}..${short(theirs)}\nFast-forward\nSquash commit -- not updating HEAD\n${stat(from, to)}`;
     setHead(w, theirs);
     return `Updating ${short(ours)}..${short(theirs)}\nFast-forward\n${stat(from, to)}`;
   }
@@ -310,15 +345,16 @@ function doMerge(w, name, label = name) {
   for (const p of [...new Set([...Object.keys(base), ...Object.keys(O), ...Object.keys(T)])].sort()) {
     const m = merge3(base[p], O[p], T[p], label);
     if (O[p] !== T[p] && base[p] != null && O[p] !== base[p] && T[p] !== base[p]) out.push('Auto-merging ' + p);
-    if (m.conflict) { conflicts.push(p); w.files[p] = m.text; out.push('CONFLICT (content): Merge conflict in ' + p); continue; }
+    if (m.conflict) { conflicts.push(p); w.files[p] = m.text; out.push(m.gone ? `CONFLICT (modify/delete): ${p} deleted in ${O[p] == null ? 'HEAD' : label} and modified in ${O[p] == null ? label : 'HEAD'}.` : `CONFLICT (${base[p] == null ? 'add/add' : 'content'}): Merge conflict in ${p}`); continue; }
     if (m.text == null) { delete w.files[p]; delete w.index[p]; } else { w.files[p] = m.text; w.index[p] = m.text; }
   }
   if (conflicts.length) {
-    w.merging = { theirs, name: label }; conflicts.forEach(p => w.unmerged.add(p));
+    w.merging = { theirs, name: label, squash: !!how.squash }; conflicts.forEach(p => w.unmerged.add(p));
     out.push('Automatic merge failed; fix conflicts and then commit the result.');
     return out.join('\n');          // git says this with exit code 1; here the script goes on so you can fix it
   }
-  const id = makeCommit(w, `Merge branch '${label}'`, [ours, theirs]);
+  if (how.squash) return out.concat('Squash commit -- not updating HEAD', 'Automatic merge went well; stopped before committing as requested').join('\n');
+  const id = makeCommit(w, how.msg ?? `Merge ${w.tracking[label] ? 'remote-tracking branch' : w.tags[label] ? 'tag' : 'branch'} '${label}'`, [ours, theirs]);
   setHead(w, id);
   return out.concat("Merge made by the 'ort' strategy.", stat(O, w.index)).join('\n');
 }
@@ -355,11 +391,25 @@ function git(w, a) {
       return `rm '${p}'`;
     }
     case 'restore': {
-      const staged = args.includes('--staged'), ps = args.filter(x => !x.startsWith('-'));
+      const ps = []; let from = null;
+      for (let i = 0; i < args.length; i++) {
+        const x = args[i];
+        if (x === '-s' || x === '--source') from = args[++i]; else if (x.startsWith('--source=')) from = x.slice(9);
+        else if (x !== '--' && !x.startsWith('-')) ps.push(x);
+      }
+      const staged = args.includes('--staged') || args.includes('-S'), folder = !staged || args.includes('--worktree') || args.includes('-W');
       if (!ps.length) fail('fatal: you must specify path(s) to restore');
+      const src = from != null ? resolve(w, from) : null;
+      if (from != null && !src) fail(`fatal: could not resolve ${from}`);
+      const tree = src ? treeOf(w, src) : staged ? headTree(w) : w.index;
+      const all = [...new Set([...Object.keys(tree), ...Object.keys(w.index)])];
       for (const p of ps) {
-        if (staged) { const h = headTree(w)[p]; if (h == null) delete w.index[p]; else w.index[p] = h; }
-        else { if (w.index[p] == null) fail(`error: pathspec '${p}' did not match any file(s) known to git`); w.files[p] = w.index[p]; }
+        const hit = p === '.' ? all : all.filter(f => f === p || f.startsWith(p.replace(/\/?$/, '/')));
+        if (!hit.length) fail(`error: pathspec '${p}' did not match any file(s) known to git`);
+        for (const f of hit) {
+          if (staged) { if (tree[f] == null) delete w.index[f]; else w.index[f] = tree[f]; w.unmerged.delete(f); }
+          if (folder) { if (tree[f] == null) delete w.files[f]; else w.files[f] = tree[f]; }
+        }
       }
       return '';
     }
@@ -375,7 +425,7 @@ function git(w, a) {
       const parent = headId(w);
       if (!w.merging && same(w.index, treeOf(w, parent))) fail(status(w) + (Object.keys(w.files).some(p => w.files[p] !== w.index[p]) ? '\n(nothing is staged: git add the files first, or use git commit -am)' : ''));
       const parents = parent ? [parent] : [];
-      if (w.merging) parents.push(w.merging.theirs);
+      if (w.merging && !w.merging.squash) parents.push(w.merging.theirs);
       const from = treeOf(w, parent);
       const id = makeCommit(w, msg, parents);
       setHead(w, id); w.merging = null;
@@ -407,11 +457,21 @@ function git(w, a) {
         const b = pos[0];
         if (!w.branches[b]) fail(`error: branch '${b}' not found.`);
         if (b === w.head) fail(`error: Cannot delete branch '${b}' checked out at '.'`);
-        if (args.includes('-d') && !isAncestor(w, w.branches[b], headId(w))) fail(`error: The branch '${b}' is not fully merged.\n(merge it first, or use -D to throw it away)`);
+        if (args.includes('-d') && !isAncestor(w, w.branches[b], headId(w))) fail(`error: the branch '${b}' is not fully merged\nhint: If you are sure you want to delete it, run 'git branch -D ${b}'`);
         const id = w.branches[b]; delete w.branches[b];
         return `Deleted branch ${b} (was ${short(id)}).`;
       }
-      if (!pos.length) return Object.keys(w.branches).sort().map(b => (b === w.head ? '* ' : '  ') + b).join('\n') || `(no branches yet: ${w.head} appears with the first commit)`;
+      if (args.includes('--show-current')) return w.detached ? '' : w.head;
+      if (args.includes('-m') || args.includes('-M')) {
+        const [x, y] = pos.length > 1 ? pos : [w.head, pos[0]];
+        if (!w.branches[x]) fail(`error: no branch named '${x}'`);
+        if (w.branches[y]) fail(`fatal: a branch named '${y}' already exists`);
+        w.branches[y] = w.branches[x]; delete w.branches[x]; if (w.head === x) w.head = y;
+        if (w.upstream[x]) { w.upstream[y] = w.upstream[x]; delete w.upstream[x]; }
+        return '';
+      }
+      if (!pos.length) return [...(w.detached ? [`* (HEAD detached at ${short(w.detached)})`] : []), ...Object.keys(w.branches).sort().map(b => (b === w.head && !w.detached ? '* ' : EXT.elsewhere && EXT.elsewhere(w, b) ? '+ ' : '  ') + b),
+        ...(args.includes('-a') || args.includes('-r') ? Object.keys(w.tracking).sort().map(b => '  remotes/' + b) : [])].join('\n') || `(no branches yet: ${w.head} appears with the first commit)`;
       const b = pos[0];
       if (!headId(w)) fail(`fatal: not a valid object name: '${w.head}'\n(make the first commit before a branch: a branch points at a commit)`);
       if (!/^[\w./-]+$/.test(b) || b.includes('..')) fail(`fatal: '${b}' is not a valid branch name`);
@@ -423,6 +483,7 @@ function git(w, a) {
       const create = args.includes('-c') || args.includes('-b');
       if (cmd === 'checkout' && args[0] === '--') return git(w, ['restore', ...args.slice(1)]);
       const [b, startAt] = args.filter(x => !x.startsWith('-'));
+      if (args.includes('-') && w.previous && w.branches[w.previous]) return git(w, [cmd, w.previous]);
       if (!b) fail(`fatal: missing branch name; try -${cmd === 'switch' ? 'c' : 'b'}`);
       if (create) {
         if (w.branches[b]) fail(`fatal: a branch named '${b}' already exists`);
@@ -430,7 +491,7 @@ function git(w, a) {
         const from = startAt ? resolve(w, startAt) : headId(w);
         if (!from) fail(`fatal: invalid reference: ${startAt}`);
         moveTo(w, headTree(w), treeOf(w, from), 'checkout');
-        w.branches[b] = from; w.head = b; w.detached = null;
+        w.previous = w.head; w.branches[b] = from; w.head = b; w.detached = null;
         return `Switched to a new branch '${b}'`;
       }
       if (!w.branches[b]) {
@@ -439,8 +500,9 @@ function git(w, a) {
         else fail(`fatal: invalid reference: ${b}` + (w.tags[b] ? `\n(${b} is a tag: tags don't move, so you can't work "on" one. Make a branch from it: git switch -c fix ${b})` : ''));
       }
       if (b === w.head && !w.detached) return `Already on '${b}'`;
+      if (EXT.elsewhere && EXT.elsewhere(w, b)) fail(`fatal: '${b}' is already used by worktree at '${EXT.elsewhere(w, b)}'`);
       moveTo(w, headTree(w), treeOf(w, w.branches[b]), 'checkout');
-      w.head = b; w.detached = null;
+      w.previous = w.head; w.head = b; w.detached = null;
       return `Switched to branch '${b}'`;
     }
     case 'merge': {
@@ -451,20 +513,24 @@ function git(w, a) {
         w.index = clone(t); w.merging = null; w.unmerged.clear();
         return '';
       }
-      const name = args.filter(x => !x.startsWith('-'))[0];
+      const mi = args.indexOf('-m'), name = args.filter((x, i) => !x.startsWith('-') && !(mi >= 0 && i === mi + 1))[0];
+      if (args.includes('--squash') && args.includes('--no-ff')) fail("fatal: options '--squash' and '--no-ff.' cannot be used together");
       if (!name) fail('fatal: No remote for the current branch.\n(say what to merge: git merge NAME)');
       if (!headId(w)) fail('fatal: can\'t merge into a branch with no commits yet');
-      return doMerge(w, name);
+      return doMerge(w, name, name, { noff: args.includes('--no-ff'), ffonly: args.includes('--ff-only'), squash: args.includes('--squash'), msg: mi >= 0 ? args[mi + 1] : null });
     }
     case 'tag': {
       const pos = []; let msg = null;
       for (let i = 0; i < args.length; i++) { if (args[i] === '-m') { msg = args[++i]; continue; } if (!args[i].startsWith('-')) pos.push(args[i]); }
       if (args.includes('-d')) { const t = pos[0]; if (!w.tags[t]) fail(`error: tag '${t}' not found.`); const id = w.tags[t]; delete w.tags[t]; return `Deleted tag '${t}' (was ${short(id)})`; }
-      if (!pos.length) return Object.keys(w.tags).sort(compareTagNames).join('\n');
+      if (args.includes('-l') || args.includes('--list') || !pos.length) {
+        const re = new RegExp('^' + (pos[0] || '*').replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+        return Object.keys(w.tags).filter(t => re.test(t)).sort(compareTagNames).join('\n');
+      }
       const t = pos[0];
       if (!headId(w)) fail('fatal: Failed to resolve \'HEAD\' as a valid ref.\n(a tag names a commit: commit something first)');
       if (w.tags[t]) fail(`fatal: tag '${t}' already exists`);
-      if (!/^[\w.+-]+$/.test(t)) fail(`fatal: '${t}' is not a valid tag name.`);
+      if (!/^[\w.+/-]+$/.test(t)) fail(`fatal: '${t}' is not a valid tag name.`);
       const at = resolve(w, pos[1] || 'HEAD');
       if (!at) fail(`fatal: Failed to resolve '${pos[1]}' as a valid ref.`);
       w.tags[t] = at;
@@ -486,13 +552,19 @@ function git(w, a) {
       break;
     }
     case 'push': return push(w, args);
-    case 'fetch': return fetch(w, args[0]);
+    case 'fetch': {
+      const prune = args.includes('--prune') || args.includes('-p'), names = args.includes('--all') ? Object.keys(w.remotes) : [args.find(x => !x.startsWith('-'))];
+      return names.map(n => fetch(w, n, prune)).filter(Boolean).join('\n');
+    }
     case 'pull': {
-      const remote = args.filter(x => !x.startsWith('-'))[0] || 'origin';
-      const f = fetch(w, remote);
-      const up = 'origin/' + (args.filter(x => !x.startsWith('-'))[1] || w.head);
+      const pos = args.filter(x => !x.startsWith('-')), known = w.upstream[w.head] ? /^([^/]+)\/(.+)$/.exec(w.upstream[w.head]) : null;
+      const remote = pos[0] || (known ? known[1] : 'origin');
+      const f = fetch(w, remote), up = remote + '/' + (pos[1] || (known && known[1] === remote ? known[2] : w.head));
       if (!w.tracking[up]) fail(`${f}\nThere is no tracking information for the current branch.\n(push it first: git push -u origin ${w.head})`);
-      return [f, doMerge(w, up, up)].filter(Boolean).join('\n');
+      if (args.includes('--rebase')) return [f, EXT.git.rebase(w, [up])].filter(Boolean).join('\n');
+      const apart = headId(w) && !isAncestor(w, headId(w), w.tracking[up]) && !isAncestor(w, w.tracking[up], headId(w));
+      if (args.includes('--ff-only') && apart) fail(`${f}\nfatal: Not possible to fast-forward, aborting.`);
+      return [f, doMerge(w, up, up, { msg: `Merge branch '${up.slice(remote.length + 1)}' of ${w.remotes[remote].replace(/\.git$/, '')}` })].filter(Boolean).join('\n');
     }
     default:
       if (EXT.git[cmd]) return EXT.git[cmd](w, args);
@@ -567,7 +639,7 @@ function gh(w, a) {
 
 // ------------------------------------------------------------------ the shell around them
 
-function shell(w, a, raw) {
+export function shell(w, a, raw) {
   const [cmd, ...args] = a;
   const redir = args.findIndex(x => x === '>' || x === '>>');
   if (cmd === 'echo') {
@@ -578,17 +650,24 @@ function shell(w, a, raw) {
     w.files[f] = args[redir] === '>>' && w.files[f] != null ? w.files[f] + text : text;
     return '';
   }
+  if (redir > 0) {                                              // any other command > file
+    const f = args[redir + 1]; if (!f) fail('zsh: parse error near `\\n\'');
+    const text = shell(w, [cmd, ...args.slice(0, redir)], raw).replace(/\n?$/, '\n');
+    w.files[f] = args[redir] === '>>' && w.files[f] != null ? w.files[f] + text : text;
+    return '';
+  }
+  if (redir === 0 && cmd === 'cat' && args[1]) { w.files[args[1]] = (args[0] === '>>' ? w.files[args[1]] || '' : '') + (w.stdin ?? ''); return ''; }
   switch (cmd) {
     case 'cat': return args.map(f => { if (EXT.cat) { const v = EXT.cat(w, f); if (v != null) return v; } if (w.files[f] == null) fail(`cat: ${f}: No such file or directory`); return w.files[f].replace(/\n$/, ''); }).join('\n');
-    case 'ls': { const all = args.includes('-a'); return Object.keys(w.files).sort().filter(f => all || !f.startsWith('.')).concat(all && w.repo ? ['.git/'] : []).join('\n'); }
+    case 'ls': { const all = args.includes('-a'); return Object.keys(w.files).sort().filter(f => !f.startsWith('.git/') && (all || !f.startsWith('.'))).concat(all && w.repo ? ['.git/'] : []).join('\n'); }
     case 'touch': for (const f of args) if (w.files[f] == null) w.files[f] = ''; return '';
     case 'rm': for (const f of args.filter(x => !x.startsWith('-'))) { if (w.files[f] == null) fail(`rm: ${f}: No such file or directory`); delete w.files[f]; } return '';
     case 'mv': case 'cp': {
       const [x, y] = args;
       if (w.files[x] == null) fail(`${cmd}: ${x}: No such file or directory`);
-      w.files[y] = w.files[x]; if (cmd === 'mv') delete w.files[x]; return '';
+      w.files[y] = w.files[x]; if (w.exec && w.exec[x]) w.exec[y] = true; if (cmd === 'mv') delete w.files[x]; return '';
     }
-    case 'mkdir': return '';
+    case 'mkdir': return '';                                    // folders appear with the files in them
     case 'zip': {
       const pos = args.filter(x => !x.startsWith('-'));
       const out = pos[0], ins = pos.slice(1);
@@ -602,11 +681,11 @@ function shell(w, a, raw) {
       const files = args.filter(x => !x.startsWith('-') && x !== '256');
       return files.map(f => { if (w.files[f] == null) fail(`${cmd}: ${f}: No such file or directory`); return `${sha256(w.files[f])}  ${f}`; }).join('\n');
     }
-    case 'pwd': return '/Users/you/glimmer';
+    case 'pwd': return w.cwd || '/Users/you/glimmer';
     case 'clear': return '';
     case 'git': return EXT.around ? EXT.around(w, args, git) : git(w, args);
     case 'gh': return gh(w, args);
-    default: if (EXT.shell[cmd]) return EXT.shell[cmd](w, args, a); if (EXT.program) { const r = EXT.program(w, cmd, args); if (r !== undefined) return r; } fail(`zsh: command not found: ${cmd}` + (/^(cd|vim?|nano|code|open)$/.test(cmd) ? `\n(this pretend Terminal has one folder and no editors: make files with echo "text" > file)` : ''));
+    default: if (EXT.shell[cmd]) return EXT.shell[cmd](w, args, a); if (EXT.program) { const r = EXT.program(w, cmd, args); if (r !== undefined) return r; } fail(`zsh: command not found: ${cmd}` + (/^(cd|vim?|nano|code|open)$/.test(cmd) ? `\n(this pretend Terminal has no editors, and stays in the project's folder: make files with echo "text" > file)` : ''));
   }
   return raw;
 }
@@ -619,6 +698,24 @@ export function runScript(w, text) {
     const line = src[i].trim();
     if (!line || line.startsWith('#')) continue;
     let a;
+    const here = /<<\s*(['"]?)(\w+)\1/.exec(line);           // cat > file <<'END' ... END: the lines until END are the file
+    if (here) {
+      const end = src.findIndex((l, k) => k > i && l === here[2]);
+      if (end < 0) return { ok: false, output: out.join('\n'), error: `the text after << ${here[2]} never ends: put ${here[2]} alone on a line, with nothing before it`, line: i + 1 };
+      out.push(...src.slice(i, end + 1).map((l, k) => (k ? '> ' : '$ ') + l));
+      w.stdin = src.slice(i + 1, end).map(l => l + '\n').join('');
+      const at = i + 1; i = end;
+      try { const r = shell(w, words(line.replace(here[0], '')), ''); if (r) out.push(r); }
+      catch (e) { if (!(e instanceof Fail)) throw e; return { ok: false, output: out.join('\n'), error: e.message, line: at }; }
+      finally { w.stdin = null; }
+      continue;
+    }
+    if (EXT.pipeline && EXT.pipeline.test(line)) {
+      out.push('$ ' + line);
+      const r = EXT.pipeline.run(w, line); if (r.out) out.push(r.out);
+      if (r.code) return { ok: false, output: out.join('\n'), error: r.say || `that line ended with exit status ${r.code}`, line: i + 1 };
+      continue;
+    }
     try { a = words(line); } catch (e) { return { ok: false, output: out.join('\n'), error: e.message, line: i + 1 }; }
     if (!a.length) continue;
     out.push('$ ' + line);

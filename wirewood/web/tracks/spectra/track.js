@@ -9,6 +9,9 @@
 //   bench.js     the benches: lab (draws), leak (a window toy), c (clang on the Mac)
 //   checks.js    helpers the checks share
 //   lessons1-4.js, puzzles.js (lessons4.js: Neurosonde 1.3's microsound engines and gain staging, + a puzzle)
+//   deep.js      the reference maths of the second chapter, going deep
+//   lessons-deep.js (poles and zeros, the phase vocoder), lessons-deep2.js (biquads, sines plus noise),
+//   lessons-deep3.js (source and filter, changing rates), lessons-deep4.js (a quell of your own), puzzles-deep.js
 import { labBench, leakBench, cBench, leakage, drawGram } from './bench.js';
 import { runLab } from './lab.js';
 import * as D from './dsp.js';
@@ -17,11 +20,16 @@ import { windows, stftLesson, mel } from './lessons2.js';
 import { partials, convolution, freezeFollow } from './lessons3.js';
 import { microsound, gainStaging, wavesetPuzzle } from './lessons4.js';
 import { puzzles } from './puzzles.js';
+import { poles, vocoder } from './lessons-deep.js';
+import { biquads, sinesNoise } from './lessons-deep2.js';
+import { sourceFilter, rates } from './lessons-deep3.js';
+import { quell } from './lessons-deep4.js';
+import { deepPuzzles } from './puzzles-deep.js';
 
 const JS_RULES = [
   [/\/\/.*/, 'c'], [/\/\*[\s\S]*?\*\//, 'c'], [/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/, 's'],
   [/\b(?:let|const|var|function|return|if|else|for|while|of|in|new|true|false|null|undefined|break|continue)\b/, 'k'],
-  [/\b(?:SR|Math\.PI|hit|voice|tune|mystery|phone)\b/, 'v'],
+  [/\b(?:SR|Math\.PI|hit|voice|tune|mystery|phone|vowels|harsh)\b/, 'v'],
   [/\b\d+(?:\.\d+)?(?:e-?\d+)?\b/, 'n'], [/[A-Za-z_$][\w$]*(?=\s*\()/, 'f'], [/[{}()[\];,.]/, 'p'],
 ];
 const LAB_LANG = {
@@ -32,7 +40,10 @@ const LAB_LANG = {
     'print', 'show', 'spectrum', 'gram', 'waterfall', 'ir', 'picture', 'play', 'rand', 'SR',
     'fft', 'ifft', 'mags', 'hann', 'blackman', 'stft', 'strength', 'chirp', 'convolve', 'fastConvolve', 'partConvolve',
     'hzToMel', 'melToHz', 'melEdges', 'melBands', 'additive', 'paint', 'listen', 'freeze', 'yin', 'art', 'peaks', 'db',
-    'hit', 'voice', 'tune', 'mystery', 'phone'],
+    'zplane', 'curve', 'filter', 'response', 'roots', 'resonator', 'notch', 'sincLowpass', 'lowpass', 'peaking', 'biquad',
+    'wrap', 'pvStretch', 'findPeaks', 'trackPeaks', 'oscBank', 'autocorr', 'levinson', 'lpc', 'formants', 'cepstrum', 'cepEnvelope',
+    'alias', 'decimate', 'upsample', 'resample', 'analytic', 'freqShift', 'stream', 'boxSmooth', 'excess', 'knee', 'glide', 'bandLevel',
+    'hit', 'voice', 'tune', 'mystery', 'phone', 'vowels', 'harsh'],
   snippets: { for: 'for (let n = 0; n < $; n++) {\n  \n}', fn: 'function $() {\n  \n}', if: 'if ($) {\n  \n}',
     sine: 'Math.sin(2 * Math.PI * $ * n / SR)', frame: 'let frame = new Float64Array(N)\nfor (let n = 0; n < N; n++) frame[n] = x[start + n] * w[n]' },
   comment: '//', pairs: '()[]{}""\'\'',
@@ -54,16 +65,23 @@ export default {
     YIN, the pitch tracker behind Neurosonde's ear tones.</p>
     <p>Then what Neurosonde 1.3 added: Curtis Roads' <b>microsound</b> (grains, FOF formants, Wishart's wavesets) and
     <b>gain staging</b> that never jumps.</p>
+    <p>The second chapter goes deep. Filters from their poles and zeros, from formulas and from sincs; the phase vocoder
+    done properly; a sound as moving sines plus noise; a voice as a buzz through a filter; sample rates changed without
+    aliasing. It ends with a resonance suppressor that runs in blocks like a plug-in, after your <b>Quell</b>.</p>
     <p>No libraries: everything the lab lends you, you'll have written first.</p>`,
   benches: { lab: labBench, leak: leakBench, c: cBench },
 
-  lessons: [sines, dftLesson, fftLesson, windows, stftLesson, mel, partials, convolution, freezeFollow, microsound, gainStaging],
+  lessons: [sines, dftLesson, fftLesson, windows, stftLesson, mel, partials, convolution, freezeFollow, microsound, gainStaging,
+    poles, biquads, vocoder, sinesNoise, sourceFilter, rates, quell],
 
   playground: { bench: 'lab', lang: 'spectra', file: 'spectra.js',
     about: `<p>The spectral sketchbook. Everything the lessons built is lent here: <code>fft ifft mags hann stft
       strength chirp convolve fastConvolve partConvolve melEdges melBands additive paint listen freeze yin art peaks</code>,
-      and the sounds <code>hit voice tune mystery phone</code>. Draw with <code>show spectrum gram waterfall ir
-      picture</code>, hear with <code>play</code>.</p>
+      and the sounds <code>hit voice tune mystery phone vowels harsh</code>. Draw with <code>show spectrum gram waterfall ir
+      picture zplane curve</code>, hear with <code>play</code>.</p>
+      <p>From the second chapter: <code>filter response roots resonator notch sincLowpass lowpass peaking biquad pvStretch
+      findPeaks trackPeaks oscBank autocorr levinson lpc formants cepstrum cepEnvelope alias decimate upsample resample
+      analytic freqShift stream boxSmooth excess knee glide bandLevel</code>.</p>
       <p>The starter is a <b>robot voice</b>: every frame keeps its magnitudes but loses its phases (all set to zero),
       so each frame comes out as one buzz, and the hop (256 samples) becomes the pitch: 48000 / 256 = 187.5 Hz.
       Change the hop. Then try a freeze, or a picture, or a room.</p>`,
@@ -95,7 +113,7 @@ play(out)
 // ir(room); play(fastConvolve(tune, room))
 ` },
 
-  puzzles: [...puzzles, wavesetPuzzle],
+  puzzles: [...puzzles, wavesetPuzzle, ...deepPuzzles],
 
   tests: [
     { name: 'the lab runs code, keeps your names and lends its words', run: async () => {
@@ -127,9 +145,9 @@ play(out)
       const el = lab(); document.body.append(el);
       const b = labBench(el, ww, {});
       const r = await b.run(`show(hit)\nspectrum(fft(new Float64Array(64)))\ngram(stft(chirp(100, 2000, 0.3), 512, 128), { colour: d => 'hsl(200, 80%, ' + (100 + d) + '%)' })
-ir(hit)\npicture(art(['#.', '.#']))\nwaterfall(stft(hit, 256, 64), hit, { hop: 64 })`);
+ir(hit)\npicture(art(['#.', '.#']))\nwaterfall(stft(hit, 256, 64), hit, { hop: 64 })\nzplane([1, 0, -1], [1, -1.8, 0.9])\ncurve([1, 0, -1], [1, -1.8, 0.9], { top: 8000 })`);
       b.destroy(); el.remove();
-      return r.ok && ['wave', 'spectrum', 'gram', 'ir', 'picture', 'waterfall'].every(k => r.shown[k]) ? true : r.error || Object.keys(r.shown).join(',');
+      return r.ok && ['wave', 'spectrum', 'gram', 'ir', 'picture', 'waterfall', 'zplane'].every(k => r.shown[k]) ? true : r.error || Object.keys(r.shown).join(',');
     } },
     { name: 'a spectrogram with your colours paints them', run: async () => {
       const c = document.createElement('canvas'); c.width = 40; c.height = 20;
@@ -142,6 +160,8 @@ ir(hit)\npicture(art(['#.', '.#']))\nwaterfall(stft(hit, 256, 64), hit, { hop: 6
   links: [
     ['3Blue1Brown: But what is the Fourier transform?', 'https://www.youtube.com/watch?v=spUNpyF58BY'],
     ['Steven W. Smith: The Scientist and Engineer\'s Guide to DSP', 'https://www.dspguide.com/pdfbook.htm'],
+    ['Robert Bristow-Johnson: Audio EQ Cookbook (W3C)', 'https://www.w3.org/TR/audio-eq-cookbook/'],
+    ['Julius O. Smith: Introduction to Digital Filters', 'https://ccrma.stanford.edu/~jos/filters/'],
     ['Julius O. Smith: Spectral Audio Signal Processing', 'https://ccrma.stanford.edu/~jos/sasp/'],
     ['de Cheveigné & Kawahara: YIN (2002)', 'http://audition.ens.fr/adc/pdf/2002_JASA_YIN.pdf'],
     ['Curtis Roads: Microsound (MIT Press, 2001)', 'https://mitpress.mit.edu/9780262681544/microsound/'],

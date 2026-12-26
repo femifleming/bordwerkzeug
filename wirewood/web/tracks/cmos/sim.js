@@ -51,7 +51,7 @@ export const CHIPS = {
     pin: p({ 1: 'X4', 2: 'X6', 3: 'X', 4: 'X7', 5: 'X5', 6: 'INH', 7: 'VEE', 8: 'VSS', 9: 'C', 10: 'B', 11: 'A', 12: 'X3', 13: 'X0', 14: 'X1', 15: 'X2', 16: 'VDD' }),
     outs: [3], ins: [1, 2, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15] },
   '4015': { name: 'CD4015', what: 'two 4-stage shift registers', pins: 16,
-    pin: p({ 1: 'CLK B', 2: 'Q4A', 3: 'Q3A', 4: 'Q2A', 5: 'Q1A', 6: 'RST A', 7: 'D A', 8: 'VSS', 9: 'CLK A', 10: 'Q4B', 11: 'Q3B', 12: 'Q2B', 13: 'Q1B', 14: 'RST B', 15: 'D B', 16: 'VDD' }),
+    pin: p({ 1: 'CLK B', 2: 'Q4B', 3: 'Q3A', 4: 'Q2A', 5: 'Q1A', 6: 'RST A', 7: 'D A', 8: 'VSS', 9: 'CLK A', 10: 'Q4A', 11: 'Q3B', 12: 'Q2B', 13: 'Q1B', 14: 'RST B', 15: 'D B', 16: 'VDD' }),
     outs: [2, 3, 4, 5, 10, 11, 12, 13], ins: [1, 6, 7, 9, 14, 15] },
   '4070': { name: 'CD4070', what: 'four XOR gates', pins: 14,
     pin: p({ 1: 'A1', 2: 'B1', 3: 'Y1', 4: 'Y2', 5: 'A2', 6: 'B2', 7: 'VSS', 8: 'A3', 9: 'B3', 10: 'Y3', 11: 'Y4', 12: 'A4', 13: 'B4', 14: 'VDD' }),
@@ -103,7 +103,7 @@ const DEFAULT_IN = { '4017': { 13: 0, 15: 0 }, '4040': { 11: 0 }, '4024': { 2: 0
 const FF = [{ q: 1, nq: 2, clk: 3, r: 4, d: 5, s: 6 }, { q: 13, nq: 12, clk: 11, r: 10, d: 9, s: 8 }];
 const SW = [[1, 13, 2], [4, 5, 3], [8, 6, 9], [11, 12, 10]];             // 4066: [in, control, out]
 const MUX = [13, 14, 15, 12, 1, 5, 2, 4];                                 // 4051: X0..X7
-const SR4 = [{ clk: 9, d: 7, rst: 6, q: [5, 4, 3, 2] }, { clk: 1, d: 15, rst: 14, q: [13, 12, 11, 10] }];
+const SR4 = [{ clk: 9, d: 7, rst: 6, q: [5, 4, 3, 10] }, { clk: 1, d: 15, rst: 14, q: [13, 12, 11, 2] }];
 /** the CD4069UB's inverter n can carry a feedback resistor and become an amplifier: same pins as the 40106 */
 export const AMP_CELLS = { '4069': CELL };
 /** an unbuffered inverter's own gain when it is balanced at its switching point. It is small, and smaller at higher supplies:
@@ -715,7 +715,7 @@ export const PANEL = {
   '4051': [[[13, 14, 15, 12, 1, 5, 2, 4], []], [[11, 10, 9, 6], [3]]],
   '4046': [[[14, 3, 9, 5], [4, 2, 13], c => 'VCO top ' + hz(oscFreq4046(c))]],
   '4094': [[[2, 3, 1, 15], [4, 5, 6, 7, 14, 13, 12, 11, 9, 10]]],
-  '4015': [[[9, 7, 6], [5, 4, 3, 2]], [[1, 15, 14], [13, 12, 11, 10]]],
+  '4015': [[[9, 7, 6], [5, 4, 3, 10]], [[1, 15, 14], [13, 12, 11, 2]]],
 };
 
 // ------------------------------------------------------------------ what the checks read
@@ -877,6 +877,7 @@ export function analyse(boardIn, { seconds = null, sr = SR } = {}) {
   for (const c of board.chips) if (c.type === 'led') { const d = sim.drv.get(c.id + '.i'); if (d && pins[d]) amps += pins[d].mean * Math.max(0, V - 1.8) / 2200; }
   for (const c of Object.values(cells)) if (c.r > 0) amps += V / c.r / 4;
   amps += 0.015 * sim.fight / n + 0.0008 * fl.length;
+  if (board.power.starve > 0) amps = Math.max(0, V - rSum / m) / board.power.starve;   // starved: it all comes through the one resistor, so Ohm's law says it exactly
   const probe = probeKey ? { key: probeKey, wave: pwave, peaks: spectrum(pwave, sr), freq: f2[probeKey] || 0, ...pins[probeKey] } : null;
   return {
     ok: true, board, freq, cells, toOut, wired: board.wires.map(w => w[0] + '>' + w[1]), steps, melody, dac, leds,
@@ -901,7 +902,7 @@ export const cellOf = cellOfPin;
 export function inspect(boardIn) {
   const b = normalize(boardIn), out = [];
   const pw = b.power;
-  if (pw.v > 15) out.push({ what: `${pw.v} V is more than CMOS chips take (15 V for the 4000 series, 18 V absolute maximum)`, fix: 'use a 9 V battery' });
+  if (pw.v > 18) out.push({ what: `${pw.v} V is more than CMOS chips take (3 to 18 V for the 4000B series, 20 V absolute maximum)`, fix: 'use a 9 V battery' });
   else if (pw.v < 3) out.push({ what: `${pw.v} V is too little: the 4000 series wants 3 V or more`, fix: 'use a 9 V battery' });
   for (const c of b.chips) if (CHIPS[c.type] && !pw.decouple[c.id]) out.push({ what: `${c.id} has no 100 nF capacitor across its power pins`, fix: 'fit a decoupling capacitor', id: c.id });
   const driven = new Set(b.wires.map(w => w[1]));

@@ -10,3 +10,19 @@
 .sig-page .lit, .sig-page .key.lit { background: #f2c46a; }
 .sig-page h1, .sig-page h2, .sig-page p { margin: 0 0 6px; width: 100%; }
 .note-bar.sig-drum { background: #ef9a7b; height: 6px; }
+
+/* the lab, the bench of the second chapter */
+canvas.scope.sig-lab-big { height: 130px; }
+canvas.scope.sig-lab-zoom { height: 100px; }
+.sig-read { font: 11px/1.5 var(--mono); color: var(--dim); margin: 6px 0 0; min-height: 16px; }
+.sig-lab-box { margin-top: 14px; }
+.sig-roll.sig-lab-roll { height: 110px; }
+.sig-lab-roll .note-bar { height: 5px; margin-top: -2px; }
+.sig-late { display: flex; align-items: flex-end; gap: 1px; height: 64px; background: var(--field-c); padding: 6px; overflow: hidden; }
+.sig-late-bar { flex: 1 1 0; max-width: 14px; min-width: 1px; background: var(--faint); }
+.sig-late-bar.on { background: var(--orange); }
+/* class names for a grid of steps: grid, step, on, here */
+.sig-page .grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; width: 100%; }
+.sig-page .step { height: 34px; padding: 0; }
+.sig-page .step.on { background: #f2c46a; }
+.sig-page .step.here { border-color: #1b1610; }

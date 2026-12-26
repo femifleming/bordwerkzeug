@@ -5,6 +5,9 @@ import { makeCBench, runC } from './cbench.js';
 import { lines, numbers, near, measure, goertzel, parseWav } from './clang.js';
 import { dreamBench } from './dream.js';
 import { boardBench } from '../circuit/benches.js';
+import { labBench } from './labbench.js';
+import { deepLessons1 } from './lessons-deep.js';
+import { deepLessons2 } from './lessons-deep2.js';
 
 const C = String.raw;          // C code keeps its backslashes (\n) exactly as written
 const has = (r, x) => (r.stdout || '').includes(x);
@@ -138,7 +141,7 @@ export default {
       comment: ';', pairs: '', balance: false, word: /[\w.]/,
       words: ['the', 'is', 'out', 'leds', 'fader1', 'fader2', 'fader3', 'fader4', 'sine', 'crossfm', 'delay', 'lowpass', 'folder', 'lpg', 'slope', 'seq', 'bell', 'rain', 'vca', 'pitch', 'feedback'] },
   },
-  benches: { c: makeCBench({ lang: 'c', color: '#c9d1d8' }), pins: boardBench, sp1: dreamBench },
+  benches: { c: makeCBench({ lang: 'c', color: '#c9d1d8' }), pins: boardBench, sp1: dreamBench, lab: labBench },
 
   lessons: [
     // ------------------------------------------------------------------ 1
@@ -970,6 +973,10 @@ void render(float *out, long frames)
       ],
       outro: `From printf to your own SP-1. Everything in its firmware is made of what you've written here.`,
     },
+
+    // chapter 2, going deep: what the machine really does with your C
+    ...deepLessons1,
+    ...deepLessons2,
   ],
 
   playground: {

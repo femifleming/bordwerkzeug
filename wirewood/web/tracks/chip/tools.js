@@ -6,11 +6,13 @@
 //   tryAssemble(fns, programs) their assemble(text) against wren's, byte by byte
 //   tryVM(fns, programs)       their run(bytes) against wren's machine: what it printed, the registers
 //   tryChain(fns, programs)    their assembler feeding their machine
+//   tryCalls(fns, name, tests) one function of theirs on a few inputs, against the answers: [[args, want, label], ...]
+//   tryPlay(fns, name)         the program in their SONG, through their assembler and machine, against wren's sound
 //   verdict(rows)              true, or the first thing that differs, said so it helps
 import { guard } from '../signal/dsp.js';
 import { assemble as wrenAssemble, run as wrenRun } from './wren.js';
 
-export const NAMES = ['REG', 'PORT', 'OPS', 'words', 'value', 'encode', 'labels', 'assemble', 'step', 'run'];
+export const NAMES = ['REG', 'PORT', 'OPS', 'words', 'value', 'encode', 'labels', 'assemble', 'step', 'run', 'SONG'];
 
 const lineOf = e => {
   const l = e && e.line ? e.line - 3 : +((String(e && e.stack).match(/<anonymous>:(\d+)/) || [])[1]) - 3;
@@ -31,11 +33,11 @@ export function friendly(e) {
 const show = x => (typeof x === 'object' && x !== null ? JSON.stringify(x) : String(x));
 
 /** run the code once; give back the functions and tables it made */
-export function load(code) {
+export function load(code, more = []) {
   const prints = [];
   const print = (...a) => { if (prints.length < 80) prints.push(a.map(show).join(' ')); };
   const hex = b => (typeof b === 'number' && b === b ? b.toString(16).padStart(2, '0') : String(b));
-  const ret = NAMES.map(n => `${n}: typeof ${n} === 'undefined' ? undefined : ${n}`).join(', ');
+  const ret = [...new Set([...NAMES, ...more])].map(n => `${n}: typeof ${n} === 'undefined' ? undefined : ${n}`).join(', ');
   let make;
   try { make = new Function('print', 'hex', '"use strict"; let __ww = 0; {\n' + guard(String(code || ''), '__ww', 2e7) + `\n;return { ${ret} } }`); }
   catch (e) { return { ok: false, fns: {}, prints, error: friendly(e), line: lineOf(e), output: '' }; }
@@ -111,6 +113,40 @@ export function tryChain(fns, programs) {
   });
 }
 
+/** one function of theirs, called with each list of arguments */
+export function tryCalls(fns, name, tests) {
+  return tests.map(([args, want, label]) => {
+    const got = call(fns, name, ...JSON.parse(JSON.stringify(args)));
+    const row = { name: label || `${name}(${args.map(show).join(', ')})`, answer: true, real: want };
+    if (got.error) return Object.assign(row, { ok: false, error: got.error });
+    return Object.assign(row, { mine: got.value, ok: JSON.stringify(got.value) === JSON.stringify(want) });
+  });
+}
+
+/** their own program, on their own tools: every sample has to be the one wren sends */
+export function tryPlay(fns) {
+  const text = fns && fns.SONG, name = 'your song';
+  if (typeof text !== 'string') return [{ name, ok: false, error: 'I can\'t find SONG. It should be the text of a wren program, between ` and `.' }];
+  const a = wrenAssemble(text);
+  if (!a.ok) return [{ name, text, ok: false, error: `wren itself can't assemble the song. Line ${a.line}: ${a.error}` }];
+  const w = wrenRun(a.bytes, { seconds: 4, maxCycles: 4e6 });
+  if (w.error) return [{ name, text, ok: false, error: 'wren stopped in the middle of the song: ' + w.error }];
+  const bytes = call(fns, 'assemble', text);
+  if (bytes.error) return [{ name, text, ok: false, error: bytes.error }];
+  const cmp = compareBytes(bytes, Array.from(a.bytes.slice(0, a.size)));
+  if (!cmp.ok) return [Object.assign({ name, text }, cmp)];
+  const got = call(fns, 'run', cmp.mine.slice());
+  if (got.error) return [{ name, text, ok: false, error: got.error }];
+  const m = got.value, s = m && list(m.samples);
+  if (!s) return [{ name, text, ok: false, error: 'the machine that comes back needs m.samples: the list of every byte sent to the DAC.' }];
+  const at = firstDiff(s, w.samples);
+  const row = { name, text, samples: s, wren: w.samples, halted: w.halted, ok: at < 0 && s.length > 0 };
+  if (!w.halted) return [Object.assign(row, { ok: false, error: 'the song never reaches a BRK. Let it end within four seconds, so that both machines can finish it.' })];
+  if (!s.length) row.error = 'no samples: does OUT to port 0 (DAC) put the byte into m.samples?';
+  else if (at >= 0) row.error = at >= s.length ? `your machine stopped after ${s.length} samples, wren sends ${w.samples.length}. Is there a limit on the number of turns?` : `sample ${at + 1} is ${show(s[at])} on your machine and ${w.samples[at]} on wren. Which instruction does the song use that you haven't built?`;
+  return [row];
+}
+
 const hx = b => (isByte(b) ? b.toString(16).padStart(2, '0') : String(b));
 /** true, or what to tell the learner about the first row that isn't right */
 export function verdict(rows) {
@@ -118,6 +154,7 @@ export function verdict(rows) {
     if (row.ok) continue;
     const what = row.name.includes('\n') ? 'the test program' : `"${row.name}"`;
     if (row.error) return `${what}: ${row.error}`;
+    if (row.answer) return `${what} should give ${show(row.real)}, and yours gives ${show(row.mine)}.`;
     if (row.mine && Array.isArray(row.mine)) {
       const i = row.at, mine = row.mine, real = row.real;
       if (i >= mine.length) return `${what}: your bytes stop after ${mine.length}, wren's go on (${real.length} in all). The next one should be ${hx(real[i])}.`;

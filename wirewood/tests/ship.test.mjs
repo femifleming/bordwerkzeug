@@ -51,9 +51,11 @@ await test('git: branches, fast-forward, three-way merge, conflicts', () => {
   const w = Git.worldFrom('git init\necho a > f\necho b >> f\necho c >> f\ngit add f\ngit commit -m base');
   let r = Git.runScript(w, 'git switch -c x\necho A > f\necho b >> f\necho c >> f\ngit commit -am x1\ngit switch main\ngit merge x');
   assert.ok(r.ok, r.error); assert.match(r.output, /Fast-forward/); assert.equal(w.branches.main, w.branches.x);
-  r = Git.runScript(w, 'git switch x\necho A > f\necho b >> f\necho C >> f\ngit commit -am x2\ngit switch main\necho A > f\necho B >> f\necho c >> f\ngit commit -am m2\ngit merge x');
+  // one side changes line 1, the other line 3: git merges that. Lines right next to each other are a conflict.
+  r = Git.runScript(w, 'git switch x\necho X > f\necho b >> f\necho c >> f\ngit commit -am x2\ngit switch main\necho A > f\necho b >> f\necho C >> f\ngit commit -am m2\ngit merge x');
   assert.ok(r.ok, r.error); assert.match(r.output, /ort/);
-  assert.equal(Git.headTree(w).f, 'A\nB\nC\n');
+  assert.equal(Git.headTree(w).f, 'X\nb\nC\n');
+  assert.equal(Git.merge3('a\nb\nc\n', 'A\nb\nc\n', 'a\nB\nc\n', 'x').text, '<<<<<<< HEAD\nA\nb\n=======\na\nB\n>>>>>>> x\nc\n');
   assert.equal(w.commits[w.branches.main].parents.length, 2);
   r = Git.runScript(w, 'git switch x\necho Q > f\necho B >> f\necho C >> f\ngit commit -am x3\ngit switch main\necho R > f\necho B >> f\necho C >> f\ngit commit -am m3\ngit merge x\ngit commit -m "too soon"');
   assert.equal(r.ok, false); assert.match(r.output, /CONFLICT/); assert.match(r.error, /unmerged/);

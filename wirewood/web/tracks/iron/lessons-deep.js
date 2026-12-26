@@ -17,13 +17,16 @@ const STEP_START = C`#include <stdio.h>
 int main(void)
 {
     float  block[4] = { 0.1f, 0.2f, 0.3f, 0.4f };
-    float *p = block;                    /* an array's name turns into the address of its first element */
+    /* an array's name turns into the address of its start */
+    float *p = block;
 
-    printf("*p       = %.1f\n", *p);         /* the float p points at */
-    printf("*(p + 2) = %.1f\n", *(p + 2));   /* two floats further on: the same thing as p[2] */
+    /* the float p points at, then two floats further on */
+    printf("*p       = %.1f\n", *p);
+    printf("*(p + 2) = %.1f\n", *(p + 2));
 
     /* how many bytes does p + 1 move? */
-    printf("@val float_step %d bytes\n", (int)((char *)(p + 1) - (char *)p));
+    printf("@val float_step %d bytes\n",
+           (int)((char *)(p + 1) - (char *)p));
     return 0;
 }
 `;
@@ -33,35 +36,41 @@ const STEP_DONE = C`#include <stdio.h>
 int main(void)
 {
     float  block[4] = { 0.1f, 0.2f, 0.3f, 0.4f };
-    float *p = block;                    /* an array's name turns into the address of its first element */
+    /* an array's name turns into the address of its start */
+    float *p = block;
     int16_t samples[4] = { 100, 200, 300, 400 };
     int16_t *q = samples;
 
-    printf("*p       = %.1f\n", *p);         /* the float p points at */
-    printf("*(p + 2) = %.1f\n", *(p + 2));   /* two floats further on: the same thing as p[2] */
+    /* the float p points at, then two floats further on */
+    printf("*p       = %.1f\n", *p);
+    printf("*(p + 2) = %.1f\n", *(p + 2));
 
     /* how many bytes does p + 1 move? */
-    printf("@val float_step %d bytes\n", (int)((char *)(p + 1) - (char *)p));
-    printf("@val int16_step %d bytes\n", (int)((char *)(q + 1) - (char *)q));
+    printf("@val float_step %d bytes\n",
+           (int)((char *)(p + 1) - (char *)p));
+    printf("@val int16_step %d bytes\n",
+           (int)((char *)(q + 1) - (char *)q));
     return 0;
 }
 `;
 
 const MIX_START = C`#include <stdint.h>
 
-/* add src into dst at gain g: dst[i] += g * src[i], for n samples */
+/* mix n samples of src into dst: dst[i] += g * src[i] */
 void mix_into(float *dst, const float *src, int n, float g)
 {
-    const float *end = src + n;          /* one past the last sample: fine to compare with, never to read */
+    /* one past the last: compare with it, never read it */
+    const float *end = src + n;
 
 }
 `;
 const MIX_DONE = C`#include <stdint.h>
 
-/* add src into dst at gain g: dst[i] += g * src[i], for n samples */
+/* mix n samples of src into dst: dst[i] += g * src[i] */
 void mix_into(float *dst, const float *src, int n, float g)
 {
-    const float *end = src + n;          /* one past the last sample: fine to compare with, never to read */
+    /* one past the last: compare with it, never read it */
+    const float *end = src + n;
     while (src < end) {
         *dst += g * *src;
         dst++;
@@ -88,10 +97,11 @@ const MIX_TEST = T(C`    struct { uint32_t before; float d[96]; uint32_t after; 
 const SWAP_START = C`#include <stdint.h>
 
 static float block_a[96], block_b[96];
-float *front = block_a;                  /* the block being played */
-float *back  = block_b;                  /* the block being filled */
+float *front = block_a;  /* the block being played */
+float *back  = block_b;  /* the block being filled */
 
-/* swap two float pointers. a and b are the ADDRESSES of those pointers */
+/* swap two float pointers.
+   a and b are the ADDRESSES of those pointers */
 void swap_blocks(float **a, float **b)
 {
 
@@ -100,10 +110,11 @@ void swap_blocks(float **a, float **b)
 const SWAP_DONE = C`#include <stdint.h>
 
 static float block_a[96], block_b[96];
-float *front = block_a;                  /* the block being played */
-float *back  = block_b;                  /* the block being filled */
+float *front = block_a;  /* the block being played */
+float *back  = block_b;  /* the block being filled */
 
-/* swap two float pointers. a and b are the ADDRESSES of those pointers */
+/* swap two float pointers.
+   a and b are the ADDRESSES of those pointers */
 void swap_blocks(float **a, float **b)
 {
     float *keep = *a;
@@ -129,16 +140,24 @@ const SWAP_TEST = T(C`    for (int i = 0; i < 96; i++) { block_a[i] = 1.0f + i; 
 const MODES_START = C`#include <stdint.h>
 
 static float shape_clean(float x) { return x; }
-static float shape_clip(float x)  { return x > 0.5f ? 0.5f : (x < -0.5f ? -0.5f : x); }
-/* write shape_fold here: past 0.5 the wave folds back down (0.8 becomes 0.2),
+static float shape_clip(float x)
+{
+    return x > 0.5f ? 0.5f : (x < -0.5f ? -0.5f : x);
+}
+/* write shape_fold here:
+   past 0.5 the wave folds back down (0.8 becomes 0.2),
    below -0.5 it folds back up (-0.7 becomes -0.3) */
 
-typedef float (*shape_fn)(float);        /* shape_fn: a pointer to a function that takes a float and gives one */
+/* shape_fn: a pointer to a function float -> float */
+typedef float (*shape_fn)(float);
 
-static const shape_fn MODES[] = { shape_clean, shape_clip };
+static const shape_fn MODES[] = {
+    shape_clean, shape_clip,
+};
 #define MODE_COUNT (int)(sizeof MODES / sizeof MODES[0])
 
-/* run mode number "mode" on x. A mode that isn't in the table behaves like mode 0 */
+/* run mode number "mode" on x.
+   A mode that isn't in the table behaves like mode 0 */
 float shape(int mode, float x)
 {
     return x;
@@ -147,15 +166,27 @@ float shape(int mode, float x)
 const MODES_DONE = C`#include <stdint.h>
 
 static float shape_clean(float x) { return x; }
-static float shape_clip(float x)  { return x > 0.5f ? 0.5f : (x < -0.5f ? -0.5f : x); }
-static float shape_fold(float x)  { return x > 0.5f ? 1.0f - x : (x < -0.5f ? -1.0f - x : x); }
+static float shape_clip(float x)
+{
+    return x > 0.5f ? 0.5f : (x < -0.5f ? -0.5f : x);
+}
+static float shape_fold(float x)
+{
+    if (x > 0.5f) return 1.0f - x;
+    if (x < -0.5f) return -1.0f - x;
+    return x;
+}
 
-typedef float (*shape_fn)(float);        /* shape_fn: a pointer to a function that takes a float and gives one */
+/* shape_fn: a pointer to a function float -> float */
+typedef float (*shape_fn)(float);
 
-static const shape_fn MODES[] = { shape_clean, shape_clip, shape_fold };
+static const shape_fn MODES[] = {
+    shape_clean, shape_clip, shape_fold,
+};
 #define MODE_COUNT (int)(sizeof MODES / sizeof MODES[0])
 
-/* run mode number "mode" on x. A mode that isn't in the table behaves like mode 0 */
+/* run mode number "mode" on x.
+   A mode that isn't in the table behaves like mode 0 */
 float shape(int mode, float x)
 {
     if (mode < 0 || mode >= MODE_COUNT) mode = 0;
@@ -176,7 +207,7 @@ const HUNT_START = C`#include <stdint.h>
 
 struct voice { float phase, freq, amp; };
 
-/* 1. fade a block out: sample i is multiplied by (n - i) / n */
+/* 1. fade out: sample i is multiplied by (n - i) / n */
 void fade_out(float *block, int n)
 {
     for (int i = 0; i <= n; i++)
@@ -202,7 +233,7 @@ const HUNT_DONE = C`#include <stdint.h>
 
 struct voice { float phase, freq, amp; };
 
-/* 1. fade a block out: sample i is multiplied by (n - i) / n */
+/* 1. fade out: sample i is multiplied by (n - i) / n */
 void fade_out(float *block, int n)
 {
     for (int i = 0; i < n; i++)
@@ -259,23 +290,26 @@ static void __attribute__((noinline)) ww_dirty(void) { volatile unsigned char ju
 
 const MEM_START = C`#include <stdint.h>
 
-#define DELAY 4800                       /* samples: a tenth of a second */
+#define DELAY 4800   /* samples: a tenth of a second */
 
-static float delay[DELAY];               /* no starting value: .bss */
-static float level = 0.5f;               /* a starting value that isn't zero: .data */
-static const float window[4] = { 0.25f, 0.5f, 0.75f, 1.0f };   /* const: .rodata */
+/* no starting value: .bss */
+static float delay[DELAY];
+/* a starting value that isn't zero: .data */
+static float level = 0.5f;
+/* const: .rodata */
+static const float window[4] = { 0.25f, 0.5f, 0.75f, 1.0f };
 
 float tick(float x)
 {
-    static uint32_t at;                  /* static inside a function: .bss too */
-    float y = delay[at];                 /* y is a local: it lives in a register, or on the stack */
+    static uint32_t at;   /* static in a function: .bss too */
+    float y = delay[at];  /* a local: a register, or stack */
     delay[at] = x + level * y;
     at = (at + 1) % DELAY;
     level *= 0.9999f;
     return y * window[at & 3];
 }
 `;
-const MEM_DONE = MEM_START.replace('#define DELAY 4800                       /* samples: a tenth of a second */', '#define DELAY 48000                      /* samples: a whole second */');
+const MEM_DONE = MEM_START.replace('#define DELAY 4800   /* samples: a tenth of a second */', '#define DELAY 48000  /* samples: a whole second */');
 
 const RODATA_START = C`#include <stdint.h>
 
@@ -296,7 +330,8 @@ const RODATA_DONE = RODATA_START.replace('float notes[12] = {', 'static const fl
 
 const STACK_START = C`#include <stdint.h>
 
-/* turn a block of n samples round (n is at most 4800), through a scratch copy */
+/* turn a block of n samples round (n is at most 4800),
+   through a scratch copy */
 void reverse(float *out, const float *in, int n)
 {
     float scratch[4800];
@@ -304,7 +339,7 @@ void reverse(float *out, const float *in, int n)
     for (int i = 0; i < n; i++) out[i] = scratch[i];
 }
 `;
-const STACK_DONE = STACK_START.replace('    float scratch[4800];', '    static float scratch[4800];           /* in .bss: there before the music starts, counted by the linker */');
+const STACK_DONE = STACK_START.replace('    float scratch[4800];', '    static float scratch[4800];  /* .bss, not the stack */');
 const STACK_TEST = T(C`    static float in[4800], out[4800];
     for (int i = 0; i < 4800; i++) in[i] = (float)i;
     void (*volatile f)(float *, const float *, int) = reverse;
@@ -319,10 +354,12 @@ const POOL_START = C`#include <stdint.h>
 #include <stddef.h>
 
 #define POOL_BYTES 4096
-static uint32_t pool[POOL_BYTES / 4];    /* made of uint32_t, so it starts on a 4-byte boundary */
-static uint32_t used;                    /* bytes handed out so far */
+/* made of uint32_t, so it starts on a 4-byte boundary */
+static uint32_t pool[POOL_BYTES / 4];
+static uint32_t used;    /* bytes handed out so far */
 
-/* hand out the next "bytes" of the pool, rounded up to a multiple of 4.
+/* hand out the next "bytes" of the pool,
+   rounded up to a multiple of 4.
    Gives 0 (no memory) when that much isn't left */
 void *pool_take(uint32_t bytes)
 {
@@ -339,10 +376,12 @@ const POOL_DONE = C`#include <stdint.h>
 #include <stddef.h>
 
 #define POOL_BYTES 4096
-static uint32_t pool[POOL_BYTES / 4];    /* made of uint32_t, so it starts on a 4-byte boundary */
-static uint32_t used;                    /* bytes handed out so far */
+/* made of uint32_t, so it starts on a 4-byte boundary */
+static uint32_t pool[POOL_BYTES / 4];
+static uint32_t used;    /* bytes handed out so far */
 
-/* hand out the next "bytes" of the pool, rounded up to a multiple of 4.
+/* hand out the next "bytes" of the pool,
+   rounded up to a multiple of 4.
    Gives 0 (no memory) when that much isn't left */
 void *pool_take(uint32_t bytes)
 {
@@ -379,19 +418,22 @@ const POOL_TEST = T(C`    void *(*volatile take)(uint32_t) = pool_take;
 const VOICES_START = C`#include <stdint.h>
 
 struct voice {
-    uint8_t  on;                         /* 0 or 1 */
-    float    phase;                      /* 0 to 1 */
-    uint8_t  note;                       /* 0 to 127 */
-    double   freq;                       /* Hz, up to 20000 */
-    uint8_t  velocity;                   /* 0 to 127 */
-    int      age;                        /* blocks since it started: at most 60000 */
+    uint8_t  on;      /* 0 or 1 */
+    float    phase;   /* 0 to 1 */
+    uint8_t  note;    /* 0 to 127 */
+    double   freq;    /* Hz, up to 20000 */
+    uint8_t  velocity;/* 0 to 127 */
+    int      age;     /* blocks since it began: up to 60000 */
 };
 
 static struct voice voices[64];
 
 void all_notes_off(void)
 {
-    for (int i = 0; i < 64; i++) { voices[i].on = 0; voices[i].age = 0; }
+    for (int i = 0; i < 64; i++) {
+        voices[i].on = 0;
+        voices[i].age = 0;
+    }
 }
 
 float voice_freq(int i) { return (float)voices[i].freq; }
@@ -399,19 +441,22 @@ float voice_freq(int i) { return (float)voices[i].freq; }
 const VOICES_DONE = C`#include <stdint.h>
 
 struct voice {
-    float    phase;                      /* 0 to 1 */
-    float    freq;                       /* Hz, up to 20000 */
-    uint16_t age;                        /* blocks since it started: at most 60000 */
-    uint8_t  on;                         /* 0 or 1 */
-    uint8_t  note;                       /* 0 to 127 */
-    uint8_t  velocity;                   /* 0 to 127 */
+    float    phase;   /* 0 to 1 */
+    float    freq;    /* Hz, up to 20000 */
+    uint16_t age;     /* blocks since it began: up to 60000 */
+    uint8_t  on;      /* 0 or 1 */
+    uint8_t  note;    /* 0 to 127 */
+    uint8_t  velocity;/* 0 to 127 */
 };
 
 static struct voice voices[64];
 
 void all_notes_off(void)
 {
-    for (int i = 0; i < 64; i++) { voices[i].on = 0; voices[i].age = 0; }
+    for (int i = 0; i < 64; i++) {
+        voices[i].on = 0;
+        voices[i].age = 0;
+    }
 }
 
 float voice_freq(int i) { return (float)voices[i].freq; }
@@ -428,21 +473,49 @@ const VOICES_TEST = T(C`    T(sizeof voices / sizeof voices[0] == 64, "there are
 
 const LED_START = C`#include <stdint.h>
 
-/* the SP-1's eight LEDs as one byte: bits 0 to 3 are the track row, bits 4 to 7 the play row */
+/* the SP-1's eight LEDs as one byte:
+   bits 0 to 3 are the track row, bits 4 to 7 the play row */
 
-uint8_t led_on(uint8_t leds, int n)     { return leds; }       /* bit n becomes 1 */
-uint8_t led_off(uint8_t leds, int n)    { return leds; }       /* bit n becomes 0 */
-uint8_t led_toggle(uint8_t leds, int n) { return leds; }       /* bit n flips */
-int     led_is_on(uint8_t leds, int n)  { return 0; }          /* 1 if bit n is 1, else 0 */
+/* bit n becomes 1 */
+uint8_t led_on(uint8_t leds, int n) { return leds; }
+
+/* bit n becomes 0 */
+uint8_t led_off(uint8_t leds, int n) { return leds; }
+
+/* bit n flips */
+uint8_t led_toggle(uint8_t leds, int n) { return leds; }
+
+/* 1 if bit n is 1, else 0 */
+int led_is_on(uint8_t leds, int n) { return 0; }
 `;
 const LED_DONE = C`#include <stdint.h>
 
-/* the SP-1's eight LEDs as one byte: bits 0 to 3 are the track row, bits 4 to 7 the play row */
+/* the SP-1's eight LEDs as one byte:
+   bits 0 to 3 are the track row, bits 4 to 7 the play row */
 
-uint8_t led_on(uint8_t leds, int n)     { return leds | (1u << n); }       /* bit n becomes 1 */
-uint8_t led_off(uint8_t leds, int n)    { return leds & ~(1u << n); }      /* bit n becomes 0 */
-uint8_t led_toggle(uint8_t leds, int n) { return leds ^ (1u << n); }       /* bit n flips */
-int     led_is_on(uint8_t leds, int n)  { return (leds >> n) & 1; }        /* 1 if bit n is 1, else 0 */
+/* bit n becomes 1 */
+uint8_t led_on(uint8_t leds, int n)
+{
+    return leds | (1u << n);
+}
+
+/* bit n becomes 0 */
+uint8_t led_off(uint8_t leds, int n)
+{
+    return leds & ~(1u << n);
+}
+
+/* bit n flips */
+uint8_t led_toggle(uint8_t leds, int n)
+{
+    return leds ^ (1u << n);
+}
+
+/* 1 if bit n is 1, else 0 */
+int led_is_on(uint8_t leds, int n)
+{
+    return (leds >> n) & 1;
+}
 `;
 const LED_TEST = T(C`    uint8_t (*volatile on)(uint8_t, int) = led_on, (*volatile off)(uint8_t, int) = led_off, (*volatile tog)(uint8_t, int) = led_toggle;
     int (*volatile is)(uint8_t, int) = led_is_on;
@@ -458,11 +531,12 @@ const LED_TEST = T(C`    uint8_t (*volatile on)(uint8_t, int) = led_on, (*volati
 
 const CNF_START = C`#include <stdint.h>
 
-/* nRF52840, GPIO PIN_CNF[n]: where each field sits (the names and numbers of Nordic's nrf52840_bitfields.h) */
-#define GPIO_PIN_CNF_DIR_Pos    0u       /* 1 bit:  0 input, 1 output */
-#define GPIO_PIN_CNF_INPUT_Pos  1u       /* 1 bit:  0 connect the input buffer, 1 disconnect it */
-#define GPIO_PIN_CNF_PULL_Pos   2u       /* 2 bits: 0 no pull, 1 pull down, 3 pull up */
-#define GPIO_PIN_CNF_PULL_Msk   (0x3u << GPIO_PIN_CNF_PULL_Pos)
+/* PIN_CNF[n] of the nRF52840: where each field sits.
+   Nordic's header has these with GPIO_PIN_CNF_ in front */
+#define DIR_Pos    0u   /* 1 bit:  0 input, 1 output */
+#define INPUT_Pos  1u   /* 1 bit:  0 connect, 1 disconnect */
+#define PULL_Pos   2u   /* 2 bits: 0 none, 1 down, 3 up */
+#define PULL_Msk   (0x3u << PULL_Pos)
 
 /* build a whole PIN_CNF value from its three lowest fields */
 uint32_t pin_cnf(uint32_t dir, uint32_t input, uint32_t pull)
@@ -476,7 +550,7 @@ uint32_t pull_of(uint32_t cnf)
     return 0;
 }
 
-/* change only the PULL field: every other bit stays as it was */
+/* change only the PULL field, and no other bit */
 uint32_t with_pull(uint32_t cnf, uint32_t pull)
 {
     return cnf;
@@ -484,28 +558,32 @@ uint32_t with_pull(uint32_t cnf, uint32_t pull)
 `;
 const CNF_DONE = C`#include <stdint.h>
 
-/* nRF52840, GPIO PIN_CNF[n]: where each field sits (the names and numbers of Nordic's nrf52840_bitfields.h) */
-#define GPIO_PIN_CNF_DIR_Pos    0u       /* 1 bit:  0 input, 1 output */
-#define GPIO_PIN_CNF_INPUT_Pos  1u       /* 1 bit:  0 connect the input buffer, 1 disconnect it */
-#define GPIO_PIN_CNF_PULL_Pos   2u       /* 2 bits: 0 no pull, 1 pull down, 3 pull up */
-#define GPIO_PIN_CNF_PULL_Msk   (0x3u << GPIO_PIN_CNF_PULL_Pos)
+/* PIN_CNF[n] of the nRF52840: where each field sits.
+   Nordic's header has these with GPIO_PIN_CNF_ in front */
+#define DIR_Pos    0u   /* 1 bit:  0 input, 1 output */
+#define INPUT_Pos  1u   /* 1 bit:  0 connect, 1 disconnect */
+#define PULL_Pos   2u   /* 2 bits: 0 none, 1 down, 3 up */
+#define PULL_Msk   (0x3u << PULL_Pos)
 
 /* build a whole PIN_CNF value from its three lowest fields */
 uint32_t pin_cnf(uint32_t dir, uint32_t input, uint32_t pull)
 {
-    return (dir << GPIO_PIN_CNF_DIR_Pos) | (input << GPIO_PIN_CNF_INPUT_Pos) | (pull << GPIO_PIN_CNF_PULL_Pos);
+    return (dir << DIR_Pos)
+         | (input << INPUT_Pos)
+         | (pull << PULL_Pos);
 }
 
 /* read the 2-bit PULL field back out of a PIN_CNF value */
 uint32_t pull_of(uint32_t cnf)
 {
-    return (cnf & GPIO_PIN_CNF_PULL_Msk) >> GPIO_PIN_CNF_PULL_Pos;
+    return (cnf & PULL_Msk) >> PULL_Pos;
 }
 
-/* change only the PULL field: every other bit stays as it was */
+/* change only the PULL field, and no other bit */
 uint32_t with_pull(uint32_t cnf, uint32_t pull)
 {
-    return (cnf & ~GPIO_PIN_CNF_PULL_Msk) | ((pull << GPIO_PIN_CNF_PULL_Pos) & GPIO_PIN_CNF_PULL_Msk);
+    return (cnf & ~PULL_Msk)
+         | ((pull << PULL_Pos) & PULL_Msk);
 }
 `;
 const CNF_TEST = T(C`    uint32_t (*volatile cnf)(uint32_t, uint32_t, uint32_t) = pin_cnf, (*volatile pull)(uint32_t) = pull_of, (*volatile with)(uint32_t, uint32_t) = with_pull;
@@ -521,25 +599,26 @@ const CNF_TEST = T(C`    uint32_t (*volatile cnf)(uint32_t, uint32_t, uint32_t) 
 const GPIO_START = C`#include <stdint.h>
 #include <stddef.h>
 
-/* the nRF52840's GPIO port, as Nordic's nrf52840.h lays it out */
+/* the nRF52840's GPIO port, laid out as in Nordic's header */
 typedef struct {
-    volatile uint32_t RESERVED[1];       /* nothing here: how many 4-byte words until 0x504? */
-    volatile uint32_t OUT;               /* 0x504  the level every output pin is driven to */
-    volatile uint32_t OUTSET;            /* 0x508  write 1s: those pins go high */
-    volatile uint32_t OUTCLR;            /* 0x50C  write 1s: those pins go low */
-    volatile uint32_t IN;                /* 0x510  read the pins */
-    volatile uint32_t DIR;               /* 0x514 */
-    volatile uint32_t DIRSET;            /* 0x518 */
-    volatile uint32_t DIRCLR;            /* 0x51C */
-    volatile uint32_t LATCH;             /* 0x520 */
-    volatile uint32_t DETECTMODE;        /* 0x524 */
-    volatile uint32_t RESERVED1[1];      /* and how many from 0x528 until 0x700? */
-    volatile uint32_t PIN_CNF[32];       /* 0x700  one word of settings for each pin */
+    volatile uint32_t RESERVED[1];  /* up to 0x504? */
+    volatile uint32_t OUT;          /* 0x504 output levels */
+    volatile uint32_t OUTSET;       /* 0x508 1s go high */
+    volatile uint32_t OUTCLR;       /* 0x50C 1s go low */
+    volatile uint32_t IN;           /* 0x510 read the pins */
+    volatile uint32_t DIR;          /* 0x514 */
+    volatile uint32_t DIRSET;       /* 0x518 */
+    volatile uint32_t DIRCLR;       /* 0x51C */
+    volatile uint32_t LATCH;        /* 0x520 */
+    volatile uint32_t DETECTMODE;   /* 0x524 */
+    volatile uint32_t RESERVED1[1];  /* 0x528 to 0x700? */
+    volatile uint32_t PIN_CNF[32];  /* 0x700 one per pin */
 } NRF_GPIO_Type;
 
-/* on the chip:  #define NRF_P0 ((NRF_GPIO_Type *)0x50000000UL)  */
+/* on the chip:
+   #define NRF_P0 ((NRF_GPIO_Type *)0x50000000UL) */
 `;
-const GPIO_DONE = GPIO_START.replace('RESERVED[1]; ', 'RESERVED[321];').replace('RESERVED1[1]; ', 'RESERVED1[118];');
+const GPIO_DONE = GPIO_START.replace('RESERVED[1];  ', 'RESERVED[321];').replace('RESERVED1[1];  ', 'RESERVED1[118];');
 const GPIO_TEST = T(C`    printf("@val OUT_is_at 0x%03X (the datasheet says 0x504)\n", (unsigned)offsetof(NRF_GPIO_Type, OUT));
     printf("@val PIN_CNF_is_at 0x%03X (the datasheet says 0x700)\n", (unsigned)offsetof(NRF_GPIO_Type, PIN_CNF));
     T(offsetof(NRF_GPIO_Type, OUT) == 0x504, "OUT is 0x504 bytes into the block");
@@ -553,8 +632,9 @@ const GPIO_TEST = T(C`    printf("@val OUT_is_at 0x%03X (the datasheet says 0x50
 
 const VOL_START = C`#include <stdint.h>
 
-/* wait while the dots button (P0.27) reads high, which means not pressed.
-   in_reg is the address of the port's IN register. Gives back how many times it looked */
+/* wait while the dots button (P0.27) reads high: not pressed.
+   in_reg is the address of the port's IN register.
+   Gives back how many times it looked */
 uint32_t wait_for_press(uint32_t *in_reg)
 {
     uint32_t looks = 0;
@@ -566,20 +646,24 @@ const VOL_DONE = VOL_START.replace('uint32_t wait_for_press(uint32_t *in_reg)', 
 
 const PORT_START = C`#include <stdint.h>
 
-typedef struct {                         /* the four registers this step needs, in a pretend port */
+/* a pretend port, with the four registers this step needs */
+typedef struct {
     volatile uint32_t OUT, OUTSET, OUTCLR, IN;
 } port_t;
 static port_t pretend_p0;
-#define P0 (&pretend_p0)                 /* on the chip: ((NRF_GPIO_Type *)0x50000000UL) */
+/* on the chip: ((NRF_GPIO_Type *)0x50000000UL) */
+#define P0 (&pretend_p0)
 
-/* drive one pin of the port high (level 1) or low (level 0) */
+/* drive one pin high (level 1) or low (level 0) */
 void pin_write(int pin, int level)
 {
-    if (level) P0->OUT |= 1u << pin;     /* read OUT, change one bit, write OUT back */
+    /* read OUT, change one bit, write OUT back */
+    if (level) P0->OUT |= 1u << pin;
     else       P0->OUT &= ~(1u << pin);
 }
 
-/* 1 while the dots button is held. It is on P0.27 and reads LOW when pressed */
+/* 1 while the dots button is held.
+   It is on P0.27 and reads LOW when pressed */
 int dots_pressed(void)
 {
     return 0;
@@ -587,20 +671,24 @@ int dots_pressed(void)
 `;
 const PORT_DONE = C`#include <stdint.h>
 
-typedef struct {                         /* the four registers this step needs, in a pretend port */
+/* a pretend port, with the four registers this step needs */
+typedef struct {
     volatile uint32_t OUT, OUTSET, OUTCLR, IN;
 } port_t;
 static port_t pretend_p0;
-#define P0 (&pretend_p0)                 /* on the chip: ((NRF_GPIO_Type *)0x50000000UL) */
+/* on the chip: ((NRF_GPIO_Type *)0x50000000UL) */
+#define P0 (&pretend_p0)
 
-/* drive one pin of the port high (level 1) or low (level 0) */
+/* drive one pin high (level 1) or low (level 0) */
 void pin_write(int pin, int level)
 {
-    if (level) P0->OUTSET = 1u << pin;   /* one write: nothing to read first, nothing to lose */
+    /* one write: nothing to read first, nothing to lose */
+    if (level) P0->OUTSET = 1u << pin;
     else       P0->OUTCLR = 1u << pin;
 }
 
-/* 1 while the dots button is held. It is on P0.27 and reads LOW when pressed */
+/* 1 while the dots button is held.
+   It is on P0.27 and reads LOW when pressed */
 int dots_pressed(void)
 {
     return (P0->IN & (1u << 27)) == 0;
@@ -622,7 +710,7 @@ static void ww_hw(void)                  /* what the chip does with OUTSET and O
     T(P0->OUT == ((1u << 26) | (1u << 29)), "pin_write(29, 1): P0.29 goes high, and P0.26 (already high) stays high");
     w(29, 0); ww_hw();
     T(P0->OUT == (1u << 26), "pin_write(29, 0): P0.29 goes low again");
-    w(0, 1); w(31, 1); ww_hw();
+    w(0, 1); ww_hw(); w(31, 1); ww_hw();
     T(P0->OUT == ((1u << 26) | 1u | (1u << 31)), "it works for pin 0 and pin 31 too");
     T(ww_direct == 0, "OUT itself was never written, only OUTSET and OUTCLR%s", ww_direct ? " (it was written: OUT |= ... is a read, a change and a write, and an interrupt can land in between)" : "");
     P0->IN = ~(1u << 27);
@@ -651,7 +739,7 @@ int all_on(uint8_t leds)
 }
 
 /* 3. have "period" samples gone by since "then"?
-   now and then count samples for ever, and wrap round past 4294967295 */
+   both count samples for ever, and wrap past 4294967295 */
 int due(uint32_t now, uint32_t then, uint32_t period)
 {
     return now >= then + period;
@@ -662,7 +750,7 @@ const WIDTH_DONE = C`#include <stdint.h>
 /* 1. the average of two 8-bit readings */
 uint8_t average(uint8_t a, uint8_t b)
 {
-    return (a + b) / 2;                  /* a + b is worked out as an int: 300 fits */
+    return (a + b) / 2;   /* a + b is an int: 300 fits */
 }
 
 /* 2. are all eight LEDs on? */
@@ -672,10 +760,10 @@ int all_on(uint8_t leds)
 }
 
 /* 3. have "period" samples gone by since "then"?
-   now and then count samples for ever, and wrap round past 4294967295 */
+   both count samples for ever, and wrap past 4294967295 */
 int due(uint32_t now, uint32_t then, uint32_t period)
 {
-    return now - then >= period;         /* the difference is right even across the wrap */
+    return now - then >= period;   /* right across a wrap */
 }
 `;
 const WIDTH_TEST = T(C`    uint8_t (*volatile avg)(uint8_t, uint8_t) = average;
@@ -693,7 +781,7 @@ export const deepLessons1 = [
   // ------------------------------------------------------------------ 10
   {
     id: 'pointers', title: 'pointers without fear', minutes: 22, bench: 'lab',
-    chapter: 'firmware grade', chapterNote: 'pointers, memory, bits, fixed point, interrupts, and finding your own bugs',
+    chapter: 'going deep', chapterNote: 'what the machine really does with your C, and the habits that keep firmware alive',
     blurb: 'pointer arithmetic, const, pointers to pointers, a table of functions, and three classic bugs caught by guard words',
     steps: [
       {
@@ -770,8 +858,8 @@ export const deepLessons1 = [
           <li><b>uninitialised</b>: something used before anything was put in it. Memory is not empty when you get it:
           it holds whatever was there last;</li>
           <li><b>dangling</b>: a pointer to memory that no longer belongs to you, like a local of a function that has returned.</li></ul>
-          <p>On the Mac, clang can hunt these for you: built with <code>-fsanitize=address,undefined</code> it surrounds every
-          array with poisoned memory and checks every read and write. The chip has no room for that, so firmware uses the
+          <p>On a computer, clang can hunt these for you with its <b>sanitizers</b>: it surrounds every
+          array with poisoned memory and checks every read and write (a later lesson runs them). The chip has no room for that, so firmware uses the
           cheap version of the same idea, and so does this step's test: a <b>guard word</b> (here <code>0xC0FFEE00</code>)
           placed right after a block. If it has changed, somebody wrote past the end. Zephyr guards each thread's stack the
           same way (<code>CONFIG_STACK_SENTINEL</code>).</p>`,
@@ -798,8 +886,8 @@ export const deepLessons1 = [
     steps: [
       {
         chip: true,
-        say: `<p>The SP-1 has two kinds of memory. <b>Flash</b> keeps the firmware with the power off (about 800 KB for
-          yours). <b>RAM</b> is what the running program works in: 256 KB, and that is all there will ever be.</p>
+        say: `<p>The SP-1 has two kinds of memory. <b>Flash</b> keeps the firmware with the power off (1 MB, of which Sleepcousonique's firmware may fill
+          about 800 KB). <b>RAM</b> is what the running program works in: 256 KB, and that is all there will ever be.</p>
           <p>When C is compiled, everything you wrote is sorted into <b>sections</b>:</p>
           <table><tr><th>section</th><th>what goes there</th><th>costs</th></tr>
           <tr><td><code>.text</code></td><td>the code itself</td><td>flash</td></tr>
@@ -835,10 +923,10 @@ export const deepLessons1 = [
       },
       {
         chip: true, harness: STACK_TEST,
-        say: `<h3>a bug hunt: fine on the Mac, dead on the SP-1</h3>
+        say: `<h3>a bug hunt: fine on the desk, dead on the chip</h3>
           <p>This function passes its test. Run it and look at the bench: next to its name is how much <b>stack</b> it takes
           the moment it is called.</p>
-          <p>On your Mac a thread's stack is 8 megabytes. In Sleepcousonique's firmware the audio thread's is
+          <p>On a computer a program's main stack is usually 8 megabytes. In Sleepcousonique's firmware the audio thread's is
           <b>4096 bytes</b> (<code>K_THREAD_STACK_DEFINE(audio_stack, 4096)</code>). A function that asks for more
           simply writes over whatever lies below the stack. Nothing complains. Some other variable changes, and the crash
           comes later, somewhere unrelated.</p>
@@ -897,7 +985,7 @@ export const deepLessons1 = [
           wrong: { 0: 'malloc can\'t find memory the chip doesn\'t have. It would give back 0, in the middle of loading a dream.', 1: 'Flash can\'t be written a sample at a time: it is erased a whole 4096-byte page at once, slowly, and each page wears out after some ten thousand erases.' } },
       },
     ],
-    outro: `You can now say where every variable of a firmware lives and what it costs. Sleepcousonique's README lists its build output: <code>build/zephyr/sleepcousonique-sp1.map</code> is this same table for the whole firmware, one line for every function and variable.`,
+    outro: `You can now say where every variable of a firmware lives and what it costs. The linker can write this same table for a whole firmware, one line for every function and variable. It is called the <b>map file</b>, and you will read one two lessons from now.`,
   },
 
   // ------------------------------------------------------------------ 12
@@ -907,8 +995,8 @@ export const deepLessons1 = [
     steps: [
       {
         harness: LED_TEST,
-        say: `<p>Hardware is switched one <b>bit</b> at a time, but C only moves whole numbers. So you need four moves, and
-          you'll use them for the rest of your life. With <code>n</code> the number of the bit (0 is the lowest):</p>
+        say: `<p>Hardware is switched one <b>bit</b> at a time, but C only moves whole numbers. So there are four moves, and
+          all register code is made of them. With <code>n</code> the number of the bit (0 is the lowest):</p>
           <table><tr><th>to</th><th>write</th><th>how it works</th></tr>
           <tr><td>set bit n</td><td><code>x | (1u &lt;&lt; n)</code></td><td>OR: a 1 forces that bit to 1</td></tr>
           <tr><td>clear bit n</td><td><code>x &amp; ~(1u &lt;&lt; n)</code></td><td>AND with everything-but: a 0 forces that bit to 0</td></tr>
@@ -927,7 +1015,7 @@ export const deepLessons1 = [
       {
         harness: CNF_TEST,
         say: `<p>A register often packs several small numbers into one 32-bit word. Each is a <b>field</b>: it has a position
-          (how far it is shifted up) and a width. Here is the real word that configures one pin of your SP-1's chip,
+          (how far it is shifted up) and a width. Here is the real word that configures one pin of the SP-1's chip,
           <code>PIN_CNF[n]</code>:</p>
           <table><tr><th>field</th><th>bits</th><th>values</th></tr>
           <tr><td>DIR</td><td>0</td><td>0 input, 1 output</td></tr>
@@ -942,7 +1030,7 @@ export const deepLessons1 = [
         task: `Write <code>pin_cnf</code>, <code>pull_of</code> and <code>with_pull</code>.`,
         code: CNF_START,
         check: passed,
-        hints: ['pin_cnf: return (dir << GPIO_PIN_CNF_DIR_Pos) | (input << GPIO_PIN_CNF_INPUT_Pos) | (pull << GPIO_PIN_CNF_PULL_Pos);', 'pull_of: return (cnf & GPIO_PIN_CNF_PULL_Msk) >> GPIO_PIN_CNF_PULL_Pos;', 'with_pull: return (cnf & ~GPIO_PIN_CNF_PULL_Msk) | ((pull << GPIO_PIN_CNF_PULL_Pos) & GPIO_PIN_CNF_PULL_Msk);'],
+        hints: ['pin_cnf: return (dir << DIR_Pos) | (input << INPUT_Pos) | (pull << PULL_Pos);', 'pull_of: return (cnf & PULL_Msk) >> PULL_Pos;', 'with_pull: return (cnf & ~PULL_Msk) | ((pull << PULL_Pos) & PULL_Msk);'],
         solution: CNF_DONE,
       },
       {
@@ -1010,7 +1098,7 @@ export const deepLessons1 = [
           <li><b>Unsigned numbers wrap, and their differences survive it.</b> A <code>uint32_t</code> counting samples at
           48 kHz wraps to 0 after 4294967296 / 48000 = 89,478 seconds: just under 25 hours. A firmware that compares
           <code>now &gt;= then + period</code> works for a day, then misbehaves once. <code>now - then &gt;= period</code>
-          is always right, because the subtraction wraps the same way the counter did. Your firmware's log does exactly
+          is always right, because the subtraction wraps the same way the counter did. Sleepcousonique's log does exactly
           this: its header says positions are "compared by difference, so the wrap at 4 GB is harmless".</li></ul>`,
         task: `Each function has one bug of width. Run it, read the test, fix all three.`,
         code: WIDTH_START,
@@ -1019,7 +1107,7 @@ export const deepLessons1 = [
         solution: WIDTH_DONE,
       },
       {
-        quiz: { q: 'C has <b>bit-fields</b>: <code>struct { uint32_t dir : 1; uint32_t input : 1; uint32_t pull : 2; }</code> names each field and the compiler does the shifting. Yet Nordic\'s header for your chip uses <code>_Pos</code> and <code>_Msk</code> numbers and plain shifts. Why?',
+        quiz: { q: 'C has <b>bit-fields</b>: <code>struct { uint32_t dir : 1; uint32_t input : 1; uint32_t pull : 2; }</code> names each field and the compiler does the shifting. Yet Nordic\'s header for this chip uses <code>_Pos</code> and <code>_Msk</code> numbers and plain shifts. Why?',
           options: ['bit-fields are slower', 'with masks you say exactly which bits, on every compiler, and you can build a whole value and write the register once; the layout of bit-fields is up to each compiler, and every field you set is a separate read-modify-write of the register', 'bit-fields can\'t be 2 bits wide'], answer: 1,
           why: 'Yes: a register\'s layout is fixed by the silicon, so the code must fix it too. And writing a register is an event the hardware sees, so you want to choose when it happens, once. Bit-fields are fine for your own structs in RAM (they would shrink that voice struct further).',
           wrong: { 0: 'They compile to the same shifts and masks. The trouble is who decides the layout, and how many times the register is written.', 2: 'They can be any width. That isn\'t the reason.' } },

@@ -195,7 +195,7 @@ test('a 4051 picks one of eight inputs by its address, and a counter walks the a
 
 test('a 4015 shifts four bits, and two halves chain into eight', () => {
   const r = S.analyse({ chips: [{ id: 'S1', type: 'switch', on: 1 }, { id: 'U1', type: '40106', cells: { 1: osc(1 / (S.K * 20 * 1e-6), 1e-6) } }, { id: 'U2', type: '4015' }],
-    wires: [['U1.2', 'U2.9'], ['U1.2', 'U2.1'], ['S1.o', 'U2.7'], ['U2.2', 'U2.15']] }, { seconds: 1 });
+    wires: [['U1.2', 'U2.9'], ['U1.2', 'U2.1'], ['S1.o', 'U2.7'], ['U2.10', 'U2.15']] }, { seconds: 1 });
   const sim = new S.Sim(r.board); sim.run(48000);
   assert.equal(sim.get('U2.2'), 1); assert.equal(sim.get('U2.10'), 1);
 });

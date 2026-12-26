@@ -4,13 +4,13 @@
 //   objects      git hash-object, cat-file -t / -p, ls-tree, rev-parse, cat .git/HEAD: blobs and trees get
 //                the ids real git gives them (SHA-1 of "blob 6\0hello\n"), so you can check them at home
 //   moving HEAD  detached HEAD, reset --soft / --mixed / --hard, commit --amend, commit --fixup
-//   replaying    cherry-pick, revert, rebase (plain, --onto, -i with a list, --autosquash), with a real diff3
+//   replaying    cherry-pick, revert, rebase (plain, --onto, -i with a list, --autosquash), merged like git
 //   safety net   reflog, HEAD@{n}; stash
 //   bisect       start / good / bad / run / reset, choosing commits the way real git does
 //   big repos    submodules (git submodule, git -C), .gitattributes and line endings (ls-files --eol,
 //                add --renormalize), GitHub's 100 MB limit, count-objects
 //   gh           release edit / delete / upload / view
-import { EXT, Fail, fail, headId, headTree, treeOf, setHead, makeCommit, moveTo, stat, labels, resolve, short, ancestors, isAncestor, clone, same, compareTagNames } from './git.js';
+import { EXT, Fail, fail, merge3, ignored, treeDiff, headId, headTree, treeOf, setHead, makeCommit, moveTo, stat, labels, resolve, short, ancestors, isAncestor, clone, same, compareTagNames } from './git.js';
 import { utf8, sha256 } from './sha.js';
 
 // ------------------------------------------------------------------ SHA-1 (git's object ids)
@@ -92,41 +92,6 @@ function findObject(w, name) {
 }
 const lsTree = entries => entries.map(e => `${e.mode.padStart(6, '0')} ${e.type} ${e.id}\t${e.name}`).join('\n');
 
-// ------------------------------------------------------------------ a real three-way merge of one file (diff3)
-
-function lcsPairs(A, B) {
-  const n = A.length, m = B.length, L = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
-  const map = new Array(n).fill(-1); let i = 0, j = 0;
-  while (i < n && j < m) { if (A[i] === B[j]) { map[i] = j; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++; }
-  return map;
-}
-const toLines = t => (t === '' ? [] : t.replace(/\n$/, '').split('\n'));
-/** base, ours, theirs (text or undefined for "no file") -> { text, conflict } */
-export function diff3(base, ours, theirs, label = 'theirs') {
-  if (ours === theirs) return { text: ours };
-  if (ours === base) return { text: theirs };
-  if (theirs === base) return { text: ours };
-  if (ours == null || theirs == null) return { conflict: true, text: ours ?? theirs };
-  const B = toLines(base ?? ''), O = toLines(ours), T = toLines(theirs);
-  const mo = lcsPairs(B, O), mt = lcsPairs(B, T);
-  const out = []; let conflict = false, b = 0, o = 0, t = 0;
-  const flush = (b2, o2, t2) => {
-    const cb = B.slice(b, b2).join('\n'), co = O.slice(o, o2), ct = T.slice(t, t2);
-    if (co.join('\n') === ct.join('\n') || ct.join('\n') === cb) out.push(...co);
-    else if (co.join('\n') === cb) out.push(...ct);
-    else { conflict = true; out.push('<<<<<<< HEAD', ...co, '=======', ...ct, '>>>>>>> ' + label); }
-    b = b2; o = o2; t = t2;
-  };
-  for (let i = 0; i < B.length; i++) {
-    if (mo[i] < 0 || mt[i] < 0 || mo[i] < o || mt[i] < t) continue;      // not a line all three share
-    flush(i, mo[i], mt[i]);
-    out.push(B[i]); b = i + 1; o = mo[i] + 1; t = mt[i] + 1;
-  }
-  flush(B.length, O.length, T.length);
-  return { text: out.length ? out.join('\n') + '\n' : '', conflict };
-}
-
 // ------------------------------------------------------------------ the reflog: every place HEAD has been
 
 let CORE = null;
@@ -175,7 +140,7 @@ function applyChange(w, base, theirs, label, what) {
   if (dirty.length) fail(`error: your local changes would be overwritten by ${what}.\n\t${dirty.join('\n\t')}\nhint: commit your changes or stash them to proceed.`);
   const conflicts = [], out = [];
   for (const p of paths) {
-    const m = diff3(base[p], O[p], theirs[p], label);
+    const m = merge3(base[p], O[p], theirs[p], label);
     if (O[p] != null && base[p] != null && theirs[p] != null && O[p] !== base[p]) out.push('Auto-merging ' + p);
     if (m.conflict) { conflicts.push(p); w.files[p] = m.text ?? ''; w.unmerged.add(p); out.push(`CONFLICT (${O[p] == null || theirs[p] == null ? 'modify/delete' : 'content'}): Merge conflict in ${p}`); }
     else if (m.text == null) { delete w.files[p]; delete w.index[p]; }
@@ -204,14 +169,16 @@ function pick(w, args, kind) {
     const r = commitNow(w, p.msg); logRef(w, `${kind}: ${first(p.msg)}`);
     return r.line;
   }
-  const revs = positional(args);
+  const mi = args.indexOf('-m'), line = mi >= 0 ? +args[mi + 1] : 0;
+  const revs = positional(mi >= 0 ? args.filter((_, i) => i !== mi && i !== mi + 1) : args);
   if (!revs.length) fail(`usage: git ${kind} <commit>`);
   if (busy(w)) fail(`error: ${kind} is not possible: ${busy(w)} is in progress`);
   const out = [];
   for (const name of revs) {
     const c = w.commits[revOr(w, name)];
-    if (c.parents.length > 1) fail(`error: commit ${short(c.id)} is a merge but no -m option was given.`);
-    const parent = treeOf(w, c.parents[0]);
+    if (c.parents.length > 1 && !line) fail(`error: commit ${c.id} is a merge but no -m option was given.\nfatal: ${kind} failed`);
+    if (c.parents.length < 2 && line > 1) fail(`error: commit ${c.id} does not have parent ${line}`);
+    const parent = treeOf(w, c.parents[line ? line - 1 : 0]);
     const [base, theirs, msg] = kind === 'revert' ? [c.tree, parent, `Revert "${first(c.msg)}"\n\nThis reverts commit ${c.id}.`] : [parent, c.tree, c.msg];
     const r = applyChange(w, base, theirs, `${short(c.id)} (${first(c.msg)})`, kind);
     out.push(...r.out);
@@ -679,37 +646,39 @@ Object.assign(EXT.git, {
     return mode === 'mixed' && changed.length ? 'Unstaged changes after reset:\n' + changed.map(p => `${w.files[p] == null ? 'D' : 'M'}\t${p}`).join('\n') : '';
   },
   stash(w, args) {
-    const sub = positional(args)[0] || 'push';
+    const pos = positional(args), sub = ['push', 'save', 'list', 'pop', 'apply', 'drop', 'show', 'clear'].includes(pos[0]) ? pos[0] : pos[0] && args[0] !== '-m' ? fail(`fatal: subcommand wasn't specified; 'push' can't be assumed due to unexpected token '${pos[0]}'`) : 'push';
     if (sub === 'list') return w.stash.map((s, k) => `stash@{${k}}: ${s.msg}`).join('\n');
+    if (sub === 'clear') { w.stash = []; return ''; }
     if (sub === 'push' || sub === 'save') {
       const h = headTree(w), id = headId(w); if (!id) fail('You do not have the initial commit yet');
-      const paths = [...new Set([...Object.keys(h), ...Object.keys(w.index)])].filter(p => (w.files[p] ?? null) !== (h[p] ?? null) || (w.index[p] ?? null) !== (h[p] ?? null));
+      if (w.unmerged.size) fail(`error: could not write index\n(finish or abort ${busy(w) || 'the conflict'} first)`);
+      const loose = flags(args, '-u', '--include-untracked') ? Object.keys(w.files).filter(p => w.index[p] == null && h[p] == null && !ignored(w, p)) : [];
+      const paths = [...new Set([...Object.keys(h), ...Object.keys(w.index), ...loose])].filter(p => (w.files[p] ?? null) !== (h[p] ?? null) || (w.index[p] ?? null) !== (h[p] ?? null));
       if (!paths.length) return 'No local changes to save';
-      const mi = args.indexOf('-m'), on = w.detached ? '(no branch)' : w.head;
+      const mi = args.findIndex(x => x === '-m' || x === '--message'), on = w.detached ? '(no branch)' : w.head;
       const msg = mi >= 0 ? `On ${on}: ${args[mi + 1]}` : `WIP on ${on}: ${short(id)} ${first(w.commits[id].msg)}`;
-      w.stash.unshift({ base: id, msg, files: Object.fromEntries(paths.map(p => [p, w.files[p] ?? null])) });
+      w.stash.unshift({ base: id, msg, n: ++w.n, files: Object.fromEntries(paths.map(p => [p, w.files[p] ?? null])), added: paths.filter(p => h[p] == null && w.index[p] != null) });
       for (const p of paths) { if (h[p] == null) { delete w.files[p]; delete w.index[p]; } else { w.files[p] = h[p]; w.index[p] = h[p]; } }
       return `Saved working directory and index state ${msg}`;
     }
-    if (sub === 'pop' || sub === 'apply' || sub === 'drop') {
-      const s = w.stash[0]; if (!s) fail('error: No stash entries found.');
-      const sid = sha256(JSON.stringify(s)).slice(0, 40);
-      if (sub === 'drop') { w.stash.shift(); return `Dropped refs/stash@{0} (${sid})`; }
-      const base = treeOf(w, s.base), out = [];
-      const blocked = Object.keys(s.files).filter(p => (w.files[p] ?? null) !== (w.index[p] ?? null));
-      if (blocked.length) fail(`error: Your local changes to the following files would be overwritten by merge:\n\t${blocked.join('\n\t')}\nPlease commit your changes or stash them before you merge.\nThe stash entry is kept in case you need it again.`);
-      let conflict = false;
-      for (const [p, t] of Object.entries(s.files)) {
-        const m = diff3(base[p], w.files[p], t ?? undefined, 'Stashed changes');
-        if (m.conflict) { conflict = true; w.files[p] = m.text ?? ''; w.unmerged.add(p); out.push('Auto-merging ' + p, `CONFLICT (content): Merge conflict in ${p}`); }
-        else if (m.text == null) delete w.files[p]; else w.files[p] = m.text;
-      }
-      if (conflict) return out.concat('The stash entry is kept in case you need it again.').join('\n');
-      out.push(CORE(w, ['status']));
-      if (sub === 'pop') { w.stash.shift(); out.push(`Dropped refs/stash@{0} (${sid})`); }
-      return out.join('\n');
+    const at = pos[1] == null ? 0 : +(/^(?:stash@\{)?(\d+)\}?$/.exec(pos[1]) || [])[1], s = w.stash[at];
+    if (!w.stash.length) fail('No stash entries found.');
+    if (!s) fail(`error: stash@{${pos[1]}} is not a valid reference`.replace('stash@{stash@{', 'stash@{').replace('}}', '}'));
+    const sid = sha256(JSON.stringify(s)).slice(0, 40), base = treeOf(w, s.base), named = pos[1] == null ? 'refs/stash@{0}' : `stash@{${at}}`;
+    if (sub === 'show') { const to = { ...base }; for (const [p, t] of Object.entries(s.files)) { if (t == null) delete to[p]; else to[p] = t; } return args.includes('-p') ? treeDiff(base, to) : Object.keys(s.files).map(p => ' ' + p).join('\n') + '\n' + stat(base, to); }
+    if (sub === 'drop') { w.stash.splice(at, 1); return `Dropped ${named} (${sid})`; }
+    const out = [], blocked = Object.keys(s.files).filter(p => (w.files[p] ?? null) !== (w.index[p] ?? null));
+    if (blocked.length) fail(`error: Your local changes to the following files would be overwritten by merge:\n\t${blocked.join('\n\t')}\nPlease commit your changes or stash them before you merge.\nThe stash entry is kept in case you need it again.`);
+    let conflict = false;
+    for (const [p, t] of Object.entries(s.files)) {
+      const m = merge3(base[p], w.files[p], t ?? undefined, 'Stashed changes', 'Updated upstream');
+      if (m.conflict) { conflict = true; w.files[p] = m.text ?? ''; w.unmerged.add(p); out.push('Auto-merging ' + p, `CONFLICT (content): Merge conflict in ${p}`); }
+      else if (m.text == null) delete w.files[p]; else { w.files[p] = m.text; if ((s.added || []).includes(p)) w.index[p] = m.text; }
     }
-    fail('this little git knows: git stash, git stash list, git stash pop, git stash apply, git stash drop');
+    if (conflict) return out.concat('The stash entry is kept in case you need it again.').join('\n');
+    out.push(CORE(w, ['status']));
+    if (sub === 'pop') { w.stash.splice(at, 1); out.push(`Dropped ${named} (${sid})`); }
+    return out.join('\n');
   },
   'cherry-pick': (w, args) => pick(w, args, 'cherry-pick'),
   revert: (w, args) => pick(w, args.filter(a => a !== '--no-edit'), 'revert'),
@@ -781,4 +750,4 @@ Object.assign(EXT.shell, {
 });
 Object.assign(EXT, { around, more, prePush, onAdd, sizeOf, program, cat: gitFile, gh: ghMore });
 
-export { eolOf, bisectNext };
+export { eolOf, bisectNext, PRE, runProgram };

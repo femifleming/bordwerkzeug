@@ -149,7 +149,7 @@ export function drawZplane(canvas, { zeros = [], poles = [] } = {}) {
   label(g, '0 Hz', cx + R + 12, cy - 8);
   label(g, 'SR / 2', cx - R - 12, cy - 8, 'right');
   label(g, 'SR / 4', cx + 8, cy - R - 8);
-  label(g, 'o zero: silence there · x pole: a ring there (orange: outside, it blows up)', w / 2, hh - 6, 'center', COLOR);
+  label(g, 'o: silence there · x: it rings (orange: it blows up)', w / 2, hh - 6, 'center', COLOR);
 }
 
 /** the bench's own ears: a spectrum of (the start of) a sound */

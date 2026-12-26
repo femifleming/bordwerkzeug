@@ -17,8 +17,8 @@
 //   SR                          48000, samples every second
 // Lent (the bench's own versions of what the lessons have you write: write your own and yours is used):
 //   fft ifft mags hann blackman stft strength chirp convolve fastConvolve partConvolve hzToMel melToHz
-//   melEdges melBands paint listen freeze yin art peaks db
-//   and from the deep chapter (deep.js): filter response roots resonator notch sincLowpass wrap pvStretch findPeaks
+//   melEdges melBands paint listen freeze yin art peaks db additive
+//   and from the deep chapter (deep.js): filter response roots resonator notch sincLowpass lowpass peaking biquad wrap pvStretch findPeaks
 //   trackPeaks oscBank autocorr levinson lpc formants cepstrum cepEnvelope alias decimate upsample resample analytic
 //   freqShift stream boxSmooth excess knee glide bandLevel
 // Sounds to take apart: hit (a plucked blip), voice (a sung vowel), tune (five notes), mystery (a chord),
@@ -33,8 +33,9 @@ export const LENT = {
   fft: D.fft, ifft: D.ifft, mags: D.mags, hann: D.hann, blackman: D.blackman, stft: D.stft, strength: D.strength, chirp: D.chirp,
   convolve: D.convolve, fastConvolve: D.fastConvolve, partConvolve: D.partConvolve, hzToMel: D.hzToMel, melToHz: D.melToHz,
   melEdges: D.melEdges, melBands: D.melBands, paint: D.paint, listen: D.listen, freeze: D.freeze, yin: D.yin, art: D.art,
-  peaks: D.peaks, db: D.db,
+  peaks: D.peaks, db: D.db, additive: D.additive,
   filter: P.filter, response: P.response, roots: P.roots, resonator: P.resonator, notch: P.notch, sincLowpass: P.sincLowpass,
+  lowpass: P.lowpass, peaking: P.peaking, biquad: P.biquad,
   wrap: P.wrap, pvStretch: P.pvStretch, findPeaks: P.findPeaks, trackPeaks: P.trackPeaks, oscBank: P.oscBank,
   autocorr: P.autocorr, levinson: P.levinson, lpc: P.lpc, formants: P.formants, cepstrum: P.cepstrum, cepEnvelope: P.cepEnvelope,
   alias: P.alias, decimate: P.decimate, upsample: P.upsample, resample: P.resample, analytic: P.analytic, freqShift: P.freqShift,
@@ -106,6 +107,8 @@ export function runLab(code, ui = {}) {
     spectrum(m, opts = {}) {
       if (m && isList(m.re)) m = D.mags({ re: m.re, im: m.im || new Float64Array(m.re.length) });
       want(m, 'spectrum( )', 'spectrum(mags(X)) or spectrum(X)');
+      // a top in hertz needs to know the FFT's size: half a spectrum has N / 2 + 1 bins
+      if (opts.top && !opts.N) opts = { ...opts, N: (m.length - 1) * 2 };
       draw('spectrum', { m, ...opts });
     },
     gram(frames, opts = {}) {

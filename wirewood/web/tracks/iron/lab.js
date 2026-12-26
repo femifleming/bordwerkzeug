@@ -6,9 +6,11 @@
 //   parseSize / parseAsm       arm-none-eabi-size -A and objdump -d, read into numbers and instructions
 //   readChip(size, asm)        sections, each function's bytes, stack frame, loops and their cycles
 //   make(text, { files })      a small make: which recipes run, in which order, and why
+//   step.san / build / variants / image   the real tools: sanitizers, many files, a linker script (real.js)
 //   residualDb(samples, sr, f) how far a recording is from a pure sine at f (distortion + noise, in dB)
 import { parseClang, friendlyC, compileProblem } from './clang.js';
 import { runC } from './cbench.js';
+import { runSan, runBuild, runVariants, runImage } from './real.js';
 
 /** the learner's SP-1, in numbers (firmware/boards/.../stem_player.dts and app/prj.conf of Sleepcousonique) */
 export const SP1 = {
@@ -62,6 +64,14 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 
 /** for checks: null when the program ran, else why not */
 export const ran = r => (r.stage === 'compile' ? 'It didn\'t compile yet: the console and the red line say why.' : (!r.ok && r.error ? esc(r.error) : null));
+/** for checks: clean under the sanitizers, then passed() */
+export function clean(r) {
+  const p = ran(r);
+  if (p) return p;
+  const s = (r.san || [])[0];
+  if (s) return `${s.tool} stopped at ${s.line ? 'line ' + s.line : 'the test\'s own code'}: ${esc(s.msg)}.`;
+  return passed(r);
+}
 /** for checks: true when every test the step's hidden test printed is ok (and it got to the end) */
 export function passed(r) {
   const p = ran(r);
@@ -343,6 +353,14 @@ export async function runLab(ww, code, step = {}) {
     const r = make(code, step.make);
     return { ...r, stage: 'make', make: true, before: step.make.files, edited: step.make.edited || [], output: r.log.join('\n'), error: r.ok ? undefined : r.error };
   }
+  if (step.image) return { tests: [], ...await runImage(ww, code, step) };
+  if (step.san || step.build || step.variants) {
+    const r = await (step.san ? runSan(ww, code, step, KIT) : step.build ? runBuild(ww, code, step) : runVariants(ww, code, step, KIT));
+    if (r.stage !== 'run') return r;
+    const p = parseProbes(r.stdout), good = p.tests.filter(t => t.ok).length;
+    return { ...r, ...p, output: [short(p.text, 40), p.tests.length ? `${good} of ${p.tests.length} tests pass` + p.tests.filter(t => !t.ok).map(t => '\n✗ ' + t.name).join('') : '',
+      ...(r.san || []).map(s => `${s.tool}${s.line ? ' line ' + s.line : ''}: ${s.msg}`)].filter(Boolean).join('\n') };
+  }
   let res = { ok: true, stage: 'run', output: '', tests: [], vals: {}, regs: {}, plots: {}, notes: {} };
   if (!step.chip || step.harness) {
     const src = step.harness ? code + '\n#line 1 "rig"\n' + KIT + step.harness : code;
@@ -362,6 +380,7 @@ export async function runLab(ww, code, step = {}) {
     const m = await ww.api('mcu.size', { code, target: 'm4', lang: 'c' });
     if (!m || !m.ok) {
       const errors = (m && (m.errors || m.error)) || 'the Mac didn\'t answer';
+      if (/isn.t installed|not installed|not found/i.test(errors) && !parseClang(errors).length) return { ...res, ok: false, stage: 'missing', missing: ['arm-none-eabi-gcc'], output: (res.output ? res.output + '\n' : '') + 'The compiler for the chip (arm-none-eabi-gcc) isn\'t on this computer: read the step, and go on.' };
       if (!parseClang(errors).length) return { ...res, ok: false, stage: 'chip', error: String(errors).split('\n')[0], output: short(errors, 10) };
       return { ...res, ok: false, stage: 'compile', ...compileProblem(errors), errors, output: short(errors, 12) };
     }

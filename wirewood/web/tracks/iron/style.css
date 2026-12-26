@@ -6,3 +6,57 @@
 .iron-wires div { padding: 2px 0; }
 .iron-note { font-size: 13.5px; color: var(--dim); margin: 0 0 8px; }
 .iron-log { background: var(--bg); border: 0; padding: 10px 12px; font: 12.5px/1.5 var(--mono); color: var(--dim); white-space: pre-wrap; min-height: 60px; margin-top: 8px; }
+
+/* the lab bench (second chapter): tests, registers, the chip, the build. Flat and square, colours from the app */
+.iron-lab { font: 13px/1.5 var(--mono); color: var(--dim); overflow-wrap: anywhere; }
+.iron-chipcard { background: var(--bg); padding: 8px 12px; margin: 0 0 10px; font-size: 12.5px; }
+.iron-chipcard b { color: var(--text); font-weight: 400; }
+.iron-meters { display: grid; gap: 8px; margin: 0 0 10px; }
+.iron-meter-label { font-size: 12.5px; }
+.iron-meter-label b { color: var(--text); font-weight: 400; }
+.iron-meter-bar { height: 8px; background: var(--bg); margin-top: 3px; }
+.iron-meter-bar i { display: block; height: 100%; background: var(--dim); }
+.iron-meter.over .iron-meter-bar i { background: var(--bad); }
+.iron-files, .iron-secs, .iron-fns, .iron-tests, .iron-vals, .iron-map { background: var(--bg); padding: 6px 12px; }
+.iron-file, .iron-sec, .iron-fn, .iron-test, .iron-val { display: flex; gap: 12px; padding: 4px 0; align-items: baseline; }
+.iron-file span, .iron-sec span, .iron-fn span, .iron-val span { color: var(--text); flex: 0 0 auto; }
+.iron-file i, .iron-sec i, .iron-fn i, .iron-val i, .iron-made i { font-style: normal; }
+.iron-file i { margin-left: auto; text-align: right; }
+.iron-file.new span, .iron-file.new i { color: var(--orange); }
+.iron-file.edited i { color: var(--text); }
+.iron-sec span { width: 66px; }
+.iron-sec i { flex: 1; }
+.iron-sec b { color: var(--text); font-weight: 400; white-space: nowrap; }
+.iron-sec.none { opacity: 0.55; }
+.iron-fn { flex-wrap: wrap; gap: 0 12px; }
+.iron-fn.over i { color: var(--bad); }
+.iron-asm { background: var(--bg); padding: 8px 12px; max-height: 300px; overflow: auto; font-size: 12px; }
+.iron-asm-fn { color: var(--text); margin-top: 6px; }
+.iron-asm-l { white-space: pre; }
+.iron-asm-l i { font-style: normal; opacity: 0.6; display: inline-block; width: 34px; }
+.iron-asm-l b { font-weight: 400; display: inline-block; min-width: 74px; }
+.iron-asm-l.loop { background: var(--bg3); color: var(--text); }
+.iron-asm-l.slow { color: var(--orange); }
+.iron-test b { font-weight: 400; flex: 0 0 12px; }
+.iron-test.ok b { color: var(--good); }
+.iron-test.bad b, .iron-test.bad span { color: var(--bad); }
+.iron-made { padding: 5px 0; }
+.iron-made b { color: var(--text); font-weight: 400; margin-right: 12px; }
+.iron-made code { display: block; font: 12px/1.5 var(--mono); padding: 0; background: none; color: var(--dim); }
+.iron-reg { margin: 0 0 10px; }
+.iron-reg-name { font-size: 12.5px; margin-bottom: 3px; }
+.iron-reg-name b { color: var(--text); font-weight: 400; }
+.iron-bits { display: flex; flex-wrap: wrap; gap: 2px; }
+.iron-bits i { font-style: normal; font-size: 11px; line-height: 18px; width: 11px; text-align: center; background: var(--bg); color: var(--dim); }
+.iron-bits.w8 i, .iron-bits.w16 i { width: 20px; line-height: 24px; font-size: 13px; }
+.iron-bits i.gap { margin-right: 5px; }
+.iron-bits i.on { background: var(--orange); color: var(--on-orange); }
+.iron-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 5px 0 0; font-size: 12.5px; }
+.iron-legend i { display: inline-block; width: 14px; height: 3px; margin-right: 7px; vertical-align: middle; }
+.iron-val span { flex: 1 1 auto; }
+.iron-val b { color: var(--text); font-weight: 400; }
+.iron-place-row { display: grid; grid-template-columns: 92px 74px 1fr; gap: 0 10px; padding: 5px 0; }
+.iron-place-row code { font: 12.5px var(--mono); padding: 0; background: none; color: var(--dim); }
+.iron-place-row b { color: var(--text); font-weight: 400; }
+.iron-place-row i { font-style: normal; }
+.iron-place-row span { grid-column: 2 / 4; font-size: 12px; opacity: 0.8; }

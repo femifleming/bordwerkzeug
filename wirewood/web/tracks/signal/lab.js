@@ -14,16 +14,21 @@
 //   play(samples, at)              put a list of samples you computed into the mix
 //   busy(ms)                       pretend the page is stuck for a while (a long task)
 //   mtof(midi)   SR = 48000
+//   page, document                 an empty element on the right to build in, and the document to build with
+//   registerProcessor, AudioWorkletProcessor as on the audio thread, and runProcessor(name, seconds, { params, input })
+//                                  which calls process( ) for every 128 samples and puts the result in the mix
+//   // file: name.js               starts a new file: import and export work between them (modules.js)
 //
 // What run() gives the checks: everything labRun gives ({ ok, prints, tones, plays, starts, fetched,
 // got, replay(f), ... }) plus samples (the rendered sound, a Float32Array), info (analyse), jump
-// (biggestJump) and rerun() (the same code again, silently: is the piece the same twice?).
+// (biggestJump), rerun() (the same code again, silently: is the piece the same twice?) and fire(element,
+// type, init) (let an event happen, silently, and see what it would have played).
 //
 // A step can ask for more on the right: zoom: true (the sharpest moment, enlarged), grid: 0.25 or
 // 'asked' (how late each note was), meters: [[from, to], ...] (levels in dB), seconds (how long the
 // world runs, 8 if not said), wants: ['name', ...] (things your code made, for the check to try).
 import { analyse } from './dsp.js';
-import { activeEnd, biggestJump, dB, drumSound, explain, labRun, rmsIn, tapNode } from './deep.js';
+import { activeEnd, biggestJump, dB, drumSound, explain, labRun, lateness, pretendDocument, rmsIn, tapNode } from './deep.js';
 
 const SR = 48000;
 
@@ -88,10 +93,33 @@ export function labBench(el, ww, ctx) {
   const lateTitle = h('div', { class: 'panel-title' }, 'how late each note was');
   const late = h('div', { class: 'sig-late' });
   const lateBox = h('div', { class: 'sig-lab-box', style: { display: 'none' } }, lateTitle, late);
-  el.replaceChildren(h('div', { class: 'panel-title' }, 'the whole sound'), big, read, zoomBox,
-    h('div', { class: 'sig-lab-box' }, h('div', { class: 'panel-title' }, 'notes'), roll), lateBox);
+  const pageHolder = h('div');
+  const pageBox = h('div', { class: 'sig-pagebox', style: { display: 'none' } }, h('div', { class: 'panel-title' }, 'your page'), pageHolder);
+  const waveBox = h('div', {}, h('div', { class: 'panel-title' }, 'the whole sound'), big, read);
+  const rollBox = h('div', { class: 'sig-lab-box' }, h('div', { class: 'panel-title' }, 'notes'), roll);
+  const quietBox = h('div', { class: 'note-empty', style: { display: 'none' } }, 'no sound in this one: the console has the answer');
+  el.replaceChildren(pageBox, waveBox, zoomBox, rollBox, lateBox, quietBox);
 
-  let current = {}, last = null;
+  let current = {}, last = null, pretend = null, timers = new Set();
+
+  /** a fresh page for a run: the listeners the last one left are gone with it */
+  function freshPage() {
+    if (pretend) pretend.clear();
+    timers.forEach(clearTimeout); timers.clear();
+    const page = h('div', { class: 'sig-page' });
+    pageHolder.replaceChildren(page);
+    pretend = pretendDocument(document, page);
+    return page;
+  }
+  /** what the words do when someone clicks after the run: play now, print under the editor */
+  const live = {
+    tone(freq, secs, at, loud) { if (!audio.muted && freq > 0 && secs > 0) audio.tone(freq, secs, { when: audio.now + 0.02 + at, gain: 0.3 * loud }); },
+    drum(kind, at, loud) { if (!audio.muted) audio.hit(kind, { when: audio.now + 0.02 + at, gain: 0.5 * loud }); },
+    play(samples) { if (!audio.muted) audio.play(samples, SR, { gain: 0.5 }); },
+    print(text) { ctx && ctx.print && ctx.print('\n' + text); },
+    setTimeout(fn, ms, ...a) { const id = setTimeout(() => { timers.delete(id); fn(...a); }, ms); timers.add(id); return id; },
+    clearTimeout(id) { clearTimeout(id); timers.delete(id); },
+  };
 
   /** fit a canvas to the room it has, sharp on any screen; gives back its 2D context and the scale */
   function fit(canvas, cssHeight) {
@@ -171,12 +199,8 @@ export function labBench(el, ww, ctx) {
     }
   }
 
-  /** how late was each start: against a perfect grid (a number of seconds), or against the time it was asked for */
-  function lateness(r, grid) {
-    return r.starts.map((e, i) => Math.max(0, grid === 'asked' ? e.at - e.asked : e.at - i * grid));
-  }
   function drawLate(r, grid) {
-    const l = lateness(r, grid), worst = Math.max(0, ...l), top = Math.max(0.05, worst);
+    const l = lateness(r.starts.length ? r.starts : r.tones, grid), worst = Math.max(0, ...l), top = Math.max(0.05, worst);
     lateTitle.textContent = 'how late each note was, against ' + (grid === 'asked' ? 'the time it was scheduled for' : 'a perfect ' + grid + ' s grid')
       + (l.length ? ': worst ' + (worst * 1000).toFixed(worst < 0.0005 ? 0 : 1) + ' ms' : '');
     late.replaceChildren(...l.slice(0, 200).map(x => h('div', { class: 'sig-late-bar' + (x > 0.0005 ? ' on' : ''), title: (x * 1000).toFixed(1) + ' ms',
@@ -204,6 +228,11 @@ export function labBench(el, ww, ctx) {
     drawRoll(r);
     lateBox.style.display = step.grid ? '' : 'none';
     if (step.grid) drawLate(r, step.grid);
+    const built = r.page && r.page.childNodes.length > 0;
+    pageBox.style.display = built ? '' : 'none';
+    waveBox.style.display = s || (n && !built) ? '' : 'none';
+    rollBox.style.display = n ? '' : 'none';
+    quietBox.style.display = s || n || built ? 'none' : '';
   }
 
   async function exec(code, step, dry) {
@@ -212,8 +241,9 @@ export function labBench(el, ww, ctx) {
     const onLost = e => { lost = lost || e.reason || new Error('a promise failed'); e.preventDefault(); };
     addEventListener('unhandledrejection', onLost);
     let r;
+    const page = dry ? h('div', { class: 'sig-page' }) : freshPage(), doc = dry ? pretendDocument(document, page) : pretend;
     try {
-      r = await labRun(code, { wants: step.wants || [], seconds, host: w => realAudio(w, seconds) });
+      r = await labRun(code, { wants: step.wants || [], seconds, host: w => realAudio(w, seconds), page, document: doc.document, live: dry ? null : live });
       for (let i = 0; i < 2; i++) await new Promise(res => setTimeout(res, 0));     // a lost promise speaks up a moment later
     } finally { removeEventListener('unhandledrejection', onLost); }
     if (lost && r.ok) {
@@ -228,6 +258,8 @@ export function labBench(el, ww, ctx) {
     r.info = analyse(r.samples);
     r.jump = biggestJump(r.samples);
     r.rerun = () => exec(code, step, true);
+    r.press = (key, init) => r.replay(() => doc.mine.filter(m => m.type === 'keydown').forEach(m => m.fn.call(doc.document, new KeyboardEvent('keydown', { key, ...init }))));
+    if (dry) doc.clear();
     if (!dry) {
       last = r;
       draw(r, step);
@@ -240,9 +272,14 @@ export function labBench(el, ww, ctx) {
   addEventListener('resize', onResize);
 
   return {
-    step(s) { current = s || {}; },
+    step(s) {
+      current = s || {}; last = null;
+      pageBox.style.display = zoomBox.style.display = lateBox.style.display = rollBox.style.display = quietBox.style.display = 'none';
+      waveBox.style.display = '';
+      drawWave(null, current); read.textContent = 'run the code and the whole of its sound is drawn here';
+    },
     async run(code, step) { audio.stopAll(); current = step || current; return exec(code, current, false); },
     stop() { audio.stopAll(); },
-    destroy() { audio.stopAll(); removeEventListener('resize', onResize); },
+    destroy() { audio.stopAll(); if (pretend) pretend.clear(); timers.forEach(clearTimeout); removeEventListener('resize', onResize); },
   };
 }

@@ -1,0 +1,11 @@
+.maths-eq { margin: .8em 0; padding: 10px 14px; background: var(--field-c); font: 400 17px/1.5 var(--mono); overflow-x: auto; white-space: nowrap; }
+.maths-eq small { display: block; margin-top: 2px; font: 400 12.5px/1.5 var(--sans); color: var(--dim); white-space: normal; }
+.maths-plane { display: block; width: 100%; max-width: 620px; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.maths-plane text { font: 400 11px var(--mono); fill: var(--dim); }
+.maths-plane .maths-hot { fill: var(--signal); }
+.maths-plane .maths-grip { cursor: grab; outline: none; } .maths-plane .maths-grip:active { cursor: grabbing; }
+.maths-plane .maths-grip .maths-halo { fill: transparent; } .maths-plane .maths-grip:focus-visible .maths-halo { stroke: var(--text); }
+.maths-read { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 10px 14px 0; font: 400 12px var(--mono); color: var(--dim); }
+.maths-read b { font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; } .maths-read .hot b { color: var(--signal); }
+.maths-say { padding: 10px 14px; font: 400 13px/1.5 var(--sans); color: var(--dim); max-width: 620px; }
+.maths-row { display: flex; gap: 6px; padding: 8px 14px; }

@@ -27,13 +27,13 @@
 .chip-text { font: 13px/1.5 var(--mono); color: var(--text); background: var(--bg); padding: 6px 10px; white-space: pre-wrap; word-break: break-all; }
 .chip-mem { display: grid; grid-template-columns: repeat(16, 1fr); gap: 1px; background: var(--bg); border: 0; padding: 4px; font: 10.5px/1.5 var(--mono); }
 .chip-mem span { text-align: center; color: var(--text); }
-.chip-mem span.zero { color: #3d3830; }
+.chip-mem span.zero { color: color-mix(in srgb, var(--text) 52%, var(--field-c)); }
 .chip-mem span.stack { background: rgba(127,155,224,.14); }
 .chip-mem span.pc { background: var(--orange); color: var(--on-orange); }
 .chip-mem span.wrote { outline: 1px solid var(--lamp); }
 .chip-list { max-height: 170px; overflow: auto; background: var(--bg); border: 0; padding: 4px 0; font: 11.5px/1.55 var(--mono); }
 .chip-lrow { display: grid; grid-template-columns: 26px 70px 1fr; gap: 6px; padding: 0 8px; white-space: pre; }
-.chip-lrow.here { background: var(--sel); }
+.chip-lrow.here { background: var(--sel); } .chip-lrow.here span { color: var(--text); }
 .chip-la { color: var(--faint); } .chip-lb { color: #7f9be0; overflow: hidden; text-overflow: ellipsis; } .chip-ls { color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
 .chip-ops summary { font: 11px var(--mono); letter-spacing: .02em; color: var(--faint); cursor: pointer; }
 .chip-ops table { border-collapse: collapse; font: 11px var(--mono); margin-top: 6px; width: 100%; }

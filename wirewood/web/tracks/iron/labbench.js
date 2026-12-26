@@ -7,6 +7,8 @@
 //   sound      a program with float sound(long n) is drawn and played, as on the C bench
 //   the chip   steps with chip: true compile the same C for the SP-1's Cortex-M4F: sections, each function's
 //              bytes and stack, each loop's cycles against the 1333 a sample has, and the real assembly
+//   the tools  what the sanitizers found, each file's way through compiler and linker, the same C built several ways,
+//              and the map of a firmware image linked for the chip (real.js)
 //   make       steps with make: { files } run the editor's Makefile through a small make
 //
 // All the logic is in lab.js (no DOM, node-tested); this file only draws.
@@ -64,7 +66,10 @@ export function labBench(el, ww, ctx) {
         h('div', { class: 'note-empty' }, 'press ▶ run: make reads the Makefile in the editor and decides what to rebuild'));
     } else {
       kids.push(chipCard());
-      kids.push(h('div', { class: 'note-empty' }, s && s.chip ? 'press ▶ run: your C is compiled for this chip, and its sizes, loops and assembly land here'
+      kids.push(h('div', { class: 'note-empty' }, s && s.image ? 'press ▶ run: the chip\'s linker reads your script and places every section'
+        : s && s.build ? 'press ▶ run: each .c file is compiled on its own, then the linker joins them'
+        : s && s.san ? 'press ▶ run: your code is built with the sanitizers and run, and what they catch lands here'
+        : s && s.chip ? 'press ▶ run: your C is compiled for this chip, and its sizes, loops and assembly land here'
         : s && s.harness ? 'press ▶ run: a test runs after your code, and what it measured lands here'
           : 'press ▶ run: what the program reports lands here'));
     }
@@ -111,8 +116,32 @@ export function labBench(el, ww, ctx) {
     return kids;
   }
 
+  const title = t => h('div', { class: 'panel-title', style: { marginTop: '12px' } }, t);
+  const hex = x => '0x' + x.toString(16).toUpperCase().padStart(8, '0');
+
+  // many files: one row a command, in the order they ran
+  const madeRows = r => [h('div', { class: 'panel-title' }, 'the build, command by command'), h('div', { class: 'iron-tests' },
+    r.made.map(m => h('div', { class: 'iron-made' }, h('b', {}, m.state === 'ok' ? '✓ ' + m.id : m.state === 'failed' ? '✗ ' + m.id : '· ' + m.id), h('i', {}, m.state), h('code', {}, m.cmd))))];
+
+  // an image: what sits where, in flash and in RAM, from low addresses to high
+  function imagePanel(im) {
+    const syms = im.symbols, near = s => syms.filter(x => x.addr >= s.vma && x.addr < s.vma + s.size && /[tTdDbBrR]/.test(x.kind)).slice(0, 8);
+    const block = (s, at, what) => h('div', { class: 'iron-place-row' }, h('code', {}, hex(at)), h('b', {}, s.name), h('i', {}, `${n(s.size)} bytes · ${what}`), h('span', {}, what.startsWith('the starting') ? '' : near(s).map(x => x.name).join(' ')));
+    const flash = [], ram = [];
+    for (const s of im.sections) {
+      if (s.vma >= 0x20000000) { ram.push(block(s, s.vma, s.load ? 'copied here at boot' : 'zeroed at boot')); if (s.load && s.lma < 0x20000000) flash.push([s.lma, block(s, s.lma, 'the starting values')]); else if (s.load) flash.push([s.lma, block(s, s.lma, 'the starting values, in RAM: gone at power off')]); }
+      else flash.push([s.vma, block(s, s.vma, 'stays here')]);
+    }
+    flash.sort((a, b) => a[0] - b[0]);
+    return [h('div', { class: 'panel-title' }, 'flash'), h('div', { class: 'iron-map' }, flash.map(x => x[1])), title('RAM'), h('div', { class: 'iron-map' }, ram.length ? ram : h('div', { class: 'note-empty' }, 'nothing in RAM'))];
+  }
+
   function draw(r, s) {
     const kids = [];
+    if (r.stage === 'missing') { body.replaceChildren(chipCard(), h('div', { class: 'note-empty' }, r.output)); return; }
+    if (r.image) { body.replaceChildren(...imagePanel(r.image)); return; }
+    if (r.made) kids.push(...madeRows(r));
+    if (r.made && r.stage !== 'run') { body.replaceChildren(...kids, h('div', { class: 'note-empty' }, r.stage === 'link' ? 'every file compiled; the linker could not join them' : 'a file didn\'t compile, so nothing was linked')); return; }
     if (r.make) {
       kids.push(h('div', { class: 'panel-title' }, 'what make did'));
       kids.push(r.ran.length ? h('div', { class: 'iron-tests' }, r.ran.map((x, i) => h('div', { class: 'iron-made' }, h('b', {}, (i + 1) + '. ' + x.target), h('i', {}, 'because ' + x.why), ...x.cmds.map(c => h('code', {}, c)))))
@@ -121,14 +150,19 @@ export function labBench(el, ww, ctx) {
       body.replaceChildren(...kids);
       return;
     }
-    if (r.stage === 'compile') {
-      body.replaceChildren(chipCard(), h('div', { class: 'note-empty' }, 'the compiler stopped: the console and the red line say why'));
+    if (r.stage === 'compile' || r.stage === 'link' || r.stage === 'tool') {
+      body.replaceChildren(chipCard(), h('div', { class: 'note-empty' }, (r.stage === 'compile' ? 'the compiler' : 'the linker') + ' stopped: the console says why'));
       return;
     }
     if ((r.tests || []).length) {
       kids.push(h('div', { class: 'panel-title' }, 'the test'), h('div', { class: 'iron-tests' },
         r.tests.map(t => h('div', { class: 'iron-test ' + (t.ok ? 'ok' : 'bad') }, h('b', {}, t.ok ? '✓' : '✗'), h('span', {}, t.name)))));
     }
+    if (r.sanRan) kids.push(title('what the sanitizers caught'), h('div', { class: 'iron-tests' }, r.san.length
+      ? r.san.map(x => h('div', { class: 'iron-made' }, h('b', {}, (x.line ? 'line ' + x.line : 'in the test')), h('i', {}, x.tool), h('code', {}, x.msg)))
+      : h('div', { class: 'iron-test ok' }, h('b', {}, '✓'), h('span', {}, 'nothing, on the paths this test walked'))));
+    if (r.variants && r.variants.length > 1) kids.push(title('the same C, built ' + r.variants.length + ' ways'), h('div', { class: 'iron-tests' }, r.variants.map(v => h('div', { class: 'iron-made' },
+      h('b', {}, v.name), h('i', {}, !v.built ? 'didn\'t build' : v.status === 0 ? 'built and ran to its end' : 'built, then stopped'), h('code', {}, v.flags || 'no extra flags'), v.built ? (v.err ? h('code', {}, v.err.trim().split('\n')[0]) : null) : h('code', {}, v.first.msg || '')))));
     const regs = Object.entries(r.regs || {});
     if (regs.length) {
       kids.push(h('div', { class: 'panel-title', style: { marginTop: '12px' } }, 'registers, bit by bit (the highest bit on the left)'));

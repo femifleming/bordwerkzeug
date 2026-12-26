@@ -1,6 +1,11 @@
 // chip: assembly, on wren, a tiny 8-bit machine with a speaker. Then nib.fs (the guide's stack
 // machine in Forth), and the real chips in the user's SP-1 and Teletype.
 import { wrenBench, nibBench, runWren } from './bench.js';
+import { toolsBench, realBench, judgeTools } from './deep-bench.js';
+import { wrenLessons } from './lessons-wren.js';
+import { toolsLessons, undoPuzzle } from './lessons-tools.js';
+import { realLessons, listingPuzzle } from './lessons-real.js';
+import { endLessons } from './lessons-end.js';
 import { MNEMONICS, notes, shape, period, distinct } from './wren.js';
 
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -139,7 +144,7 @@ export default {
     memory, eight LEDs, and a speaker that takes 8000 bytes a second. You'll light LEDs in binary, click the
     speaker, count your way to a square wave, read melodies out of tables, call subroutines, and then meet its
     cousin <b>nib</b>, the stack machine written in Forth in your esolang guide.</p>`,
-  benches: { wren: wrenBench, nib: nibBench },
+  benches: { wren: wrenBench, nib: nibBench, tools: toolsBench, real: realBench },
 
   lessons: [
     {

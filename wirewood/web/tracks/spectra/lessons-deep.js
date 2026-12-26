@@ -1,4 +1,4 @@
-// spectra, going deep (1 of 3): lessons 12-13. Filters from poles and zeros (the difference equation, the response
+// spectra, going deep: filters from poles and zeros, and the phase vocoder. Filters from poles and zeros (the difference equation, the response
 // computed and measured, a pole pair, stability, a notch, a windowed-sinc FIR and its linear phase), then the phase
 // vocoder done properly (true frequencies, time-stretch, the wrap bug, pitch shift, identity phase locking).
 // The reference maths is in deep.js; node runs every step in tests/spectra.test.mjs.
@@ -16,10 +16,12 @@ const FILTER = `function filter(b, a, x) {
   for (let n = 0; n < x.length; n++) {
     let sum = 0
     for (let k = 0; k < b.length; k++) {
-      if (n - k >= 0) sum += b[k] * x[n - k]       // b[k] times the input k samples ago
+      // b[k] times the input k samples ago
+      if (n - k >= 0) sum += b[k] * x[n - k]
     }
     for (let k = 1; k < a.length; k++) {
-      if (n - k >= 0) sum -= a[k] * y[n - k]       // a[k] times the OUTPUT k samples ago
+      // a[k] times the OUTPUT k samples ago
+      if (n - k >= 0) sum -= a[k] * y[n - k]
     }
     y[n] = sum
   }
@@ -27,7 +29,8 @@ const FILTER = `function filter(b, a, x) {
 }
 `;
 const FILTER_USE = `
-// the smoother from the gain staging lesson, written as a filter: tap it once and watch it die away
+// the smoother from the gain staging lesson, as a filter:
+// tap it once and watch it die away
 let click = new Float64Array(200)
 click[0] = 1
 let h = filter([0.1], [1, -0.9], click)
@@ -35,9 +38,10 @@ print(h)
 ir(h)
 `;
 const RESPONSE = `function response(b, a, f) {
-  let w = 2 * Math.PI * f / SR            // how far one sample of delay turns a sine at f
-  let tr = 0, ti = 0                      // the top arrow, from the b list
-  let br = 0, bi = 0                      // the bottom arrow, from the a list
+  // how far one sample of delay turns a sine at f
+  let w = 2 * Math.PI * f / SR
+  let tr = 0, ti = 0  // the top arrow (the b list)
+  let br = 0, bi = 0  // the bottom arrow (the a list)
   for (let k = 0; k < b.length; k++) {
     tr += b[k] * Math.cos(k * w)
     ti -= b[k] * Math.sin(k * w)
@@ -47,26 +51,34 @@ const RESPONSE = `function response(b, a, f) {
     bi -= a[k] * Math.sin(k * w)
   }
   return {
-    mag: Math.hypot(tr, ti) / Math.hypot(br, bi),        // lengths divide
-    phase: Math.atan2(ti, tr) - Math.atan2(bi, br)       // angles subtract
+    // lengths divide, angles subtract
+    mag: Math.hypot(tr, ti) / Math.hypot(br, bi),
+    phase: Math.atan2(ti, tr) - Math.atan2(bi, br)
   }
 }
 `;
 const RESPONSE_USE = `
-let b = [0.1], a = [1, -0.9]              // the smoother again
+let b = [0.1], a = [1, -0.9]  // the smoother again
 curve(b, a)
 for (let f of [100, 1000, 5000, 20000]) {
-  // measured: put a real sine through the filter and see how much comes out (once it has settled)
+  // measured: a real sine through the filter. How much
+  // comes out, once it has settled?
   let x = new Float64Array(9600)
-  for (let n = 0; n < x.length; n++) x[n] = Math.sin(2 * Math.PI * f * n / SR)
+  let w = 2 * Math.PI * f / SR
+  for (let n = 0; n < x.length; n++) {
+    x[n] = Math.sin(w * n)
+  }
   let y = filter(b, a, x)
-  print(f, 'Hz   computed', response(b, a, f).mag, '  measured', strength(y.slice(4800), f))
+  print(f, 'Hz')
+  print('   computed', response(b, a, f).mag)
+  print('   measured', strength(y.slice(4800), f))
 }
 `;
 const RESONATOR = `function resonator(f0, r) {
   let angle = 2 * Math.PI * f0 / SR
   let a = [1, -2 * r * Math.cos(angle), r * r]
-  let b = [1 / response([1], a, f0).mag]      // scaled so f0 itself comes through at exactly 1
+  // scaled so f0 itself comes through at exactly 1
+  let b = [1 / response([1], a, f0).mag]
   return { b: b, a: a }
 }
 `;
@@ -75,7 +87,8 @@ let q = resonator(1000, 0.99)
 zplane(q.b, q.a)
 curve(q.b, q.a, { top: 4000 })
 
-// measure the width: walk away from 1000 Hz, both ways, until the gain has fallen to 0.707 (-3 dB: half the power)
+// how wide is it? Walk away from 1000 Hz, both ways,
+// until the gain is down to 0.707 (-3 dB: half the power)
 let lo = 1000, hi = 1000
 for (let f = 1000; f > 0; f--) {
   if (response(q.b, q.a, f).mag < 0.707) { lo = f; break }
@@ -83,11 +96,14 @@ for (let f = 1000; f > 0; f--) {
 for (let f = 1000; f < 24000; f++) {
   if (response(q.b, q.a, f).mag < 0.707) { hi = f; break }
 }
-print('width:', hi - lo, 'Hz   the rule says', (1 - 0.99) * SR / Math.PI)
+print('width:', hi - lo, 'Hz')
+print('the rule says', (1 - 0.99) * SR / Math.PI)
 `;
-const BELL = `// a bell: one click into a resonator that should ring for \`seconds\`, then be 60 dB down
+const BELL = `// a bell: one click into a resonator. It should ring for
+// \`seconds\`, and be 60 dB down by then
 function bell(f0, seconds) {
-  let r = Math.exp(-6.91 / (seconds * SR))        // r to the power (seconds * SR) is 1/1000
+  // r to the power (seconds * SR) should be 1/1000
+  let r = Math.exp(-6.91 / (seconds * SR))
   let angle = 2 * Math.PI * f0 / SR
   let a = [1, -2 * r * Math.cos(angle), r * r]
   let click = new Float64Array(SR)
@@ -98,42 +114,52 @@ function bell(f0, seconds) {
 let q = bell(660, 0.5)
 zplane([1], q.a)
 print('pole radius:', Math.sqrt(q.a[2]))
-let loudest = 0
-for (let v of q.sound) loudest = Math.max(loudest, Math.abs(v))
-print('loudest sample:', loudest)
+let top = 0
+for (let v of q.sound) top = Math.max(top, Math.abs(v))
+print('loudest sample:', top)
 show(q.sound)
 play(q.sound.map(v => v * 0.05))
 `;
 const NOTCH = `function notch(f0, r) {
   let c = Math.cos(2 * Math.PI * f0 / SR)
-  let b = [1, -2 * c, 1]                  // two zeros ON the circle, at f0's angle
-  let a = [1, -2 * r * c, r * r]          // two poles just inside, at the same angle
+  // two zeros ON the circle, at f0's angle
+  let b = [1, -2 * c, 1]
+  // two poles just inside it, at the same angle
+  let a = [1, -2 * r * c, r * r]
   return { b: b, a: a }
 }
 `;
 const NOTCH_USE = `
 // the voice, with a 1000 Hz whistle over it
-let x = voice.map((v, n) => v + 0.2 * Math.sin(2 * Math.PI * 1000 * n / SR))
+let w = 2 * Math.PI * 1000 / SR
+let x = voice.map((v, n) => v + 0.2 * Math.sin(w * n))
 let q = notch(1000, 0.99)
 zplane(q.b, q.a)
 let y = filter(q.b, q.a, x)
-print('the whistle was at', strength(x.slice(24000, 48000), 1000), 'and is now at', strength(y.slice(24000, 48000), 1000))
+let end = v => v.slice(24000, 48000)
+print('whistle before', strength(end(x), 1000))
+print('whistle after ', strength(end(y), 1000))
 show(y)
 play(y)
 `;
 const SINC = `function sincLowpass(taps, fc) {
   let h = new Float64Array(taps)
-  let mid = (taps - 1) / 2                // the middle tap: the sinc's peak sits here
-  let c = 2 * fc / SR                     // the cutoff, as a fraction of SR / 2
+  let mid = (taps - 1) / 2  // the sinc's peak sits here
+  let c = 2 * fc / SR  // cutoff as a part of SR / 2
   let sum = 0
   for (let n = 0; n < taps; n++) {
     let t = n - mid
-    let s = t === 0 ? 1 : Math.sin(Math.PI * c * t) / (Math.PI * c * t)
-    let w = 0.42 - 0.5 * Math.cos(2 * Math.PI * n / (taps - 1)) + 0.08 * Math.cos(4 * Math.PI * n / (taps - 1))   // Blackman
+    let turn = Math.PI * c * t
+    let s = t === 0 ? 1 : Math.sin(turn) / turn
+    // the Blackman window
+    let u = 2 * Math.PI * n / (taps - 1)
+    let w = 0.42 - 0.5 * Math.cos(u)
+    w += 0.08 * Math.cos(2 * u)
     h[n] = s * w
     sum += h[n]
   }
-  for (let n = 0; n < taps; n++) h[n] /= sum      // so 0 Hz comes through at exactly 1
+  // scaled so 0 Hz comes through at exactly 1
+  for (let n = 0; n < taps; n++) h[n] /= sum
   return h
 }
 `;
@@ -144,9 +170,11 @@ curve(h, [1], { top: 6000 })
 for (let f of [1000, 2000, 3000, 4000]) {
   print(f, 'Hz:', db(response(h, [1], f).mag), 'dB')
 }
-// how late does each frequency come out? the turn (phase) divided by the turn per sample
+// how late does each frequency come out? Its turn (phase)
+// divided by the turn per sample
 for (let f of [100, 200, 400]) {
-  print(f, 'Hz is delayed by', -response(h, [1], f).phase / (2 * Math.PI * f / SR), 'samples')
+  let turn = -response(h, [1], f).phase
+  print(f, 'Hz is late by', turn / (2 * Math.PI * f / SR))
 }
 `;
 
@@ -180,8 +208,8 @@ export const poles = {
         <p>You've met one already: the smoother <code>v += a * (input − v)</code> from gain staging is the filter
         <code>b = [0.1]</code>, <code>a = [1, −0.9]</code>.</p>`,
       task: `Fill in the two sums. Then run it: one tap goes in, and the smoother's dying tail comes out.`,
-      code: gap(gap(FILTER, 'sum += b[k] * x[n - k]       // b[k] times the input k samples ago', 'sum += 0      // your turn: b[k] times the input k samples ago'),
-        'sum -= a[k] * y[n - k]       // a[k] times the OUTPUT k samples ago', 'sum -= 0      // your turn: a[k] times the OUTPUT k samples ago') + FILTER_USE,
+      code: gap(gap(FILTER, '// b[k] times the input k samples ago\n      if (n - k >= 0) sum += b[k] * x[n - k]', '// your turn: b[k] times the input k samples ago\n      if (n - k >= 0) sum += 0'),
+        '// a[k] times the OUTPUT k samples ago\n      if (n - k >= 0) sum -= a[k] * y[n - k]', '// your turn: a[k] times the OUTPUT k samples ago\n      if (n - k >= 0) sum -= 0') + FILTER_USE,
       check: r => agrees(r, 'filter', [
         { args: [[0.2, 0.3, -0.1], [1, -0.5, 0.25], noise(120, 21)], test: listIs(P.filter([0.2, 0.3, -0.1], [1, -0.5, 0.25], noise(120, 21)), 1e-9, 'filter( ) with three b\'s and three a\'s') },
         { args: [[1, -1], [1], noise(40, 22)], test: listIs(P.filter([1, -1], [1], noise(40, 22)), 1e-9, 'filter([1, -1], [1], x)') },
@@ -205,7 +233,8 @@ export const poles = {
       task: `Write the top arrow's two sums (the bottom's are done). The computed gains should match the measured ones.`,
       code: gap(RESPONSE, `    tr += b[k] * Math.cos(k * w)
     ti -= b[k] * Math.sin(k * w)
-`, `    // your turn: add b[k] times the arrow (cos(k w), -sin(k w)) into tr and ti
+`, `    // your turn: add b[k] times the arrow
+    // (cos(k w), -sin(k w)) into tr and ti
 `) + RESPONSE_USE,
       check: r => {
         const cases = [[[0.1], [1, -0.9], 1000], [[0.2, 0.3, -0.1], [1, -0.5, 0.25], 5000], [[1, -1], [1], 12000], [[1, 0, 1], [1, -1.2, 0.8], 300]];
@@ -233,8 +262,8 @@ export const poles = {
         closer <code>r</code> is to 1, the narrower and the longer-ringing.</p>
         <p>The lab lends <code>response</code> now, and <code>zplane(b, a)</code> draws the poles (x) and zeros (o).</p>`,
       task: `Fill in <code>a</code>, and scale <code>b</code> so f0 comes through at exactly 1 (ask <code>response</code>). Then compare the measured width with the rule <code>(1 − r) × SR / π</code>.`,
-      code: gap(gap(RESONATOR, 'let a = [1, -2 * r * Math.cos(angle), r * r]', 'let a = [1, 0, 0]                           // your turn: the pole pair at radius r and this angle'),
-        'let b = [1 / response([1], a, f0).mag]      // scaled so f0 itself comes through at exactly 1', 'let b = [1]                                 // your turn: 1 over what response([1], a, f0) says, so f0 comes through at 1') + RESONATOR_USE,
+      code: gap(gap(RESONATOR, 'let a = [1, -2 * r * Math.cos(angle), r * r]', '// your turn: the pole pair at radius r and this angle\n  let a = [1, 0, 0]'),
+        '// scaled so f0 itself comes through at exactly 1\n  let b = [1 / response([1], a, f0).mag]', '// your turn: 1 over the gain response([1], a, f0) has,\n  // so f0 itself comes through at exactly 1\n  let b = [1]') + RESONATOR_USE,
       check: r => {
         const bad = ran(r); if (bad) return bad;
         for (const [f0, rad] of [[1000, 0.99], [440, 0.999], [5000, 0.95]]) {
@@ -254,7 +283,7 @@ export const poles = {
       solution: RESONATOR + RESONATOR_USE,
     },
     {
-      say: `<p>155 Hz measured, 153 by the rule. The radius is the whole story of a resonance:</p>
+      say: `<p>156 Hz measured, 153 by the rule. The radius is the whole story of a resonance:</p>
         <ul><li><b>width</b> at −3 dB ≈ <code>(1 − r) × SR / π</code> hertz</li>
         <li><b>ring</b>: tap it once and the ring's size after n samples is <code>r</code> to the power n. For it to be
         60 dB down (a thousandth: "T60") after t seconds, <code>r = e^(−6.91 / (t × SR))</code>, since
@@ -293,8 +322,8 @@ export const poles = {
         the same point, and they cancel: flat. Only right next to them does the zero win. That's a <b>notch</b>, and
         <code>r</code> sets its width just as before.</p>`,
       task: `Fill in <code>b</code> and <code>a</code>. The whistle on the voice should vanish, and the voice shouldn't mind.`,
-      code: gap(gap(NOTCH, 'let b = [1, -2 * c, 1]                  // two zeros ON the circle, at f0\'s angle', 'let b = [1, 0, 1]                       // your turn: two zeros ON the circle, at f0\'s angle'),
-        'let a = [1, -2 * r * c, r * r]          // two poles just inside, at the same angle', 'let a = [1, 0, 0]                       // your turn: two poles at radius r, at the same angle') + NOTCH_USE,
+      code: gap(gap(NOTCH, '// two zeros ON the circle, at f0\'s angle\n  let b = [1, -2 * c, 1]', '// your turn: two zeros ON the circle, at f0\'s angle\n  let b = [1, 0, 1]'),
+        '// two poles just inside it, at the same angle\n  let a = [1, -2 * r * c, r * r]', '// your turn: two poles at radius r, at the same angle\n  let a = [1, 0, 0]') + NOTCH_USE,
       check: r => {
         const bad = ran(r); if (bad) return bad;
         for (const [f0, rad] of [[1000, 0.99], [3000, 0.97]]) {
@@ -325,97 +354,125 @@ export const poles = {
         does: leakage. So fade it with a proper window (Blackman here). That is a <b>windowed sinc</b>.</p>
         <p>More taps, steeper filter: the roll-off from nearly-all to nearly-nothing is about
         <code>4 × SR / taps</code> hertz wide.</p>`,
-      task: `Write the sinc: <code>sin(π c t) / (π c t)</code>, and 1 where <code>t</code> is 0 (0 ÷ 0 otherwise). Read the dB figures and the three delays.`,
-      code: gap(SINC, 'let s = t === 0 ? 1 : Math.sin(Math.PI * c * t) / (Math.PI * c * t)', 'let s = 1                             // your turn: the sinc at t (and 1 when t is 0)') + SINC_USE,
+      task: `Write the sinc. <code>turn</code> is already π c t, so it's <code>sin(turn) / turn</code>, and 1 where <code>t</code> is 0 (0 ÷ 0 otherwise). Read the dB figures and the three delays.`,
+      code: gap(SINC, 'let s = t === 0 ? 1 : Math.sin(turn) / turn', '// your turn: sin(turn) / turn (and 1 when t is 0)\n    let s = 1') + SINC_USE,
       check: r => agrees(r, 'sincLowpass', [[101, 2000], [51, 6000]].map(([taps, fc]) => ({ args: [taps, fc], test: h => {
         if (!D.isList(h) || h.length !== taps) return `sincLowpass(${taps}, ${fc}) should give back ${taps} numbers.`;
         const g = f => P.response(h, [1], f).mag;
         if (!near(g(fc), 0.5, 0.02)) return `At the cutoff (${fc} Hz) the gain should be a half (−6 dB); it's ${fmt(g(fc))}. Is the sinc sin(π c t) / (π c t)?`;
         return listIs(P.sincLowpass(taps, fc), 1e-9, `sincLowpass(${taps}, ${fc})`)(h);
       } }))),
-      hints: ['<code>a ? b : c</code> means "if a then b, else c".', '<code>let s = t === 0 ? 1 : Math.sin(Math.PI * c * t) / (Math.PI * c * t)</code>'],
+      hints: ['<code>a ? b : c</code> means "if a then b, else c".', '<code>let s = t === 0 ? 1 : Math.sin(turn) / turn</code>'],
       solution: SINC + SINC_USE,
     },
     {
-      say: `<p>−6 dB at the cutoff, −75 dB by 4000 Hz, and the 99%-to-1% roll-off measures 1950 Hz against the rule's
+      say: `<p>−6 dB at the cutoff, −76 dB by 4000 Hz, and the 99%-to-1% roll-off measures 1940 Hz against the rule's
         4 × 48000 / 101 = 1901.</p>
         <p>And those three delays were all exactly <b>50 samples</b>: (taps − 1) / 2. Because the list is the same
         forwards and backwards, every frequency is delayed by the same amount, so wave shapes survive. That's
-        <b>linear phase</b>. Your resonator can't do it: measured the same way it holds 1000 Hz back by 99 samples and
-        500 Hz by 1.5.</p>`,
+        <b>linear phase</b>. Your resonator can't do it: measured the same way it holds 1000 Hz back by 10.7 samples and
+        500 Hz by about half of one.</p>`,
       quiz: { q: 'A linear-phase low-pass at 100 Hz with a roll-off 50 Hz wide needs about 4 × 48000 / 50 = 3840 taps. A singer monitors through it, live. What happens?',
         options: ['they hear themselves 40 ms late: half the taps, 1920 samples', 'nothing: a filter with no feedback has no delay', 'it may blow up, with that many taps'], answer: 0,
         why: 'Right: linear phase costs (taps − 1) / 2 samples of delay, and steep filters low down need a lot of taps. Live, you reach for biquads: five numbers, almost no delay, and the phase bends. Offline or in mastering, the delay is free. Your Quell offers both: minimum phase at a latency of N, or linear phase at N + N/2.',
         wrong: { 1: 'It has no feedback, but each output sample is built from the 3840 inputs around it, and half of those haven\'t arrived yet.', 2: 'An FIR has no poles, so it can\'t blow up however long it is. The cost is time.' } },
     },
   ],
-  outro: `Poles ring, zeros silence, the circle is the frequency axis, and inside it is safe. The lab lends <code>filter</code>, <code>response</code>, <code>resonator</code>, <code>notch</code>, <code>sincLowpass</code>, <code>roots</code>, and draws with <code>zplane</code> and <code>curve</code>. Go and read the "analog peaking EQ magnitude (RBJ)" lines in Quell's <code>Source/Engine.h</code>: Robert Bristow-Johnson's cookbook biquads are these same five numbers, chosen by formula.`,
+  outro: `Poles ring, zeros silence, the circle is the frequency axis, and inside it is safe. The lab lends <code>filter</code>, <code>response</code>, <code>resonator</code>, <code>notch</code>, <code>sincLowpass</code>, <code>roots</code>, and draws with <code>zplane</code> and <code>curve</code>. Next: the same five numbers, chosen by formula.`,
 };
 
 // ------------------------------------------------------------------ 13. the phase vocoder, properly
 
 const WRAP = `function wrap(angle) {
-  return angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI))
+  let turns = Math.round(angle / (2 * Math.PI))
+  return angle - 2 * Math.PI * turns
 }
 `;
 const TRUEFREQ = `function trueFreq(x, at, k, N, hop) {
   let w = hann(N)
-  function angleAt(start) {                         // bin k's angle in the frame that starts here
+  // bin k's angle in the frame that starts at \`start\`
+  function angleAt(start) {
     let frame = new Float64Array(N)
-    for (let n = 0; n < N; n++) frame[n] = x[start + n] * w[n]
+    for (let n = 0; n < N; n++) {
+      frame[n] = x[start + n] * w[n]
+    }
     let X = fft(frame)
     return Math.atan2(X.im[k], X.re[k])
   }
-  let turned = angleAt(at + hop) - angleAt(at)      // how far bin k's arrow turned in one hop
-  let expected = 2 * Math.PI * k * hop / N          // how far the bin's own centre frequency turns in a hop
+  // how far bin k's arrow turned in one hop...
+  let turned = angleAt(at + hop) - angleAt(at)
+  // ...and how far the bin's own centre would have turned
+  let expected = 2 * Math.PI * k * hop / N
   let extra = wrap(turned - expected)
   return (k + extra * N / (2 * Math.PI * hop)) * SR / N
 }
 `;
 const TRUEFREQ_USE = `
 let x = new Float64Array(8192)
-for (let n = 0; n < x.length; n++) x[n] = Math.sin(2 * Math.PI * 441.3 * n / SR)
+let step = 2 * Math.PI * 441.3 / SR
+for (let n = 0; n < x.length; n++) {
+  x[n] = Math.sin(step * n)
+}
 let k = Math.round(441.3 * 2048 / SR)
 print('bin', k, 'is centred on', k * SR / 2048, 'Hz')
-print('the sine in it is really at', trueFreq(x, 1000, k, 2048, 64), 'Hz')
+let found = trueFreq(x, 1000, k, 2048, 64)
+print('the sine is at', found, 'Hz')
 `;
 const PV = `function pvStretch(x, factor) {
-  let N = 2048, hs = 512, K = N / 2 + 1             // hs: the hop in the OUTPUT (synthesis)
+  let N = 2048, K = N / 2 + 1
+  let hs = 512  // the hop in the OUTPUT (synthesis)
   let w = hann(N)
   let len = Math.round(x.length * factor)
   let out = new Float64Array(len + 2 * N)
-  let last = new Float64Array(K)                    // each bin's angle in the frame before
-  let synth = new Float64Array(K)                   // each bin's angle in the output
+  let last = new Float64Array(K)   // angles, a frame ago
+  let synth = new Float64Array(K)  // angles in the output
   let prev = 0
   for (let f = 0; ; f++) {
-    let at = Math.round(f * hs / factor)            // where this frame starts in the input
+    // where this frame starts in the input
+    let at = Math.round(f * hs / factor)
     if (at + N > x.length) break
-    let ha = at - prev                              // the hop in the INPUT (analysis), in samples
+    let ha = at - prev  // the hop in the INPUT (analysis)
+    prev = at
     let frame = new Float64Array(N)
-    for (let n = 0; n < N; n++) frame[n] = x[at + n] * w[n]
+    for (let n = 0; n < N; n++) {
+      frame[n] = x[at + n] * w[n]
+    }
     let X = fft(frame)
     let re = new Float64Array(N), im = new Float64Array(N)
     for (let k = 0; k < K; k++) {
-      let mag = Math.hypot(X.re[k], X.im[k]), angle = Math.atan2(X.im[k], X.re[k])
+      let mag = Math.hypot(X.re[k], X.im[k])
+      let angle = Math.atan2(X.im[k], X.re[k])
       if (f === 0) synth[k] = angle
       else {
         let expected = 2 * Math.PI * k * ha / N
-        let turn = expected + wrap(angle - last[k] - expected)     // the true turn over ha samples
-        synth[k] += turn / ha * hs                                  // the same speed, kept up for hs samples
+        // the true turn over ha samples
+        let extra = wrap(angle - last[k] - expected)
+        let turn = expected + extra
+        // the same speed, kept up for hs samples
+        synth[k] += turn / ha * hs
       }
       last[k] = angle
-      re[k] = mag * Math.cos(synth[k]); im[k] = mag * Math.sin(synth[k])
-      if (k > 0 && k < N / 2) { re[N - k] = re[k]; im[N - k] = -im[k] }
+      re[k] = mag * Math.cos(synth[k])
+      im[k] = mag * Math.sin(synth[k])
+      if (k > 0 && k < N / 2) {       // the mirror half
+        re[N - k] = re[k]
+        im[N - k] = -im[k]
+      }
     }
-    prev = at
     let y = ifft(re, im).re
-    for (let n = 0; n < N; n++) out[f * hs + n] += y[n] * w[n] * 2 / 3
+    // overlap-add, evened out
+    for (let n = 0; n < N; n++) {
+      out[f * hs + n] += y[n] * w[n] * 2 / 3
+    }
   }
   return out.slice(0, len)
 }
 `;
-const PV_TURN = `        let turn = expected + wrap(angle - last[k] - expected)     // the true turn over ha samples
-        synth[k] += turn / ha * hs                                  // the same speed, kept up for hs samples
+const PV_TURN = `        // the true turn over ha samples
+        let extra = wrap(angle - last[k] - expected)
+        let turn = expected + extra
+        // the same speed, kept up for hs samples
+        synth[k] += turn / ha * hs
 `;
 const PV_USE = `
 let y = pvStretch(tune, 2)
@@ -425,45 +482,62 @@ play(y)
 `;
 const BUG_USE = `
 let x = new Float64Array(SR)
-for (let n = 0; n < SR; n++) x[n] = 0.5 * Math.sin(2 * Math.PI * 440 * n / SR)
+let step = 2 * Math.PI * 440 / SR
+for (let n = 0; n < SR; n++) {
+  x[n] = 0.5 * Math.sin(step * n)
+}
+print('440 Hz goes in at 0.5')
 for (let factor of [2, 1.5]) {
   let y = pvStretch(x, factor)
-  print('stretched by', factor, ': 440 Hz comes out at', strength(y.slice(9600, 33600), 440), '(it went in at 0.5)')
+  let level = strength(y.slice(9600, 33600), 440)
+  print('stretched by', factor, 'it comes out at', level)
 }
 `;
 const SHIFT = `function pitchShift(x, semitones) {
-  let ratio = Math.pow(2, semitones / 12)          // 12 semitones is times 2
-  let long = pvStretch(x, ratio)                   // longer (or shorter), same pitch
-  let y = new Float64Array(Math.floor((long.length - 1) / ratio))
-  for (let n = 0; n < y.length; n++) {
-    let t = n * ratio                              // read \`ratio\` samples further each time
-    let i = Math.floor(t), frac = t - i            // between sample i and sample i + 1
+  // 12 semitones is times 2
+  let ratio = Math.pow(2, semitones / 12)
+  // longer (or shorter), same pitch
+  let long = pvStretch(x, ratio)
+  let len = Math.floor((long.length - 1) / ratio)
+  let y = new Float64Array(len)
+  for (let n = 0; n < len; n++) {
+    let t = n * ratio  // \`ratio\` samples on, each time
+    let i = Math.floor(t)
+    let frac = t - i  // how far from sample i to i + 1
     y[n] = long[i] + (long[i + 1] - long[i]) * frac
   }
   return y
 }
 `;
 const SHIFT_USE = `
-let y = pitchShift(tune, 7)                        // a fifth up
+let y = pitchShift(tune, 7)           // a fifth up
 print(tune.length, 'samples in,', y.length, 'out')
-print('the first note was', yin(tune.slice(4000, 6048)).f0, 'Hz and is now', yin(y.slice(4000, 6048)).f0, 'Hz')
+let before = yin(tune.slice(4000, 6048)).f0
+let after = yin(y.slice(4000, 6048)).f0
+print('the first note was', before, 'and is now', after)
+print('that is times', after / before)
 print('a fifth is times', Math.pow(2, 7 / 12))
 play(y)
 `;
 const LOCKED = `function pvLocked(x, factor) {
-  let N = 2048, hs = 512, K = N / 2 + 1
+  let N = 2048, K = N / 2 + 1, hs = 512
   let w = hann(N)
   let len = Math.round(x.length * factor)
   let out = new Float64Array(len + 2 * N)
-  let last = new Float64Array(K), synth = new Float64Array(K)
-  let mag = new Float64Array(K), angle = new Float64Array(K)
+  let last = new Float64Array(K)
+  let synth = new Float64Array(K)
+  let mag = new Float64Array(K)
+  let angle = new Float64Array(K)
   let prev = 0
   for (let f = 0; ; f++) {
     let at = Math.round(f * hs / factor)
     if (at + N > x.length) break
     let ha = at - prev
+    prev = at
     let frame = new Float64Array(N)
-    for (let n = 0; n < N; n++) frame[n] = x[at + n] * w[n]
+    for (let n = 0; n < N; n++) {
+      frame[n] = x[at + n] * w[n]
+    }
     let X = fft(frame)
     for (let k = 0; k < K; k++) {
       mag[k] = Math.hypot(X.re[k], X.im[k])
@@ -471,46 +545,65 @@ const LOCKED = `function pvLocked(x, factor) {
     }
     if (f === 0) synth.set(angle)
     else {
-      for (let k = 0; k < K; k++) {                 // the plain vocoder, as before
+      // the plain vocoder, as before
+      for (let k = 0; k < K; k++) {
         let expected = 2 * Math.PI * k * ha / N
-        synth[k] += (expected + wrap(angle[k] - last[k] - expected)) / ha * hs
+        let extra = wrap(angle[k] - last[k] - expected)
+        synth[k] += (expected + extra) / ha * hs
       }
-      let tops = []                                 // the peaks: louder than two neighbours on each side
+      // the peaks: louder than two neighbours each side
+      let tops = []
       for (let k = 2; k < K - 2; k++) {
-        if (mag[k] > mag[k - 1] && mag[k] > mag[k - 2] && mag[k] >= mag[k + 1] && mag[k] >= mag[k + 2]) tops.push(k)
+        let left = Math.max(mag[k - 1], mag[k - 2])
+        let right = Math.max(mag[k + 1], mag[k + 2])
+        if (mag[k] > left && mag[k] >= right) tops.push(k)
       }
       for (let i = 0; i < tops.length; i++) {
         let p = tops[i]
-        let from = i === 0 ? 0 : Math.floor((tops[i - 1] + p) / 2) + 1          // this peak's patch of bins:
-        let to = i === tops.length - 1 ? K - 1 : Math.floor((p + tops[i + 1]) / 2)   // half-way to its neighbours
+        // this peak's patch: half-way to its neighbours
+        let below = i > 0 ? tops[i - 1] : -p
+        let above = 2 * K
+        if (i < tops.length - 1) above = tops[i + 1]
+        let from = Math.floor((below + p) / 2) + 1
+        let to = Math.floor((p + above) / 2)
+        to = Math.min(K - 1, to)
         for (let k = from; k <= to; k++) {
-          if (k !== p) synth[k] = synth[p] + angle[k] - angle[p]               // locked to the peak
+          if (k === p) continue
+          // locked to the peak
+          synth[k] = synth[p] + angle[k] - angle[p]
         }
       }
     }
     last.set(angle)
-    prev = at
     let re = new Float64Array(N), im = new Float64Array(N)
     for (let k = 0; k < K; k++) {
-      re[k] = mag[k] * Math.cos(synth[k]); im[k] = mag[k] * Math.sin(synth[k])
-      if (k > 0 && k < N / 2) { re[N - k] = re[k]; im[N - k] = -im[k] }
+      re[k] = mag[k] * Math.cos(synth[k])
+      im[k] = mag[k] * Math.sin(synth[k])
+      if (k > 0 && k < N / 2) {
+        re[N - k] = re[k]
+        im[N - k] = -im[k]
+      }
     }
     let y = ifft(re, im).re
-    for (let n = 0; n < N; n++) out[f * hs + n] += y[n] * w[n] * 2 / 3
+    for (let n = 0; n < N; n++) {
+      out[f * hs + n] += y[n] * w[n] * 2 / 3
+    }
   }
   return out.slice(0, len)
 }
 `;
 const LOCKED_USE = `
-function loudness(x) {                              // rms of the middle of a sound
-  let sum = 0, a = Math.floor(x.length * 0.2), b = Math.floor(x.length * 0.8)
+// how loud the middle of a sound is (its rms)
+function loudness(x) {
+  let a = Math.floor(x.length * 0.2)
+  let b = Math.floor(x.length * 0.8), sum = 0
   for (let n = a; n < b; n++) sum += x[n] * x[n]
   return Math.sqrt(sum / (b - a))
 }
-let sweep = chirp(200, 4000, 1.5)                   // a sine sliding upwards
-print('the sweep:        ', loudness(sweep))
-print('plain vocoder x2: ', loudness(pvStretch(sweep, 2)))
-print('phase-locked x2:  ', loudness(pvLocked(sweep, 2)))
+let sweep = chirp(200, 4000, 1.5)  // a sine sliding up
+print('the sweep:       ', loudness(sweep))
+print('plain vocoder x2:', loudness(pvStretch(sweep, 2)))
+print('phase-locked x2: ', loudness(pvLocked(sweep, 2)))
 play(pvLocked(voice, 2))
 `;
 
@@ -550,16 +643,19 @@ export const vocoder = {
         "a second frame, a little later, gives the true frequency of each bin".</p>`,
       task: `Write <code>wrap</code>, and the <code>extra</code> line that uses it.`,
       code: `function wrap(angle) {
-  return angle        // your turn: take away the nearest whole number of turns (one turn is 2π)
+  // your turn: take away the nearest whole number
+  // of turns
+  // (one turn is 2 * Math.PI)
+  return angle
 }
 
-` + gap(TRUEFREQ, 'let extra = wrap(turned - expected)', 'let extra = 0                                     // your turn: turned minus expected, wrapped') + TRUEFREQ_USE,
+` + gap(TRUEFREQ, 'let extra = wrap(turned - expected)', '// your turn: turned minus expected, wrapped\n  let extra = 0') + TRUEFREQ_USE,
       check: r => {
         const w = agrees(r, 'wrap', [[7, 7 - 2 * Math.PI], [-4, -4 + 2 * Math.PI], [1, 1], [20, 20 - 6 * Math.PI], [-0.5, -0.5]].map(([a, want]) => ({ args: [a], test: v => near(v, want, 1e-9) ? true : `wrap(${a}) gave ${fmt(v)}; it should be ${fmt(want)} (the same angle, within half a turn of 0).` })));
         if (w !== true) return w;
         return agrees(r, 'trueFreq', [1000, 441.3, 2550.9].map(f => ({ args: [sineOf(f, 8192), 1000, Math.round(f * 2048 / SR), 2048, 64], test: v => near(v, f, 0.05) ? true : `A ${f} Hz sine came back as ${fmt(v)} Hz${near(v, Math.round(f * 2048 / SR) * SR / 2048, 0.01) ? ': that\'s just the bin\'s centre. extra = wrap(turned - expected).' : '.'}` })));
       },
-      hints: ['<code>return angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI))</code>', '<code>let extra = wrap(turned - expected)</code>'],
+      hints: ['How many whole turns? <code>Math.round(angle / (2 * Math.PI))</code>. Take that many times 2π away.', '<code>let extra = wrap(turned - expected)</code>'],
       solution: WRAP + '\n' + TRUEFREQ + TRUEFREQ_USE,
     },
     {
@@ -575,8 +671,11 @@ export const vocoder = {
         <p>Magnitudes are copied over untouched. The lab lends <code>wrap</code> now. A <code>for</code> with nothing
         in the middle, <code>for (let f = 0; ; f++)</code>, runs until a <code>break</code>.</p>`,
       task: `Write the two lines: <code>turn</code>, and moving <code>synth[k]</code> on. The tune should play at half speed, in tune.`,
-      code: gap(PV, PV_TURN, `        let turn = 0          // your turn: expected, plus the wrapped difference (angle - last[k] - expected)
-        // your turn: synth[k] moves on by turn / ha (the speed) times hs
+      code: gap(PV, PV_TURN, `        // your turn: expected, plus the wrapped
+        // difference (angle - last[k] - expected)
+        let turn = 0
+        // your turn: move synth[k] on at the speed
+        // turn / ha, for hs samples
 `) + PV_USE,
       check: r => stretches(r, 'pvStretch', [2, 0.5], 'turn = expected + wrap(angle - last[k] - expected), then synth[k] += turn / ha * hs.'),
       hints: ['<code>let turn = expected + wrap(angle - last[k] - expected)</code>', '<code>synth[k] += turn / ha * hs</code>'],
@@ -587,8 +686,10 @@ export const vocoder = {
         angle − last</i>, so they wrote <code>let turn = angle - last[k]</code>. Their test, a stretch by 2, passed
         perfectly, so it shipped. Then a user tried 1.5.</p>`,
       task: `<b>Bug hunt.</b> Run it: fine at 2, wrecked at 1.5. Put it right, and work out why 2 hid it.`,
-      code: gap(PV, PV_TURN, `        let turn = angle - last[k]                                  // the turn over ha samples
-        synth[k] += turn / ha * hs                                  // the same speed, kept up for hs samples
+      code: gap(PV, PV_TURN, `        // the turn over ha samples
+        let turn = angle - last[k]
+        // the same speed, kept up for hs samples
+        synth[k] += turn / ha * hs
 `) + BUG_USE,
       check: r => stretches(r, 'pvStretch', [1.5, 0.75, 2], 'The measured turn is only known up to whole turns: wrap what is left after taking expected away, then add expected back.'),
       hints: ['<code>angle - last[k]</code> is never more than one turn, but the bin really turned <code>expected</code>, which is many turns. The whole turns are missing.',
@@ -603,10 +704,10 @@ export const vocoder = {
         length and raises the pitch.</p>
         <p>Playing faster means reading the list at positions like 3.47. For now, join the dots: a value between
         sample <code>i</code> and sample <code>i + 1</code>, <code>frac</code> of the way along (<b>linear
-        interpolation</b>). It dulls the top a little; the lesson after next does it properly.</p>
+        interpolation</b>). It dulls the top a little; the lesson on changing rates does it properly.</p>
         <p>The lab lends <code>pvStretch(x, factor)</code>, and <code>yin(x).f0</code> to measure the result.</p>`,
       task: `Write the reading line, then check the measured pitch against a fifth.`,
-      code: gap(SHIFT, 'y[n] = long[i] + (long[i + 1] - long[i]) * frac', 'y[n] = 0                                       // your turn: long[i], plus frac of the way to long[i + 1]') + SHIFT_USE,
+      code: gap(SHIFT, 'y[n] = long[i] + (long[i + 1] - long[i]) * frac', '// your turn: long[i], plus frac of the way\n    // to long[i + 1]\n    y[n] = 0') + SHIFT_USE,
       check: r => {
         const bad = ran(r); if (bad) return bad;
         const x = new Float64Array(SR);
@@ -635,7 +736,7 @@ export const vocoder = {
         had relative to that peak in the analysis frame:</p>
         <pre>synth[k] = synth[peak] + angle[k] − angle[peak]</pre>`,
       task: `Write the locking line (it's inside the loop over each peak's patch of bins). The sweep should keep its loudness.`,
-      code: gap(LOCKED, 'if (k !== p) synth[k] = synth[p] + angle[k] - angle[p]               // locked to the peak', '// your turn: every bin k of the patch except the peak p itself: locked to the peak') + LOCKED_USE,
+      code: gap(LOCKED, '// locked to the peak\n          synth[k] = synth[p] + angle[k] - angle[p]', '// your turn: lock bin k to the peak p') + LOCKED_USE,
       check: r => {
         const s = stretches(r, 'pvLocked', [1.5], 'The plain part should still work.');
         if (s !== true) return s;
@@ -644,13 +745,13 @@ export const vocoder = {
         const y = got.value, keep = D.rms(y, 0.2 * y.length, 0.8 * y.length) / D.rms(sw, 0.2 * sw.length, 0.8 * sw.length);
         return keep > 0.9 ? true : `The stretched sweep keeps only ${fmt(keep * 100)}% of its level (the plain vocoder: 48%). Lock every non-peak bin: synth[k] = synth[p] + angle[k] - angle[p].`;
       },
-      hints: ['<code>if (k !== p) synth[k] = synth[p] + angle[k] - angle[p]</code> (<code>!==</code> means "is not")'],
+      hints: ['<code>synth[k] = synth[p] + angle[k] - angle[p]</code>', 'It\'s the formula from the text, with <code>p</code> for the peak. The line above skips the peak itself (<code>continue</code> means "on to the next one").'],
       solution: LOCKED + LOCKED_USE,
     },
     {
       say: `<p>0.17 against 0.35: the plain vocoder lost half the sweep, the locked one 2%.</p>
         <p>One thing neither fixes. Stretch a single <b>click</b> by 2 and measure where 90% of its energy went: the
-        plain vocoder smears it over <b>43 ms</b> (the whole 2048-sample window), the locked one over 20 ms. A click is
+        plain vocoder smears it over <b>43 ms</b> (the whole 2048-sample window), the locked one over a little under 20 ms. A click is
         every bin agreeing at one instant, and a vocoder's whole method is to let each sine run on at its own speed,
         which un-agrees them.</p>`,
       quiz: { q: 'What do good stretchers do when a frame holds a transient (a drum hit, a consonant)?',
@@ -659,5 +760,5 @@ export const vocoder = {
         wrong: { 1: 'The smear is as long as the window: 4096 samples would smear a click over 85 ms.', 2: 'Quieter, and still smeared: the attack is the part of a drum you hear most.' } },
     },
   ],
-  outro: `True frequencies, stretch, shift, the wrap, and locking: that is the engine inside every "elastic audio" button. The lab lends <code>wrap</code> and <code>pvStretch(x, factor, { lock: true })</code>.`,
+  outro: `True frequencies, stretch, shift, the wrap, and locking: many time-stretch buttons have this engine inside. The lab lends <code>wrap</code> and <code>pvStretch(x, factor, { lock: true })</code>.`,
 };
