@@ -1,0 +1,83 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>visuals demo</title>
+<!-- modules do not load over file://: run `python3 -m http.server` in ~/warteschleife and open /tests/visuals.html (?sheet shows all eight) -->
+<style>
+@font-face { font-family: Plex; src: url(../web/fonts/IBMPlexMono-Light.ttf); font-weight: 300 }
+@font-face { font-family: Plex; src: url(../web/fonts/IBMPlexMono-Regular.ttf); font-weight: 400 }
+@font-face { font-family: Plex; src: url(../web/fonts/IBMPlexMono-Medium.ttf); font-weight: 500 }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #0d0d0c; color: #e9e5dc; font: 11px Plex, monospace }
+nav { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px }
+button { font: inherit; color: #716c66; background: none; border: 0; padding: 4px 8px; cursor: pointer }
+button.on { background: #f2a71d; color: #131311 }
+p { margin: 0 14px 6px; color: #716c66 }
+main { flex: 1; min-height: 0 }
+canvas { display: block; width: 100%; height: 100%; min-height: 0 }
+.sheet main { display: grid; grid-template: repeat(4, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 6px; background: #716c66 }
+.sheet nav, .sheet p { display: none }
+</style>
+<nav></nav><p></p><main></main>
+<script type="module">
+import { VISUALS, Visuals } from '../web/js/visuals.js';
+
+const q = new URLSearchParams(location.search), sheet = q.has('sheet');
+document.body.classList.toggle('sheet', sheet);
+const main = document.querySelector('main'), nav = document.querySelector('nav'), line = document.querySelector('p');
+const all = (sheet ? VISUALS : [q.get('v') || VISUALS[0]]).map(name => {
+  const c = main.appendChild(document.createElement('canvas')), v = new Visuals(c);
+  console.assert(v.info(name).length > 0, 'no info for ' + name);
+  v.set(name); v.palette(q.get('palette') || 'orange'); v.calm(q.has('calm')); v.start();
+  return v;
+});
+
+let playing = true, palette = q.get('palette') || 'orange', calm = q.has('calm');
+const buttons = (items, pick, current) => items.map(item => {
+  const b = nav.appendChild(document.createElement('button'));
+  b.textContent = item;
+  b.onclick = () => { pick(item); mark(); };
+  return () => b.classList.toggle('on', current(item));
+});
+let name = all[0].name;
+const marks = [
+  ...buttons(VISUALS, n => { name = n; all[0].set(n); }, n => n === name),
+  ...buttons(['orange', 'signal'], p => { palette = p; all.forEach(v => v.palette(p)); }, p => p === palette),
+  ...buttons(['calm'], () => { calm = !calm; all.forEach(v => v.calm(calm)); }, () => calm),
+  ...buttons(['play / pause'], () => playing = !playing, () => playing),
+];
+const mark = () => { marks.forEach(m => m()); line.textContent = all[0].info(name); };
+mark();
+
+// a little four-on-the-floor track: kick, hats, bass line, chords and a lead
+const BPM = 124, start = performance.now();
+const fpos = hz => Math.log(hz / 30) / Math.log(16000 / 30);
+function frame(t) {
+  const beat = t * BPM / 60, b = beat % 1, bar = beat / 4 | 0;
+  const kick = Math.exp(-b * 7), hat = Math.exp(-((beat * 2 + 1) % 2) * 6), snare = (beat | 0) % 2 ? Math.exp(-b * 9) : 0;
+  const bass = [55, 55, 65.4, 49][bar % 4], lead = [440, 523, 659, 587, 784, 659][(beat * 2 | 0) % 6];
+  const peaks = [[fpos(55), .95 * kick, .07], [fpos(bass * 2), .7 * (1 - kick), .035], [fpos(220), .5, .025], [fpos(277), .45, .025],
+    [fpos(330), .48, .025], [fpos(lead), .62, .02], [fpos(lead * 2), .4, .02], [fpos(1800), .6 * snare, .14], [fpos(9000), .65 * hat, .11]];
+  const bands = new Uint8Array(96);
+  for (let i = 0; i < 96; i++) {
+    const f = i / 95;
+    let e = .3 * (1 - f * .6) + Math.sin(i * 1.7 + t * 9) * .05 + Math.random() * .08;
+    for (const [at, a, width] of peaks) e += a * Math.exp(-(((f - at) / width) ** 2));
+    bands[i] = Math.min(255, e * 235);
+  }
+  const wl = new Int8Array(256), wr = new Int8Array(256);
+  for (let i = 0; i < 256; i++) {
+    const at = t + i / 11025, mid = Math.sin(at * 2 * Math.PI * bass * 2) * .35 + Math.sin(at * 2 * Math.PI * 55) * kick * .5;
+    const n = (Math.random() - .5) * (hat * .3 + snare * .4);
+    wl[i] = 127 * Math.max(-1, Math.min(1, mid + Math.sin(at * 2 * Math.PI * lead) * .2 + n));
+    wr[i] = 127 * Math.max(-1, Math.min(1, mid + Math.sin(at * 2 * Math.PI * lead * 1.005 + 1.3) * .2 - n * .4));
+  }
+  const db = a => Math.max(-60, 20 * Math.log10(a + 1e-6));
+  const rms = w => db(Math.hypot(...w) / 16 / 127), peak = w => db(w.reduce((m, x) => Math.max(m, Math.abs(x)), 0) / 127);
+  return { l: rms(wl), r: rms(wr), pl: peak(wl), pr: peak(wr), bands, wl, wr, beat: BPM, t };
+}
+setInterval(() => {
+  if (!playing) return;
+  const f = frame((performance.now() - start) / 1000);
+  all.forEach(v => v.feed(f));
+}, 25);
+window.demo = { all, play: p => playing = p };
+</script>

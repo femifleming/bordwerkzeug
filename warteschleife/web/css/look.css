@@ -1,0 +1,96 @@
+/* The Luftlinie look: three flat fields, ink type, one orange; a grotesk for names and a monospace for every
+   number. No borders, no shadows, no rounded panels: only fields, hairlines and tags. The proofreading marks
+   borrow the colours of the specimen reel (one hue per kind of problem) and sit on top of that. */
+@font-face { font-family: 'Inter'; src: url('../fonts/Inter-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'Inter'; src: url('../fonts/Inter-Medium.ttf'); font-weight: 500; }
+@font-face { font-family: 'Plex'; src: url('../fonts/IBMPlexMono-Light.ttf'); font-weight: 300; }
+@font-face { font-family: 'Plex'; src: url('../fonts/IBMPlexMono-Regular.ttf'); font-weight: 400; }
+@font-face { font-family: 'Plex'; src: url('../fonts/IBMPlexMono-Medium.ttf'); font-weight: 500; }
+
+:root {
+  --sans: 'Inter', -apple-system, sans-serif;
+  --mono: 'Plex', ui-monospace, Menlo, monospace;
+  --orange: #f2a71d;
+  --on-orange: #131311;
+  --head: #0d0d0c;
+  --head-ink: #e9e5dc;
+  --head-dim: #8e8982;
+  --ed-size: 15px;
+  --ed-font: var(--mono);
+  --measure: 72ch;
+}
+body[data-theme='dark'] {
+  --a: #252321;      /* the main field: sidebar, setup */
+  --b: #1a1917;      /* the second field: list, board */
+  --c: #0d0d0c;      /* the darkest: where the writing is */
+  --ink: #e9e5dc;
+  --dim: #716c66;
+  --dimink: #8e8982;
+  --rule: rgba(233, 229, 220, 0.13);
+  --sel: rgba(242, 167, 29, 0.32);
+}
+body[data-theme='light'] {
+  --a: #b5aea9;
+  --b: #d3cec6;
+  --c: #edeae2;
+  --ink: #131311;
+  --dim: #7a746f;
+  --dimink: #5c5854;
+  --rule: rgba(19, 19, 17, 0.16);
+  --sel: rgba(242, 167, 29, 0.42);
+  --head: #131311;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--c); color: var(--ink); font: 14px/1.35 var(--sans); -webkit-font-smoothing: antialiased; cursor: default; user-select: none; -webkit-user-select: none; display: flex; flex-direction: column; }
+button, input, textarea { font: inherit; color: inherit; background: none; border: 0; outline: 0; padding: 0; margin: 0; border-radius: 0; }
+input, textarea { user-select: text; -webkit-user-select: text; }
+::selection { background: var(--sel); }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--rule); }
+::-webkit-scrollbar-thumb:hover { background: var(--dim); }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ---- header and footer: always ink ---- */
+#header { height: 44px; flex: none; background: var(--head); color: var(--head-ink); display: flex; align-items: center; position: relative; padding: 0 20px 0 16px; }
+#brand { font: 500 19px var(--sans); letter-spacing: -0.2px; width: 174px; flex: none; }
+#tabs { display: flex; gap: 2px; }
+.tab { font: 400 11px var(--mono); padding: 5px 10px; color: var(--head-ink); cursor: default; }
+.tab:hover { background: #2a2826; }
+.tab.on { background: var(--orange); color: var(--on-orange); }
+#hstatus { margin-left: auto; display: flex; align-items: center; gap: 14px; font: 400 10.5px var(--mono); color: var(--head-ink); white-space: nowrap; }
+#h-note { color: var(--head-dim); max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+#h-issues.has { color: var(--orange); }
+#h-pill { background: #2a2826; border-radius: 10px; padding: 3px 14px; font-weight: 500; }
+#hline { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--orange); transition: width 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), left 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.2s; }
+#hline.over { background: var(--k-spelling); }
+#footer { height: 24px; flex: none; background: var(--head); color: var(--head-ink); font: 400 9.5px var(--mono); display: flex; align-items: center; padding: 0 20px 0 12px; white-space: nowrap; }
+#footer span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+#f-mid { text-align: center; }
+#f-right { text-align: right; }
+#footer b { font-weight: 400; color: var(--orange); }
+
+/* ---- pages ---- */
+#main { flex: 1; position: relative; min-height: 0; }
+.page { position: absolute; inset: 0; display: none; }
+.page.on { display: flex; }
+.page.under { display: flex; visibility: hidden; pointer-events: none; }
+
+/* ---- rows: a label on the left, a value on the right, orange under the pointer ---- */
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; padding: 0 8px; font: 400 14px var(--sans); position: relative; }
+.row > .v { font: 400 12px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 64%; text-align: right; }
+.row > .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row.act:hover, .row.hot { background: var(--orange); color: var(--on-orange); }
+.row.act:active, .row.down { background: var(--ink); color: var(--c); }
+.row.on { background: var(--c); }
+.row.on::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--orange); }
+.row.off { opacity: 0.45; }
+.row input.edit { font: 400 12px var(--mono); text-align: right; background: var(--c); color: var(--ink); width: 62%; height: 22px; padding: 0 5px; box-shadow: inset 0 0 0 1px var(--orange); }
+.head { font: 500 17px var(--sans); padding: 10px 8px 4px; }
+.cap { font: 400 10px var(--mono); color: var(--dimink); padding: 14px 8px 4px; text-transform: lowercase; }
+.mini { font: 400 10px var(--mono); color: var(--dimink); padding: 2px 6px; }
+.mini:hover { background: var(--orange); color: var(--on-orange); }
+.tag { display: inline-block; font: 500 9px var(--mono); background: var(--orange); color: var(--on-orange); padding: 1px 5px; white-space: nowrap; }
+.hint { font: 400 11px var(--mono); color: var(--dimink); padding: 6px 8px; line-height: 1.5; white-space: pre-wrap; }
+

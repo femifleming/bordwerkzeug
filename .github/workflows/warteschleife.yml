@@ -1,0 +1,53 @@
+name: warteschleife
+
+# warteschleife (warteschleife/): a Mac app only (Swift).
+# A tag warteschleife-v1.0.0 publishes the release "warteschleife 1.0.0".
+on:
+  push:
+    branches: [main]
+    paths: ['warteschleife/**', '.github/workflows/warteschleife.yml']
+    tags: ['warteschleife-v*']
+  pull_request:
+    paths: ['warteschleife/**', '.github/workflows/warteschleife.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    name: macOS
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: warteschleife
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: sorting and shuffle checks (without the speed check, runners are uneven)
+        run: node --test --test-skip-pattern="fast enough" tests/core.test.mjs
+      - name: label checks (offline)
+        run: swiftc -swift-version 5 -parse-as-library -wmo app/Sources/Labels.swift tests/labels.swift -o "$RUNNER_TEMP/labels" && "$RUNNER_TEMP/labels"
+      - name: build
+        run: ./build.sh
+      - name: package
+        run: ditto -c -k --keepParent build/warteschleife.app warteschleife-macos.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: warteschleife-macos, path: warteschleife/warteschleife-macos.zip }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/warteschleife-v')
+    needs: mac
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: warteschleife-macos }
+      - run: sha256sum *.zip > SHA256SUMS.txt && echo "V=${GITHUB_REF_NAME#warteschleife-v}" >> "$GITHUB_ENV"
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: warteschleife ${{ env.V }}
+          files: |
+            *.zip
+            SHA256SUMS.txt
+          generate_release_notes: true
