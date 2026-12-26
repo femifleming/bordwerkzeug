@@ -7,6 +7,7 @@
 //   playground, puzzles (today's patch), tests (the self-test)
 import { labBench } from './lab.js';
 import { deepLessons, deepPuzzles } from './lessons-deep.js';
+import { scoreLessons } from './lessons-scores.js';
 import { signalBench } from './bench.js';
 import { analyse, bytebeat, classic, inScale } from './dsp.js';
 
@@ -678,6 +679,7 @@ export default {
       outro: `HTML, CSS and JavaScript together: a page that is an instrument. Save it from the playground and it's yours.`,
     },
     ...deepLessons,
+    ...scoreLessons,
   ],
 
   playground: { bench: 'sound', lang: 'signal', file: 'sketch.js',
