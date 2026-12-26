@@ -22,8 +22,9 @@ export function ran(r, { t = 1, flat = false, o = {} } = {}) {
 /** the picture has to be this one, however it was written */
 export const same = (code, { at: times = [1], tol = 0.02, not = '', flat = false, o = {} } = {}) => r => {
   const no = ran(r, { t: times[0], flat, o }); if (no) return no;
+  const mine = sketch(r.code, o), good = sketch(code, o);         // each played once, stopping at every time asked for
   for (const t of times) {
-    const d = diff(pic(r, t, o), want(code, t, o));
+    const d = diff(still(mine, t), still(good, t));
     if (d > tol) return `${times.length > 1 ? `At second ${t} your` : 'Your'} picture is ${Math.max(1, Math.round(d * 100))}% away from the one asked for. ${not}`.trim();
   }
   return true;

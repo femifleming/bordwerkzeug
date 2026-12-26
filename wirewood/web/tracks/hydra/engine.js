@@ -247,7 +247,9 @@ export function sketch(code, { w = 64, h = 36, sound = 'beat', seed = 7, cpu = t
     else if (/Cannot read propert|undefined is not an object/.test(m)) text = m + '. Something before the dot is empty: .out( ) gives nothing back, so it has to come last';
     let line = e.at || 0;
     if (!line && e.glsl !== undefined && e.glsl !== true) { const i = part.code.split('\n').indexOf(e.glsl); line = i + 1; }
-    if (!line && !(e instanceof SyntaxError)) line = e.line && !e.stack?.includes('node:') ? e.line - eng.head : (/<anonymous>:(\d+)/.exec(String(e.stack)) || [])[1] - eng.head;
+    if (!line && !(e instanceof SyntaxError)) line = (/<anonymous>:(\d+)/.exec(String(e.stack)) || [])[1] - eng.head;
+    if (!(line > 0) && e.line && !e.sourceURL) line = e.line - eng.head;   // WebKit: no file name means thrown in the sketch itself
+    if (!(line > 0) && name) line = part.code.split('\n').findIndex(l => new RegExp(`(^|[^\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(l.replace(/\/\/.*/, ''))) + 1;
     return { error: text, line: line > 0 ? part.line + line : undefined };
   }
   eng.head = 3;                                               // the lines new Function puts before the learner's own

@@ -58,7 +58,7 @@ await t('lesson pictures never flash more than three times a second, and lines a
   for (const [where, s] of steps) for (const c of [s.code, s.solution, s.target].filter(Boolean)) {
     c.split('\n').forEach(l => assert.ok(l.length <= 72, `${where}: long line: ${l}`));
     if (!sketch(c, { sound: s.sound }).ok) continue;
-    const f = flashes(c, cues(c).length > 1 ? 12 : 4, { fps: 30 }); if (f > 3) { console.log(`     FLASHES ${f}: ${where}: ${c}`); process.exitCode = 1; }
+    const f = flashes(c, cues(c).length > 1 ? cues(c).at(-1).at + 5 : 4, { fps: 30 }); if (f > 3) { console.log(`     FLASHES ${f}: ${where}: ${c}`); process.exitCode = 1; }
   }
 });
 if (process.exitCode) console.log('hydra: something failed'); else console.log(`hydra: ${n} tests passed`);

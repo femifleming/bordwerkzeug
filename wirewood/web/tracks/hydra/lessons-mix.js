@@ -181,6 +181,6 @@ export default [
         hints: ['Bend: <code>.modulate(noise(2, 0.1), 0.3)</code>. Mix: <code>.mult( )</code>, <code>.add( )</code>, <code>.diff( )</code>.', 'Move: <code>.rotate(() =&gt; time * 0.2)</code>.'],
       },
     ],
-    outro: '<p>That is a real sketch. Copy it to hydra.ojack.xyz and it runs there too.</p>',
+    outro: '<p>That is a real sketch. Copy it to hydra.ojack.xyz and it runs there too. The second chapter asks what is really going on, and ends with a whole piece.</p>',
   },
 ];
