@@ -31,4 +31,12 @@ the full self-test gives the same 1019 results as before. It moved into the tool
 algorithms, go, maths, machine learning, a language model, web APIs, databases, infrastructure, agents, serving,
 evaluation and the work. Most older modules got a second, deeper chapter. The colour sets of Flugschreiber, dark, light or
 following the system. Quiz options are shuffled. The end-to-end test keeps its own web storage. Still to come: the deeper
-chapters of pixels, plug and radio, and the second half of Go.)
+chapters of pixels, plug, radio and er301.)
+
+> are all the new modules and deep lessosn finished?
+
+> keep working on all of them until they are finished, are the new ui elements added? like the themes and stuff?
+
+> split them into agents that work in quues so you can work faster and more efficiently
+
+(Go got its second half: nine lessons, from interfaces to a pipeline.)

@@ -5,7 +5,7 @@ begins with your hands on the keyboard and a first line of JavaScript, and goes 
 circuits, small languages, maths and sound, instruments and firmware of your own, training a language model, and the
 services and agents around one.
 
-41 modules, 564 lessons, each step checked as you go: you write or repair something, it runs, and the check looks at what
+41 modules, 573 lessons, each step checked as you go: you write or repair something, it runs, and the check looks at what
 it did. If it's wrong it says what it saw. Every step has hints and a solution.
 
 ## The route
