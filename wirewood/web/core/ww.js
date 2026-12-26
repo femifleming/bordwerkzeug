@@ -45,7 +45,7 @@ export const audio = {
       analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
       master.connect(analyser); analyser.connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state !== 'running') ctx.resume();   // also 'interrupted': after sleep, or when headphones come and go
     return ctx;
   },
   get out() { this.ctx; return master; },

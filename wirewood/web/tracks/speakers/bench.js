@@ -3,6 +3,7 @@
 //   lab    sliders over a loudspeaker model (labs.js): step.lab = { model: 'vented' | { knobs, measure }, at: { ... }, knobs: ['vb', ...] }
 import { h } from '../../core/ww.js';
 import { svg, num, figure } from '../../core/fig.js';
+import { hearRow } from '../../core/hear.js';
 import { runCalc } from './calc.js';
 import { LABS, labState } from './labs.js';
 
@@ -25,6 +26,7 @@ export function curves(host, d) {
   S.forEach((s, i) => { const pts = s.y.map((y, k) => isFinite(y) ? `${px(s.x[k]).toFixed(1)} ${py(y).toFixed(1)}` : null).filter(Boolean); if (pts.length) g.append(svg('path', { d: 'M' + pts.join('L'), class: 'fig-line', stroke: `var(--fig-${i % 8})`, 'stroke-dasharray': s.dash ? '4 4' : null })); });
   host.append(h('figure', { class: 'fig' }, h('figcaption', {}, d.title), h('div', { class: 'fig-box' }, g),
     S.some(s => s.name) ? h('div', { class: 'fig-key' }, S.map((s, i) => s.name ? h('span', {}, h('i', { style: { background: `var(--fig-${i % 8})` } }), s.name) : null)) : null));
+  const ears = /\bdB\b/.test(d.title) && hearRow(S); if (ears) host.append(ears);
 }
 /** a step's picture: a function(host), or what core/fig.js draws */
 function picture(host, fig) { if (typeof fig === 'function') { const f = fig(host); return f && f.stop ? f : null; } return fig ? figure(host, fig) : null; }

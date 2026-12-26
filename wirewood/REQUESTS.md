@@ -78,3 +78,7 @@ chapters of pixels, plug, radio and er301.)
 > make sure you test all the ui elements and test all the chapters and lessons and make sure it works. you make a good self tester for the old version to make sure you can test all the new stuff too.
 
 (`make e2e` now also answers every quiz, opens every puzzle, moves each slider to both ends and looks for cut-off labels.)
+
+> also make sure audio out works dor the app where nessacary
+
+(`Wirewood --e2e sound` runs every step, presses every "hear it" button and measures the sound at the way out. Charts of loudness in speakers and acoustics can now be heard.)

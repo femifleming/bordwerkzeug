@@ -3,6 +3,7 @@
 import { h } from '../../core/ww.js';
 import { figure, svg, COLORS } from '../../core/fig.js';
 import { motion } from '../../core/motion.js';
+import { hearRow } from '../../core/hear.js';
 import { runAir } from './run.js';
 import { PICS, cells } from './pics.js';
 
@@ -58,7 +59,8 @@ export function airBench(el, ww, ctx) {
     async run(code) {
       if (live) { if (code && typeof code === 'object') live.set(code); return live.state(); }
       const r = runAir(code); clear();
-      for (const f of r.figs.slice(0, 8)) { if (f.kind === 'plot') { if (f.series.length) { const q = figure(out, f); stops.push(() => q.stop()); } } else stops.push(DRAW[f.kind](out, f)); }
+      for (const f of r.figs.slice(0, 8)) { if (f.kind === 'plot') { if (f.series.length) { const q = figure(out, f); stops.push(() => q.stop());
+        const ears = f.xlabel === 'Hz' && /^(dB|size)$/.test(f.ylabel) && hearRow(f.series.map(s => ({ ...s, y: f.ylabel === 'dB' ? s.y : s.y.map(v => 20 * Math.log10(Math.max(1e-4, Math.abs(v)))) }))); if (ears) out.append(ears); } } else stops.push(DRAW[f.kind](out, f)); }
       return r;
     },
     stop() {}, destroy() { clear(); drop(); },

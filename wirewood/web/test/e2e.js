@@ -4,6 +4,7 @@
 //   Wirewood --e2e plugin     ... and a real plug-in build (minutes)
 //   Wirewood --e2e verify     after a run: is what it saved still there after a restart?
 //   Wirewood --e2e looks      only the colours
+//   Wirewood --e2e sound      every run and every "hear it" button, measured after the volume ("steps=2/4&sound" for a quarter)
 //   Wirewood --e2e steps=2/4  a quarter of the walk through every step, to run beside the others (part 1 also does the rest)
 // WIREWOOD_QUIET=1 keeps the window behind the others, so you can go on working.
 // It uses its own progress file (progress-e2e.json), so yours is never touched.
@@ -68,6 +69,7 @@ export async function run({ main, tracks, ww }) {
 
   const t0 = Date.now();
   const [part, parts] = (q.get('steps') || '1/1').split('/').map(Number), mine = tracks.filter((_, i) => i % parts === part - 1);
+  if (q.has('sound')) { if (part === 1) await sound(ww); await everySound(main, mine, ww); log(errors.length === 0, 'no uncaught errors', errors.slice(0, 8).join(' | ')); restore(); return api('selftest.done', { lines, failed }); }
   if (part === 1) {
   if (q.has('looks')) { await looks(main, ww); log(errors.length === 0, 'no uncaught errors', errors.join(' | ')); restore(); return api('selftest.done', { lines, failed }); }
     await rack(main, tracks);
@@ -287,6 +289,7 @@ async function files(main) {
 }
 async function sound(ww) {
   const { audio } = ww;
+  await until(() => audio.ctx.state === 'running');
   log(audio.ctx.state === 'running', 'the sound engine is running', audio.ctx.state);
   audio.tone(440, 0.4);
   await sleep(150);
@@ -478,6 +481,53 @@ async function everyStep(main, tracks, ww) {
   }
   ww.audio.stopAll();
   lines.push(`(${steps} steps and ${puzzles} puzzles opened, ${clicks} controls pressed)`);
+}
+
+// ---------------------------------------------------------------- every place that should make a sound does
+/** each step with its solution: run it, press every button that promises sound, and measure what leaves the volume knob */
+async function everySound(main, tracks, ww) {
+  const { audio } = ww, d = new Float32Array(audio.analyser.fftSize);
+  let asked = 0;
+  for (const k of ['playBuffer', 'tone', 'hit']) { const f = audio[k]; audio[k] = function (...a) { asked++; return f.apply(this, a); }; }
+  const tone = audio.tone; audio.tone = function (...a) { if (!/celebrate/.test(new Error().stack)) return tone.apply(this, a); asked--; };   // the little tune for a right answer proves nothing
+  const level = () => { audio.analyser.getFloatTimeDomainData(d); return d.reduce((m, x) => Math.max(m, Math.abs(x)), 0); };
+  const heard = ms => until(() => level() > 1e-7, ms, 15);
+  const quiet = async () => { audio.stopAll(); await until(() => level() < 1e-8, 1500, 15); };
+  for (const t of tracks) {
+    const bad = []; let sounds = 0;
+    const check = async where => {
+      const run = $('.btn.run'); let made = false;
+      if (run && run.offsetParent) {
+        await quiet(); const n = asked;
+        run.click(); await until(() => !/running…/.test($('.console').textContent), 30000, 30); await sleep(40);
+        if (asked > n) { made = true; if (await heard(1200)) sounds++; else bad.push(`${where}: run plays silence`); }
+      }
+      // cmos plays while its power is on; norns and teletype play when a key or a trigger is pressed. What they play is the learner's, so silence is not a fault here
+      for (const b of $$('.cmos-power, .norns-key, .tt-jack.in')) {
+        if (!b.offsetParent) continue;
+        await quiet(); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })); b.click();
+        if (await heard(b.matches('.cmos-power') ? 900 : 250)) sounds++;
+        b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })); if (b.matches('.cmos-power')) b.click();
+      }
+      for (const b of $$('.bench button, .bench [role=button]')) {
+        const name = b.textContent.trim().slice(0, 30);
+        // "step" and "watch" move a picture; a bare "play" too
+        if (!b.offsetParent || !/\bhear|listen|▶ *\w|\bsound|noise/i.test(name) || /step|watch/.test(name) || b.matches('.run, .pix-play') || AWAY.test(name)) continue;
+        if (b.disabled) { if (made && /again/.test(name)) bad.push(`${where}: "${name}" stays off though the code made sound`); continue; }
+        await quiet(); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })); b.click();
+        const ok = await heard(1500); b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));
+        if (ok) sounds++; else if (!/it has stopped/.test($('.bench').textContent)) bad.push(`${where}: "${name}" is silent`);
+      }
+    };
+    for (const l of t.lessons) for (let i = 0; i < (l.steps || []).length; i++) {
+      await go(main, `#/learn/${t.id}/${l.id}?step=${i + 1}&solve`, 60);
+      if ($('.bench')) await check(`${l.id} step ${i + 1}`);
+    }
+    if (t.playground) { await go(main, `#/play/${t.id}`, 300); await check('playground'); }
+    if (!sounds && /^(cmos|norns|orca|speakers|acoustics)$/.test(t.id)) bad.push('no sound at all');
+    log(!bad.length, `${t.id}: ${sounds} sounds asked for and measured`, bad.join(' || '));
+  }
+  audio.stopAll();
 }
 
 // ---------------------------------------------------------------- after a restart
