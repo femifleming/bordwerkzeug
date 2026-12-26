@@ -182,8 +182,12 @@ export function moveSection(text, headerStart, dir) {
 }
 
 // the first words of a note, for the list
+// '&quot' and its like, left behind by an old import, as the signs they stand for. Without the ';' only where no word can be meant.
+const CODES = { quot: '"', amp: '&', lt: '<', gt: '>', apos: "'", '#39': "'", nbsp: ' ' };
+const CODE_RE = /&(quot|apos|#39|nbsp);?|&(amp|lt|gt)(?:;|(?![a-z]))/g;
+export const plain = (text) => { const s = String(text || ''); return s.includes('&') ? s.replace(CODE_RE, (m, a, b) => CODES[a || b]) : s; };
 export function snippet(text, max = 120) {
-  const s = text.split('\n').filter((l) => l.trim() && !isComment(l)).join(' ').replace(/^#{1,3}\s+/, '').replace(/\s+/g, ' ').trim();
+  const s = plain(text).split('\n').filter((l) => l.trim() && !isComment(l)).join(' ').replace(/^#{1,3}\s+/, '').replace(/\s+/g, ' ').trim();
   return s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s;
 }
 

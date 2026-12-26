@@ -6,7 +6,7 @@ Luftlinie (three flat fields, ink type, one orange; Inter and IBM Plex Mono); th
 
 | | what it is | made with |
 |---|---|---|
-| [`flugschreiber/`](flugschreiber) | notes, and everything for applying to residencies, grants and open calls | Swift + WKWebView |
+| [`flugschreiber/`](flugschreiber) | notes, a planner, and everything for applying to residencies, grants and open calls (Mac; Windows and Linux in `flugschreiber/desktop`) | Swift + WKWebView; Rust / Tauri |
 | [`umleitung/`](umleitung) | audio router: apps, devices and plug-ins wired together, virtual devices, system EQ | C++ / JUCE, CoreAudio driver |
 | [`putz/`](putz) | a cleaner: caches, leftovers, duplicates, startup items (Mac; Windows and Linux in `putz/cross`) | Swift / SwiftUI; C++ / JUCE |
 | [`tongval/`](tongval) | a Dutch course that speaks, A0 to B1 | Swift + WKWebView |

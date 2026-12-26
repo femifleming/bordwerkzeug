@@ -1,7 +1,10 @@
-// Optional: a language model on this Mac (LM Studio or anything else that speaks the OpenAI chat API on
-// localhost). The page asks, the answer streams back piece by piece. Nothing is sent anywhere unless the endpoint
-// in setup says so, and the default endpoint is this computer.
+// A language model for the page: the one that comes with macOS 26 and later (the address is the word "apple"), or
+// LM Studio and anything else that speaks the OpenAI chat API. The page asks, the answer streams back piece by
+// piece. Nothing leaves this computer unless the endpoint in setup says so.
 import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
 
 final class Assist {
     private var tasks: [String: Task<Void, Never>] = [:]
@@ -13,7 +16,73 @@ final class Assist {
         return e
     }
 
+    // the Mac's own model: "" when it can be asked, otherwise why it can not
+    static func appleTrouble() -> String {
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) {
+            switch SystemLanguageModel.default.availability {
+            case .available: return ""
+            case .unavailable(.appleIntelligenceNotEnabled): return "Apple Intelligence is turned off in System Settings"
+            case .unavailable(.modelNotReady): return "the Mac is still loading its model"
+            case .unavailable(.deviceNotEligible): return "this Mac has no model of its own"
+            case .unavailable: return "the Mac's model is not available"
+            }
+        }
+        #endif
+        return "the Mac's own model needs macOS 26"
+    }
+
+    private func appleChat(id: String, messages: [[String: Any]], temperature: Double, emit: @escaping ([String: Any]) -> Void) {
+        let why = Assist.appleTrouble()
+        if !why.isEmpty { emit(["id": id, "error": why]); return }
+        #if canImport(FoundationModels)
+        if #available(macOS 26.0, *) {
+            let text: (String) -> String = { role in
+                messages.filter { ($0["role"] as? String) == role }.compactMap { $0["content"] as? String }.joined(separator: "\n\n")
+            }
+            let rules = text("system"), ask = text("user")
+            tasks[id] = Task {
+                do {
+                    // the notes are the user's own words being worked on, not questions to the model
+                    let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
+                    let session = LanguageModelSession(model: model, instructions: rules)
+                    let opts = temperature <= 0 ? GenerationOptions(sampling: .greedy, maximumResponseTokens: 900)
+                                                : GenerationOptions(temperature: temperature, maximumResponseTokens: 900)
+                    var sent = ""
+                    for try await part in session.streamResponse(to: ask, options: opts) {
+                        if Task.isCancelled { break }
+                        // each part is the whole answer so far
+                        let now = part.content
+                        if now.hasPrefix(sent) {
+                            let more = String(now.dropFirst(sent.count))
+                            if !more.isEmpty { emit(["id": id, "delta": more]) }
+                            sent = now
+                        }
+                    }
+                    emit(["id": id, "done": true])
+                } catch {
+                    if Task.isCancelled { emit(["id": id, "done": true]) }
+                    else { emit(["id": id, "error": Assist.words(error)]) }
+                }
+            }
+        }
+        #endif
+    }
+
+    private static func words(_ error: Error) -> String {
+        let s = String(describing: error).lowercased()
+        if s.contains("contextwindow") || s.contains("contextsize") { return "the text is too long for the Mac's model" }
+        if s.contains("guardrail") || s.contains("refusal") { return "the Mac's model declined this text" }
+        if s.contains("language") && s.contains("unsupported") { return "the Mac's model does not know this language" }
+        if s.contains("ratelimited") || s.contains("concurrent") { return "the Mac's model is busy, try again in a moment" }
+        return error.localizedDescription
+    }
+
     func models(endpoint: String, reply: @escaping ([String: Any]) -> Void) {
+        if base(endpoint) == "apple" {
+            let why = Assist.appleTrouble()
+            reply(why.isEmpty ? ["models": ["the Mac's own"]] : ["error": why]); return
+        }
         guard let url = URL(string: base(endpoint) + "/models") else { reply(["error": "bad address"]); return }
         var req = URLRequest(url: url); req.timeoutInterval = 4
         URLSession.shared.dataTask(with: req) { data, _, err in
@@ -28,6 +97,10 @@ final class Assist {
     }
 
     func chat(id: String, endpoint: String, model: String, messages: [[String: Any]], temperature: Double) {
+        if base(endpoint) == "apple" {
+            appleChat(id: id, messages: messages, temperature: temperature) { [weak self] m in DispatchQueue.main.async { self?.send?(m) } }
+            return
+        }
         guard let url = URL(string: base(endpoint) + "/chat/completions") else {
             send?(["id": id, "error": "bad address"]); return
         }

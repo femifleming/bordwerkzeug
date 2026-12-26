@@ -3,7 +3,7 @@
 // when a correction is taken, the letters the two words share slide to their new places while the rest arrive
 // and leave as outlines.
 import { S, on, emit, note, set, hue } from './state.js';
-import { el, $, clear, sleep, frame, toast } from './fx.js';
+import { el, $, clear, sleep, frame, toast, motion } from './fx.js';
 import { morphPlan } from '../core/model.js';
 import * as E from './editor.js';
 import * as C from './check.js';
@@ -66,14 +66,14 @@ export function render() {
   page.append(stage, side);
 
   // the size of the type follows the length of what has to fit
-  const roomPx = Math.max(260, stage.clientWidth - 70);
+  const roomPx = Math.max(260, stage.clientWidth - 44);
   shownText = issue.text.replace(/\s+/g, ' ');
   if (shownText.length > 46) shownText = shownText.slice(0, 44).trimEnd() + '…';
   if (shownText === ' ' || shownText === '') shownText = '␣'.repeat(Math.max(1, issue.len));
   const longest = Math.max(shownText.length, ...(issue.fixes || []).map((f) => f.length), 6);
-  const size = Math.max(20, Math.min(64, Math.floor(roomPx / (longest * 0.6))));
+  const size = Math.max(22, Math.min(168, Math.floor(roomPx / (longest * 0.6))));
   cw = size * 0.6;
-  const room = Math.floor(roomPx / cw);
+  const room = Math.floor(roomPx / 13.2);        // the lines around it are 22 px
   const [before, after] = context(text, issue, room);
 
   const lines = el('div', { id: 'rv-lines', style: `font-size:${size}px` });
@@ -149,7 +149,7 @@ export async function apply(fixStr) {
   if (busy || idx >= list.length) return false;
   busy = true;
   const issue = list[idx];
-  if (set().motion && fixStr.trim() && shownText === issue.text) await morph(issue.text, fixStr);
+  if (motion() && fixStr.trim() && shownText === issue.text) await morph(issue.text, fixStr);
   const ok = C.fix(issue, fixStr, { quiet: true });
   if (ok) counts.fixed++;
   await C.runCheck({ announce: false });

@@ -97,4 +97,35 @@ final class Linguist {
                                     inSpellDocumentWithTag: tag) ?? []
         return Array(c.prefix(8))
     }
+
+    // The people, places and organisations named in each text: [[ [text, type, soft] ]], one list per text. The tagger
+    // leans on capitals. A text written without any is read a second time with a capital on every word, and what is only
+    // found that way is marked soft: a guess, not a finding. Offline, and it holds no state, so it may run off the main queue.
+    static func names(texts: [String]) -> [[[String: Any]]] {
+        let kinds: [NLTag: String] = [.personalName: "person", .placeName: "place", .organizationName: "org"]
+        let tagger = NLTagger(tagSchemes: [.nameType])
+        func read(_ text: String, soft: Bool) -> [[String: Any]] {
+            var out: [[String: Any]] = []
+            tagger.string = text
+            tagger.enumerateTags(in: text.startIndex..<text.endIndex, unit: .word, scheme: .nameType,
+                                 options: [.omitPunctuation, .omitWhitespace, .omitOther, .joinNames]) { tag, range in
+                if let t = tag, let kind = kinds[t] {
+                    var one: [String: Any] = ["text": String(text[range]), "type": kind]
+                    if soft { one["soft"] = true }
+                    out.append(one)
+                }
+                return out.count < 40
+            }
+            return out
+        }
+        return texts.map { whole in
+            autoreleasepool {
+                let text = String(whole.prefix(2000))
+                if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return [] }
+                let found = read(text, soft: false)
+                if !found.isEmpty || text != text.lowercased() || text.count > 200 { return found }
+                return read(text.capitalized, soft: true)
+            }
+        }
+    }
 }

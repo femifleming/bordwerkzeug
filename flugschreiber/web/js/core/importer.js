@@ -15,7 +15,7 @@ export function limitIn(s) {
 
 // ---- the Notes app ---------------------------------------------------------------------------------------------
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-const entities = (s) => s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e) => {
+const entities = (s) => s.replace(/&quot(?=[^;]|$)/g, '&quot;').replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e) => {
   if (e[0] === '#') { const n = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return Number.isFinite(n) && n > 0 ? String.fromCodePoint(n) : m; }
   return ENT[e.toLowerCase()] !== undefined ? ENT[e.toLowerCase()] : m;
 });

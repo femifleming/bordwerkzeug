@@ -1,0 +1,111 @@
+/* The organiser. Only what this page alone needs; colours, type and the shared classes come from app.css. */
+#page-organise { background: var(--a); --bg: var(--a); flex-direction: column; }
+#page-organise button, #page-organise label { cursor: default; }
+#page-organise :focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+#org-q:focus-visible, #org-list:focus-visible { outline: 0; }
+
+/* the line at the top: what was just done on the left, what can be done on the right */
+#org-top { flex: none; display: flex; align-items: center; height: 40px; border-bottom: 1px solid var(--line); padding-left: var(--pad); }
+#org-say { display: none; flex: 1; min-width: 0; font: 400 13px/1.25 var(--sans); max-height: 34px; overflow: hidden; }
+#org-say.on { display: block; }
+#org-job { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; font: 400 12px var(--mono); white-space: nowrap; }
+#org-say.on + #org-job:empty { display: none; }
+#org-job .bar3 { flex: 1; max-width: calc(var(--mod) * 3); }
+#org-tools { flex: none; display: flex; align-items: center; height: 100%; }
+#org-tools .btn { height: 100%; }
+#org-tools .mini { height: 100%; padding: 0 12px; border-left: 1px solid var(--line2); }
+
+#org-cols { flex: 1; min-height: 0; display: flex; }
+
+/* the sections */
+#org-left { flex: none; width: calc(var(--mod) * 2.25 + 1px); display: flex; flex-direction: column; border-right: 1px solid var(--line); }
+#org-sections { flex: 1; min-height: 0; overflow-y: auto; }
+.org-sec { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; width: 100%; height: 36px; padding: 0 var(--pad) 0 12px; text-align: left; position: relative; font: 400 14px/1 var(--sans); }
+.org-sec .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 0; }
+.org-sec .v { font: 400 11.5px var(--mono); color: var(--dim); }
+.org-sec > .bar3, .org-sec > .bar { position: absolute; left: 34px; right: var(--pad); bottom: 0; height: 1px; }
+.org-sec.nil { color: var(--dim); }
+.org-sec:hover, .org-sec.on { background: var(--ink); color: var(--a); }
+.org-sec:hover .v, .org-sec.on .v, .org-sec:hover .org-k, .org-sec.on .org-k { color: inherit; }
+.org-sec:hover > .bar3, .org-sec.on > .bar3 { visibility: hidden; }
+.org-k { font: 700 11px/1 var(--mono); color: var(--dim); }
+.org-foot { flex: none; border-top: 1px solid var(--line); padding: 6px 6px; }
+
+/* the notes of one section */
+#org-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--a); }
+#org-head { flex: none; display: flex; align-items: flex-end; gap: 16px; padding: 12px var(--pad) 12px; position: relative; overflow: hidden; }
+#org-num { font-size: 124px; line-height: .76; margin-left: -6px; }
+.org-title { min-width: 0; padding-bottom: 1px; }
+#org-name { font: 400 26px/1 var(--sans); letter-spacing: -0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 5px; }
+#org-about { font: 400 12px/1.35 var(--sans); color: var(--dim); }
+#org-find { flex: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+#org-q { width: 100%; height: 30px; padding: 0 var(--pad); font: 400 13px var(--mono); background: none; border: 0; color: var(--ink); }
+#org-q:focus { background: var(--b); }
+#org-list { flex: 1; min-height: 0; overflow-y: auto; position: relative; }
+.org-row { display: grid; grid-template-columns: 9px minmax(0, 1fr) minmax(0, calc(var(--mod) * 1.75)); gap: 0 11px; align-items: start; padding: 8px var(--pad) 9px 12px; border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 52px; }
+.org-row .t { min-width: 0; }
+.org-row b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 400 14px/1.3 var(--sans); overflow-wrap: anywhere; }
+.org-row small, .org-row .w { display: block; font: 400 11px/1.4 var(--sans); color: var(--dim); }
+.org-row small { margin-top: 2px; }
+.org-row .w { text-align: right; padding-top: 2px; }
+.org-row .w span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-row:hover { background: var(--c); }
+.org-row.on { background: var(--ink); color: var(--a); }
+.org-row.on small, .org-row.on .w { color: inherit; }
+/* full: you said so. half: it is sure. empty: a guess */
+.org-sure { width: 9px; height: 9px; margin-top: 5px; border: 1px solid currentColor; }
+.org-sure[data-sure=high] { border-bottom-width: 5px; }
+.org-sure[data-sure=you] { background: currentColor; }
+.org-nil { padding: 18px var(--pad); font: 400 14px/1.4 var(--sans); color: var(--dim); max-width: 440px; }
+.org-more { width: 100%; height: 36px; padding: 0 var(--pad); text-align: left; font: 700 11px var(--lab); }
+.org-more:hover { background: var(--ink); color: var(--a); }
+
+/* the keys that move a note */
+#org-keys { flex: none; border-top: 1px solid var(--line); padding: 8px var(--pad) 9px; background: var(--b); --bg: var(--b); }
+.org-kk { display: flex; flex-wrap: wrap; gap: 1px; margin: 5px 0 6px -6px; }
+.org-key { display: flex; align-items: baseline; gap: 5px; height: 24px; padding: 5px 7px 0 6px; font: 400 12px/1 var(--sans); white-space: nowrap; border-bottom: 3px solid transparent; }
+.org-key b { font: 700 11px/1 var(--mono); color: var(--dim); }
+.org-key.on { border-bottom-color: var(--ink); }
+.org-key:hover { background: var(--ink); color: var(--b); }
+.org-key:hover b { color: inherit; }
+.org-help { font: 400 11px/1.3 var(--sans); color: var(--dim); white-space: pre-wrap; }
+
+/* putting them in notebooks */
+#org-place { flex: none; width: calc(var(--mod) * 3); border-left: 1px solid var(--line); overflow-y: auto; display: flex; flex-direction: column; }
+.org-box { padding: 13px var(--pad) 14px; border-bottom: 1px solid var(--line); }
+.org-box.corner { --ci: 4px; --cl: 14px; }
+.org-box p { font: 400 12px/1.4 var(--sans); color: var(--dim); margin: 5px 0 6px; }
+.org-box select { width: 100%; height: 34px; margin: 6px 0 8px; font: 400 15px var(--sans); color: var(--ink); background: var(--b); border: 0; border-radius: 0; padding: 0 8px; -webkit-appearance: none; appearance: none; text-overflow: ellipsis; }
+.org-pick { position: relative; }
+.org-pick select { padding-right: 58px; }
+.org-pick .lbl { position: absolute; right: 9px; top: 18px; pointer-events: none; }
+.org-which { display: flex; align-items: center; gap: 0; font: 400 11px var(--sans); color: var(--dim); }
+.org-which > span { flex: 1; }
+#org-ticks { max-height: 290px; overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 5px 0 9px; }
+.org-tick { display: grid; grid-template-columns: 11px minmax(0, 1fr) auto; gap: 9px; align-items: center; min-height: 25px; font: 400 12.5px/1.2 var(--sans); position: relative; padding: 0 4px 0 2px; }
+.org-tick input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; }
+.org-tick i { width: 11px; height: 11px; border: 1px solid var(--ink); }
+.org-tick input:checked + i { background: var(--ink); }
+.org-tick:hover { background: var(--c); }
+.org-tick:focus-within:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: -2px; }
+.org-tick .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-tick .v { font: 400 11px var(--mono); color: var(--dim); max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.org-box .btn { border: 0; padding: 0 12px; }
+.org-box .btn:not(.main) { background: var(--c); }
+.org-box .btn:not(.main):hover { background: var(--ink); color: var(--a); }
+.org-box .btn:disabled { background: none; color: var(--dim); padding-left: 0; }
+#org-go { width: 100%; }
+#org-go:disabled { padding-left: 0; }
+.org-two { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.org-was { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; min-height: 27px; font: 400 12.5px/1.2 var(--sans); }
+.org-was .l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.org-was .v { font: 400 11px var(--mono); color: var(--dim); }
+@media (max-width: 1080px) {
+  #org-place { width: calc(var(--mod) * 2.4); }
+  #org-num { font-size: 88px; }
+  .org-row { grid-template-columns: 9px minmax(0, 1fr) minmax(0, var(--mod)); }
+}
+/* the panel with the sections */
+.row > .org-k { flex: none; width: 14px; }
+.row > .org-k + input { flex: 1; width: auto; min-width: 0; text-align: left; }
+.row > .org-k ~ .mini { flex: none; min-width: 48px; text-align: right; }

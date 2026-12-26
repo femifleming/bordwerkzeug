@@ -104,7 +104,7 @@ export async function importFolder(path = '', { as = '', quiet = false } = {}) {
   const plan = planFolder(scan);
   if (!plan.notes.length) { toast('no documents with text in that folder'); return null; }
   const res = await apply(plan);
-  if (!quiet) report('Imported ' + (scan.root || 'folder'), res, ['Applications are on the board (cmd-2). Each answer you gave is its own note, with the question above it.']);
+  if (!quiet) report('Imported ' + (scan.root || 'folder'), res, ['Applications are on the board (cmd-3). Each answer you gave is its own note, with the question above it.']);
   return res;
 }
 

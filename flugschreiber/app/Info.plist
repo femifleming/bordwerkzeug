@@ -7,8 +7,8 @@
 	<key>CFBundleIdentifier</key><string>local.flugschreiber</string>
 	<key>CFBundleExecutable</key><string>Flugschreiber</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>1.0.0</string>
-	<key>CFBundleVersion</key><string>1</string>
+	<key>CFBundleShortVersionString</key><string>2.0.0</string>
+	<key>CFBundleVersion</key><string>2</string>
 	<key>CFBundleIconFile</key><string>AppIcon.icns</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
@@ -18,6 +18,10 @@
 	<dict>
 		<key>NSAllowsLocalNetworking</key><true/>
 	</dict>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Flugschreiber shows the calendars you tick beside your deadlines, and writes only what you make, change or send there.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Flugschreiber shows the calendars you tick beside your deadlines, and writes only what you make, change or send there.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Flugschreiber reads your notes from the Notes app when you choose Import from the Notes App. It never changes them.</string>
 </dict>

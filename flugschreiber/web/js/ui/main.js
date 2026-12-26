@@ -1,5 +1,6 @@
 // Start-up, and the list of commands. The menu bar, the palette and the interface all run the same commands.
-import { S, on, emit, load, flush, applyTheme, note, set, saveUi, saveVersion, byKind, notesIn, liveNotes, noteTitle, notebook, log, themeName, call } from './state.js';
+import { plain } from '../core/text.js';
+import { S, on, emit, load, flush, applyTheme, note, set, saveUi, saveVersion, byKind, notesIn, liveNotes, noteTitle, notebook, log, themeName, call, nextScheme } from './state.js';
 import { $, toast } from './fx.js';
 import { TEMPLATES } from '../core/model.js';
 import * as E from './editor.js';
@@ -10,6 +11,13 @@ import * as Review from './review.js';
 import * as Insp from './inspector.js';
 import * as Setup from './setup.js';
 import * as Import from './import.js';
+import * as Planner from './planner.js';
+import * as Intake from './intake.js';
+import * as Backup from './backup.js';
+import * as Organise from './organise.js';
+import * as Ask from './ask.js';
+import * as Gcal from './gcal.js';
+import * as Shows from './shows.js';
 import { palette, reader, ask, menu, closeLayer, layerOpen } from './dialogs.js';
 
 function applyChrome() {
@@ -34,7 +42,19 @@ export const commands = {
   },
   newApplication: () => Apps.newApplication(),
   fromCall: () => Apps.fromCall(),
+  readlink: () => Intake.readLink(),
+  newevent: () => Planner.newEvent(),
+  planner: () => Shell.setPage('planner'),
+  shows: async () => { const r = await Shows.bring(); if (r && (r.add || r.move)) Shell.setPage('planner'); return r; },
+  organise: () => Shell.setPage('organise'),
+  ask: () => Shell.setPage('ask'),
+  sortnotes: () => { Shell.setPage('organise'); return Organise.sortNow(); },
+  calchanged: () => { Gcal.changedOutside(); },
+  backup: () => Backup.backupNow(),
+  restore: () => Backup.openRestore(),
+  colours: () => { const c = nextScheme(); emit('settings'); toast(`colours: ${c.name}`); },
   templates: () => palette(() => TEMPLATES.map((t) => ({ label: t.name, hint: t.limit ? `${t.limit.n} ${t.limit.unit}` : 'template', fn: () => Shell.fromTemplate(t.id) })), { placeholder: 'new note from a template' }),
+  tidycodes: async () => { const n = note(); if (!n || n.mode === 'code') return; await flush(); const t = plain(n.body); if (t === n.body) { toast('no leftover codes in this note'); return; } await saveVersion(n, { label: 'before tidying' }); E.setText(t); toast('done. the text as it was is in inspector > versions'); },
   saveVersion: async () => { const n = note(); if (!n) return; await flush(); await saveVersion(n, { label: 'saved' }); toast('version saved  ·  see inspector > versions'); },
   copyClean: () => Shell.copyClean(),
   pasteNew: () => Shell.pasteNew(),
@@ -77,14 +97,15 @@ export function command(name) {
   if (name.startsWith('page:')) { Shell.setPage(name.slice(5)); return null; }
   const fn = commands[name];
   if (!fn) { log('unknown command', name); return null; }
-  if (layerOpen() && !['palette', 'undo', 'redo'].includes(name)) closeLayer();
+  if (layerOpen() && !['palette', 'undo', 'redo', 'calchanged'].includes(name)) closeLayer();
   return fn();
 }
 window.fsCommand = command;
 on('command', (name) => command(name));
+on('save-refused', () => toast('the list of notebooks could not be saved: the copy on disk is damaged. restart the app to mend it'));
 
-const LABELS = { newNote: 'New note', quickThought: 'Quick thought', newNotebook: 'New notebook', newApplication: 'New application', fromCall: 'New application from call text',
-  templates: 'New from template', saveVersion: 'Save a version', copyClean: 'Copy clean text', pasteNew: 'Paste as a new note', patch: 'Patch: keep this note as exact text (code, Orca)', importFolder: 'Import a folder of documents', importAppleNotes: 'Import from the Notes app', exportNote: 'Export this note', exportAll: 'Export everything',
+const LABELS = { newNote: 'New note', ask: 'Ask your notes', quickThought: 'Quick thought', newNotebook: 'New notebook', newApplication: 'New application', readlink: 'Read an open call from its link', newevent: 'New event in the planner', backup: 'Back up notes now', restore: 'Restore notebooks from a backup', sortnotes: 'Sort the notes into sections', shows: 'Bring in shows from a web page', colours: 'Next colours', fromCall: 'New application from call text',
+  templates: 'New from template', saveVersion: 'Save a version', tidycodes: 'Turn leftover codes (&quot, &amp) into signs', copyClean: 'Copy clean text', pasteNew: 'Paste as a new note', patch: 'Patch: keep this note as exact text (code, Orca)', importFolder: 'Import a folder of documents', importAppleNotes: 'Import from the Notes app', exportNote: 'Export this note', exportAll: 'Export everything',
   find: 'Find in this note', check: 'Check spelling and grammar', review: 'Review one by one', lens: 'Lens: parts of speech', nearby: 'Nearby words', reader: 'Read back',
   focus: 'Focus: only the writing', inspector: 'Inspector', markers: 'Sections column', theme: 'Dark / light', sectionUp: 'Move section up', sectionDown: 'Move section down' };
 
@@ -103,7 +124,7 @@ function paletteItems() {
 async function boot() {
   await load();
   applyTheme();
-  E.init(); C.init(); Shell.init(); Apps.init(); Review.init(); Insp.init(); Setup.init();
+  E.init(); C.init(); Shell.init(); Planner.init(); Apps.init(); Review.init(); Insp.init(); Setup.init(); Organise.init(); Ask.init();
   applyChrome();
   Shell.renderSidebar();
   // back to where you were: the same list, the same note, the same place in it, the same page
@@ -125,22 +146,30 @@ async function boot() {
     const a = document.activeElement;
     if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
     const t = e.clipboardData && e.clipboardData.getData('text/plain');
-    if (t && t.trim() && S.ui.page === 'write' && !layerOpen()) { e.preventDefault(); Shell.pasteNew(t); }
+    if (!t || !t.trim() || layerOpen()) return;
+    // a link on its own, on a page about applications, is an open call to read
+    if (['planner', 'board', 'dossier'].includes(S.ui.page)) { if (Intake.looksLikeLink(t)) { e.preventDefault(); Intake.readLink(t.trim()); } return; }
+    if (S.ui.page === 'write') { e.preventDefault(); Shell.pasteNew(t); }
   });
   on('mode', () => { Shell.renderSidebar(); Shell.renderList(); C.runCheck({ announce: false }); });
-  // started with --import-folder / --import-notes: bring those in, then leave
-  if (!S.info.selftest && (S.info.importFolder || S.info.importNotes)) {
+  // started with --import-folder / --import-notes / --import-shows: bring those in, then leave
+  if (!S.info.selftest && (S.info.importFolder || S.info.importNotes || S.info.importShows)) {
     try {
       if (S.info.importFolder) { const [path, as] = S.info.importFolder.split('::'); log('IMPORT folder', JSON.stringify(await Import.importFolder(path, { as: as || '', quiet: true }))); }
+      if (S.info.importShows) await Shows.bring(S.info.importShows, { quiet: true });
       if (S.info.importNotes) log('IMPORT notes', JSON.stringify(await Import.importAppleNotes(S.info.importNotes, { quiet: true })));
     } catch (e) { log('IMPORT FAILED', String(e && e.stack ? e.stack : e)); }
     await flush();
     await call('sys.quit');
     return;
   }
+  // what start-up had to mend is said once, in words
+  if (S.damage.library) toast(S.damage.library === 'none' ? 'the list of notebooks was damaged; your notes are under Found notes' : `the list of notebooks was damaged and came back from the backup of ${S.damage.library}`);
+  else if (S.damage.files.length) toast(`${S.damage.files.length} ${S.damage.files.length === 1 ? 'note file' : 'note files'} could not be read; a copy was kept in backups`);
+  if (!S.info.selftest) setTimeout(() => Setup.mirrorDaily(), 4000);
   if (S.info.selftest) {
     const t = await import('../test/e2e.js');
-    t.run({ S, E, C, Shell, Apps, Review, Insp, Setup, Import, command, commands });
+    t.run({ S, E, C, Shell, Apps, Review, Insp, Setup, Import, Planner, Intake, Backup, Organise, Ask, Gcal, Shows, command, commands });
   }
 }
 boot().catch((e) => log('BOOT FAILED', String(e && e.stack ? e.stack : e)));

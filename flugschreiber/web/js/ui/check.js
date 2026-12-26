@@ -3,7 +3,7 @@
 // find to find; a correction is typed back into its block, which then closes around the new word; a full check
 // is a wave of orange running down the page; and the lens shows the part of speech of whatever is under it.
 import { S, on, emit, note, set, saveNote, saveLib, saveUi, call, hue } from './state.js';
-import { el, $, sleep, toast } from './fx.js';
+import { el, $, sleep, toast, motion } from './fx.js';
 import * as E from './editor.js';
 import { lint, merge, issueKey, applyFix, skipRanges, FIELD } from '../core/rules.js';
 import * as T from '../core/text.js';
@@ -119,7 +119,7 @@ function paint(announce) {
   for (const k of ['spelling', 'grammar', 'punctuation', 'repeat', 'style', 'jargon', 'long']) E.setHL('k-' + k, by[k] || [], k === 'long' ? 0 : 3);
   S.issues = shown;
   emit('issues', shown);
-  if (announce && set().motion) {
+  if (announce && motion()) {
     const fresh = shown.filter((i) => i.kind !== 'long' && !seen.has(i.key));
     fresh.slice(0, 4).forEach((i, k) => setTimeout(() => { if (raw.includes(i)) { pill(i); flash(i); } }, k * 90));
   }
@@ -294,7 +294,7 @@ export function fix(issue, fixStr, { quiet = false } = {}) {
   if (s0 >= issue.start + issue.len) E.ed.ta.setSelectionRange(s0 + delta, s1 + delta);
   else E.ed.ta.setSelectionRange(res.end, res.end);
   raw = raw.filter((x) => x !== issue);
-  if (!quiet && set().motion && fixStr.trim() && old) retype(res.start, fixStr, issue.kind, old.w);
+  if (!quiet && motion() && fixStr.trim() && old) retype(res.start, fixStr, issue.kind, old.w);
   schedule(260);
   emit('fixed', issue, fixStr);
   return true;
@@ -345,7 +345,7 @@ export async function sweep() {
   revealFrom = a;
   paint(false);
   await runCheck({ announce: false });
-  if (set().motion && mine === sweepToken) {
+  if (motion() && mine === sweepToken) {
     const text = E.ed.text;
     const ws = T.words(text.slice(a, b)).map((w) => [w.start + a, w.len]);
     if (ws.length) {
@@ -370,7 +370,7 @@ export async function sweep() {
   E.setHL('wave', []);
   revealFrom = Infinity;
   paint(false);
-  if (set().motion) shown.filter((i) => i.kind !== 'long' && i.start >= a && i.start <= b).slice(0, 6).forEach((i, k) => setTimeout(() => { if (raw.includes(i)) { pill(i, { hold: 1800 }); flash(i); } }, k * 70));
+  if (motion()) shown.filter((i) => i.kind !== 'long' && i.start >= a && i.start <= b).slice(0, 6).forEach((i, k) => setTimeout(() => { if (raw.includes(i)) { pill(i, { hold: 1800 }); flash(i); } }, k * 70));
   for (const i of raw) seen.add(i.key);
   const count = raw.length;
   toast(count ? `${count} ${count === 1 ? 'mark' : 'marks'}  ·  shift-cmd-; reviews them one by one` : 'clean: nothing to mark');
@@ -432,12 +432,12 @@ export function moveLens(e) {
     }
   }
   const base = E.ed.sheet.getBoundingClientRect();
-  const x = e.clientX - base.left, y = e.clientY - base.top, R = 95;
+  const x = e.clientX - base.left, y = e.clientY - base.top, W = 102, H = 68;      // half the frame: css #lens
   const by = {};
   let best = null, bestD = 1e9;
   for (const w of boxes) {
     const d = Math.hypot(w.cx - x, w.cy - y);
-    if (d > R) continue;
+    if (Math.abs(w.cx - x) > W || Math.abs(w.cy - y) > H) continue;
     (by[w.cls] ||= []).push([w.start, w.len]);
     if (d < bestD) { bestD = d; best = w; }
   }
