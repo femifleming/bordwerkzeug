@@ -16,7 +16,8 @@ install: $(APP)
 test:
 	@ls tests/*.test.mjs | xargs -P 4 -n 1 node
 selftest: $(APP)
-	$(APP)/Contents/MacOS/Wirewood --selftest
+	@d=$$(mktemp -d); find web/tracks -mindepth 1 -maxdepth 1 -type d | xargs -n 1 basename | xargs -P 6 -I% sh -c '$(APP)/Contents/MacOS/Wirewood --selftest % > '$$d'/%; echo "exit $$?" >> '$$d'/%'; \
+	cat $$d/* | grep -v '^exit'; [ $$(cat $$d/* | grep -c '^exit 0') -eq $$(ls $$d | wc -l) ]   # six modules at a time
 shot: $(APP)
 	$(APP)/Contents/MacOS/Wirewood --shot build/shot.png '$(PAGE)'
 dev: $(APP)
