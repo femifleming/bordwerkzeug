@@ -1,4 +1,7 @@
 import assert from 'node:assert';
+import { hornLessons, hornPuzzles } from '../web/tracks/speakers/lessons-horns.js';
+import { runCalc } from '../web/tracks/speakers/calc.js';
+import { labState } from '../web/tracks/speakers/labs.js';
 import * as H from '../web/tracks/speakers/horns.js';
 import { C, RHO, mag, sub, drivers, derive, freqs, arg } from '../web/tracks/speakers/model.js';
 const near = (a, b, pct, what) => assert(Math.abs(a - b) <= Math.abs(b) * pct / 100 + 1e-12, `${what}: ${a}, wanted ${b}`);
@@ -38,4 +41,18 @@ near(2 * Math.sqrt(Math.PI * H.mouthArea(100)), C / 100, 1e-6, 'full mouth'); ne
   const vb = H.backBox(d, s, 60); for (const f of [70, 300]) near(rc * C / (2 * Math.PI * f) * (1 / vb + 1 / d.vas), H.expoZ(f, 60)[1] * rc / s, 0.01, 'annulled at ' + f);
   for (const f of freqs(20, 1000, 60)) { const o = H.frontHorn(d, f, { area: H.expo(s, 60), len: 2, sm: H.expo(s, 60)(2), parts: 4 }, { vb: 0.03, vc: 0.002 }); assert(o.eff > 0 && o.eff < 1, 'no free energy at ' + f); } }
 near(H.qOf(180, 180), 2, 1e-6, 'Q of half of space'); near(H.di(H.qOf(90, 40)), 11, 1.5, 'DI of 90 by 40'); near(H.airDistortion(600, 60, 100), 1.23, 2, 'air distortion');
-console.log('speakers-horns: ok');
+// every step: the solution passes, the starting code and empty code don't
+let n = 0;
+for (const l of [...hornLessons, ...hornPuzzles.map(p => ({ id: 'puzzle ' + p.id, bench: p.bench, steps: [p] }))]) for (const [i, st] of l.steps.entries()) {
+  const bench = st.bench ?? l.bench, at = `${l.id} step ${i + 1}`;
+  for (const line of (st.code || '').split('\n').concat(typeof st.solution === 'string' ? st.solution.split('\n') : [])) assert(line.length <= 64, `${at}: a line of ${line.length}: ${line}`);
+  if (st.quiz) { assert(st.quiz.why && st.quiz.wrong, at + ': quiz text'); st.quiz.options.forEach((_, k) => assert(k === st.quiz.answer || st.quiz.wrong[k], `${at}: no text for wrong option ${k}`)); }
+  if (!st.check || !['calc', 'lab'].includes(bench)) continue;
+  const run = v => bench === 'calc' ? runCalc(v, st) : labState(st.lab, v);
+  assert(st.solution !== undefined, at + ': no solution'); assert((st.hints || []).length, at + ': no hints');
+  const good = st.check(run(st.solution)); assert.strictEqual(good, true, `${at}: ${good}`);
+  const start = st.check(run(bench === 'calc' ? st.code : {})); assert.strictEqual(typeof start, 'string', at + ': the starting state passes');
+  if (bench === 'calc') assert.strictEqual(typeof st.check(run('')), 'string', at + ': empty code passes');
+  n++;
+}
+console.log(`speakers-horns: ok (${hornLessons.length} lessons, ${n} solved steps)`);

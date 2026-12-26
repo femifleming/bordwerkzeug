@@ -578,7 +578,7 @@ export const hornLessons = [
           <p>asin (the angle that belongs to a sine) must come out in degrees here. In decibels, <code>10 * log10(Q)</code>, it is called the <b>directivity index</b>.</p>`,
         task: `Write <code>index(h, v)</code> in dB. Print it for 90 by 40 degrees and for 60 by 60. <code>Math.sin</code> wants radians and <code>Math.asin</code> gives them.`,
         code: `const rad = deg => deg * Math.PI / 180\n\nfunction index(h, v) {\n  const q = 1\n  return 10 * Math.log10(q)\n}\n\nprint(index(90, 40), index(60, 60))\n`,
-        solution: `const rad = deg => deg * Math.PI / 180\n\nfunction index(h, v) {\n  const a = Math.asin(Math.sin(rad(h / 2)) * Math.sin(rad(v / 2)))\n  const q = 180 / (a * 180 / Math.PI)\n  return 10 * Math.log10(q)\n}\n\nprint(index(90, 40), index(60, 60))\n`,
+        solution: `const rad = deg => deg * Math.PI / 180\n\nfunction index(h, v) {\n  const s = Math.sin(rad(h / 2)) * Math.sin(rad(v / 2))\n  const a = Math.asin(s)\n  const q = 180 / (a * 180 / Math.PI)\n  return 10 * Math.log10(q)\n}\n\nprint(index(90, 40), index(60, 60))\n`,
         probe: { a: 'index(90, 40)', b: 'index(60, 60)', c: 'index(180, 180)' },
         check: wants(['a', H.di(H.qOf(90, 40)), 'index(90, 40)', 1, 'Halve the angles first, and turn the asin back into degrees.'], ['b', H.di(H.qOf(60, 60)), 'index(60, 60)', 1], ['c', H.di(2), 'index(180, 180)', 1, 'Half of all space is a Q of 2: 3 dB.']),
         hints: ['<code>Math.asin(Math.sin(rad(h / 2)) * Math.sin(rad(v / 2)))</code> is in radians.', 'π / a is the same as 180 / (a in degrees).'],

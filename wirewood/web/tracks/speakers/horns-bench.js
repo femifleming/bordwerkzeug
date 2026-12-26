@@ -32,12 +32,13 @@ export const folded = host => sheet(host, 'a bass horn folded twice, one side pa
   path([[60, 48], [348, 56]]), path([[400, 110], [122, 100]]),
   path([[372, 12], [400, 40]], 'hotline'), path([[400, 82], [372, 109]], 'hotline'), path([[60, 72], [84, 49]], 'hotline'), path([[60, 172], [90, 202]], 'hotline'),
   path([[70, 30], [372, 34], [378, 82], [90, 76], [88, 150], [430, 156]], 'thin'),
-  svg('rect', { x: 52, y: 20, width: 8, height: 22, class: 'hot' }), word(48, 34, 'cone', '', 'end'), word(406, 160, 'mouth'), word(200, 28, 'first leg', 'dim', 'middle'), word(220, 95, 'second', 'dim', 'middle'), word(230, 180, 'third', 'dim', 'middle'));
+  svg('rect', { x: 52, y: 20, width: 8, height: 22, class: 'hot' }), word(48, 34, 'cone', '', 'end'), word(406, 182, 'mouth'), word(200, 25, 'first leg', 'dim', 'middle'), word(220, 95, 'second', 'dim', 'middle'), word(230, 180, 'third', 'dim', 'middle'));
 /** a back-loaded horn and a tapped one */
-export const rear = host => sheet(host, 'left: the back of the cone feeds the horn. right: both sides do', 460, 170,
-  path([[20, 20], [130, 20], [130, 150]]), path([[20, 20], [20, 150]]), path([[20, 70], [56, 70], [56, 118], [80, 118], [80, 44], [104, 44]]), svg('rect', { x: 12, y: 28, width: 8, height: 34, class: 'hot' }), path([[38, 46], [68, 46], [68, 134], [110, 134]], 'thin'),
-  word(4, 164, 'cone in front', 'dim'), word(136, 140, 'mouth'), word(24, 38, 'chamber', 'dim'),
-  path([[250, 40], [440, 20]]), path([[250, 40], [250, 60], [410, 72]]), path([[250, 60], [250, 90], [440, 150]]), svg('rect', { x: 380, y: 70, width: 26, height: 8, class: 'hot' }), word(256, 34, 'the throat is the closed end', 'dim'), word(330, 92, 'one side here', 'dim'), word(330, 58, 'the other side here', 'dim'), word(392, 164, 'mouth'));
+export const rear = host => sheet(host, 'left: the back of the cone feeds the horn. right: both sides do', 460, 166,
+  path([[130, 70], [130, 150], [20, 150], [20, 20], [130, 20]]), path([[20, 70], [60, 70]]), path([[60, 34], [60, 150]]), path([[88, 20], [88, 124]]), svg('rect', { x: 12, y: 30, width: 8, height: 32, class: 'hot' }),
+  path([[38, 46], [48, 27], [74, 27], [74, 137], [109, 137], [109, 45], [144, 45]], 'thin'), word(4, 14, 'cone'), word(136, 64, 'mouth'), word(4, 164, 'the chamber is behind the cone', 'dim'),
+  path([[440, 50], [440, 24], [260, 24], [260, 140], [440, 140]]), path([[440, 50], [300, 62]]), svg('rect', { x: 396, y: 49, width: 26, height: 9, class: 'hot' }),
+  path([[430, 37], [280, 42], [280, 104], [452, 100]], 'thin'), word(440, 14, 'closed throat', 'dim', 'end'), word(290, 86, 'cone, both sides used', 'dim'), word(440, 158, 'mouth', '', 'end'));
 
 // ---- labs
 const n1 = v => isFinite(v) ? v.toFixed(Math.abs(v) < 10 ? 1 : 0) : 'none', spread = a => 10 * Math.log10(Math.max(...a) / Math.min(...a));
