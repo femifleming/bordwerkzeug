@@ -166,8 +166,8 @@ def distance(a, b):
                 cols_named=["-", *b])
     return d[-1][-1]
 
-print(distance("sampler", "simpler"))
-`, [['distance("sampler", "simpler")', 2, 'Read the table: each entry looks at the three around it, above, left and corner.'], ['distance("", "abc")', 3], ['distance("kitten", "sitting")', 3], ['distance("abc", "abc")', 0], ['distance("ab", "ba")', 2]]),
+print(distance("sampler", "simple"))
+`, [['distance("sampler", "simple")', 2, 'Read the table: each entry looks at the three around it, above, left and corner.'], ['distance("", "abc")', 3], ['distance("kitten", "sitting")', 3], ['distance("abc", "abc")', 0], ['distance("ab", "ba")', 2]]),
       hints: ['Letter i of a is <code>a[i - 1]</code>: row 0 is the empty word.', 'The smallest of: above + 1, left + 1, corner + (0 or 1).'],
     },
     {
@@ -555,10 +555,10 @@ def top(plays, k):
     ⟪count = {}
     for name in plays:
         count[name] = count.get(name, 0) + 1
-    return sorted(count, key=lambda n: (-count[n], n))[:k]¦return sorted(set(plays))[:k]⟫
+    return sorted(count, key=lambda n: (-count[n], n))[:k]¦return list(set(plays))[-k:]⟫
 
 print(top("kick hat hat snare hat kick".split(), 2))
-`, [['top("kick hat hat snare hat kick".split(), 2)', ['hat', 'kick']], ['top(["b", "a"], 5)', ['a', 'b']], ['top([], 3)', []]]), hints: ['A key can be a tuple: <code>(-count, name)</code>.'] },
+`, [['top("kick hat hat snare hat kick".split(), 2)', ['hat', 'kick']], ['top(["b", "a"], 5)', ['a', 'b']], ['top([], 3)', []], ['top(["a", "z", "z", "m", "m"], 2)', ['m', 'z']]]), hints: ['A key can be a tuple: <code>(-count, name)</code>.'] },
   { id: 'algo-merge', title: 'join the silences', bench: 'python', say: '<p>A detector marks silences as (from, to), in any order, and some overlap or touch.</p>',
     task: 'Write <code>merge(spans)</code>: as few spans as possible covering the same, in order, as lists.',
     ...go(R`
