@@ -3,7 +3,7 @@ import * as S from './sim.js';
 import { tabled, need, ready, call, near, nice, trace as deg, logs, bars } from './run.js';
 import { schem } from './schem.js';
 const { PI, sqrt, abs, max, min } = Math;
-const waves = (title, series, more = {}) => ({ kind: 'plot', title, xlabel: 'degrees of one cycle', ylabel: 'V', xr: [0, 360], series, ...more });
+export const waves = (title, series, more = {}) => ({ kind: 'plot', title, xlabel: 'degrees of one cycle', ylabel: 'V', xr: [0, 360], series, ...more });
 const zone = v => (v > 0.6 ? v - 0.6 : v < -0.6 ? v + 0.6 : 0);
 // safe area of one MJL3281A-like transistor, direct current, case at `temp`
 export const safe = (v, i, temp = 25) => { const k = max(0, (150 - temp) / 125); return i <= 15 && v * i <= 200 * k + 1e-9 && (v <= 50 || i <= 4 * k * (50 / v) ** 2 + 1e-9); };
