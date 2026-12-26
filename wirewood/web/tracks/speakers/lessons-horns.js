@@ -2,7 +2,7 @@
 // against the textbooks. Drawings and slider labs: horns-bench.js.
 import { wants, near } from './calc.js';
 import * as H from './horns.js';
-import { C, RHO, drivers, derive, mag, freqs } from './model.js';
+import { C, RHO, drivers, derive, mag, add, mul, div } from './model.js';
 import { profiles, places, folded, rear, flareLab, mouthLab, driveLab, rearLab } from './horns-bench.js';
 const crane = derive(drivers.crane), rc = RHO * C, PI = Math.PI;
 const both = (...checks) => r => { for (const c of checks) { const v = c(r); if (v !== true) return v; } return true; };
@@ -252,6 +252,257 @@ export const hornLessons = [
       },
     ],
     outro: '<p>Every flare is a trade between load, distortion, length and beam. So far all these horns had no end. Real ones stop, and you need a simulation to see what that does.</p>',
+  },
+  {
+    id: 'horns-matrix', title: 'simulate a horn yourself', blurb: 'cut it in slices, walk from the mouth to the throat', minutes: 35, bench: 'calc',
+    steps: [
+      {
+        say: `<p>A real horn stops, and there is no tidy formula for most of them. So cut it into thin slices. Each slice is a short straight pipe, and for a straight pipe
+          we do know what happens.</p>
+          <p>Air has an impedance too: pressure divided by the flow of air. For a wave in a pipe of area <code>s</code> it is <code>z0 = RHO * C / s</code>. If the far end of a
+          pipe of length <code>d</code> is loaded with <code>z</code>, the near end feels</p>
+          <pre>z0 * (z + j z0 t) / (z0 + j z t)      t = tan(2 π f d / C)</pre>
+          <p>The same formula is used for long cables. The <code>j</code> marks the borrowed part, the second of our pairs. <code>add</code>, <code>mul</code> and <code>div</code> work on pairs, and
+          j times the number <code>a</code> is the pair <code>[0, a]</code>.</p>`,
+        task: `Write <code>pipe(z, s, d, f)</code>. Check yourself with a pipe that is closed at the far end (z huge) and a quarter wave long: the near end should feel almost nothing.`,
+        code: `function pipe(z, s, d, f) {\n  const z0 = RHO * C / s\n  const t = Math.tan(2 * Math.PI * f * d / C)\n  const over = z\n  const under = [z0, 0]\n  return mul([z0, 0], div(over, under))\n}\n\nconst quarter = C / 100 / 4\nprint(pipe([1e9, 0], 0.02, quarter, 100))\n`,
+        solution: `function pipe(z, s, d, f) {\n  const z0 = RHO * C / s\n  const t = Math.tan(2 * Math.PI * f * d / C)\n  const over = add(z, [0, z0 * t])\n  const under = add([z0, 0], mul(z, [0, t]))\n  return mul([z0, 0], div(over, under))\n}\n\nconst quarter = C / 100 / 4\nprint(pipe([1e9, 0], 0.02, quarter, 100))\n`,
+        probe: { a: 'pipe([RHO * C / 0.02, 0], 0.02, 0.3, 200)', b: 'pipe([5000, 2000], 0.02, 0.3, 200)', c: 'pipe([1e9, 0], 0.02, 0.1, 100)' },
+        check: r => { const p = (z, s, d, f) => { const z0 = rc / s, t = Math.tan(2 * PI * f * d / C); return mul([z0, 0], div(add(z, [0, z0 * t]), add([z0, 0], mul(z, [0, t])))); };
+          return wantsZ(['a', [rc / 0.02, 0], 'pipe([RHO * C / 0.02, 0], 0.02, 0.3, 200)', 1, 'A pipe loaded with its own z0 should feel like z0 all along.'], ['b', p([5000, 2000], 0.02, 0.3, 200), 'pipe([5000, 2000], 0.02, 0.3, 200)', 1, 'Above the line: z plus [0, z0 * t]. Below: z0 plus z times [0, t].'], ['c', p([1e9, 0], 0.02, 0.1, 100), 'pipe([1e9, 0], 0.02, 0.1, 100)', 1, ''])(r); },
+        hints: ['<code>add(z, [0, z0 * t])</code> is the upper half.', '<code>add([z0, 0], mul(z, [0, t]))</code> is the lower half.'],
+      },
+      {
+        say: `<p>Now the walk. Start outside: what the open air does to the mouth. That is a job for thick tables, so <code>mouthZ(f, sm, parts)</code> is given here.
+          <code>parts</code> says into how much space the horn plays: 1 in the open, 2 on the floor, 4 with a wall, 8 in a corner.</p>
+          <p>Then go through the slices <em>from the mouth back to the throat</em>, each time putting the last answer into <code>pipe</code>. What you hold at the end is what the driver feels.</p>`,
+        task: `Finish <code>throat(f)</code>. Use for each slice the area at its middle.`,
+        code: `const st = 0.02, sm = 0.33, fc = 60\nconst m = 4 * Math.PI * fc / C\nconst long = Math.log(sm / st) / m\nconst area = x => st * Math.exp(m * x)\n\nfunction pipe(z, s, d, f) {\n  const z0 = RHO * C / s, t = Math.tan(2 * Math.PI * f * d / C)\n  return mul([z0, 0], div(add(z, [0, z0 * t]),\n    add([z0, 0], mul(z, [0, t]))))\n}\n\nfunction throat(f) {\n  const n = 100, d = long / n\n  let z = mouthZ(f, sm, 8)\n  // from the last slice to the first\n\n  return z\n}\n\nplot('resistance, share of a pipe',\n  f => throat(f)[0] * st / (RHO * C), 30, 1000)\n`,
+        solution: `const st = 0.02, sm = 0.33, fc = 60\nconst m = 4 * Math.PI * fc / C\nconst long = Math.log(sm / st) / m\nconst area = x => st * Math.exp(m * x)\n\nfunction pipe(z, s, d, f) {\n  const z0 = RHO * C / s, t = Math.tan(2 * Math.PI * f * d / C)\n  return mul([z0, 0], div(add(z, [0, z0 * t]),\n    add([z0, 0], mul(z, [0, t]))))\n}\n\nfunction throat(f) {\n  const n = 100, d = long / n\n  let z = mouthZ(f, sm, 8)\n  // from the last slice to the first\n  for (let i = n - 1; i >= 0; i--)\n    z = pipe(z, area((i + 0.5) * d), d, f)\n  return z\n}\n\nplot('resistance, share of a pipe',\n  f => throat(f)[0] * st / (RHO * C), 30, 1000)\n`,
+        use: { mouthZ: H.mouthZ }, probe: { a: 'throat(80)', b: 'throat(150)', c: 'throat(400)' },
+        check: both(wantsZ(...[80, 150, 400].map((f, i) => ['abc'[i], H.walk(H.expo(0.02, 60), H.hornLength(0.02, 0.33, 60), H.mouthZ(f, 0.33, 8), f, 400).z, `throat(${f})`, 2, 'Count i down from n - 1 to 0, and let z go into pipe and come out again.'])), plotted),
+        hints: ['<code>for (let i = n - 1; i >= 0; i--)</code>', 'In the loop: <code>z = pipe(z, area((i + 0.5) * d), d, f)</code>'],
+      },
+      {
+        say: `<p>That's a real horn on your screen: the climb at the cutoff, then waves that die out. The waves are echoes from the mouth.</p>
+          <p>Never trust a simulator you haven't tested on something with a known answer. Here somebody ends the horn with what an <em>endless</em> horn would do there. Then the throat
+          must give exactly the endless formula too: at 120 Hz a resistance of 0.866 and a reactance of 0.5. It doesn't.</p>`,
+        task: `Find the mistake in this program.`,
+        code: `const st = 0.02, fc = 60, long = 1.2, n = 200\nconst m = 4 * Math.PI * fc / C\nconst area = x => st * Math.exp(m * x)\nconst endless = (f, s) => {\n  const q = fc / f, z0 = RHO * C / s\n  return [z0 * Math.sqrt(1 - q * q), z0 * q]\n}\nfunction pipe(z, s, d, f) {\n  const z0 = RHO * C / s, t = Math.tan(2 * Math.PI * f * d / C)\n  return mul([z0, 0], div(add(z, [0, z0 * t]),\n    add([z0, 0], mul(z, [0, t]))))\n}\nfunction share(f) {\n  const d = long / n\n  let z = endless(f, area(long))\n  for (let i = 0; i < n; i++)\n    z = pipe(z, area((i + 0.5) * d), d, f)\n  return [z[0] * st / (RHO * C), z[1] * st / (RHO * C)]\n}\nprint(share(120))\n`,
+        solution: `const st = 0.02, fc = 60, long = 1.2, n = 200\nconst m = 4 * Math.PI * fc / C\nconst area = x => st * Math.exp(m * x)\nconst endless = (f, s) => {\n  const q = fc / f, z0 = RHO * C / s\n  return [z0 * Math.sqrt(1 - q * q), z0 * q]\n}\nfunction pipe(z, s, d, f) {\n  const z0 = RHO * C / s, t = Math.tan(2 * Math.PI * f * d / C)\n  return mul([z0, 0], div(add(z, [0, z0 * t]),\n    add([z0, 0], mul(z, [0, t]))))\n}\nfunction share(f) {\n  const d = long / n\n  let z = endless(f, area(long))\n  for (let i = n - 1; i >= 0; i--)\n    z = pipe(z, area((i + 0.5) * d), d, f)\n  return [z[0] * st / (RHO * C), z[1] * st / (RHO * C)]\n}\nprint(share(120))\n`,
+        probe: { a: 'share(120)', b: 'share(300)' },
+        check: wantsZ(['a', H.expoZ(120, 60), 'share(120)', 1, 'The first slice you meet on this walk lies at the mouth. Which one does the loop take first?'], ['b', H.expoZ(300, 60), 'share(300)', 1, '']),
+        hints: ['Print <code>i</code> and the area in the first round. Is that the area next to the mouth?', 'The loop runs from the throat, while z starts at the mouth.'],
+      },
+      {
+        say: `<p>How many slices? Too few and the steps show, too many and you wait. Compare with a very fine run, say 2000 slices, and ask how far off you are.</p>
+          <p>The program below has the horn and <code>throat(f, n)</code> with <code>n</code> slices, ready made.</p>`,
+        task: `Write <code>off(n)</code>: the difference from 2000 slices at 1000 Hz in per cent, using <code>mag(sub(a, b)) / mag(b) * 100</code>. Then put in <code>enough</code> a number of slices that stays below 1 per cent, but no more than 100.`,
+        code: `const off = n => 0\nconst enough = 5\n\nfor (const n of [5, 10, 20, 40, 80])\n  print(n, 'slices', off(n), 'per cent off')\n`,
+        solution: `const best = throat(1000, 2000)\nconst off = n =>\n  mag(sub(throat(1000, n), best)) / mag(best) * 100\nconst enough = 60\n\nfor (const n of [5, 10, 20, 40, 80])\n  print(n, 'slices', off(n), 'per cent off')\n`,
+        use: { throat: (f, n) => H.walk(H.expo(0.02, 60), H.hornLength(0.02, 0.33, 60), H.mouthZ(f, 0.33, 8), f, n).z }, probe: { a: 'off(20)', b: 'off(40)', e: 'enough' },
+        check: r => { const t = n => H.walk(H.expo(0.02, 60), H.hornLength(0.02, 0.33, 60), H.mouthZ(1000, 0.33, 8), 1000, n).z, best = t(2000), off = n => Math.hypot(t(n)[0] - best[0], t(n)[1] - best[1]) / mag(best) * 100;
+          const v = wants(['a', off(20), 'off(20)', 3, 'Compare throat(1000, 20) with throat(1000, 2000).'], ['b', off(40), 'off(40)', 3])(r); if (v !== true) return v;
+          const e = r.values.e; return !(Number.isInteger(e) && e > 0 && e <= 100) ? '<code>enough</code> should be a whole number up to 100.' : off(e) < 1 ? true : `With ${e} slices you are still ${off(e).toFixed(1)} per cent off.`; },
+        hints: ['Two calls of <code>throat</code>, one with 2000.', 'Look at the list: between 40 and 80 it falls below 1. Pick something there.'],
+      },
+      {
+        say: `<p>Once there are enough of them, each doubling of the slices makes the error about four times smaller. A handy rule: a slice shorter than a twentieth of the shortest wave you care about.</p>
+          <p>The method is called one-dimensional, because it knows only one thing about each place: its area. Free programs such as Hornresponse by David McBean work along these lines and
+          include everything we'll add, and much more. Now you know what is inside.</p>`,
+        quiz: { q: 'Which question can this simulation <em>not</em> answer?', options: ['Will a mouth of half the size give more ripple?', 'How long is the horn for a 50 Hz cutoff?', 'Does the horn sound duller 30 degrees to the side at 8 kHz?', 'What happens to the load if I make the throat smaller?'], answer: 2,
+          why: 'It assumes that the wave fills every slice evenly and knows nothing about directions. When the horn is wider than about half a wave, sound can travel across as well as along, and the picture gets rough. For beams you need a measurement or a simulation in three dimensions.',
+          wrong: { 0: 'It can: the echo of the mouth is just what the walk carries back.', 1: 'You didn\'t even need the simulation for that, only the logarithm.', 3: 'It can: the first slice is the throat.' } },
+        check: null,
+      },
+    ],
+    outro: '<p>You wrote a horn simulator in fifteen lines and tested it against an exact answer. In the next lesson you use it to settle the oldest question about horns: how big must the mouth be?</p>',
+  },
+  {
+    id: 'horns-mouth', title: 'the mouth, and the walls next to it', blurb: 'why bass horns live in corners', minutes: 25, bench: 'calc',
+    steps: [
+      {
+        say: `<p>At the mouth the horn hands the wave over to the room. If the mouth is small against the wave, the wave meets a sudden change, and part of it goes back in, like light on a window. The echo
+          adds up at some frequencies and cancels at others: ripple.</p>
+          <p>The old rule: the rim of a round mouth should be one wavelength long at the cutoff. The rim is <code>2 π r = C / fc</code>, so the area is</p>
+          <pre>sm = (C / fc)² / (4 π)</pre>
+          <p>On the floor, the floor acts as a mirror: the horn sees its own image and together they make a mouth twice as big. So you may build half. A wall as well: a quarter. A corner: an eighth. Those are the
+          <code>parts</code> of the last lesson.</p>`,
+        task: `Write <code>size(fc, parts)</code> in m². Then print the side in metres of a square 60 Hz mouth in the open and in a corner.`,
+        code: `const size = (fc, parts) => 1\n\nprint('open', Math.sqrt(size(60, 1)))\nprint('corner', Math.sqrt(size(60, 8)))\n`,
+        solution: `const size = (fc, parts) =>\n  (C / fc) ** 2 / (4 * Math.PI) / parts\n\nprint('open', Math.sqrt(size(60, 1)))\nprint('corner', Math.sqrt(size(60, 8)))\n`,
+        probe: { a: 'size(60, 1)', b: 'size(60, 8)', c: 'size(100, 2)' },
+        check: wants(['a', H.mouthArea(60, 1), 'size(60, 1)', 1, 'The wavelength C / fc squared, divided by 4 π.'], ['b', H.mouthArea(60, 8), 'size(60, 8)', 1, 'Divide by parts.'], ['c', H.mouthArea(100, 2), 'size(100, 2)', 1]),
+        hints: ['<code>(C / fc) ** 2 / (4 * Math.PI) / parts</code>'],
+      },
+      {
+        say: `<p>1.6 metres square in the open, 57 centimetres in a corner. The drawing shows the mirrors.</p>
+          <p>In 1940 Paul Klipsch designed a bass horn that stands in the corner, and lets the sound out along the two walls. The room itself is the last piece of the horn. It's still being made.</p>`,
+        fig: places,
+        quiz: { q: 'A corner horn is carried to an open-air party and stands in the middle of a lawn. What happens?', options: ['nothing, the horn is the same', 'the bass gets weaker and rougher: three mirrors became one', 'it plays lower, since nothing blocks the waves', 'only the level drops, evenly'], answer: 1,
+          why: 'On grass there is only the ground left. The mouth is now four times too small, so the lowest octave falls away and what remains is uneven. Sound systems solve it by stacking: several boxes side by side share one big mouth.',
+          wrong: { 0: 'The wood is the same, but the last part of this horn was the room.', 2: 'The walls did not block anything. They kept the wave together.', 3: 'The level drops too, since the sound spreads into more space. But the echo at the mouth changes with frequency, so it can not be even.' } },
+        check: null,
+      },
+      {
+        bench: 'lab',
+        say: `<p>Here is your simulation with sliders. The dashed line is the endless horn, the solid one the real thing.</p><p>The horn stands on the floor with a mouth that's far too small. The ripple is counted between
+          1.3 and 6 times the cutoff.</p>`,
+        task: `Get the ripple to 4 dB or less, with no more than 160 litres of air inside. The flare stays at 60 Hz.`,
+        lab: { model: mouthLab, at: { fc: 60, sm: 0.3, place: 1 }, knobs: ['sm', 'place'] }, solution: { sm: 0.32, place: 3 },
+        check: s => s.ripple > 4 ? `The ripple is ${s.ripple.toFixed(1)} dB. A bigger mouth helps, and so do more mirrors.` : s.litres > 160 ? `Smooth, but it has ${Math.round(s.litres)} litres of air inside. Can the room do some of that work?` : true,
+        hints: ['Try the places first, with the mouth as it is.', 'In the corner, a mouth round 0.32 m² does both.'],
+      },
+      {
+        say: `<p>Turn the formula round and you can read other people's horns. From the mouth and the place where it stands you get the lowest frequency that mouth supports.</p>
+          <p>An advert: "folded horn, plays to 35 Hz". You measure a mouth of 60 by 40 cm. It's meant to stand on the floor, against a wall.</p>`,
+        task: `Write <code>honest(sm, parts)</code>: the frequency for which this mouth is full size. Print it for the advert.`,
+        code: `const honest = (sm, parts) => 35\n\nprint(honest(0.6 * 0.4, 4), 'Hz')\n`,
+        solution: `const honest = (sm, parts) =>\n  C / Math.sqrt(4 * Math.PI * sm * parts)\n\nprint(honest(0.6 * 0.4, 4), 'Hz')\n`,
+        probe: { a: 'honest(0.24, 4)', b: 'honest(0.33, 8)', c: 'honest(1, 1)' },
+        check: wants(['a', C / Math.sqrt(4 * PI * 0.96), 'honest(0.24, 4)', 1, 'Solve sm = (C / fc)² / (4 π) / parts for fc.'], ['b', C / Math.sqrt(4 * PI * 2.64), 'honest(0.33, 8)', 1], ['c', C / Math.sqrt(4 * PI), 'honest(1, 1)', 1]),
+        hints: ['First <code>(C / fc) ** 2 = sm * parts * 4 * Math.PI</code>.', 'Then the root: <code>C / Math.sqrt(...)</code>.'],
+      },
+      {
+        say: `<p>Nearly 100 Hz. Below that the box may still make sound, because a driver on a pipe with an echo makes some peaks, but it no longer works as a horn there.</p>
+          <p>Is every smaller mouth a mistake, then? No. A third or a half of the full mouth is common, and with luck the first echo lands where it helps. It's a trade: size against ripple. In a living room the
+          bass bounces about so much that a few decibels hardly count.</p>`,
+        quiz: { q: 'You have room for 170 litres. Two plans: a 60 Hz horn with a full corner mouth, or a 40 Hz horn cut off when the 170 litres are used up. Which is likely to sound better?',
+          options: ['the 40 Hz one, because its cutoff is lower', 'they play the same, since the volume is the same', 'the 60 Hz one: smooth down to its cutoff', 'the 40 Hz one, if the driver is strong enough'], answer: 2,
+          why: 'The cut-off horn has a slow flare but a mouth that is much too small for it, so it gives big peaks and holes instead of a deeper bass. Raising the cutoff beats cutting the mouth. Try both in the last step if you like.',
+          wrong: { 0: 'The flare is lower, but the horn needs its mouth to make use of it.', 1: 'Same air, very different echo.', 3: 'The driver pushes just as hard into the holes. They come from the mouth.' } },
+        check: null,
+      },
+    ],
+    outro: '<p>The mouth belongs to the lowest frequency and to the place. Now the other end: the driver.</p>',
+  },
+  {
+    id: 'horns-drive', title: 'the driver and its two chambers', blurb: 'throat size, the air behind the cone and the air in front of it', minutes: 30, bench: 'calc',
+    steps: [
+      {
+        say: `<p>In the first lesson you found the throat that matches the coil. With the numbers from a data sheet there's a shorter way to it:</p>
+          <pre>st = 2 π fs qes vas / C</pre>
+          <p>And there's an upper end. The cone has mass, and above some frequency the mass eats the push before the air gets it. In a horn that starts at</p>
+          <pre>2 fs / qes</pre>
+          <p>Above that the level sinks by 6 dB an octave. Good horn drivers have a strong motor for their size, which means a low <code>qes</code>.</p>`,
+        task: `Write <code>throat(d)</code> and <code>top(d)</code> for a driver <code>d</code> with <code>d.fs</code>, <code>d.qes</code>, <code>d.vas</code>. Print both for crane and goose, and compare the throat with the cone (<code>d.sd</code>).`,
+        code: `const throat = d => d.sd\nconst top = d => 1000\n\nfor (const d of [drivers.crane, drivers.goose])\n  print(d.name, 'throat', throat(d),\n    'cone', d.sd, 'top', top(d))\n`,
+        solution: `const throat = d =>\n  2 * Math.PI * d.fs * d.qes * d.vas / C\nconst top = d => 2 * d.fs / d.qes\n\nfor (const d of [drivers.crane, drivers.goose])\n  print(d.name, 'throat', throat(d),\n    'cone', d.sd, 'top', top(d))\n`,
+        probe: { a: 'throat(drivers.crane)', b: 'top(drivers.crane)', c: 'throat(drivers.goose)', d: 'top(drivers.goose)' },
+        check: wants(...['crane', 'goose'].flatMap((n, i) => [['ac'[i], H.bestThroat(derive(drivers[n])), `throat(drivers.${n})`, 2, 'Every value here is in metres, hertz and cubic metres, so nothing needs converting.'], ['bd'[i], H.massRolloff(derive(drivers[n])), `top(drivers.${n})`, 2]])),
+        hints: ['<code>2 * Math.PI * d.fs * d.qes * d.vas / C</code>', '<code>2 * d.fs / d.qes</code>'],
+      },
+      {
+        say: `<p>The crane wants a throat of 223 cm² behind a cone of 530. The goose wants one that is <em>bigger than its own cone</em>, and its top is at 75 Hz.</p>`,
+        quiz: { q: 'What does that tell you about the goose?', options: ['it needs a bigger horn than usual', 'its motor is too weak for its size: leave it on an open baffle', 'it needs a smaller throat to compensate', 'it is broken'], answer: 1,
+          why: 'A high qes means a weak motor for the cone. On an open baffle that helps, as you saw earlier. A horn wants the opposite: qes of 0.2 to 0.4 and a cone that is stiff enough for the pressure.',
+          wrong: { 0: 'A horn turns the air into a good load. It can not add motor.', 2: 'Squeezing harder makes the mismatch worse: the coil already sees too little of the load.', 3: 'It is a fine driver, made for another job.' } },
+        check: null,
+      },
+      {
+        say: `<p>The air from the cone must squeeze into the throat: <code>sd / st</code> is the <b>compression ratio</b>. For the crane it is 2.4. Woofers live with 1.5 to 3; beyond that paper cones may crease. Compression drivers with
+          a metal dome run at about 10.</p>
+          <p>Between cone and throat there's always some air, the <b>front chamber</b>. It works as a spring: at high frequencies it's easier to squeeze that air than to push it through the throat. The corner is</p>
+          <pre>f = C * st / (2 π v)</pre>
+          <p>For high notes even the path across the cone matters: sound from the rim comes late and cancels the middle. A <b>phase plug</b> fills the chamber and leaves channels of equal length.</p>`,
+        task: `Write <code>room(st, f)</code>: the largest front chamber, in litres, that still passes <code>f</code>. Print it for 0.0223 m² and 500 Hz.`,
+        code: `const room = (st, f) => 1\n\nprint(room(0.0223, 500), 'litres')\n`,
+        solution: `const room = (st, f) =>\n  C * st / (2 * Math.PI * f) * 1000\n\nprint(room(0.0223, 500), 'litres')\n`,
+        probe: { a: 'room(0.0223, 500)', b: 'room(0.005, 200)' },
+        check: wants(['a', C * 0.0223 / (1000 * PI) * 1000, 'room(0.0223, 500)', 1, 'Swap f and v in the formula, then times 1000 for litres.'], ['b', C * 0.005 / (400 * PI) * 1000, 'room(0.005, 200)', 1]),
+        hints: ['<code>C * st / (2 * Math.PI * f)</code> is in cubic metres.'],
+      },
+      {
+        say: `<p>Under 2.5 litres. The hollow of a big cone can fill half of that, so chambers fill up quicker than you'd think.</p>
+          <p>Now the back. Just above cutoff the throat has a lot of reactance, which acts as mass. A closed box behind the cone is a spring. Mass and spring pull opposite ways, so with the right box they cancel. Horn people call it
+          <b>reactance annulling</b>. For an exponential horn it even works at every frequency at once. The volume, with <code>vas</code> as the spring that the cone has already:</p>
+          <pre>1 / vb = 2 π fc / (st C) - 1 / vas</pre>`,
+        task: `Write <code>back(vas, st, fc)</code> in litres. Print it for the crane (vas 0.075) with a 0.0223 m² throat at 60 Hz, and at 40 Hz.`,
+        code: `const back = (vas, st, fc) => 100\n\nprint(back(0.075, 0.0223, 60), 'litres')\nprint(back(0.075, 0.0223, 40), 'litres')\n`,
+        solution: `const back = (vas, st, fc) => {\n  const one = 2 * Math.PI * fc / (st * C) - 1 / vas\n  return 1000 / one\n}\n\nprint(back(0.075, 0.0223, 60), 'litres')\nprint(back(0.075, 0.0223, 40), 'litres')\n`,
+        probe: { a: 'back(0.075, 0.0223, 60)', b: 'back(0.075, 0.0223, 40)' },
+        check: wants(...[60, 40].map((f, i) => ['ab'[i], H.backBox({ vas: 0.075 }, 0.0223, f) * 1000, `back(0.075, 0.0223, ${f})`, 1, 'Work out 1 / vb first, then turn it over, then litres.'])),
+        hints: ['<code>const one = 2 * Math.PI * fc / (st * C) - 1 / vas</code>', 'Then <code>1000 / one</code>.'],
+      },
+      {
+        bench: 'lab',
+        say: `<p>All of it at once: your walk through the slices, with the crane's motor, mass and spring in front and the two chambers around it. The box behind and the chamber in front are both far too big, and the horn stands on the floor.</p>`,
+        task: `Reach from 58 Hz or lower to 500 Hz or higher (6 dB down), with no more than 180 litres in all. Flare and throat stay as they are.`,
+        lab: { model: driveLab, at: { fc: 60, st: 223, sm: 0.33, vb: 100, vc: 6, place: 1 }, knobs: ['vb', 'vc', 'sm', 'place'] }, solution: { vb: 28, vc: 0.5, sm: 0.33, place: 3 },
+        check: s => s.lo > 58 ? `It starts at ${s.lo.toFixed(0)} Hz. Mouth and place decide that, and the back box helps.` : s.hi < 500 ? `The top ends at ${s.hi.toFixed(0)} Hz. Which chamber swallows high notes?` : s.litres > 180 ? `It plays as it should, but it takes ${Math.round(s.litres)} litres. The back box you worked out was smaller.` : true,
+        hints: ['Corner first. Then the back box from the last step.', 'A front chamber of half a litre lets 500 Hz pass.'],
+      },
+      {
+        say: `<p>112 dB for 2.83 volts, where the crane in a plain box gives about 95. With a hundred watts the cone travels 6 mm above the cutoff.</p>`,
+        quiz: { q: 'Why does every bass horn on a stage get a steep high-pass filter just below its cutoff?', options: ['deep notes damage the wood', 'below the cutoff the air no longer holds the cone, so it flies too far while hardly making sound', 'the filter makes the horn louder', 'the amplifier can not make such low notes'], answer: 1,
+          why: 'Above the cutoff the load keeps the travel small, which is a large part of why horns distort so little. Below it the resistance is gone, and only the springs hold the cone. A filter costs nothing you could have heard anyway.',
+          wrong: { 0: 'Wood takes it. The surround and the coil do not.', 2: 'It adds nothing. It lets you turn up the rest safely.', 3: 'Most can, down to a few hertz. That is why the filter is needed.' } },
+        check: null,
+      },
+    ],
+    outro: '<p>Throat from the motor, back box from the cutoff, front chamber as small as it gets. On paper your horn is a trumpet 1.2 metres long. Next you make it fit in a box.</p>',
+  },
+  {
+    id: 'horns-fold', title: 'folding it, and cutting the wood', blurb: 'bends that work, a cutting list without surprises, and paper horns', minutes: 35, bench: 'calc',
+    steps: [
+      {
+        say: `<p>Long waves don't mind corners. To a 60 Hz wave of nearly six metres, a bend of 30 cm isn't there. So a bass horn can be folded like a letter. The orange boards in the drawing are <b>reflectors</b>: flat pieces across the
+          corners that keep the area growing evenly through the bend.</p>
+          <p>Cinemas started it. Some of the first horns for sound film were more than four metres long and had to fit behind a screen, so they were curled up like a snail.</p>
+          <p>Trouble comes when the bend is as wide as half a wave. Then sound can also go <em>across</em> the channel, and the inner and outer way round differ enough to cancel. For a channel of height <code>h</code>:</p>
+          <pre>limit = C / (2 h)</pre>`,
+        fig: folded,
+        task: `The horn: throat 0.0223 m², flare constant for 60 Hz, constant inside width 0.564 m. Write <code>height(x)</code> of the channel at <code>x</code> metres. Then <code>last(f)</code>: how far from the throat you may still bend if the horn has to play up to <code>f</code>.`,
+        code: `const st = 0.0223, w = 0.564\nconst m = 4 * Math.PI * 60 / C\n\nconst height = x => 0.1\nconst last = f => 1\n\nfor (let x = 0; x <= 1.2; x += 0.2)\n  print(x, height(x))\nprint('300 Hz', last(300), ' 600 Hz', last(600))\n`,
+        solution: `const st = 0.0223, w = 0.564\nconst m = 4 * Math.PI * 60 / C\n\nconst height = x => st * Math.exp(m * x) / w\n// height = C / (2 f), solved for x\nconst last = f => Math.log(C / (2 * f) * w / st) / m\n\nfor (let x = 0; x <= 1.2; x += 0.2)\n  print(x, height(x))\nprint('300 Hz', last(300), ' 600 Hz', last(600))\n`,
+        probe: { a: 'height(0)', b: 'height(1)', c: 'last(300)', d: 'last(600)' },
+        check: wants(['a', 0.0223 / 0.564, 'height(0)', 1, 'Area is width times height.'], ['b', 0.0223 * Math.exp(H.flare(60)) / 0.564, 'height(1)', 1], ...[300, 600].map((f, i) => ['cd'[i], Math.log(C / 2 / f * 0.564 / 0.0223) / H.flare(60), `last(${f})`, 1, 'Which height is allowed at this frequency, and at which x does the horn have it?'])),
+        hints: ['<code>st * Math.exp(m * x) / w</code>', 'The allowed height is <code>C / (2 * f)</code>. Times w that is an area, and you know how to find x for an area.'],
+      },
+      {
+        say: `<p>For 300 Hz you can bend anywhere up to the mouth. For 600 Hz the last bend must come within 90 cm. That's why folded horns are bass horns, and why the bends belong near the throat.</p>
+          <p>A shape many builders know: a 40 Hz horn for two 10-inch drivers in a cube-like box. Boards lie at a slant inside, the channel gets wider as it zigzags down, and reflectors fill the corners near the mouth.</p>`,
+        quiz: { q: 'A measured folded horn has a deep hole at 290 Hz. The channel at the last bend is 59 cm high. What is the best cure?', options: ['thicker plywood', 'an equaliser that lifts 290 Hz by 15 dB', 'cross over at 150 to 200 Hz, or put a flat reflector in the bend and measure again', 'more power'], answer: 2,
+          why: '343 / (2 × 0.59) is 291 Hz: it is the bend. A flat board across the corner makes the inner and outer way more alike. Staying an octave below is the safer cure.',
+          wrong: { 0: 'Thin boards ring, and that also shows, but not so exactly at C / (2 h).', 1: 'In a cancellation the extra power cancels as well. It heats the coil and the hole stays.', 3: 'Everything gets louder but the hole.' } },
+        check: null,
+      },
+      {
+        say: `<p>Now the wood. The box is 600 mm wide on the <em>outside</em>, made of 18 mm plywood. The horn boards sit between the two sides. Each stretch of the horn has one flat board and one that leans, because
+          the channel grows from <code>h0</code> to <code>h1</code> along the stretch.</p>
+          <p>This cutting list went to the wood shop. Back home the boards didn't go in, and the leaning ones were too short.</p>`,
+        task: `Repair it: two mistakes. All sizes in millimetres, <code>[width, length]</code> for the leaning board of each stretch.`,
+        code: `const outside = 600, board = 18\n// each stretch: length along the flat board, h0, h1\nconst parts = [\n  [400, 40, 96],\n  [400, 96, 231],\n  [420, 231, 580],\n]\n\nconst inside = outside\nconst cut = parts.map(([l, h0, h1]) => [inside, l])\n\nfor (const c of cut) print(c)\n`,
+        solution: `const outside = 600, board = 18\n// each stretch: length along the flat board, h0, h1\nconst parts = [\n  [400, 40, 96],\n  [400, 96, 231],\n  [420, 231, 580],\n]\n\nconst inside = outside - 2 * board\nconst cut = parts.map(([l, h0, h1]) =>\n  [inside, Math.hypot(l, h1 - h0)])\n\nfor (const c of cut) print(c)\n`,
+        probe: { w: 'inside', a: 'cut[0][1]', b: 'cut[2][1]', c: 'cut[1][0]' },
+        check: wants(['w', 564, 'inside', 0.1, 'There is a side panel left and right, each with its own thickness.'], ['a', Math.hypot(400, 56), 'cut[0][1]', 0.2, 'A leaning board is the long side of a triangle: Math.hypot(along, up).'], ['b', Math.hypot(420, 349), 'cut[2][1]', 0.2, 'A leaning board is the long side of a triangle.'], ['c', 564, 'cut[1][0]', 0.1, 'Use the inside width for the boards.']),
+        hints: ['Two sides of 18 mm: 600 minus 36.', '<code>Math.hypot(l, h1 - h0)</code>'],
+      },
+      {
+        say: `<p>The last board was 126 mm short. Before you cut anything, draw the side view full size on a panel, with every board at its real thickness. Then the saw list is something you can measure.</p>
+          <p>Small round horns can be made of paper: long strips and wood glue over a mould, three or four layers a day, about a dozen layers. To cover the mould neatly, cut the strips as <b>petals</b>: each follows the curve from throat to
+          mouth and is as wide as its share of the way round.</p><p>The curve is longer than the horn. Add up small sloping steps, as with the board.</p>`,
+        task: `For the 300 Hz horn of lesson 2 (<code>radius(x)</code> is given), write <code>petal(x, n)</code>, the width at <code>x</code> with <code>n</code> petals, and <code>slant</code>, the length along the curve in at least 100 steps.`,
+        code: `const m = 4 * Math.PI * 300 / C, long = 0.4853\nconst radius = x => 0.0125 * Math.exp(m * x / 2)\n\nconst petal = (x, n) => 0.01\nlet slant = long\n\nprint('at the mouth', petal(long, 12))\nprint('along the curve', slant)\n`,
+        solution: `const m = 4 * Math.PI * 300 / C, long = 0.4853\nconst radius = x => 0.0125 * Math.exp(m * x / 2)\n\nconst petal = (x, n) => 2 * Math.PI * radius(x) / n\nlet slant = 0\nconst d = long / 500\nfor (let i = 0; i < 500; i++)\n  slant += Math.hypot(d, radius((i + 1) * d) - radius(i * d))\n\nprint('at the mouth', petal(long, 12))\nprint('along the curve', slant)\n`,
+        probe: { a: 'petal(0, 12)', b: 'petal(0.4, 16)', s: 'slant' },
+        check: r => { const R = x => 0.0125 * Math.exp(H.flare(300) * x / 2); let s = 0; for (let i = 0; i < 2000; i++) s += Math.hypot(0.4853 / 2000, R((i + 1) * 0.4853 / 2000) - R(i * 0.4853 / 2000));
+          return wants(['a', 2 * PI * 0.0125 / 12, 'petal(0, 12)', 1, 'The way round is 2 π radius; share it among n.'], ['b', 2 * PI * R(0.4) / 16, 'petal(0.4, 16)', 1], ['s', s, 'slant', 0.5, 'For each small step: Math.hypot(step, change of radius). Add them all.'])(r); },
+        hints: ['<code>2 * Math.PI * radius(x) / n</code>', 'In a loop: <code>slant += Math.hypot(d, radius((i + 1) * d) - radius(i * d))</code>, starting from 0.'],
+      },
+      {
+        say: `<p>Paper shrinks a little as it dries, so wrap the mould in cling film or wax it, and let every batch dry for a day. Stiffen the outside: thin walls ring. Knock on it; you want a thud.</p>
+          <p>Glass fibre is stiffer and quicker, and nastier. Before any of it:</p>
+          <p><b>polyester resin</b> gives off styrene: work outside or with real extraction, with nitrile gloves, goggles and a mask with an organic vapour filter (a paper mask stops no vapour). Mixed resin gets hot, so mix little and never leave a full pot.
+          The peroxide hardener can blind: goggles, always.<br><b>sanding</b> glass, MDF or filler: a P2 or P3 dust mask, and vacuum instead of sweeping.<br><b>the saw</b>: guard on, push stick, no gloves near a turning blade, ear protection.<br>
+          <b>first test</b>: horns are far louder than boxes. Start with the volume at zero and don't stand in front.</p>`,
+        quiz: { q: 'It is winter, you want to make a 40 cm horn on the kitchen table, and there are other people at home. What do you choose?', options: ['polyester and glass, with the window open a crack', 'polyester, wearing a dust mask', 'paper strips and wood glue, in layers over a few days', 'spray foam, carved to the shape inside'], answer: 2,
+          why: 'Water-based glue and paper need no fumes and no mask until you sand. A dozen layers are stiff enough for a midrange horn.',
+          wrong: { 0: 'Styrene is heavy and stays in the house. A crack is not extraction.', 1: 'A dust mask does not stop vapour at all.', 3: 'Foam is soft and full of holes: it swallows sound. As a mould for something else it is useful.' } },
+        check: null,
+      },
+    ],
+    outro: '<p>Seal every joint: a leak at the throat costs more than a crooked reflector. For looking at real builds, with drawings and measurements, William Cowan\'s pages at https://www.cowanaudio.com/ are a good read.</p>',
   },
 ];
 export const hornPuzzles = [];
