@@ -351,4 +351,577 @@ print('15 cm:', whistle(15), 'Hz')
         say: '<p>And when it just does not fit?</p>', check: null },
     ],
     outro: '<p>Round both ends of the port if you can, inside as well. It is a quarter of an hour of sanding, and it buys you quite some quiet.</p>' },
+
+  { id: 'choose', title: 'choosing a driver', minutes: 22, bench: 'calc', blurb: 'from a page of numbers to the one that suits your box and your room',
+    steps: [
+      { say: `<p>People often fall in love with a driver first and look for a box later. The other way round is cheaper. But if you already have one, a small sum tells what it wants to be.</p>
+          <p>Divide the resonance by the electrical Q: <code>fs / Qes</code>. This is the <b>EBP</b>, the efficiency bandwidth product. A high number means a strong motor on a light cone.</p>
+          <p>Below about 50 it likes a closed box, above about 100 a vented one, and in between both can work. It's a first sorting, nothing more.</p>`,
+        task: 'Write <code>likes(fs, qes)</code>. It answers <code>\'closed\'</code>, <code>\'vented\'</code> or <code>\'both\'</code>.',
+        code: js`
+function likes(fs, qes) {
+  return 'both'
+}
+
+print('wren:', likes(38, 0.42))
+print('crane:', likes(45, 0.36))
+print('goose:', likes(30, 0.8))
+`,
+        solution: js`
+function likes(fs, qes) {
+  const ebp = fs / qes
+  if (ebp < 50) return 'closed'
+  if (ebp > 100) return 'vented'
+  return 'both'
+}
+
+print('wren:', likes(38, 0.42))
+print('crane:', likes(45, 0.36))
+print('goose:', likes(30, 0.8))
+`,
+        ...tries(["likes(38, 0.42)", 'both', 'Its EBP is 90.'], ["likes(45, 0.36)", 'vented', 'Its EBP is 125.'], ["likes(30, 0.8)", 'closed', 'Its EBP is 37.5.']),
+        hints: ['<code>const ebp = fs / qes</code>', 'Two <code>if</code>s, and <code>both</code> for what is left.'] },
+      { say: `<p>The goose came out as "closed", but in the first lesson it wanted a box of thousands of litres. Both say the same: a weak motor that needs little help from the air. It will be happy on an open baffle.</p>
+          <p>Next: how loud can it get in the bass? There the watts hardly matter. What counts is the air it can move: cone area times travel, <code>Vd = Sd × Xmax</code>.</p>
+          <p>For a closed box standing on the floor outdoors, the pressure at one metre is <code>RHO × 2π × f² × Vd / √2</code> pascal, with <code>Vd</code> in m³. And 0 dB is 0.00002 pascal.</p>`,
+        task: 'Write <code>loudest(cm2, mm, f)</code>: cone area in cm², travel one way in mm, the pitch. Answer in dB at 1 metre.',
+        code: js`
+function loudest(cm2, mm, f) {
+  const vd = 0                      // cubic metres
+  const pascal = RHO * 2 * Math.PI * f * f * vd / Math.SQRT2
+  return db(pascal / 0.00002)
+}
+
+print('wren at 40 Hz: ', loudest(136, 5, 40))
+print('wren at 80 Hz: ', loudest(136, 5, 80))
+print('crane at 40 Hz:', loudest(530, 7, 40))
+`,
+        solution: js`
+function loudest(cm2, mm, f) {
+  const vd = cm2 / 10000 * mm / 1000   // cubic metres
+  const pascal = RHO * 2 * Math.PI * f * f * vd / Math.SQRT2
+  return db(pascal / 0.00002)
+}
+
+print('wren at 40 Hz: ', loudest(136, 5, 40))
+print('wren at 80 Hz: ', loudest(136, 5, 80))
+print('crane at 40 Hz:', loudest(530, 7, 40))
+`,
+        ...tries(['loudest(136, 5, 40)', 89.3, 'cm² to m² is 10000, mm to m is 1000.', 0.3], ['loudest(530, 7, 40)', 104.0, '', 0.3]),
+        hints: ['Only <code>vd</code> is missing: area in m² times travel in metres.'] },
+      { say: `<p>Read those numbers again. One octave lower asks for <b>four times</b> the air, which is 12 dB. No amplifier can talk its way out of that.</p>
+          <p>Two equal woofers side by side move twice the air: 6 dB more. (Twice the power also goes in.)</p>`,
+        task: 'Write <code>cones(want, one)</code>: one driver manages <code>one</code> dB, you want <code>want</code> dB. How many do you need? Whole ones, please.',
+        code: js`
+function cones(want, one) {
+  return 1
+}
+
+print('wrens for 101 dB at 40 Hz:', cones(101, 89.3))
+print('cranes for 110 dB at 40 Hz:', cones(110, 104))
+`,
+        solution: js`
+function cones(want, one) {
+  return Math.max(1, Math.ceil(10 ** ((want - one) / 20)))
+}
+
+print('wrens for 101 dB at 40 Hz:', cones(101, 89.3))
+print('cranes for 110 dB at 40 Hz:', cones(110, 104))
+`,
+        ...tries(['cones(101, 89.3)', 4, 'Every doubling of the air is 6 dB.', 0], ['cones(90, 89.3)', 2, 'One is just not enough, and a half cannot be bought: round up.', 0], ['cones(80, 89.3)', 1, 'At least one.', 0]),
+        hints: ['Air needed, compared with one driver: <code>10 ** ((want - one) / 20)</code>.', '<code>Math.ceil</code> rounds up.'] },
+      { say: `<p>Now go shopping with a list. The shop below is made up. You want a <b>closed</b> box with Qtc 0.707 of at most 30 litres, and at least 86 dB for a watt.</p>
+          <p>A driver whose Qts is already 0.707 or more can't do it in any box: the air only pushes Q up.</p>`,
+        task: 'Write <code>litres(d)</code>, with <code>Infinity</code> for the hopeless ones, and <code>suits(d)</code>.',
+        code: js`
+const shop = [
+  { name: 'lark', qts: 0.31, vas: 40, sens: 90 },
+  { name: 'rook', qts: 0.45, vas: 60, sens: 88 },
+  { name: 'swift', qts: 0.38, vas: 22, sens: 84 },
+  { name: 'heron', qts: 0.82, vas: 95, sens: 91 },
+  { name: 'tern', qts: 0.42, vas: 35, sens: 87 },
+]
+
+function litres(d) {
+  return d.vas / ((0.707 / d.qts) ** 2 - 1)
+}
+
+function suits(d) {
+  return true
+}
+
+for (const d of shop) print(d.name, litres(d), suits(d))
+`,
+        solution: js`
+const shop = [
+  { name: 'lark', qts: 0.31, vas: 40, sens: 90 },
+  { name: 'rook', qts: 0.45, vas: 60, sens: 88 },
+  { name: 'swift', qts: 0.38, vas: 22, sens: 84 },
+  { name: 'heron', qts: 0.82, vas: 95, sens: 91 },
+  { name: 'tern', qts: 0.42, vas: 35, sens: 87 },
+]
+
+function litres(d) {
+  if (d.qts >= 0.707) return Infinity
+  return d.vas / ((0.707 / d.qts) ** 2 - 1)
+}
+
+function suits(d) {
+  return litres(d) <= 30 && d.sens >= 86
+}
+
+for (const d of shop) print(d.name, litres(d), suits(d))
+`,
+        ...tries(["litres({ qts: 0.31, vas: 40 })", 9.52], ["litres({ qts: 0.82, vas: 95 })", Infinity, 'A box with less than no litres does not exist. Catch it before the sum.'], ["shop.filter(suits).map(d => d.name).join(' ')", 'lark tern', 'Both wishes have to be met.']),
+        hints: ['The heron gives a negative number of litres. Test <code>d.qts</code> first.', '<code>litres(d) <= 30 && d.sens >= 86</code>'] },
+      { ...quiz('The lark and the tern are left. The lark needs a 9 litre box and is 3 dB more sensitive. In such a box, its bass ends far higher than the tern\'s. Why did you expect that?',
+          ['Small and sensitive: then it cannot also be deep', 'The iron law again. The strong motor holds the cone so firmly that the bass is already sinking higher up. In a vented box the lark could shine.'],
+          ['Because its cone must be smaller', 'Nothing in the list says so. Vas is even larger.'],
+          ['The tern has a better maker', 'They are both made up, by the same person, on the same evening.'],
+          ['Sensitive drivers always have a high fs', 'Often, but it is not a law. Here you can see it from Qts and the box alone.']),
+        say: '<p>Two left on the list, and your money for one.</p>', check: null },
+      { ...quiz('You buy eight drivers of one type. Their fs on your bench is 44 Hz; the sheet said 38. What do you do first?',
+          ['Play them in for some hours, measure again, and compute with your own numbers', 'New suspensions are stiff and loosen a little, and fs is never exact anyway. Vas usually moves along with it, so the box you need changes less than you would fear.'],
+          ['Send them back: they are faulty', 'A difference of 10 to 15 % between sheet and bench is quite common. Measured with how many volts, how warm, how new?'],
+          ['Build the box from the data sheet; the maker knows best', 'The maker measured another driver. Yours are on the table.'],
+          ['Make the box 6 Hz bigger', 'Boxes come in litres. Feed the new numbers into the sum and see what they ask for.']),
+        say: '<p>The parcel has arrived.</p>', check: null },
+    ],
+    outro: '<p>EBP for a first guess, moved air for the loudness, Qts and Vas for the box. The price on the label is the last number you look at. Well, nearly.</p>' },
+
+  { id: 'filter', title: 'sharing the music', minutes: 28, bench: 'calc', blurb: 'coils and capacitors that send the low notes one way and the high notes the other',
+    steps: [
+      { fig: crossover, say: `<p>A tweeter's cone weighs a fraction of a gram. Give it a bass note and it dies. A woofer given cymbals only beams them straight ahead. A <b>crossover</b> gives each its own share.</p>
+          <p>You know the two parts from the circuit module. A <b>coil</b> lets slow changes through and resists fast ones: <code>2πfL</code> ohms. A <b>capacitor</b> does the reverse: <code>1 / (2πfC)</code> ohms.</p>
+          <p>Start with one part per driver, a <b>first-order</b> filter. At the crossover pitch the part has as many ohms as the driver.</p>`,
+        task: 'Write <code>coil(f, ohm)</code> in mH and <code>cap(f, ohm)</code> in µF.',
+        code: js`
+function coil(f, ohm) {
+  return 0
+}
+function cap(f, ohm) {
+  return 0
+}
+
+print('at 2500 Hz with 8 ohm:')
+print(coil(2500, 8), 'mH and', cap(2500, 8), 'uF')
+`,
+        solution: js`
+function coil(f, ohm) {
+  return 1000 * ohm / (2 * Math.PI * f)
+}
+function cap(f, ohm) {
+  return 1e6 / (2 * Math.PI * f * ohm)
+}
+
+print('at 2500 Hz with 8 ohm:')
+print(coil(2500, 8), 'mH and', cap(2500, 8), 'uF')
+`,
+        ...tries(['coil(2500, 8)', 0.509, 'Solve 2πfL = ohm for L, and turn henry into millihenry.'], ['cap(2500, 8)', 7.96, 'Solve 1 / (2πfC) = ohm for C, and turn farad into microfarad.'], ['cap(5000, 4)', 7.96]),
+        hints: ['<code>L = ohm / (2πf)</code>, in henry. A henry is 1000 mH.', '<code>C = 1 / (2πf × ohm)</code>, in farad. A farad is a million µF.'] },
+      { say: `<p>One part falls off by 6 dB per octave. Is that enough to protect a tweeter? Every further part adds another 6 dB per octave, and the number of parts is called the <b>order</b>.</p>
+          <p>For the Butterworth family, the ones that stay flat longest, what is left of a high-pass is <code>1 / √(1 + (fx / f)^(2n))</code>, with <code>n</code> the order and <code>fx</code> the crossover.</p>`,
+        task: 'Write <code>reaches(f, fx, n)</code> in dB, and see how much of a 625 Hz note gets to a tweeter that starts at 2500 Hz.',
+        code: js`
+function reaches(f, fx, n) {
+  return 0
+}
+
+for (const n of [1, 2, 3, 4])
+  print('order', n, reaches(625, 2500, n), 'dB')
+plot('what the tweeter gets, dB', {
+  first: f => reaches(f, 2500, 1),
+  second: f => reaches(f, 2500, 2),
+  fourth: f => reaches(f, 2500, 4),
+}, 300, 20000)
+`,
+        solution: js`
+function reaches(f, fx, n) {
+  return db(1 / Math.sqrt(1 + (fx / f) ** (2 * n)))
+}
+
+for (const n of [1, 2, 3, 4])
+  print('order', n, reaches(625, 2500, n), 'dB')
+plot('what the tweeter gets, dB', {
+  first: f => reaches(f, 2500, 1),
+  second: f => reaches(f, 2500, 2),
+  fourth: f => reaches(f, 2500, 4),
+}, 300, 20000)
+`,
+        ...tries(['reaches(2500, 2500, 3)', -3.01, 'At the crossover it is always 3 dB, for any order.'], ['reaches(625, 2500, 2)', -24.1, 'Two octaves down at 12 dB each.'], ['reaches(625, 2500, 4)', -48.2]),
+        hints: ['<code>db( )</code> turns a ratio into decibels.', 'The power is <code>2 * n</code>.'] },
+      { say: `<p>With two parts you may choose how they share the bend, with a Q again. For a load of <code>R</code> ohm and <code>w = 2πf</code>:</p>
+          <p><code>L = R / (w × Q)</code> and <code>C = Q / (w × R)</code></p>
+          <p>The same two values serve the woofer (coil in the line, capacitor across) and the tweeter (capacitor in the line, coil across). For two drivers that must add up, <b>Q = 0.5</b> is the handy one: both halves are 6 dB down at the crossover. It's named after Linkwitz and Riley.</p>`,
+        task: 'Write <code>pair(f, R, Q)</code>. It gives <code>[mH, uF]</code>.',
+        code: js`
+function pair(f, R, Q) {
+  const w = 2 * Math.PI * f
+  return [0, 0]
+}
+
+print('Linkwitz-Riley:', pair(2500, 8, 0.5))
+print('Butterworth:   ', pair(2500, 8, 0.707))
+`,
+        solution: js`
+function pair(f, R, Q) {
+  const w = 2 * Math.PI * f
+  return [1000 * R / (w * Q), 1e6 * Q / (w * R)]
+}
+
+print('Linkwitz-Riley:', pair(2500, 8, 0.5))
+print('Butterworth:   ', pair(2500, 8, 0.707))
+`,
+        ...tries(['pair(2500, 8, 0.5)', [1.0186, 3.979], 'mH is a thousandth, µF a millionth.'], ['pair(2000, 4, 0.707)', [0.4502, 14.07]]),
+        hints: ['<code>1000 * R / (w * Q)</code>', '<code>1e6 * Q / (w * R)</code>'] },
+      { say: `<p>Now the part that surprises everyone. A filter also <b>shifts</b> the wave in time. Between the low and the high half of a second-order filter the difference is half a turn, 180 degrees, at every pitch. One pushes while the other pulls.</p>
+          <p><code>low(f)</code> and <code>high(f)</code> give the two halves as pairs, as in the impedance lesson. <code>add</code>, <code>sub</code> and <code>mag</code> are there for pairs.</p>`,
+        use: { low: f => { const l = M.lowpass2(f, 2500, 0.5); return l; }, high: f => M.mul(M.lowpass2(f, 2500, 0.5), [-((f / 2500) ** 2), 0]) },
+        task: 'Write <code>together(f, turned)</code>, the size of the sum. If <code>turned</code> is true, the tweeter has its two wires swapped, so it counts negative.',
+        code: js`
+function together(f, turned) {
+  return mag(low(f))
+}
+
+print('one half at 2500 Hz:', db(mag(low(2500))), 'dB')
+plot('the two together, dB', {
+  'as wired': f => Math.max(-40, db(together(f, false))),
+  'tweeter turned': f => db(together(f, true)),
+}, 300, 20000)
+`,
+        solution: js`
+function together(f, turned) {
+  if (turned) return mag(sub(low(f), high(f)))
+  return mag(add(low(f), high(f)))
+}
+
+print('one half at 2500 Hz:', db(mag(low(2500))), 'dB')
+plot('the two together, dB', {
+  'as wired': f => Math.max(-40, db(together(f, false))),
+  'tweeter turned': f => db(together(f, true)),
+}, 300, 20000)
+`,
+        ...tries(['together(2500, true)', 1, 'Turned round, the two halves add up to exactly 1.'], ['together(2500, false) < 0.001', true, 'As wired, they cancel at the crossover.'], ['together(700, true)', 1]),
+        hints: ['Add the pairs first and take the size after: <code>mag(add(a, b))</code>.', 'Turned round means <code>sub</code> in place of <code>add</code>.'] },
+      { say: `<p>That was on paper. In a real box the woofer's coil sits deeper than the tweeter's, so its sound comes a little later. A path that is <code>d</code> longer turns the wave by <code>360 × f × d / C</code> degrees.</p>
+          <p>This program says that 20 mm turns a 2500 Hz wave by more than a hundred full circles. Something's off.</p>`,
+        task: 'Repair <code>lag(f, mm)</code>.',
+        code: js`
+function lag(f, mm) {
+  return 360 * f * mm / C
+}
+
+print('20 mm at 2500 Hz:', lag(2500, 20), 'degrees')
+print('20 mm at 250 Hz: ', lag(250, 20), 'degrees')
+`,
+        solution: js`
+function lag(f, mm) {
+  return 360 * f * (mm / 1000) / C
+}
+
+print('20 mm at 2500 Hz:', lag(2500, 20), 'degrees')
+print('20 mm at 250 Hz: ', lag(250, 20), 'degrees')
+`,
+        ...tries(['lag(2500, 20)', 52.5, 'C is in metres per second. What is the 20 in?'], ['lag(343, 1000)', 360]),
+        hints: ['Millimetres and metres.'] },
+      { bench: 'lab', lab: { model: 'twoWay', at: { l1: 0.5, c1: 12, c2: 6, l2: 0.5, pad: 0, late: 20, flip: 0 }, knobs: ['l1', 'c1', 'c2', 'l2', 'pad', 'flip'] },
+        say: `<p>A wren and a finch in one box, the woofer 20 mm further back. These are whole drivers, with their coils, resonances and all, so the table values are only where you start.</p>
+          <p>The dashed line is the same speaker with the tweeter's wires swapped. A <b>deep, narrow notch</b> there is good news: it proves the two halves are in step at the crossover when wired the right way.</p>
+          <p>There's no single right answer. Change one thing, look, go on.</p>`,
+        task: 'Make the sum even within ± 1.5 dB from 300 Hz to 12 kHz, crossing between 1500 and 3000 Hz, with a notch of at least 8 dB in the dashed line.',
+        solution: { l1: 1, c1: 21, c2: 6.4, l2: 0.32, pad: 2.6, flip: 0 },
+        check: s => s.zmin < 3.2 ? `The impedance dips to ${s.zmin.toFixed(1)} ohm. That is hard on an amplifier.` : !(s.cross > 1500 && s.cross < 3000) ? `They cross at ${s.cross ? s.cross.toFixed(0) + ' Hz' : 'no pitch at all'}. A larger coil lowers the woofer's end; a larger capacitor lowers the tweeter's start.` : s.ripple > 1.5 ? `Still ± ${s.ripple.toFixed(1)} dB. If the right half is too loud, use the tweeter resistor. If there is a hump at the crossover, the two overlap: more coil for the woofer.` : s.notch < 8 ? `Even, but the other polarity dips only ${s.notch.toFixed(1)} dB. They are not quite in step yet.` : true,
+        hints: ['The tweeter is 3 dB louder than the woofer. Try the tweeter resistor at 2 to 3 ohm first.', 'Then more woofer coil, around 1 mH, and more woofer capacitor, around 20 µF.', 'Last, a smaller tweeter coil, about 0.3 mH.'] },
+      { ...quiz('Your finished crossover has 1 mH and 21 µF for the woofer and 6.4 µF and 0.32 mH for the tweeter. The table for 8 ohm gave the same two values for both. Why did you end up elsewhere?',
+          ['The table assumes plain resistors, and drivers bring coils, resonances and a delay of their own', 'Yes. What must add up is the sound: filter times driver. So measure the drivers in the box, and let the filter make up the difference.'],
+          ['The table is wrong', 'It is right, for resistors.'],
+          ['You were unlucky with the drivers', 'Every pair of drivers does this.'],
+          ['Different parts sound better', 'Only what arrives at the ear counts here, and that you could see.']),
+        say: '<p>Compare your sliders with the table.</p>', check: null },
+    ],
+    outro: '<p>You aimed for the sound in the air, and let the parts be whatever they had to be. That one habit separates a crossover that works from a kit of formulas.</p>' },
+
+  { id: 'pads', title: 'pads, and coils in disguise', minutes: 20, bench: 'calc', blurb: 'making a tweeter quieter without upsetting its filter, and hiding a coil',
+    steps: [
+      { fig: pads, say: `<p>Tweeters are nearly always more sensitive than woofers. One resistor in the line makes them quieter, but then the filter sees a different load.</p>
+          <p>Two resistors do it neatly. The <b>L-pad</b> has one in the line, <code>Rs</code>, and one across the tweeter, <code>Rp</code>. Together they still look like the tweeter alone.</p>
+          <p>Let <code>a</code> be the part of the voltage that's left. Then <code>Rs = Z × (1 − a)</code> and <code>Rp = Z × a / (1 − a)</code>.</p>`,
+        task: 'Write <code>lpad(dB, Z)</code>: how many dB quieter, on how many ohms. Give back <code>[Rs, Rp]</code>.',
+        code: js`
+function lpad(dB, Z) {
+  const a = 1            // the part of the voltage that is left
+  return [0, 0]
+}
+
+print('3 dB on 8 ohm:', lpad(3, 8))
+print('6 dB on 8 ohm:', lpad(6, 8))
+`,
+        solution: js`
+function lpad(dB, Z) {
+  const a = 10 ** (-dB / 20)
+  return [Z * (1 - a), Z * a / (1 - a)]
+}
+
+print('3 dB on 8 ohm:', lpad(3, 8))
+print('6 dB on 8 ohm:', lpad(6, 8))
+`,
+        ...tries(['lpad(6, 8)', [3.99, 8.04], '6 dB quieter is about half the voltage, so a is about 0.5.'], ['lpad(3, 8)', [2.336, 19.4]]),
+        hints: ['<code>a = 10 ** (-dB / 20)</code>'] },
+      { say: `<p>Those resistors get warm. At the input <code>V / Z</code> amperes flow, all of it through <code>Rs</code>. Across <code>Rp</code> stand the volts that are left.</p>
+          <p>Heat is <code>I² × R</code>, or <code>V² / R</code>.</p>`,
+        task: 'Write <code>heat(volts, Rs, Rp, Z)</code> and give back <code>[watts in Rs, watts in Rp]</code>.',
+        code: js`
+function heat(volts, Rs, Rp, Z) {
+  const amps = volts / Z
+  const left = volts - amps * Rs
+  return [0, 0]
+}
+
+// 20 watts into a 6 dB pad on 8 ohm
+print(heat(12.65, 4, 8, 8))
+`,
+        solution: js`
+function heat(volts, Rs, Rp, Z) {
+  const amps = volts / Z
+  const left = volts - amps * Rs
+  return [amps ** 2 * Rs, left ** 2 / Rp]
+}
+
+// 20 watts into a 6 dB pad on 8 ohm
+print(heat(12.65, 4, 8, 8))
+`,
+        ...tries(['heat(16, 4, 8, 8)', [16, 8], 'Two amperes here, and 8 volts left.'], ['heat(12.65, 4, 8, 8)', [10, 5]]),
+        hints: ['<code>amps ** 2 * Rs</code>', '<code>left ** 2 / Rp</code>', 'Half of the 20 watts heats Rs. Use resistors rated for more, and keep them away from wool.'] },
+      { say: `<p>Now the woofer. Its voice coil is a coil, so towards the treble its impedance climbs. A filter part made for 8 ohm meets 15 and loses its grip.</p>
+          <p>A resistor and a capacitor in a row, across the woofer, climb the other way. Together they stay level. It's called a <b>Zobel</b>, after Otto Zobel of the Bell telephone company.</p>
+          <p>A good start: <code>Rz = 1.25 × Re</code> and <code>Cz = Le / Rz²</code>.</p>`,
+        use: { woofer: f => M.boxAt(wren, f, { vb: 0.0116 }).z, across: M.parallel },
+        task: 'Write <code>zobel(re, le)</code> with <code>le</code> in mH. Give back <code>[ohm, uF]</code>. The plot shows the woofer with and without it.',
+        code: js`
+function zobel(re, le) {
+  return [1e6, 1]
+}
+
+const [Rz, Cz] = zobel(5.8, 0.25)
+print(Rz, 'ohm and', Cz, 'uF')
+const helper = f => [Rz, -1e6 / (2 * Math.PI * f * Cz)]
+plot('impedance, ohms', {
+  'woofer alone': f => mag(woofer(f)),
+  'with the Zobel': f => mag(across(woofer(f), helper(f))),
+}, 200, 20000)
+`,
+        solution: js`
+function zobel(re, le) {
+  const ohm = 1.25 * re
+  return [ohm, 1e6 * le / 1000 / ohm ** 2]
+}
+
+const [Rz, Cz] = zobel(5.8, 0.25)
+print(Rz, 'ohm and', Cz, 'uF')
+const helper = f => [Rz, -1e6 / (2 * Math.PI * f * Cz)]
+plot('impedance, ohms', {
+  'woofer alone': f => mag(woofer(f)),
+  'with the Zobel': f => mag(across(woofer(f), helper(f))),
+}, 200, 20000)
+`,
+        ...tries(['zobel(5.8, 0.25)', [7.25, 4.756], 'mH to henry, and farad to µF.'], ['zobel(4, 0.5)', [5, 20]]),
+        hints: ['<code>1.25 * re</code> first.', 'Henry is <code>le / 1000</code>; the answer in farad times a million is µF.', 'A real voice coil is not a pure coil, because of the iron around it. So measure, and trim the two values by hand.'] },
+      { say: `<p>In a shop you find a ready-made crossover: "2 kHz, 8 ohm". Your drivers are 4 ohm. What happens?</p>
+          <p>It's first order: 0.637 mH in front of the woofer, 9.95 µF in front of the tweeter. The woofer's end lies where <code>2πfL = R</code>, the tweeter's start where <code>1 / (2πfC) = R</code>.</p>`,
+        task: 'Write <code>ends(R)</code> with <code>[woofer end, tweeter start]</code> in Hz for a load of R ohm.',
+        code: js`
+const L = 0.637e-3, CAP = 9.95e-6
+
+function ends(R) {
+  return [2000, 2000]
+}
+
+print('on 8 ohm:', ends(8))
+print('on 4 ohm:', ends(4))
+print('on 6 ohm:', ends(6))
+`,
+        solution: js`
+const L = 0.637e-3, CAP = 9.95e-6
+
+function ends(R) {
+  const w = 2 * Math.PI
+  return [R / (w * L), 1 / (w * CAP * R)]
+}
+
+print('on 8 ohm:', ends(8))
+print('on 4 ohm:', ends(4))
+print('on 6 ohm:', ends(6))
+`,
+        ...tries(['ends(8)', [1999, 2000]], ['ends(4)', [999.4, 3999], 'Half the ohms: the woofer stops an octave sooner, the tweeter starts an octave later.']),
+        hints: ['Solve each for f.', 'On 4 ohm there is a hole two octaves wide in the middle. On 16 ohm they would overlap instead.'] },
+      { say: `<p>One more check before you solder. The amplifier must still see 8 ohms through the L-pad. This function says 20, so either the pad or the function is wrong.</p>`,
+        task: 'Repair <code>seen(Rs, Rp, Z)</code>.',
+        code: js`
+function seen(Rs, Rp, Z) {
+  return Rs + Rp + Z
+}
+
+print('4 and 8 on an 8 ohm tweeter:', seen(4, 8, 8))
+`,
+        solution: js`
+function seen(Rs, Rp, Z) {
+  return Rs + Rp * Z / (Rp + Z)
+}
+
+print('4 and 8 on an 8 ohm tweeter:', seen(4, 8, 8))
+`,
+        ...tries(['seen(4, 8, 8)', 8, 'Rp stands beside the tweeter, not behind it.'], ['seen(2, 24, 8)', 8]),
+        hints: ['Two things side by side: product over sum.', 'Then add what is in the line.'] },
+      { ...quiz('Your friend puts the padding resistor between the amplifier and the whole speaker, woofer included, "because it is easier to reach". What happens to the bass?',
+          ['It gets boomier: the amplifier loses its grip and Qes goes up', 'Yes. Resistance in series with the driver adds to Re, and Qes grows along with it. A long thin cable does the same on a small scale, and so does a woofer coil wound with thin wire.'],
+          ['Nothing, everything gets equally quieter', 'It would, if the impedance were the same at every pitch. It has a hump at the resonance, so there less is lost.'],
+          ['The bass disappears', 'At the resonance the impedance is highest, so the resistor takes the least there. The bass gets relatively louder.'],
+          ['The tweeter breaks', 'It gets less power than before.']),
+        say: '<p>Resistors can stand in more than one place.</p>', check: null },
+    ],
+    outro: '<p>Load first, filter second. When a driver behaves like a resistor, the tables begin to tell the truth.</p>' },
+
+  { id: 'wood', title: 'wood, glue and a cutting list', minutes: 24, bench: 'calc', blurb: 'from litres to panels, with room for the braces and all your fingers',
+    steps: [
+      { fig: cabinet, say: `<p>A good box is <b>stiff</b>, <b>airtight</b> and a little dull when you knock on it. MDF of 18 or 22 mm and birch ply are the usual choices. Butt joints with plenty of glue are strong enough: the glue holds, screws or clamps only press while it dries.</p>
+          <p>Before the first cut, three warnings. The dust of MDF and hardwood is bad for your lungs: wear a real dust mask (FFP2 or better), use a vacuum at the saw, work outside if you can. A panel saw takes fingers: push sticks, no gloves, and if you're unsure, let the shop cut the panels. And a sheet of 22 mm MDF can weigh 50 kg and more, so lift with two.</p>`,
+        ...quiz('You can have the panels cut at the shop, to the millimetre, for a small sum per cut. What is the best argument for it?',
+          ['Square, equal panels make tight joints, and most of the dust stays there', 'Yes. Two sides of exactly the same height do more for the box than any fancy joint.'],
+          ['Shop saws make the box sound better', 'Only because the joints close. The box does not know who sawed.'],
+          ['It is always cheaper', 'Not if you count only money. If you count your fingers, perhaps.'],
+          ['You need no glue then', 'You need glue for the strength and for the seal.']), check: null },
+      { say: `<p>The litres from the sums are <b>air</b>. Inside you also put a driver, a brace, a port, a crossover. They take room, so the box must be bigger.</p>`,
+        task: 'Write <code>gross(net, things)</code>: the inner volume you have to build, in litres. <code>things</code> is a list of litres.',
+        code: js`
+function gross(net, things) {
+  return net
+}
+
+// driver 1.1, port 1.6, brace 0.7, crossover 0.3
+print(gross(20, [1.1, 1.6, 0.7, 0.3]), 'L')
+`,
+        solution: js`
+function gross(net, things) {
+  let sum = net
+  for (const t of things) sum += t
+  return sum
+}
+
+// driver 1.1, port 1.6, brace 0.7, crossover 0.3
+print(gross(20, [1.1, 1.6, 0.7, 0.3]), 'L')
+`,
+        ...tries(['gross(20, [1.1, 1.6, 0.7, 0.3])', 23.7, 'Add everything that takes room.', 0.1], ['gross(10, [])', 10, '', 0.1], ['gross(8, [2])', 10, '', 0.1]),
+        hints: ['A <code>for</code> loop over <code>things</code>, adding.'] },
+      { say: `<p>Next: three sides. Avoid a cube, where the waves between all pairs of walls have the same pitch. You choose the inner width and height, for looks and to fit the driver. The depth follows.</p>`,
+        task: 'Write <code>depth(litres, w, h)</code>, everything inside, in mm. Round to whole millimetres.',
+        code: js`
+function depth(litres, w, h) {
+  return w
+}
+
+print('23.7 L, 200 by 420:', depth(23.7, 200, 420), 'mm')
+`,
+        solution: js`
+function depth(litres, w, h) {
+  return Math.round(litres * 1e6 / (w * h))
+}
+
+print('23.7 L, 200 by 420:', depth(23.7, 200, 420), 'mm')
+`,
+        ...tries(['depth(23.7, 200, 420)', 282, 'A litre is a million cubic millimetres.', 0], ['depth(12, 200, 300)', 200, '', 0]),
+        hints: ['<code>litres * 1e6 / (w * h)</code>, inside <code>Math.round</code>.'] },
+      { say: `<p>Now the cutting list. Look at the drawing: top and bottom lie <b>over</b> the sides, and front and back cover everything. With <code>w</code>, <code>h</code>, <code>d</code> for the inside and <code>t</code> for the thickness:</p>
+          <p>front and back: <code>w + 2t</code> by <code>h + 2t</code>.</p>
+          <p>The other two pairs are yours to work out. Draw it on paper if you like. Everyone does.</p>`,
+        fig: cabinet,
+        task: 'Fill in the list. Each line is <code>[name, how many, one side, other side]</code>.',
+        code: js`
+function cuts(w, h, d, t) {
+  return [
+    ['front and back', 2, w + 2 * t, h + 2 * t],
+    ['top and bottom', 2, w, d],
+    ['sides', 2, h, h],
+  ]
+}
+
+for (const c of cuts(200, 420, 282, 18)) print(...c)
+`,
+        solution: js`
+function cuts(w, h, d, t) {
+  return [
+    ['front and back', 2, w + 2 * t, h + 2 * t],
+    ['top and bottom', 2, w + 2 * t, d],
+    ['sides', 2, h, d],
+  ]
+}
+
+for (const c of cuts(200, 420, 282, 18)) print(...c)
+`,
+        ...tries(['cuts(200, 420, 282, 18)[1].slice(2).sort((a, b) => a - b)', [236, 282], 'The top reaches over both sides, so it is two thicknesses wider than the inside.', 0], ['cuts(200, 420, 282, 18)[2].slice(2).sort((a, b) => a - b)', [282, 420], 'The sides stand between top and bottom, and between front and back.', 0], ['cuts(100, 200, 150, 22)[0].slice(2).sort((a, b) => a - b)', [144, 244], '', 0]),
+        hints: ['Top and bottom are as wide as the front and as deep as the inside.', 'The sides are as high as the inside and as deep as the inside.'] },
+      { say: `<p>Big flat walls sing along. How high they sing goes with the thickness, and with <b>one over the square of the free span</b>. A brace across the middle halves the span.</p>
+          <p>You want them high up, where they are easier to damp and there is less travel to excite them. The program below believes that thicker wood beats a brace. Check its sum.</p>`,
+        task: 'Repair <code>higher</code>: how many times higher does the wall sing, going from thickness t1 and span s1 to t2 and s2?',
+        code: js`
+function higher(t1, s1, t2, s2) {
+  return (t2 / t1) ** 2 * (s1 / s2)
+}
+
+print('18 to 22 mm:  ', higher(18, 420, 22, 420), 'times')
+print('a brace:      ', higher(18, 420, 18, 210), 'times')
+`,
+        solution: js`
+function higher(t1, s1, t2, s2) {
+  return (t2 / t1) * (s1 / s2) ** 2
+}
+
+print('18 to 22 mm:  ', higher(18, 420, 22, 420), 'times')
+print('a brace:      ', higher(18, 420, 18, 210), 'times')
+`,
+        ...tries(['higher(18, 420, 18, 210)', 4, 'Half the span: the square of two.'], ['higher(18, 420, 36, 420)', 2, 'Twice as thick is only twice as high.']),
+        hints: ['Thickness counts once, span counts twice. Which one has the square?', 'Put the brace a little off the middle, so the two halves do not sing the same note.'] },
+      { say: '<p>Last: can you lift it? MDF weighs about 750 kg per cubic metre, birch ply about 680. Work it out before you promise to bring it upstairs.</p>',
+        task: 'Write <code>weight(list, t, density)</code> in kg, for a list like the one you made.',
+        code: js`
+const list = [
+  ['front and back', 2, 236, 456],
+  ['top and bottom', 2, 236, 282],
+  ['sides', 2, 420, 282],
+]
+
+function weight(list, t, density) {
+  let mm3 = 0
+  return mm3
+}
+
+print('MDF:', weight(list, 18, 750), 'kg')
+print('ply:', weight(list, 18, 680), 'kg')
+`,
+        solution: js`
+const list = [
+  ['front and back', 2, 236, 456],
+  ['top and bottom', 2, 236, 282],
+  ['sides', 2, 420, 282],
+]
+
+function weight(list, t, density) {
+  let mm3 = 0
+  for (const [name, count, a, b] of list)
+    mm3 += count * a * b * t
+  return mm3 / 1e9 * density
+}
+
+print('MDF:', weight(list, 18, 750), 'kg')
+print('ply:', weight(list, 18, 680), 'kg')
+`,
+        ...tries(['weight(list, 18, 750)', 7.9, 'Count times length times width times thickness. A cubic metre is 1e9 cubic millimetres.'], ["weight([['x', 1, 1000, 1000]], 10, 750)", 7.5]),
+        hints: ['<code>for (const [name, count, a, b] of list)</code>', 'Then <code>mm3 / 1e9 * density</code>.'] },
+      { ...quiz('The box is glued. You lean on the woofer with a gentle, steady push. First it resists, then the cone slowly sinks further in while you press just as hard. In a closed box, what does that tell you?',
+          ['Air is getting out somewhere: look at joints, terminals and the driver\'s gasket', 'Yes. In a tight box the squeezed air keeps pushing back just as hard. Search with a wet finger or a thin strip of tissue while a slow, quiet tone plays.'],
+          ['It is fine: the suspension is warming up', 'Your hand does not warm it noticeably in a few seconds. The air spring is what gives way.'],
+          ['The box is too small', 'A small box pushes back harder. It would keep doing so.'],
+          ['There is too much wool inside', 'Wool does not let air out.']),
+        say: '<p>A first test that needs only a flat hand. (Press near the middle with spread fingers. Some drivers leak a little through the dust cap, so compare two.)</p>', check: null },
+    ],
+    outro: '<p>You have a list you could take to a shop today. Seal everything, let the glue dry overnight, and only then cut the hole for the driver you measured. Measured, not looked up.</p>' },
 ];

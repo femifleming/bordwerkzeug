@@ -37,7 +37,7 @@ export function runCalc(code, step = {}) {
 }
 
 /** a number close enough? pct is how many per cent it may be off */
-export const near = (a, b, pct = 2) => typeof a === 'number' && Math.abs(a - b) <= Math.abs(b) * pct / 100 + 1e-12;
+export const near = (a, b, pct = 2) => a === b || typeof a === 'number' && Math.abs(a - b) <= Math.abs(b) * pct / 100 + 1e-12;
 const say = v => v === undefined ? 'nothing' : show(v);
 /** a check made of [probe name, right value, what it is, percent]: the first that is off is named, with what was seen and `look` */
 export const wants = (...list) => r => {

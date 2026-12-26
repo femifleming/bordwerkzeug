@@ -23,7 +23,8 @@ near(M.mag(M.ladder([['series', { l: Math.SQRT2 * 8 / (2 * Math.PI * 2000) }], [
 near(M.mag(M.edges(20, 0.3, 0.5)), 0.5, 2, 'a small box in the bass'); near(M.mag(M.baffleStep(115 / 0.3, 0.3)), Math.SQRT1_2, 0.1, 'baffle step');
 
 let n = 0;
-for (const l of [...track.lessons, ...(track.puzzles || []).map(p => ({ id: 'puzzle ' + p.id, bench: p.bench, steps: [p] }))]) for (const [i, st] of l.steps.entries()) {
+const mine = l => !l.id.includes('horns');       // tests/speakers-horns.test.mjs looks after those
+for (const l of [...track.lessons.filter(mine), ...(track.puzzles || []).filter(mine).map(p => ({ id: 'puzzle ' + p.id, bench: p.bench, steps: [p] }))]) for (const [i, st] of l.steps.entries()) {
   const bench = st.bench ?? l.bench, at = `${l.id} step ${i + 1}`;
   for (const line of (st.code || '').split('\n').concat(typeof st.solution === 'string' ? st.solution.split('\n') : [])) assert(line.length <= 64, `${at}: a line of ${line.length}: ${line}`);
   if (st.quiz) { assert(st.quiz.why && st.quiz.wrong, at + ': quiz text'); st.quiz.options.forEach((_, k) => assert(k === st.quiz.answer || st.quiz.wrong[k], `${at}: no text for wrong option ${k}`)); }
@@ -36,4 +37,4 @@ for (const l of [...track.lessons, ...(track.puzzles || []).map(p => ({ id: 'puz
   n++;
 }
 const ids = track.lessons.map(l => l.id); assert.strictEqual(new Set(ids).size, ids.length, 'ids');
-console.log(`speakers: ok (${track.lessons.length} lessons, ${n} solved steps)`);
+console.log(`speakers: ok (${track.lessons.filter(mine).length} lessons without the horns, ${n} solved steps)`);
