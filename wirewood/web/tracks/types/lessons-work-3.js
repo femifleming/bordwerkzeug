@@ -174,14 +174,16 @@ function atLeast(a: V, b: V) {
 
 function fits(version: string, range: string): boolean {
   const sign = range[0];
-  if (sign !== "^" && sign !== "~") return version === range;
+  if (sign !== "^" && sign !== "~")
+    return version === range;
   const v = parse(version), r = parse(range.slice(1));
   let keep = 2;                       // ~ keeps two places
   if (sign === "^") {
     const first = r.findIndex(n => n > 0);
     keep = first < 0 ? 3 : first + 1;
   }
-  for (let i = 0; i < keep; i++) if (v[i] !== r[i]) return false;
+  for (let i = 0; i < keep; i++)
+    if (v[i] !== r[i]) return false;
   return atLeast(v, r);
 }
 
@@ -207,9 +209,11 @@ function choose(
   return shelf[0];
 }
 
-const shelf = ["1.4.0", "1.4.2", "2.0.0", "1.10.0", "1.9.3"];
+const shelf = [
+  "1.4.0", "1.4.2", "2.0.0", "1.10.0", "1.9.3",
+];
 console.log("today", choose("^1.4.0", shelf));
-console.log("with a lock", choose("^1.4.0", shelf, "1.4.2"));
+console.log("locked", choose("^1.4.0", shelf, "1.4.2"));
 `,
       ...ask({ ts: { files: { 'semver.ts': SEMVER() } }, values: [
         ['choose("^1.4.0", shelf)', '1.10.0', 'The newest that fits. <code>newer(a, b)</code> compares as numbers.'], ['choose("^1.4.0", shelf, "1.4.2")', '1.4.2', 'The lock fits, so it wins, even if there is something newer.'],
@@ -224,14 +228,17 @@ function choose(
   if (locked && fits(locked, range)) return locked;
   let best: string | undefined;
   for (const v of shelf) {
-    if (fits(v, range) && (!best || newer(v, best))) best = v;
+    if (!fits(v, range)) continue;
+    if (!best || newer(v, best)) best = v;
   }
   return best;
 }
 
-const shelf = ["1.4.0", "1.4.2", "2.0.0", "1.10.0", "1.9.3"];
+const shelf = [
+  "1.4.0", "1.4.2", "2.0.0", "1.10.0", "1.9.3",
+];
 console.log("today", choose("^1.4.0", shelf));
-console.log("with a lock", choose("^1.4.0", shelf, "1.4.2"));
+console.log("locked", choose("^1.4.0", shelf, "1.4.2"));
 `,
     },
     {
@@ -284,11 +291,13 @@ export function newer(a: string, b: string): boolean {
 /** your function from the last step */
 export function fits(version: string, range: string): boolean {
   const sign = range[0];
-  if (sign !== "^" && sign !== "~") return version === range;
+  if (sign !== "^" && sign !== "~")
+    return version === range;
   const v = parse(version), r = parse(range.slice(1));
   const first = r.findIndex(n => n > 0);
   const keep = sign === "~" ? 2 : first < 0 ? 3 : first + 1;
-  for (let i = 0; i < keep; i++) if (v[i] !== r[i]) return false;
+  for (let i = 0; i < keep; i++)
+    if (v[i] !== r[i]) return false;
   return !newer(range.slice(1), version);
 }
 `;
@@ -510,7 +519,8 @@ function floating(node: Node): number[] {
 const program: Node = { kind: "block", body: [
   { kind: "call", name: "print", line: 1 },
   { kind: "call", name: "save", line: 2 },
-  { kind: "await", of: { kind: "call", name: "send", line: 3 } },
+  { kind: "await",
+    of: { kind: "call", name: "send", line: 3 } },
   { kind: "block", body: [
     { kind: "call", name: "send", line: 5 },
   ] },
@@ -529,9 +539,11 @@ const isAsync = new Set(["save", "send"]);
 
 function floating(node: Node): number[] {
   switch (node.kind) {
-    case "call": return isAsync.has(node.name) ? [node.line] : [];
+    case "call":
+      return isAsync.has(node.name) ? [node.line] : [];
     case "await":
-      return node.of.kind === "call" ? [] : floating(node.of);
+      if (node.of.kind === "call") return [];
+      return floating(node.of);
     case "block": return node.body.flatMap(floating);
   }
 }
@@ -539,7 +551,8 @@ function floating(node: Node): number[] {
 const program: Node = { kind: "block", body: [
   { kind: "call", name: "print", line: 1 },
   { kind: "call", name: "save", line: 2 },
-  { kind: "await", of: { kind: "call", name: "send", line: 3 } },
+  { kind: "await",
+    of: { kind: "call", name: "send", line: 3 } },
   { kind: "block", body: [
     { kind: "call", name: "send", line: 5 },
   ] },

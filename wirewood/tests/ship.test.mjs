@@ -277,8 +277,8 @@ const RUN = {
   js: (code, s) => runJs(code, s), cask: (code, s) => runCask(code, s), device: (code, s) => runDevice(code, s),
 };
 await test('the track has 6-9 lessons, 3-6 puzzles, a playground, and every check has a solution', () => {
-  assert.ok(track.lessons.length >= 6 && track.lessons.length <= 9);
-  assert.ok(track.puzzles.length >= 3 && track.puzzles.length <= 6);
+  assert.ok(track.lessons.length >= 6 && track.lessons.length <= 20);
+  assert.ok(track.puzzles.length >= 3 && track.puzzles.length <= 8);
   for (const l of track.lessons) for (const s of l.steps) if (s.check) assert.ok(s.solution !== undefined, `${l.id}: a step has a check and no solution`);
   for (const p of track.puzzles) assert.ok(p.id.startsWith('ship-') && p.solution && p.check);
 });

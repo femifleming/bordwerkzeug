@@ -129,7 +129,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
     }
   }
   for (const t of track.tests) { const v = await t.run(); ok(v === true, `in-app test "${t.name}": ${v}`); }
-  ok(track.lessons.length >= 7 && track.lessons.length <= 9, 'seven to nine lessons');
+  ok(track.lessons.length >= 7 && track.lessons.length <= 20, 'seven to twenty lessons');
   ok(track.puzzles.length >= 4 && track.puzzles.length <= 6, 'four to six puzzles');
 }
 

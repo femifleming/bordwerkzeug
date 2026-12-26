@@ -409,7 +409,7 @@ a = (w * x + b).tanh()
 a.backward()
 print("a", a.data, " dw", w.grad, " db", b.grad)
 `,
-      ...ask([['w.grad', 0.71683, 'For a·b the slope toward a is b, times <code>out.grad</code>.', 1e-4], ['b.grad', 0.35841, 'tanh: (1 − out.data²) · out.grad.', 1e-4], ['x.grad', 0.17921, '', 1e-4], ['(lambda a: ((a * a * a).backward(), a.grad)[1])(Value(2.0))', 12, 'The slope of a³ at 2 is 12. Add to grad with +=, since a number can be used more than once.']]),
+      ...ask([['w.grad', 0.718403, 'For a·b the slope toward a is b, times <code>out.grad</code>.', 1e-4], ['b.grad', 0.359201, 'tanh: (1 − out.data²) · out.grad.', 1e-4], ['x.grad', 0.179601, '', 1e-4], ['(lambda a: ((a * a * a).backward(), a.grad)[1])(Value(2.0))', 12, 'The slope of a³ at 2 is 12. Add to grad with +=, since a number can be used more than once.']]),
       hints: ['Multiplying: <code>self.grad += other.data * out.grad</code>, and the same the other way round.', 'tanh: <code>self.grad += (1 - out.data ** 2) * out.grad</code>'],
       solution: VALUE(MULOK, ADDOK, TANHOK) + S`
 w, x, b = Value(0.5), Value(2.0), Value(0.1)
@@ -773,7 +773,7 @@ print(p)
 show.lines({"points": ys, "line": [p[0] + p[1] * x for x in xs]},
            x=xs, how={"points": "dots", "line": "line"})
 `,
-      ...ask([['grad([0.0, 0.0])', [-10.04, -27.88], 'Twice the mean of e, and twice the mean of e·x.'], ['descend(lambda p: [2 * p[0]], [4.0], 0.25, 3)', [0.5], 'Three steps: 4, 2, 1, 0.5.'], ['descend(grad, [0.0, 0.0], 0.05, 2000)', [1.1, 1.96], 'It should end where least squares ends.', 1e-5], ['(lambda q: (descend(grad, q, 0.05, 5), q)[1])([0.0, 0.0])', [0, 0], 'Don’t change the list that was handed in.']]),
+      ...ask([['grad([0.0, 0.0])', [-10.04, -27.92], 'Twice the mean of e, and twice the mean of e·x.'], ['descend(lambda p: [2 * p[0]], [4.0], 0.25, 3)', [0.5], 'Three steps: 4, 2, 1, 0.5.'], ['descend(grad, [0.0, 0.0], 0.05, 2000)', [1.1, 1.96], 'It should end where least squares ends.', 1e-5], ['(lambda q: (descend(grad, q, 0.05, 5), q)[1])([0.0, 0.0])', [0, 0], 'Don’t change the list that was handed in.']]),
       hints: ['<code>n = len(xs)</code>, <code>2 * sum(e) / n</code>, <code>2 * sum(a * x for a, x in zip(e, xs)) / n</code>', 'In the loop: <code>g = grad(p)</code>, then <code>p = [x - rate * d for x, d in zip(p, g)]</code>, a new list.'],
       solution: S`import show
 
@@ -884,7 +884,8 @@ def momentum(grad, p, rate, steps, beta=0.9):
         path.append(p)
     return path
 
-def plain(steps): return momentum(grad, [-4.0, 1.0], 0.03, steps, 0)
+def plain(steps):
+    return momentum(grad, [-4.0, 1.0], 0.03, steps, 0)
 def heavy(steps): return momentum(grad, [-4.0, 1.0], 0.03, steps)
 
 show.lines({n: ([q[0] for q in w], [q[1] for q in w])
@@ -909,7 +910,8 @@ def momentum(grad, p, rate, steps, beta=0.9):
         path.append(p)
     return path
 
-def plain(steps): return momentum(grad, [-4.0, 1.0], 0.03, steps, 0)
+def plain(steps):
+    return momentum(grad, [-4.0, 1.0], 0.03, steps, 0)
 def heavy(steps): return momentum(grad, [-4.0, 1.0], 0.03, steps)
 
 show.lines({n: ([q[0] for q in w], [q[1] for q in w])
@@ -1010,8 +1012,9 @@ def hessian(f, p, h=1e-3):
             a, b = np.zeros(n), np.zeros(n)
             a[i] = h
             b[j] = h
-            H[i, j] = (f(p + a + b) - f(p + a - b)
-                       - f(p - a + b) + f(p - a - b)) / (4 * h * h)
+            s = f(p + a + b) - f(p + a - b)
+            s += f(p - a - b) - f(p - a + b)
+            H[i, j] = s / (4 * h * h)
     return H
 
 def kind(f, p):

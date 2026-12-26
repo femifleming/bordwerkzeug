@@ -136,7 +136,7 @@ await t('the build step never runs a check (no plug-in builds in the self-test)'
 });
 await t('the track is shaped right', () => {
   assert.equal(track.id, 'bodies');
-  assert.ok(track.lessons.length >= 6 && track.lessons.length <= 9);
+  assert.ok(track.lessons.length >= 6 && track.lessons.length <= 20);
   assert.ok(track.puzzles.length >= 3 && track.puzzles.length <= 6);
   for (const l of track.lessons) assert.ok(l.steps.length >= 3 && l.steps.length <= 7, l.id);
   assert.ok(new Set(track.puzzles.map(p => p.id)).size === track.puzzles.length && track.puzzles.every(p => p.id.startsWith('bodies-')));

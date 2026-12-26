@@ -69,7 +69,7 @@ t('every calc step\'s solution passes its own check', () => {
   for (const l of track.lessons) for (const s of l.steps) if (s.bench === 'calc' && s.check) assert.equal(s.check(runJs(s.solution)), true, l.id);
 });
 t('the track has its shape', () => {
-  assert.ok(track.lessons.length >= 8 && track.lessons.length <= 18);
+  assert.ok(track.lessons.length >= 8 && track.lessons.length <= 20);
   assert.deepEqual(track.lessons.slice(0, 8).map(l => l.id), ['ohm', 'divider', 'ladder', 'leds', 'sampling', 'rc', 'cv', 'mod']);   // the first chapter keeps its ids and order
   assert.ok(track.puzzles.length >= 3 && track.puzzles.length <= 8);
   for (const l of track.lessons) for (const s of l.steps) if (s.check) assert.ok(s.solution !== undefined, l.id);

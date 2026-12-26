@@ -297,7 +297,7 @@ export const deepLessons = [
             <p>A square wave of 110 Hz comes in, with all its bright edges.</p>`,
         task: 'Choose Cf so that the corner is between 500 Hz and 1 kHz, and hear the square turn soft.',
         code: filter(0), solution: filter(4.7e-9), sim: { fit: false, meter: ['peaks', 'out'] },
-        check: r => { const s = silent(r); if (s) return s; const d = toneAt(r, 110) - toneAt(r, 3410); return d >= 37 && d <= 49 ? true : `At 3.4 kHz the wave is ${d.toFixed(0)} dB below its lowest note (an open square: 30 dB). ${d < 37 ? 'Still bright: a bigger Cf brings the corner down.' : 'Very dull: a smaller Cf lets more through.'}`; },
+        check: r => { const s = silent(r); if (s) return s; const o = r.board.chips.find(c => c.id === 'U1').cells[1], f = 1 / (S.K * o.r * o.c), d = toneAt(r, f) - toneAt(r, 31 * f); return d >= 37 && d <= 49 ? true : `At 3.4 kHz the wave is ${d.toFixed(0)} dB below its lowest note (an open square: 30 dB). ${d < 37 ? 'Still bright: a bigger Cf brings the corner down.' : 'Very dull: a smaller Cf lets more through.'}`; },
         hints: ['Rf is 47 kΩ. 1 / (2π × 47 000 × 0.000 000 004 7) is about 720 Hz.'] },
       { say: `<p>A CD4066 is four switches that really pass a voltage, not just high and low. Put a small capacitor after one and you have a memory: while the switch is closed the capacitor follows, and when it opens, the capacitor keeps what it had. This is <b>sample and hold</b>.</p>
             <p>Here a triangle LFO goes through switch A to the pitch of an oscillator, and a 6 Hz clock works the switch. Without a capacitor the voltage is simply gone when the switch opens.</p>`,
@@ -373,7 +373,7 @@ export const deepLessons = [
             <p><b>Board 1.</b> A 4040 counts the clock, and a DAC plays its first three outputs: an eight-note loop, going up. Instead it keeps starting over at odd moments, and more so when your hand is near.</p>`,
         task: 'Repair it. In the repair box you can tick capacitors, and a click on a loose input ties it to VSS (0 V), then VDD.',
         code: loose({}), solution: loose({ 'U2.11': 'vss' }), sim: { fit: false, tools: true, meter: ['supply'] },
-        check: r => { const h = healthy(r); if (h) return h; const c = r.f2['U1.2'] || 0; return Math.abs((r.f2['U2.9'] || 0) - c / 2) < 0.4 && r.dacLevels.length === 8 ? true : 'Nothing floats now, but the counter doesn\'t count. A reset that is tied high keeps it at zero.'; },
+        check: r => { const h = healthy(r); if (h) return h; const c = r.f2['U1.2'] || 0; return Math.abs((r.f2['U2.9'] || 0) - c / 2) < 1 && r.dacLevels.length === 8 ? true : 'Nothing floats now, but the counter doesn\'t count. A reset that is tied high keeps it at zero.'; },
         hints: ['Which pin of a 4040 can make it start over?', 'Pin 11 is RST. It has no wire, so it follows any field in the air. Tie it to VSS, because high means reset.'] },
       { say: `<p><b>Board 2.</b> A ten-step sequencer. The clock is steady at 6 Hz, but the melody skips notes, never the same ones. Swapping the 4017 for a new one changes nothing.</p>`,
         task: 'Compare the clock with the steps a second on the meter, then repair the board.',

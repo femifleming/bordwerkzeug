@@ -6,6 +6,7 @@
 // no real git, no network, no devices. The examples are the owner's own: Neurosonde's CI and its
 // Windows stack crash, the one Homebrew tap, the UNIQLO screen saver and its Fire tablet kiosk,
 // the Kindle Wake Clock.
+import { FURTHER_GIT } from './lessons-git.js';
 import { gitBench, yamlBench, ciBench, flakyBench, jsBench, caskBench, deviceBench } from './benches.js';
 import { runGit, runYaml, runCi, runTests, runJs, runCask, runDevice, G, ran, call, RELEASES } from './run.js';
 import { commitOnGitHub, treeOf, ancestors } from './git.js';
@@ -1126,6 +1127,7 @@ export default {
       ],
       outro: `A bundle, a menu.json, an APK: shipping is meeting each place on its own terms.`,
     },
+    ...FURTHER_GIT,
   ],
 
   playground: {

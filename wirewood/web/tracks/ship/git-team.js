@@ -484,6 +484,7 @@ Object.assign(EXT.shell, {
     const path = absolute(w, args[0] || '~');
     if (path === cwd(w)) return '';
     if (trees(w)[path]) { enter(w, path); return ''; }
+    if (w.remotes.origin && nameOf(w.remotes.origin).split('/')[1] === String(args[0]).replace(/\/$/, '')) return '';   // the folder a clone just made
     if (Object.keys(w.files).some(p => p.startsWith(path.slice(cwd(w).length + 1) + '/')) && path.startsWith(cwd(w) + '/')) fail(`this pretend Terminal stays at the top of a project: write the folder in the name instead, like ${args[0].replace(/\/$/, '')}/FILE`);
     fail(`cd: no such file or directory: ${args[0]}\n(this pretend Terminal knows the project's own folder and its worktrees)`);
   },

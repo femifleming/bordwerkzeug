@@ -82,7 +82,8 @@ def route(g, start, goal):
     return path[::-1]                 # turned round
 
 g = {"home": ["park", "bridge"],
-     "park": ["pond", "bridge"], "bridge": ["harbour"], "pond": ["tower"],
+     "park": ["pond", "bridge"], "bridge": ["harbour"],
+     "pond": ["tower"],
      "harbour": ["tower", "club"], "tower": ["club"],
      "club": []}
 order = []
@@ -125,7 +126,8 @@ def route(g, start, goal):
     return path[::-1]                 # turned round
 
 g = {"home": ["park", "bridge"],
-     "park": ["pond", "bridge"], "bridge": ["harbour"], "pond": ["tower"],
+     "park": ["pond", "bridge"], "bridge": ["harbour"],
+     "pond": ["tower"],
      "harbour": ["tower", "club"], "tower": ["club"],
      "club": []}
 order = []
@@ -210,7 +212,9 @@ def order(g):
     return out
 
 show_up = {"paint": ["hang"],
-           "power": ["lights", "sound"], "hang": ["lights"], "lights": ["open"],
+           "power": ["lights", "sound"],
+           "hang": ["lights"],
+           "lights": ["open"],
            "sound": ["open"], "open": []}
 print(order(show_up))
 print(order({"egg": ["hen"], "hen": ["egg"]}))
@@ -258,7 +262,9 @@ def order(g):
     return out if len(out) == len(g) else None
 
 show_up = {"paint": ["hang"],
-           "power": ["lights", "sound"], "hang": ["lights"], "lights": ["open"],
+           "power": ["lights", "sound"],
+           "hang": ["lights"],
+           "lights": ["open"],
            "sound": ["open"], "open": []}
 print(order(show_up))
 print(order({"egg": ["hen"], "hen": ["egg"]}))
@@ -287,7 +293,7 @@ class Groups:
 g = Groups(["desk", "amp", "synth", "loop", "radio"])
 for a, b in [("desk", "amp"), ("synth", "loop"),
              ("amp", "loop"), ("desk", "synth")]:
-    print(a, b, "new" if g.join(a, b) else "known already")
+    print(a, b, "new" if g.join(a, b) else "known")
 print(g.count, "groups")
 `,
       ...asks([
@@ -344,7 +350,7 @@ class Groups:
 g = Groups(["desk", "amp", "synth", "loop", "radio"])
 for a, b in [("desk", "amp"), ("synth", "loop"),
              ("amp", "loop"), ("desk", "synth")]:
-    print(a, b, "new" if g.join(a, b) else "known already")
+    print(a, b, "new" if g.join(a, b) else "known")
 print(g.count, "groups")
 `,
     },
@@ -455,7 +461,8 @@ def frame(g, best, done):
     lines = [(a, b, m) for a in g for b, m in g[a]]
     film.graph(places, lines, directed=True,
                here=done[-1:], done=done[:-1],
-               tags=dict(best), say=f"{done[-1]} is final")
+               tags=dict(best),
+               say=f"{done[-1]} is final")
 
 g = {"home": [("bus", 4), ("bike", 1)],
      "bike": [("bus", 2), ("club", 9)],
@@ -516,7 +523,8 @@ def frame(g, best, done):
     lines = [(a, b, m) for a in g for b, m in g[a]]
     film.graph(places, lines, directed=True,
                here=done[-1:], done=done[:-1],
-               tags=dict(best), say=f"{done[-1]} is final")
+               tags=dict(best),
+               say=f"{done[-1]} is final")
 
 g = {"home": [("bus", 4), ("bike", 1)],
      "bike": [("bus", 2), ("club", 9)],
@@ -640,7 +648,7 @@ def costs(places, edges, start):
     best = {start: 0}
     for _ in range(len(places) - 1):
         for a, b, cost in edges:
-            pass      # is it cheaper to reach b through a?
+            pass   # is it cheaper to reach b by way of a?
     # one more round: does anything still get better?
     return best
 

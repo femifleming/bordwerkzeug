@@ -539,6 +539,10 @@ export default {
       ],
       outro: 'From a byte on eight LEDs to the budget of the chip in your hands. That is what assembly is for.',
     },
+    ...wrenLessons,
+    ...toolsLessons,
+    ...realLessons,
+    ...endLessons,
   ],
 
   playground: { bench: 'wren', lang: 'wren', file: 'sketch.wren',
@@ -583,6 +587,7 @@ export default {
       code: `  LOAD A, 1\nloop:\n  OUT DAC, A\n  JMP loop\n`,
       check: r => { const s = r.samples || []; const p = period(s); return distinct(s) >= 100 && (p === 0 || p >= 200) ? true : `${distinct(s)} different values${p ? ', repeating every ' + p + ' samples' : ''}.`; },
       solution: `  LOAD A, 1\nloop:\n  SHL A\n  JNC skip\n  XOR A, $1d\nskip:\n  OUT DAC, A\n  JMP loop\n` },
+    undoPuzzle, listingPuzzle,
   ],
 
   tests: [

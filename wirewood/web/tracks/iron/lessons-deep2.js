@@ -166,7 +166,7 @@ const ASSERT_START = C`#include <assert.h>
 #endif
 
 /* 1. the engine makes 32 frames at a time, so BLOCK has to
-      be a multiple of 32. Make any other BLOCK fail to build */
+      be a multiple of 32. Any other must fail to build */
 
 
 /* 2. a fade counts down. This is wrong in the release */
@@ -192,7 +192,7 @@ const ASSERT_DONE = C`#include <assert.h>
 #endif
 
 /* 1. the engine makes 32 frames at a time, so BLOCK has to
-      be a multiple of 32. Make any other BLOCK fail to build */
+      be a multiple of 32. Any other must fail to build */
 _Static_assert(BLOCK % 32 == 0, "BLOCK: a multiple of 32");
 
 /* 2. a fade counts down. This is wrong in the release */

@@ -5,6 +5,8 @@
 //   lessons   each a list of steps: say (what to know), task (what to do), code (where to start),
 //             check (did it work? true, or a hint), hints, solution
 //   playground, puzzles (today's patch), tests (the self-test)
+import { labBench } from './lab.js';
+import { deepLessons, deepPuzzles } from './lessons-deep.js';
 import { signalBench } from './bench.js';
 import { analyse, bytebeat, classic, inScale } from './dsp.js';
 
@@ -63,7 +65,7 @@ export default {
     your own words, chance, then compute sound one sample at a time (exactly what the SP-1, a Teletype
     or a VST does inside), squeeze a whole song into one line of bytebeat, and finish where you started:
     a web page, but one that plays.</p>`,
-  benches: { sound: signalBench },
+  benches: { sound: signalBench, lab: labBench },
 
   lessons: [
     {
@@ -675,6 +677,7 @@ export default {
       ],
       outro: `HTML, CSS and JavaScript together: a page that is an instrument. Save it from the playground and it's yours.`,
     },
+    ...deepLessons,
   ],
 
   playground: { bench: 'sound', lang: 'signal', file: 'sketch.js',
@@ -782,6 +785,7 @@ page.append(hit)
         return chord ? true : 'One button should play three notes together (all at 0).';
       },
       solution: `for (let m of [60, 64, 67]) {\n  let b = document.createElement('button')\n  b.textContent = m\n  b.onclick = () => note(m, 0.5)\n  page.append(b)\n}\nlet all = document.createElement('button')\nall.textContent = 'chord'\nall.onclick = () => {\n  note(60, 0.8)\n  note(64, 0.8)\n  note(67, 0.8)\n}\npage.append(all)\n` },
+    ...deepPuzzles,
   ],
 
   tests: [

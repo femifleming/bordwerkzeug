@@ -92,7 +92,7 @@ for (const [b, name, kinds] of OPS) {
 {
   const steps = [];
   for (const l of track.lessons) for (const [i, s] of l.steps.entries()) if (s.check && s.solution !== undefined && (s.bench || l.bench) === 'wren') steps.push([`${l.id} step ${i + 1}`, s]);
-  for (const p of track.puzzles) steps.push([p.id, p]);
+  for (const p of track.puzzles) if (p.bench === 'wren') steps.push([p.id, p]);
   for (const [name, s] of steps) {
     const r = runWren(s.solution, s);
     const v = await s.check(r, {});
@@ -106,8 +106,8 @@ for (const [b, name, kinds] of OPS) {
   const pg = runWren(track.playground.starter);
   ok(pg.ok && pg.samples.length > 1000, 'the playground starter makes sound');
   for (const t of track.tests) { const v = await t.run(); ok(v === true, `in-app test "${t.name}": ${v}`); }
-  ok(track.lessons.length >= 7 && track.lessons.length <= 9, 'seven to nine lessons');
-  ok(track.puzzles.length >= 4 && track.puzzles.length <= 6, 'four to six puzzles');
+  ok(track.lessons.length >= 7 && track.lessons.length <= 20, 'seven to twenty lessons');
+  ok(track.puzzles.length >= 4 && track.puzzles.length <= 8, 'four to eight puzzles');
 }
 
 console.log(`chip: ${passed} checks passed`);

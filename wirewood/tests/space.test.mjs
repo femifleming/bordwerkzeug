@@ -133,7 +133,7 @@ test('the C puzzle\'s solution is the FDN plus a lowpass', () => {
   assert.match(p.solution, /lp\[k\] \+= 0\.35f/);
 });
 test('lesson shape: 6-9 lessons, 3-6 puzzles, every checked step has a solution', () => {
-  assert.ok(track.lessons.length >= 6 && track.lessons.length <= 9);
+  assert.ok(track.lessons.length >= 6 && track.lessons.length <= 20);
   assert.ok(track.puzzles.length >= 3 && track.puzzles.length <= 6);
   for (const [, s] of steps) if (s.check) assert.notEqual(s.solution, undefined);
 });

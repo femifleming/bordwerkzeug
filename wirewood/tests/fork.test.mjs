@@ -215,7 +215,7 @@ test('runWingie: errors name the task they happened in', () => {
 // ---------------------------------------------------------------- the track's own solutions (the JS ones that need no DOM)
 const track = (await import('../web/tracks/fork/track.js')).default;
 test('the track has 6 to 9 lessons, 3 to 6 puzzles, and every check has a solution', () => {
-  assert.ok(track.lessons.length >= 6 && track.lessons.length <= 9);
+  assert.ok(track.lessons.length >= 6 && track.lessons.length <= 20);
   assert.ok(track.puzzles.length >= 3 && track.puzzles.length <= 6);
   for (const l of track.lessons) for (const s of l.steps) if (s.check) assert.ok(s.solution !== undefined, l.id);
   for (const p of track.puzzles) assert.ok(p.solution !== undefined && p.check, p.id);

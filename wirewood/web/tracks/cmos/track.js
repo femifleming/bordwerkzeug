@@ -4,6 +4,7 @@
 // breadboard or a Lunetta panel. The checks read the simulated board (sim.js), never the sound.
 import { cmosBench } from './bench.js';
 import * as S from './sim.js';
+import { deepLessons, deepPuzzles, deepTests } from './lessons-deep.js';
 
 // ---- building boards for the steps
 const osc = (r, c, x = {}) => ({ r, c, ...x });
@@ -73,7 +74,7 @@ const FIRST_LUNETTA = B([U('U1', '40106', { cells: { 1: osc(rFor(330, 47e-9), 47
   [['U1.8', 'U2.10'], ['U1.6', 'U3.14'], ['U3.10', 'U3.15'], ['U1.4', 'U4.1'], ['U2.9', 'U4.2'], ['U4.3', 'OUT'], ['U2.7', 'OUT'], ['U1.2', 'OUT']]);
 
 export default {
-  id: 'cmos', name: 'cmos', tagline: 'logic chips that sing, no code at all', glyph: '40', color: '#4f7f8f', ink: '#eef6f7', order: 2.5, hp: 8,
+  id: 'cmos', name: 'cmos', tagline: 'logic chips that sing, no code at all', glyph: '40', color: '#47758a', ink: '#eef6f7', order: 2.5, hp: 8,
   css: 'tracks/cmos/style.css',
   about: `<p>A <b>Lunetta</b> is a synthesizer built from cheap CMOS logic chips, the CD4000 series made in the late 1960s
     for calculators and machines. Everything inside is a logic signal: square waves, pulses, on and off. You play it by
@@ -692,6 +693,7 @@ export default {
       ],
       outro: 'You can read a CMOS schematic, build a Lunetta module safely, and patch it into an instrument. Go and make something that buzzes.',
     },
+    ...deepLessons,
   ],
 
   playground: { bench: 'board', file: 'board.json',
@@ -752,6 +754,7 @@ export default {
       },
       solution: seqBoard(140e3, [['U1.4', 'OUT'], ['U1.2', 'U2.14'], ['U2.10', 'U2.15']], [45e3, 30e3, 0, 35e3, 45e3, 35e3, 25e3, 20e3, 55e3, 33e3]),
       sim: { fit: false } },
+    ...deepPuzzles,
   ],
 
   tests: [
@@ -816,6 +819,7 @@ export default {
       const r = S.analyse(B(runglerParts(), [...runglerDac, ...runglerLoop]));
       return new Set(r.dac).size >= 3 ? true : r.dac.join(',');
     } },
+    ...deepTests,
   ],
 
   links: [['Nicolas Collins: Handmade Electronic Music', 'https://www.nicolascollins.com/handmade.htm'],

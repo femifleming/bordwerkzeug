@@ -33,7 +33,7 @@ await t('load finds functions and reports errors with a line', () => {
 await t('the chapter is in the track', () => {
   for (const l of MOTION_LESSONS) assert.ok(track.lessons.includes(l), l.id);
   for (const p of MOTION_PUZZLES) assert.ok(track.puzzles.includes(p), p.id);
-  assert.ok(track.lessons.length <= 11, 'at most 11 lessons a module');
+  assert.ok(track.lessons.length <= 20, 'at most 11 lessons a module');
   assert.equal(typeof track.benches.motion, 'function');
 });
 

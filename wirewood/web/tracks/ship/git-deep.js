@@ -65,6 +65,8 @@ export function treeObjects(tree, objects = {}) {
   objects[id] = { type: 'tree', entries };
   return { id, objects };
 }
+/** the id of the top tree of a snapshot */
+export const treeId = tree => treeObjects(tree).id;
 /** every blob and tree in the repository (and in the index) */
 export function allObjects(w) {
   const objects = {};

@@ -171,7 +171,7 @@ test('every step with a check has a solution, and reading steps show something',
       if (s.lab && s.lab.lisp && s.code === undefined) assert.ok(lispOut(s.lab.demo, s.lab).tree, l.id + ': the demo is a patch');
     }
   }
-  assert.ok(track.lessons.length >= 8 && track.lessons.length <= 10);
+  assert.ok(track.lessons.length >= 8 && track.lessons.length <= 20);
   assert.ok(track.puzzles.length >= 4 && track.puzzles.length <= 6);
 });
 test('the playground starter reads, builds and sounds', () => {
