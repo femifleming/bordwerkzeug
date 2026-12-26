@@ -619,7 +619,12 @@ def work():
 
 print(f"{fastest(work, 5) * 1000:.2f} ms")
 `,
-      ...ask([['_naps()', v => v[1] !== 3 ? `With <code>times=3</code>, <code>f</code> was called ${v[1]} times.` : v[0] > 0.03 && v[0] < 0.085 ? true : `I gave it a function that takes 0.12, then 0.04, then 0.09 seconds. Your answer was ${Number(v[0]).toFixed(3)}, and the fastest was 0.04.`]], { setup: 'def _naps():\n    d = [0.12, 0.04, 0.09]\n    n = [0]\n    def f():\n        i = n[0]; n[0] += 1\n        time.sleep(d[i % 3])\n    return [fastest(f, 3), n[0]]' }),
+      ...ask([['_naps()', v => {
+        // how long each call really took: a busy computer stretches a sleep
+        const [got, calls, took] = v, [low, next] = [...took].sort((a, b) => a - b);
+        if (calls !== 3) return `With <code>times=3</code>, <code>f</code> was called ${calls} times.`;
+        return got > low - 0.005 && got < (low + next) / 2 ? true : `I gave it a function that took ${took.map(t => t.toFixed(3)).join(', then ')} seconds. Your answer was ${Number(got).toFixed(3)}, and the fastest was ${low.toFixed(3)}.`;
+      }]], { setup: 'def _naps():\n    import time as _t\n    d = [0.12, 0.04, 0.09]\n    took = []\n    def f():\n        s = _t.perf_counter()\n        _t.sleep(d[len(took) % 3])\n        took.append(_t.perf_counter() - s)\n    return [fastest(f, 3), len(took), took]' }),
       hints: ['Do the two clock lines in a loop, and collect the durations in a list.', '<code>return min(durations)</code>'],
       solution: P`
 import time
