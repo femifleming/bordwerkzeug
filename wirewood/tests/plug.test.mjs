@@ -114,7 +114,7 @@ if (hasClang) {
     let count = 0;
     for (const [where, s, lb] of all) {
       const bench = s.bench !== undefined ? s.bench : lb;
-      if (!s.check || s.solution === undefined || bench === 'window') continue;   // (window steps: tested above, without clang)
+      if (!s.check || s.solution === undefined || bench === 'window' || bench === 'deep') continue;   // (window steps: tested above, without clang; deep: plug-deep.test.mjs)
       const go = async code => {
         if (bench === 'rig') { const rec = parseRecipe(code); const r = await runC(ww, rigSource(rec), { lang: 'cpp', map: (f, l) => rigLine(code, f, l) }); return { ...r, recipe: rec }; }
         return runC(ww, code, { lang: 'cpp', mode: s.mode, seconds: s.seconds || 2 });

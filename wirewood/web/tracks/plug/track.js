@@ -1,6 +1,10 @@
 // plug: make your own instruments and effects. First the sound maths in C++ (compiled by clang,
 // heard at once), then the shape of a plug-in, then real VST3 + AU builds with JUCE.
 import { cppBench, rigBench, windowBench } from './benches.js';
+import { deepBench } from './benches-deep.js';
+import { DEEP_LESSONS_1 } from './lessons-deep1.js';
+import { DEEP_LESSONS_2 } from './lessons-deep2.js';
+import { DEEP_LESSONS_3 } from './lessons-deep3.js';
 import { WINDOW_LESSONS, WINDOW_PUZZLES } from './lessons-window.js';
 import { runWindow, sweepAll, refLayout } from './window.js';
 import { FUZZBOX, GLOWBOX, GLOWBOX2, parseRecipe } from './examples.js';
@@ -203,7 +207,7 @@ export default {
       words: CPP_WORDS,
       snippets: { for: 'for (int i = 0; i < $; i++) {\n    \n}', loop: 'for (int i = 0; i < n; i++) {\n    $\n}', param: '// param: $  Name  0  1  0.5', if: 'if ($) {\n    \n}' } },
   },
-  benches: { cpp: cppBench, rig: rigBench, window: windowBench },
+  benches: { cpp: cppBench, rig: rigBench, window: windowBench, deep: deepBench },
 
   lessons: [
     // ------------------------------------------------------------------ 1
@@ -586,7 +590,7 @@ int main()
     },
 
     // ------------------------------------------------------------------ 9, 10: the window (lessons-window.js)
-    ...WINDOW_LESSONS,
+    ...WINDOW_LESSONS, ...DEEP_LESSONS_1, ...DEEP_LESSONS_2, ...DEEP_LESSONS_3,
   ],
 
   playground: {

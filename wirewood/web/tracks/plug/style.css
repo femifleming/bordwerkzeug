@@ -20,3 +20,10 @@
 .plug-sizes .btn.on { color: var(--on-orange); background: var(--orange); }
 .plug-probs { font: 12px/1.5 var(--mono); }
 .plug-probs .good { color: var(--good); } .plug-probs .bad { color: var(--bad); }
+/* the second half: what the test host saw */
+.plug-tests { font: 12px/1.5 var(--mono); margin: 6px 0; }
+.plug-tests > div { display: flex; gap: 10px; color: var(--text); }
+.plug-tests i { font-style: normal; flex: none; }
+.plug-tests .good i { color: var(--good); } .plug-tests .bad, .plug-tests .bad i { color: var(--bad); }
+.plug-vals { font: 12px/1.6 var(--mono); color: var(--dim); margin: 8px 0; }
+.plug-vals span { display: inline-block; min-width: 200px; } .plug-vals b { color: var(--text); font-weight: 500; }
