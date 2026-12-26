@@ -142,6 +142,7 @@ class DaisySeed {
   bool logging = false;
 public:
   AdcHandle adc;
+  DacHandle dac;                 /* the two 12-bit DAC pins */
   void Init(bool boost = false) {
     boosted = boost;
     char line[256];

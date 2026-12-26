@@ -6,6 +6,7 @@
 import { unoBench, chipBench, espBench, teensyBench, daisyBench, runSim } from './benches.js';
 import * as R from './runtime.js';
 import { readTeensy, renderTeensy } from './teensy.js';
+import { DEEP, DEEP_PUZZLES } from './lessons-deep.js';
 
 // ------------------------------------------------------------------ helpers the checks share
 const compiled = r => r.stage === 'compile' ? 'It doesn\'t compile yet: ' + (r.line ? 'line ' + r.line + ': ' : '') + r.error : null;
@@ -1202,6 +1203,7 @@ make program-dfu     # dfu-util sends it over USB</pre>
       ],
       outro: `Pick the board by the idea, keep the volts matched and the milliamps small, and the chips will last for years.`,
     },
+    ...DEEP,
   ],
 
   playground: { bench: 'uno', lang: 'arduino', file: 'sketch.ino',
@@ -1295,6 +1297,7 @@ void loop() {
       },
       hints: ['<code>float wobble = 0.5f + 0.5f * lfo.Process();</code> goes from 0 to 1.'],
       solution: D_TREM },
+    ...DEEP_PUZZLES,
   ],
 
   tests: [

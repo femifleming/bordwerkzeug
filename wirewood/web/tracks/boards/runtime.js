@@ -220,8 +220,22 @@ export function parseTrace(text) {
       if (w[1] === 'init') out.daisy = Object.assign(out.daisy || {}, { mhz: +w[2] });
       else out.daisy = Object.assign(out.daisy || {}, { block: +w[2], blocks: +w[3], rate: +w[4], clipped: +w[5], bad: +w[6] });
     } else if (k === 'led') out.leds.push({ t: +w[1], on: w[2] === '1' });
+    else hwLine(out.hw || (out.hw = { timers: {}, isr: {}, tx: [], tasks: [], dac: [] }), k, w);
   }
   return out;
+}
+
+/** what the chip underneath did: timers, interrupts, the ADC, the serial port, tasks, the I2S buffer, the DAC pins */
+function hwLine(hw, k, w) {
+  const n = i => +w[i];
+  if (k === 'timer') hw.timers[w[1]] = { kind: w[2], top: n(3), pre: n(4), hz: n(5) };
+  else if (k === 'isr') hw.isr[w[1]] = { n: n(2), longestUs: n(3), missed: n(4) };
+  else if (k === 'adc') hw.adc = { n: n(1), pre: n(2) };
+  else if (k === 'uart') hw.uart = { baud: n(1), read: n(2), lost: n(3), sent: n(4), left: n(5) };
+  else if (k === 'tx') hw.tx.push({ t: n(1), byte: parseInt(w[2], 16) });
+  else if (k === 'task') hw.tasks.push({ name: w[1], prio: n(2), core: n(3), ranMs: n(4), waitedMs: n(5) });
+  else if (k === 'dma') hw.dma = { cap: n(1), rate: n(2), underruns: n(3), gapMs: n(4), ms: n(5) };
+  else if (k === 'dac') hw.dac.push({ t: n(1), ch: n(2), value: n(3), volts: n(4) });
 }
 
 /** the first error in compiler output: { line, message, text } (line only when it's in your file) */

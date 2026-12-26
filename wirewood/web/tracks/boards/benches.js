@@ -250,7 +250,8 @@ export function unoBench(el, ww, ctx) {
       }
       status.textContent = 'compiling and running…';
       const inp = inputs();
-      const r = await runSim(ww, R.simProgram(code, { seconds: s.seconds || 3 }), { stdin: R.inputsText(inp) });
+      // s.world: what else happens on the pins, as lines for sim/Arduino.h (RX, MUX, NOISE, "A0 seq ...")
+      const r = await runSim(ww, R.simProgram(code, { seconds: s.seconds || 3 }), { stdin: R.inputsText(inp) + (s.world || []).join('\n') });
       r.code = code; r.inputs = inp;
       lastOk = r.stage === 'run';
       if (r.stage !== 'run') { status.textContent = 'it didn\'t compile yet: the console says where'; return r; }
@@ -323,7 +324,7 @@ export function espBench(el, ww, ctx) {
   let step = null, handle = null, timer = 0, busy = false, code = '';
 
   async function go(requests, src) {
-    const r = await runSim(ww, R.simProgram(src, { seconds: (step && step.seconds) || 1.5 }), { stdin: R.inputsText({}, requests) });
+    const r = await runSim(ww, R.simProgram(src, { seconds: (step && step.seconds) || 1.5 }), { stdin: R.inputsText({}, requests) + ((step && step.world) || []).join('\n') });
     r.code = src; r.requests = requests;
     if (r.stage !== 'run') { status.textContent = 'it didn\'t compile yet: the console says where'; return r; }
     r.page = (r.trace.http.find(x => x.path === '/' && /html/.test(x.type)) || {}).body || null;
