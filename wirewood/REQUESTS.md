@@ -24,4 +24,11 @@ the full self-test gives the same 1019 results as before. It moved into the tool
 
 > have wirewood also have all the themes that flungschriber has
 
-(0.4.0: @@NOTE@@)
+> split this into agents so you can work faster and mor effeciently
+
+(0.4.0: 41 modules and 564 lessons, up from 26 modules, sorted into one route where each stop only leans on earlier ones
+(`web/core/path.js`, checked by `tests/path.test.mjs`). New modules: shell, python, typescript,
+algorithms, go, maths, machine learning, a language model, web APIs, databases, infrastructure, agents, serving,
+evaluation and the work. Most older modules got a second, deeper chapter. The colour sets of Flugschreiber, dark, light or
+following the system. Quiz options are shuffled. The end-to-end test keeps its own web storage. Still to come: the deeper
+chapters of pixels, plug and radio, and the second half of Go.)

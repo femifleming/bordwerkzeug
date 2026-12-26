@@ -905,6 +905,8 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
 
         let cfg = WKWebViewConfiguration()
         cfg.setURLSchemeHandler(pages, forURLScheme: "wirewood")
+        // the end-to-end test keeps its own web storage (it must outlive a restart), so a run that is stopped halfway can't touch your editor text
+        if e2eMode { cfg.websiteDataStore = WKWebsiteDataStore(forIdentifier: UUID(uuidString: "E2E00000-0000-4000-8000-000000000001")!) }
         cfg.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "api")
         cfg.mediaTypesRequiringUserActionForPlayback = []
         let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "").filter { $0.isNumber || $0 == "." }
