@@ -1,5 +1,11 @@
+import { ampBench, dialBench } from './bench.js';
+import { one } from './lessons-1.js';
+
 export default {
   id: 'amps', name: 'amps', tagline: 'amplifiers: transistors, tubes, every class', glyph: '|>', color: '#e0b070', ink: '#14120e', order: 14, hp: 10,
+  lang: 'js', css: 'tracks/amps/style.css',
   about: '',
-  lessons: [],
+  benches: { amp: ampBench, dial: dialBench },
+  lessons: [...one],
+  puzzles: [],
 };

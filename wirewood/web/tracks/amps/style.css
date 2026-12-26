@@ -1,0 +1,18 @@
+.amps-empty { padding: 14px; font: 400 12px var(--mono); color: var(--dim); }
+.amps-out { margin: 0; padding: 14px; font: 400 13px/1.6 var(--mono); color: var(--text); white-space: pre-wrap; }
+.amps-table { width: calc(100% - 28px); margin: 14px; border-collapse: collapse; font: 400 12px var(--mono); color: var(--text); }
+.amps-table th { text-align: left; font-weight: 400; color: var(--dim); }
+.amps-table td, .amps-table th { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--rule); }
+.amps-table .ok td:nth-child(2) { color: var(--signal); } .amps-table .off td:nth-child(2) { color: var(--bad); }
+.amps-read { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 4px 14px 10px; font: 400 12px var(--mono); color: var(--dim); }
+.amps-read b { font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; }
+.amps-read .bad b { color: var(--bad); }
+.amps-verdict { margin: 0; padding: 0 14px 10px; min-height: 1.4em; font: 400 13px/1.4 var(--sans); color: var(--signal); }
+.amps-ears { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 14px 12px; }
+.amps-schem { display: block; width: 100%; height: auto; }
+.amps-schem path, .amps-schem circle, .amps-schem rect { fill: none; stroke: var(--text); stroke-width: 1.4; }
+.amps-schem .fill { fill: var(--text); }
+.amps-schem text { fill: var(--dim); font: 400 11px var(--mono); }
+.amps-schem .mid { text-anchor: middle; } .amps-schem .end { text-anchor: end; }
+.amps-schem .hot path, .amps-schem .hot circle, .amps-schem .hot rect { stroke: var(--signal); } .amps-schem .hot .fill { fill: var(--signal); } .amps-schem .hot text { fill: var(--signal); }
+.amps-danger { border-left: 3px solid var(--bad); padding: 4px 0 4px 12px; }
