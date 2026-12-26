@@ -19,7 +19,7 @@ it did. If it's wrong it says what it saw. Every step has hints and a solution.
 | maths and sound | linear algebra, calculus and chance, DSP, physical modelling, spatial audio, radio |
 | instruments | a grid engine, Teletype-style firmware, norns, plug-ins, the ER-301, forking firmware, releasing |
 | learning machines | machine learning, networks for sound, a language model from counting to serving |
-| services | web APIs and calling a model, databases, infrastructure |
+| services | web APIs and streaming, databases, infrastructure |
 | AI systems | agents, serving models, evaluation and safety |
 | the work | showing what you made, interviews |
 
