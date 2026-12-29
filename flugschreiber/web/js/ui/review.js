@@ -140,9 +140,9 @@ async function morph(from, to) {
     else { s.style.transform = `translateX(${s._to * cw}px)`; if (s._ch !== s.textContent) s.textContent = s._ch; }
   }
   for (const s of arrivals) s.classList.remove('gone');
-  await sleep(430);
+  await sleep(200);
   for (const s of arrivals) s.classList.remove('hollow');
-  await sleep(330);
+  await sleep(150);
 }
 
 export async function apply(fixStr) {
