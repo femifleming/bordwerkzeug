@@ -251,7 +251,7 @@ function onInput(e) {
   saveNote(n);
   const typed = !!(e && e.inputType && /^insert(Text|CompositionText)$/.test(e.inputType));
   emit('text', { at, removed, inserted, typed });
-  mdHighlights(); renderLimit(); stats(); renderMarkers();
+  mdHighlights(true); renderLimit(); stats(); renderMarkers();
   if (find.on) runFind(0, true);
   if (typed && inserted.length === 1) suggest(); else hideGhost();
   requestAnimationFrame(() => { scrollToIndex(ta.selectionStart); onCaret(); });
@@ -412,8 +412,13 @@ function showSelTag(a, b) {
 function hideSelTag() { if (seltag) { seltag.remove(); seltag = null; } }
 
 // ---- completion: the rest of the word, offered quietly; tab takes it --------------------------------------------
-async function suggest() {
+let suggestTimer = 0;
+function suggest() {
   hideGhost();
+  clearTimeout(suggestTimer);                       // the word scan and the completion call are not worth doing on every keystroke
+  suggestTimer = setTimeout(suggestNow, 150);
+}
+async function suggestNow() {
   if (!set().autocomplete || isPatch()) return;
   const i = ta.selectionStart;
   if (i !== ta.selectionEnd) return;
@@ -442,7 +447,10 @@ function hideGhost() { compToken++; completion = null; if (ghost) { ghost.remove
 export const currentCompletion = () => completion;
 
 // ---- markers: the map of the note ------------------------------------------------------------------------------
-function mdHighlights() {
+let mdTimer = 0;
+function mdHighlights(soft = false) {
+  if (soft) { clearTimeout(mdTimer); mdTimer = setTimeout(() => mdHighlights(), 120); return; }   // while typing, the highlights may lag the text a beat
+  clearTimeout(mdTimer);
   const h = [], mark = [], comment = [], done = [], link = [];
   if (isPatch()) { for (const k of ['md-h', 'md-mark', 'md-comment', 'md-done', 'md-link']) setHL(k, []); return; }
   let pos = 0;

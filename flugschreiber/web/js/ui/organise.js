@@ -227,6 +227,7 @@ export async function lookupNow() {
   if (!r) { set().lookup = false; saveLib(); emit('settings'); } return r;
   emit('sorted');
   say(r.error ? 'the lookup stopped: ' + r.error : `${r.stopped ? 'stopped. ' : ''}${spaced(r.got)} of ${spaced(r.done)} names found.`);
+  set().lookup = false; saveLib(); emit('settings');
   return r;
 }
 
