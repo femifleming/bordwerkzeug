@@ -12,8 +12,9 @@ swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos14.0" -o "$APP/Conten
 cp app/Info.plist "$APP/Contents/Info.plist"
 cp -R web "$APP/Contents/Resources/web"
 cp app/Resources/* "$APP/Contents/Resources/"
-[ -f app/AppIcon.icns ] && cp app/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-codesign --force --deep -s - "$APP" 2>/dev/null
+cp app/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns" 2>/dev/null || true
+find "$APP" -exec xattr -c {} \; 2>/dev/null || true   # Finder detritus from the web tree would make codesign --deep refuse the bundle
+codesign --force --deep -s - "$APP"
 echo "built $APP"
 if [ "$1" = "install" ]; then
   rm -rf /Applications/Flugschreiber.app
