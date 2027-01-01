@@ -5,6 +5,7 @@
 // guide's pebble.fs, rendering WAV files you hear in the app. Lessons 10-15 are the deep chapter
 // (lessons-deep.js): memory, defining words, the return stack, compiling words, fixed-point sound,
 // and a Forth core the learner writes in JavaScript.
+import { rx } from '../../core/rx.js';
 import { forthBench, gforthBench } from './bench.js';
 import { tokenize, BUILTINS } from './forth.js';
 import { euclid, ticksOf } from './gforth.js';
@@ -59,11 +60,11 @@ require nib.fs
 const FORTH_WORDS = [...new Set([...BUILTINS, 'require', 'pebble.fs', 'list:', 'at', 'len', 'voice', 'every', 'e', 't', 'play', 'render', '.events',
   'bpm', 'ticks', 'random', 'note', 'rest', 'beat', 'tone', 'kick', 'snare', 'hat', 'parse-name', 'compare', 'execute', 'case', 'of', 'endof', 'endcase', 'r>', '>r',
   'r@', 'does>', 'immediate', 'postpone', 'literal', 'defer', 'is', '*/', '/mod', 'c@', 'c!', 'c,', 'erase', 'latest', 'see', 'unloop', 'lshift', 'rshift'])];
-const W = list => new RegExp(`(?<=\\s|^)(?:${list.map(w => w.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')})(?=\\s|$)`, 'i');
+const W = list => rx(`(?<=\\s|^)(?:${list.map(w => w.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|')})(?=\\s|$)`, 'i');
 const forthRules = [
-  [/(?<=\s|^)\\(?=\s|$).*/, 'c'], [/(?<=\s|^)\( [^)]*\)/, 'c'], [/(?<=\s|^)(?:\.|s|\.\()" [^"]*"/i, 's'], [/(?<=\s|^)\.\( [^)]*\)/, 's'],
-  [/(?<=\s|^): \S+/, 'f'], [/(?<=\s|^);(?=\s|$)/, 'f'], [/(?<=\s|^)'(?=\s)/, 'm'],
-  [/(?<=\s|^)-?\d+(?=\s|$)/, 'n'],
+  [rx(String.raw`(?<=\s|^)\\(?=\s|$).*`), 'c'], [rx(String.raw`(?<=\s|^)\( [^)]*\)`), 'c'], [rx(String.raw`(?<=\s|^)(?:\.|s|\.\()" [^"]*"`, 'i'), 's'], [rx(String.raw`(?<=\s|^)\.\( [^)]*\)`), 's'],
+  [rx(String.raw`(?<=\s|^): \S+`), 'f'], [rx(String.raw`(?<=\s|^);(?=\s|$)`), 'f'], [rx(String.raw`(?<=\s|^)'(?=\s)`), 'm'],
+  [rx(String.raw`(?<=\s|^)-?\d+(?=\s|$)`), 'n'],
   [W(['if', 'else', 'then', 'do', '?do', 'loop', '+loop', 'begin', 'until', 'while', 'repeat', 'again', 'i', 'j', 'leave', 'exit', 'recurse', 'case', 'of', 'endof', 'endcase', 'does>', 'immediate', 'postpone', 'unloop']), 'k'],
   [W(['dup', 'drop', 'swap', 'over', 'rot', '-rot', 'nip', 'tuck', '2dup', '2drop', '2swap', '2over', '?dup', 'pick', 'depth', '>r', 'r>', 'r@']), 'v'],
   [W(['variable', 'constant', 'create', 'allot', ',', 'cells', 'cell+', 'here', '@', '!', '+!', 'require', 'list:', 'c@', 'c!', 'c,', 'erase', 'defer', 'is', 'literal', 'execute']), 'm'],

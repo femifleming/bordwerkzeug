@@ -7,6 +7,7 @@
 // Everything said here about Fish and Shlisp comes from Blasser's own sources (MIT licence, (c) 2021
 // peter blasser): ~/Documents/shbobo-main (sorce/shlisp, sorce/fish, sorce/shmat, examp, tutor) and the
 // Fish manual.
+import { rx } from '../../core/rx.js';
 import * as K from './minnow.js';
 import { lispBench, cBench } from './bench.js';
 import { analyse } from '../signal/dsp.js';
@@ -65,7 +66,7 @@ const LISPJS = {
   balance: false,
 };
 const LISP = {
-  rules: [[/;.*/, 'c'], [/-?\d+(?:\.\d+)?(?=[\s()]|$)/, 'n'], [/(?<=\()\s*(?:define|lambda|if)(?=[\s()])/, 'k'], [/(?<=\()\s*[^\s();]+/, 'f'], [/[()]/, 'p']],
+  rules: [[/;.*/, 'c'], [/-?\d+(?:\.\d+)?(?=[\s()]|$)/, 'n'], [rx(String.raw`(?<=\()\s*(?:define|lambda|if)(?=[\s()])`), 'k'], [rx(String.raw`(?<=\()\s*[^\s();]+`), 'f'], [/[()]/, 'p']],
   words: [...K.SOUND_WORDS, 'define', 'lambda', 'if', 'mod', 'min', 'max'],
   snippets: { def: '(define $ )', fn: '(lambda ($) )', if: '(if $  )' },
   comment: ';', pairs: '()', word: /[^\s();]/,

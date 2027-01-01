@@ -90,4 +90,5 @@
   --bg: var(--field-c); --bg2: var(--field-b); --bg3: var(--field-a); --line: var(--rule); --lamp: var(--orange);
   --fig-0: var(--signal); --fig-1: var(--text); --fig-2: var(--t-f); --fig-3: var(--good); --fig-4: var(--t-n); --fig-5: var(--t-k); --fig-6: var(--t-m); --fig-7: var(--dim);
 }
+@supports not (color: color-mix(in srgb, red, blue)) { [data-scheme][data-theme] { --head-dim: var(--head-ink); --head-hover: transparent; } }   /* macOS 11 and 12 */
 [data-theme='dark'] { color-scheme: dark; } [data-theme='light'] { color-scheme: light; }

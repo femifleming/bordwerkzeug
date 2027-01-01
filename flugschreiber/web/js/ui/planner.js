@@ -1,6 +1,7 @@
 // The planner: what is next, how long is left, what to do today, who still has to answer, and what collides.
 // Left: the next deadline as one huge figure, the steps towards it, and short lists. Right: the same days three
 // times over, as a timeline, a month or an agenda, and the sky over them (ui/sky.js). Everything is computed in core/plan.js; this file only draws it.
+import { rx } from '../core/rx.js';
 import { S, on, emit, call, log, set, saveLib, saveUi, notebook } from './state.js';
 import { el, $, clear, scramble, toast, svg, crosshair, grow, rise, pop, blockwipe, countTo, motion } from './fx.js';
 import { panel, menu, layerOpen, confirmBox } from './dialogs.js';
@@ -799,8 +800,8 @@ const DATE = `(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTHS}\
 const TO = '\\s*(?:-|–|—|\\bto\\b|\\buntil\\b|\\btill\\b)\\s*';
 const reShort = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?${TO}(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTHS}\\b\\.?(?:,?\\s+(20\\d\\d)\\b(?!:))?`, 'i');
 const reShort2 = new RegExp(`\\b${MONTHS}\\b\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?${TO}(\\d{1,2})(?:st|nd|rd|th)?\\b(?!:)(?:,?\\s+(20\\d\\d)\\b(?!:))?`, 'i');
-const reRange = new RegExp(`(?:\\bfrom\\s+)?(?<![\\d/])(${DATE})${TO}(${DATE})`, 'i');
-const reOne = new RegExp(`(?:\\bon\\s+)?(?<![\\d/])(${DATE})`, 'i');
+const reRange = rx(`(?:\\bfrom\\s+)?(?<![\\d/])(${DATE})${TO}(${DATE})`, 'i');
+const reOne = rx(`(?:\\bon\\s+)?(?<![\\d/])(${DATE})`, 'i');
 const reDay = new RegExp(`\\b(?:(on|next|this)\\s+)?${DAYS}\\b`, 'i');
 const reEvery = new RegExp(`\\b(?:every\\s+(?:(day)|(week)|(month)|(year)|${DAYS})|(weekly)|(monthly)|(yearly|annually))\\b`, 'i');
 const KIND_WORDS = [['workshop', /\b(workshop|masterclass|class)\b/i], ['talk', /\b(talk|lecture|panel|keynote|reading)\b/i], ['residency', /\bresidenc(y|ies)\b/i], ['exhibition', /\b(exhibition|opening|vernissage|installation)\b/i],

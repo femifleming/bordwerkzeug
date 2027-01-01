@@ -130,6 +130,16 @@ async function looks(main, ww) {
   log(on() === 'cobalt dark' && document.activeElement === $('.look-set.on'), 'the arrow keys walk through the sets', on());
   key(body, 'D', { shiftKey: true, metaKey: true });
   log(on() === 'cobalt light' && progress.data.look.theme === 'light', 'shift cmd D turns dark to light', on());
+  const B = globalThis.BordThemes, pick = $('#shared-theme'), before = ground(), a = name => B.bundled(name).background;
+  pick.value = 'nightowl'; pick.dispatchEvent(new Event('change'));
+  log(ground() !== before && body.dataset.theme === 'dark' && !$('.look-set.on') && body.style.getPropertyValue('--field-c') === a('nightowl'), 'a shared theme goes over the sets', body.style.getPropertyValue('--field-c'));
+  const drop = async (name, text) => { const d = new DataTransfer(); d.items.add(new File([text], name)); body.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: d })); await new Promise(r => setTimeout(r, 100)); };
+  await drop('marble.svg', B.svg(B.bundled('marble')));
+  log(pick.value === 'marble' && body.dataset.theme === 'light', 'a theme file dropped on the window is worn', pick.value);
+  await drop('bad.svg', '<svg><script>1</script></svg>');
+  log(pick.value === 'marble', 'a file that is not a theme changes nothing', pick.value);
+  $('[data-set=cobalt]').click();
+  log(ground() === before && !pick.value && on() === 'cobalt light', 'choosing a set puts the shared theme away', on());
   await go(main, '#/learn/orca/' + (await import('../tracks/orca/track.js')).default.lessons[0].id);
   const b = $('.bench');
   log(b && b.dataset.theme === 'dark' && b.dataset.scheme === 'cobalt' && on() === 'cobalt light', 'a device keeps a dark ground in the same set', b && b.dataset.theme);
@@ -161,6 +171,14 @@ async function aLessonLikeAPerson(main, ww) {
   const show = $$('.story .btn').find(b => b.textContent === 'show me');
   show.click(); await sleep(150);
   log(/tone\(392/.test($('.ed-text').value), 'show me puts the answer in the editor');
+  const over = $$('.story .btn').find(b => b.textContent === 'start over');
+  if (!over) log(false, 'an exercise has start over');
+  else {
+    over.click(); await sleep(150);
+    log(!/tone\(392/.test($('.ed-text').value) && !$('.notyet'), 'start over brings back the starting code', $('.ed-text').value);
+    $('.btn.run').click(); await until(() => $('.notyet'));        // one try first, so show me doesn't ask
+    $$('.story .btn').find(b => b.textContent === 'show me').click(); await sleep(150);
+  }
   $('.btn.run').click();
   log(!!await until(() => next() && !next().disabled), 'the answer passes');
   next().click(); await sleep(200);

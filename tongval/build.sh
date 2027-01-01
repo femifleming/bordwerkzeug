@@ -12,8 +12,12 @@ cd "$(dirname "$0")"
 INSTALL=1; [ "${1:-}" = "--no-install" ] && INSTALL=0
 OUT=build/Tongval.app
 rm -rf build && mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
-swiftc -O -swift-version 5 mac/main.swift -o "$OUT/Contents/MacOS/Tongval" \
-  -framework Cocoa -framework WebKit -framework AVFoundation -framework Speech
+MIN=11.0   # the oldest macOS it runs on; both kinds of processor in one program
+for A in arm64 x86_64; do
+  swiftc -O -swift-version 5 -target $A-apple-macos$MIN mac/main.swift -o build/tongval-$A \
+    -framework Cocoa -framework WebKit -framework AVFoundation -framework Speech
+done
+lipo -create build/tongval-arm64 build/tongval-x86_64 -output "$OUT/Contents/MacOS/Tongval"
 rsync -a --exclude SCHEMA.md web/ "$OUT/Contents/Resources/web/"
 # icon (house style: one Septambres Neau glyph, one colour on one colour)
 ICON=build/AppIcon.iconset; mkdir -p "$ICON"
@@ -36,7 +40,7 @@ cat > "$OUT/Contents/Info.plist" <<PL
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.2</string>
 <key>CFBundleVersion</key><string>3</string>
-<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>LSMinimumSystemVersion</key><string>$MIN</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSMicrophoneUsageDescription</key><string>Tongval luistert als je Nederlands spreekt, om je uitspraak te controleren.</string>

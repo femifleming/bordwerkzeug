@@ -4,7 +4,7 @@
 
 **umleitung** routes, processes and records your computer's sound. It captures any app, or the whole system, and runs it through effects
 and your plug-ins to any output, to a virtual device other apps can use, or to a recorder. It does the jobs of Audio Hijack, Loopback and
-eqMac in one app. **macOS** 14.2 or later (Apple silicon), and since 1.2 **Windows** 10 2004 or later and **Linux** with PipeWire: the same
+eqMac in one app. **macOS** 11 or later, Apple silicon and Intel (capturing apps and the system needs 14.2), and since 1.2 **Windows** 10 2004 or later and **Linux** with PipeWire: the same
 app, the same pages and the same engine; only the layer that talks to each system's audio is its own.
 
 <p align="center"><img src="docs/img/umleitung-0-sessions.png" width="760"></p>
@@ -15,7 +15,7 @@ app, the same pages and the same engine; only the layer that talks to each syste
   `umleitung.app` to Applications.
 - **Windows** (10 version 2004 or later, 64-bit): `umleitung-Windows-setup.exe` (an installer), or `umleitung-Windows.zip` (unzip and
   run `umleitung.exe`). For virtual devices, install a virtual cable as well (see below).
-- **Linux** (x86_64, PipeWire with WirePlumber: Ubuntu 22.10+, Fedora 34+, Debian 12+, Arch …): `umleitung-x86_64.AppImage`
+- **Linux** (x86_64, PipeWire with WirePlumber: Ubuntu 22.04+ (on 22.04 switch to WirePlumber and pipewire-pulse first), Fedora 34+, Debian 12+, Arch …): `umleitung-x86_64.AppImage`
   (`chmod +x` it and run it), or `umleitung-Linux-x86_64.tar.gz` (run `umleitung/umleitung`, or `umleitung/install.sh` for a launcher
   entry). The tarball needs PipeWire's client library and the usual X11 / ALSA / FreeType libraries: on Ubuntu / Debian
   `sudo apt install libpipewire-0.3-0 libfreetype6 libfontconfig1 libx11-6 libxext6 libxrandr2 libxinerama1 libxcursor1 libxi6 libasound2t64`

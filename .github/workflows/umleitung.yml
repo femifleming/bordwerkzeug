@@ -5,10 +5,10 @@ name: umleitung
 on:
   push:
     branches: [main]
-    paths: ['umleitung/**', '.gitmodules', '.github/workflows/umleitung.yml']
+    paths: ['umleitung/**', '.gitmodules', '.github/runs-on-old.sh', '.github/workflows/umleitung.yml']
     tags: ['umleitung-v*']
   pull_request:
-    paths: ['umleitung/**', '.gitmodules', '.github/workflows/umleitung.yml']
+    paths: ['umleitung/**', '.gitmodules', '.github/runs-on-old.sh', '.github/workflows/umleitung.yml']
   workflow_dispatch:
 
 permissions:
@@ -36,6 +36,8 @@ jobs:
           build/umleitung_engine_test_artefacts/Release/umleitung_engine_test
           build/umleitung_fifo_test_artefacts/Release/umleitung_fifo_test
           build/driver/umleitung_driver_test | tail -3
+      - name: both processors, macOS 11.0 and later
+        run: ${{ github.workspace }}/.github/runs-on-old.sh 11.0 build/umleitung_artefacts/Release/umleitung.app/Contents/MacOS/umleitung build/driver/umleitung.driver/Contents/MacOS/umleitung
       - name: Package
         run: |
           mkdir -p dist
@@ -124,14 +126,32 @@ jobs:
       - name: Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build pkg-config libpipewire-0.3-dev \
-            libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
-            libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libglu1-mesa-dev mesa-common-dev \
+          sudo apt-get install -y --no-install-recommends libasound2t64 libfreetype6 libfontconfig1 libx11-6 libxext6 \
+            libxinerama1 libxrandr2 libxcursor1 libxi6 \
             pipewire pipewire-bin wireplumber pipewire-pulse pipewire-alsa pulseaudio-utils dbus-x11 xvfb
-      - name: Build (the app, the checks)
+      # inside Ubuntu 22.04: the oldest with a PipeWire new enough (0.3.48), so the app starts there and on anything later.
+      # The AppImage is put together in there too: the libraries it takes along are then as old as the app
+      - name: Build (the app, the checks, the AppImage)
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --target umleitung umleitung_engine_test umleitung_fifo_test
+          docker run --rm -v "$PWD:/w" -w /w -e DEBIAN_FRONTEND=noninteractive ubuntu:22.04 bash -euc '
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends ca-certificates build-essential cmake ninja-build pkg-config libpipewire-0.3-dev \
+              libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
+              libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libgl1-mesa-dev libglu1-mesa-dev mesa-common-dev \
+              wget file imagemagick > /dev/null
+            cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+            cmake --build build --target umleitung umleitung_engine_test umleitung_fifo_test
+            # the app and its libraries, but the system PipeWire client (it has to match the running PipeWire)
+            wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+            chmod +x linuxdeploy-x86_64.AppImage
+            mkdir -p icons dist && convert Resources/icon.png -resize 256x256 icons/umleitung.png
+            export VERSION=$(sed -n "s/^project(umleitung VERSION \([0-9.]*\).*/\1/p" CMakeLists.txt)
+            ./linuxdeploy-x86_64.AppImage --appimage-extract-and-run --appdir AppDir \
+              -e build/umleitung_artefacts/Release/umleitung -d packaging/linux/umleitung.desktop -i icons/umleitung.png \
+              --exclude-library "libpipewire-0.3.so*" --output appimage
+            mv umleitung-*.AppImage dist/umleitung-x86_64.AppImage'
+          sudo chown -R "$(id -u):$(id -g)" .
+          ../.github/runs-on-old.sh 2.35 build/umleitung_artefacts/Release/umleitung dist/umleitung-x86_64.AppImage
       - name: Check (the engine offline, the drift fifo)
         run: |
           build/umleitung_engine_test_artefacts/Release/umleitung_engine_test
@@ -150,24 +170,14 @@ jobs:
             pactl list short sinks
             timeout 180 xvfb-run -a build/umleitung_artefacts/Release/umleitung --self-test --require-audio --log selftest.log
             code=$?; cat selftest.log; exit $code'
-      - name: Package (AppImage and tarball)
+      - name: Package (tarball; the AppImage is there already)
         run: |
-          v=$(sed -n 's/^project(umleitung VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
           mkdir -p dist stage/umleitung
           cp build/umleitung_artefacts/Release/umleitung stage/umleitung/
           cp packaging/linux/umleitung.desktop packaging/linux/install.sh packaging/linux/INSTALL.txt README.md stage/umleitung/
           cp Resources/icon.png stage/umleitung/umleitung.png
           cp "docs/umleitung Manual.pdf" stage/umleitung/ || true
           tar -C stage -czf dist/umleitung-Linux-x86_64.tar.gz umleitung
-          # the AppImage: the app and its libraries, but the system's PipeWire client (it has to match the running PipeWire)
-          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
-          chmod +x linuxdeploy-x86_64.AppImage
-          mkdir -p icons && cp Resources/icon.png icons/umleitung.png
-          sudo apt-get install -y --no-install-recommends imagemagick >/dev/null && convert icons/umleitung.png -resize 256x256 icons/umleitung.png
-          VERSION=$v ./linuxdeploy-x86_64.AppImage --appimage-extract-and-run --appdir AppDir \
-            -e build/umleitung_artefacts/Release/umleitung -d packaging/linux/umleitung.desktop -i icons/umleitung.png \
-            --exclude-library 'libpipewire-0.3.so*' --output appimage
-          mv umleitung-*.AppImage dist/umleitung-x86_64.AppImage
           cp packaging/linux/INSTALL.txt dist/umleitung-Linux-INSTALL.txt
           ls -la dist
       - uses: actions/upload-artifact@v4

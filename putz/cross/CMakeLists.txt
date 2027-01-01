@@ -14,6 +14,8 @@ project(Putz VERSION ${PUTZ_VERSION} LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+# Windows: the C runtime inside the .exe, so it starts on a PC without the Visual C++ Redistributable
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 if(MSVC)
     add_compile_options(/utf-8)   # sources contain UTF-8 text (· …)
 endif()

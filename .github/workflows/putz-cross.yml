@@ -27,19 +27,32 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libjack-jackd2-dev libfreetype-dev libfontconfig1-dev \
-            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libegl-dev \
-            libgl1-mesa-dev libglu1-mesa-dev mesa-common-dev ninja-build xvfb fonts-dejavu-core libglib2.0-0
+          sudo apt-get install -y libasound2 libfreetype6 libfontconfig1 libx11-6 libxext6 libxinerama1 libxrandr2 libxcursor1 libxi6 \
+            xvfb fonts-dejavu-core libglib2.0-0
 
       # putz/cross is a project of its own: JUCE is the suite's one checkout (the submodule umleitung/JUCE, 9.0.5)
-      - name: Build
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
         shell: bash
         run: |
-          EXTRA=""
-          if [ "$RUNNER_OS" = "Linux" ]; then EXTRA="-G Ninja"; else EXTRA="-A x64"; fi
-          ROOT="$(pwd -W 2>/dev/null || pwd)"   # (on Windows: D:/..., a path CMake reads)
-          cmake -S putz/cross -B build $EXTRA -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$ROOT/umleitung/JUCE"
+          cmake -S putz/cross -B build -A x64 -DJUCE_DIR="$(pwd -W)/umleitung/JUCE"
           cmake --build build --config Release --parallel 4 --target putz_cross
+
+      # inside Ubuntu 20.04, so that it also starts on systems that old (glibc 2.31: Debian 11, Mint 20, ...)
+      - name: Build (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w -e DEBIAN_FRONTEND=noninteractive ubuntu:20.04 bash -euc '
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends ca-certificates make gcc-10 g++-10 pkg-config ninja-build python3-pip \
+              libasound2-dev libfreetype6-dev libfontconfig1-dev libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
+              libxinerama-dev libxrandr-dev libxrender-dev libxi-dev libgl1-mesa-dev libglu1-mesa-dev mesa-common-dev > /dev/null
+            pip3 install -q "cmake<4"
+            export CC=gcc-10 CXX=g++-10
+            cmake -S putz/cross -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR=/w/umleitung/JUCE
+            cmake --build build --target putz_cross'
+          sudo chown -R "$(id -u):$(id -g)" build
+          .github/runs-on-old.sh 2.31 "$(find build -type f -name putz -path '*putz_cross_artefacts*' | head -n 1)"
 
       - name: Self-test and a dry run (nothing of the runner is removed)
         shell: bash

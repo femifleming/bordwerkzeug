@@ -4,13 +4,15 @@
 #           make dev (the app reading web/ straight from this folder: edit a page, cmd-R)
 APP = build/Wirewood.app
 all: $(APP)
-$(APP): app/main.swift app/Info.plist app/icon/AppIcon.icns $(shell find web -type f)
+$(APP): app/main.swift app/Info.plist app/icon/AppIcon.icns $(shell find web -type f ! -name "Icon*")
 	@mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
-	swiftc -O -o $(APP)/Contents/MacOS/Wirewood app/main.swift -framework Cocoa -framework WebKit
+	for a in arm64 x86_64; do swiftc -O -target $$a-apple-macos11.0 -o build/wirewood-$$a app/main.swift -framework Cocoa -framework WebKit || exit 1; done
+	lipo -create build/wirewood-arm64 build/wirewood-x86_64 -output $(APP)/Contents/MacOS/Wirewood
 	cp app/Info.plist $(APP)/Contents/
 	cp app/icon/AppIcon.icns $(APP)/Contents/Resources/
 	rm -rf $(APP)/Contents/Resources/web && cp -R web $(APP)/Contents/Resources/web
-	codesign --force --deep -s - $(APP) 2>/dev/null || true
+	find $(APP) -exec xattr -c {} \; 2>/dev/null || true   # Finder leftovers in web/ make codesign refuse the app
+	codesign --force --deep -s - $(APP)
 install: $(APP)
 	rm -rf /Applications/Wirewood.app && ditto $(APP) /Applications/Wirewood.app
 test:

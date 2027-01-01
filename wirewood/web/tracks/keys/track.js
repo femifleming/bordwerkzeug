@@ -1,12 +1,13 @@
 // keys: typing code faster and more accurately. Touch typing for the symbols code is made of,
 // a keyboard that shows the next finger, and drills of real lines from the other modules.
+import { rx } from '../../core/rx.js';
 import { drillBench, textBench, keysPanel } from './bench.js';
 import { weakest } from './drill.js';
 import { proofBench, golfBench, argvBench } from './bench-deep.js';
 import { deepLessons, deepPuzzles, deepTests } from './lessons-deep.js';
 
 // a command line in an editor: flags, quotes, the marks that join programs
-const SH = { rules: [[/#.*/, 'c'], [/'[^']*'|"(?:\\.|[^"\\])*"/, 's'], [/(?<=\s)--?[\w-]+/, 'v'], [/\|\||&&|[|;&<>]+/, 'p'], [/^\s*[\w./~-]+/m, 'f'], [/\b\d+\b/, 'n']],
+const SH = { rules: [[/#.*/, 'c'], [/'[^']*'|"(?:\\.|[^"\\])*"/, 's'], [rx(String.raw`(?<=\s)--?[\w-]+`), 'v'], [/\|\||&&|[|;&<>]+/, 'p'], [/^\s*[\w./~-]+/m, 'f'], [/\b\d+\b/, 'n']],
   words: ['git', 'status', 'commit', 'diff', 'switch', 'restore', 'make', 'grep', 'find', 'xargs', 'clang', 'uxnasm', 'uxncli', 'gforth', '--oneline', '--stat', '--staged'],
   comment: '#', pairs: '()[]{}""', word: /[^\s]/, balance: false };
 

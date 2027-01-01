@@ -5,6 +5,7 @@
 // A language model is never needed. Where one is used it only puts found passages into a sentence: prompt() writes
 // its question, readAnswer() checks what it says against the passages it was given. A note that looks private never
 // gets into a question.
+import { rx } from './rx.js';
 import { STOP, isComment, plain } from './text.js';
 import { findDates } from './call.js';
 import { secret, closed, CLOSED } from './organise.js';
@@ -431,7 +432,7 @@ export function readAnswer(answer, count) {
   const cited = new Set();
   t = t.replace(/\[(?:source\s*)?(\d+(?:\s*[,;]\s*\d+)*)\]/gi, (m, list) => { const ok = list.split(/[,;]/).map(Number).filter((n) => n >= 1 && n <= count); ok.forEach((n) => cited.add(n)); return ok.map((n) => `[${n}]`).join(''); }).replace(/ +([.,;])/g, '$1').replace(/[ \t]{2,}/g, ' ');
   const none = !t || (/\bnotes do not say\b/i.test(t) && (!cited.size || terms(t.replace(/\[\d+\]/g, ' ').replace(/the notes do not say/i, ' ')).length < 2));
-  const loose = none ? 0 : t.split(/(?<=[.!?](?:\[\d+\])*)\s+(?=[\p{Lu}"'])/u).filter((s) => !/\[\d+\]/.test(s) && terms(s).length > 2).length;
+  const loose = none ? 0 : t.split(rx(String.raw`(?<=[.!?](?:\[\d+\])*)\s+(?=[\p{Lu}"'])`, 'u')).filter((s) => !/\[\d+\]/.test(s) && terms(s).length > 2).length;
   return { text: t, cited: [...cited], none, loose };
 }
 

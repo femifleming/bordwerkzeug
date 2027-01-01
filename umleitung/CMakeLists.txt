@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 # umleitung — an app for routing, capturing, processing and recording sound: virtual devices (like Loopback),
 # app / system capture with effects, plug-ins and a recorder (like Audio Hijack), a system-wide eq (like eqMac),
-# in the Luftlinie look. macOS 14.2 or later (process taps); since 1.2 also Windows 10 2004+ (WASAPI process
+# in the Luftlinie look. macOS 11 or later (capturing apps needs 14.2: process taps); since 1.2 also Windows 10 2004+ (WASAPI process
 # loopback) and Linux (PipeWire). Its own repository (it was part of the faltung suite until 1.1).
 project(umleitung VERSION 1.3.0 LANGUAGES C CXX)
 if(APPLE)
@@ -11,9 +11,11 @@ endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_OSX_DEPLOYMENT_TARGET "14.2" CACHE STRING "" FORCE)
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "" FORCE)
+# Windows: the C runtime inside the .exe, so it starts on a PC without the Visual C++ Redistributable
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 if(NOT CMAKE_OSX_ARCHITECTURES)
-    set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "" FORCE)
+    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "" FORCE)
 endif()
 
 # JUCE: the submodule (git submodule update --init), or -DUMLEITUNG_JUCE=path

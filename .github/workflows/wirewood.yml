@@ -5,10 +5,10 @@ name: wirewood
 on:
   push:
     branches: [main]
-    paths: ['wirewood/**', '.github/workflows/wirewood.yml']
+    paths: ['wirewood/**', '.github/runs-on-old.sh', '.github/workflows/wirewood.yml']
     tags: ['wirewood-v*']
   pull_request:
-    paths: ['wirewood/**', '.github/workflows/wirewood.yml']
+    paths: ['wirewood/**', '.github/runs-on-old.sh', '.github/workflows/wirewood.yml']
   workflow_dispatch:
 
 permissions:
@@ -40,6 +40,8 @@ jobs:
             [ "$(tail -1 $f)" = "exit 0" ] && grep -q '^ok' $f || { fail=1; tail -3 $f; }
           done
           exit $fail
+      - name: both processors, macOS 11.0 and later
+        run: ${{ github.workspace }}/.github/runs-on-old.sh 11.0 build/Wirewood.app/Contents/MacOS/Wirewood
       - name: package
         run: ditto -c -k --keepParent build/Wirewood.app Wirewood-macOS.zip
       - uses: actions/upload-artifact@v4
@@ -85,6 +87,8 @@ jobs:
             echo "== $t $(grep -c '^ok' st-$t.txt) ok, $(grep -c '^FAIL' st-$t.txt) failed"; grep '^FAIL' st-$t.txt || true
           done
           exit $fail
+      - name: runs on Ubuntu 22.04 (glibc 2.35) and later (the web view of Tauri 2 is in no older one)
+        run: ${{ github.workspace }}/.github/runs-on-old.sh 2.35 desktop/target/release/bundle/appimage/*.AppImage
       - uses: actions/upload-artifact@v4
         with:
           name: Wirewood-linux

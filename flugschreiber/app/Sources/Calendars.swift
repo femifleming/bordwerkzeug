@@ -51,7 +51,7 @@ final class Calendars {
     func ask(_ reply: @escaping Reply) {
         if let file { work.async { file.ask(); self.told(); DispatchQueue.main.async { reply(["permission": file.permission]) } }; return }
         let asker = EKEventStore()
-        asker.requestFullAccessToEvents { _, error in
+        let answered: EKEventStoreRequestAccessCompletionHandler = { _, error in
             self.work.async {
                 _ = asker                                  // the store has to live until it has its answer
                 _ = self.kind                              // and a fresh one is made now that it may read
@@ -60,6 +60,7 @@ final class Calendars {
                 DispatchQueue.main.async { reply(out) }
             }
         }
+        if #available(macOS 14, *) { asker.requestFullAccessToEvents(completion: answered) } else { asker.requestAccess(to: .event, completion: answered) }
     }
 
     func run(_ cmd: String, _ args: Dict, _ reply: @escaping Reply) {

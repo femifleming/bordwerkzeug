@@ -66,6 +66,13 @@ fn serve(req: Request<Vec<u8>>) -> Response<Vec<u8>> {
         let v: Value = serde_json::from_slice(req.body()).unwrap_or(Value::Null);
         let name = v.get("name").and_then(|x| x.as_str()).unwrap_or("");
         let args = v.get("args").and_then(|x| x.as_object()).cloned().unwrap_or_else(Map::new);
+        // floating window: the page's top bar moves it (one press) or toggles full screen (double press)
+        if name == "window.drag" || name == "window.zoom" {
+            if let Some(w) = APP.get().and_then(|a| a.get_webview_window("main")) {
+                let _ = if name == "window.drag" { w.start_dragging() } else { w.set_fullscreen(!w.is_fullscreen().unwrap_or(false)) };
+            }
+            return respond(200, "application/json", b"{\"ok\":true}".to_vec());
+        }
         let out = if name.is_empty() { json!({"ok": false, "error": "bad request"}) } else { api::api(name, &args) };
         return respond(200, "application/json", serde_json::to_vec(&out).unwrap_or_default());
     }
@@ -158,12 +165,15 @@ fn main() {
             });
 
             let url = format!("{}/index.html{}", origin(), start);
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(url.parse().expect("url")))
+            let boot = format!("{boot}window.WIREWOOD_THEME = {};\n", api::theme_text());
+            let win = WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(url.parse().expect("url")))
                 .title("Wirewood")
+                .decorations(false)
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(1000.0, 680.0)
                 .background_color(tauri::window::Color(10, 10, 10, 255))
                 .center()
+                .disable_drag_drop_handler()   // the page takes a dropped theme file itself
                 .initialization_script(&boot)
                 .on_navigation(|u| {
                     let local = u.scheme() == "wirewood" || u.host_str() == Some("wirewood.localhost");
@@ -171,6 +181,10 @@ fn main() {
                     true
                 })
                 .build()?;
+            let page = win.clone();
+            win.on_window_event(move |ev| if let tauri::WindowEvent::Focused(true) = ev {   // the shared theme may have been changed in another app
+                let _ = page.eval(&format!("window.BordThemes && BordThemes.got && BordThemes.got({})", api::theme_text()));
+            });
             Ok(())
         })
         .build(tauri::generate_context!())

@@ -5,10 +5,10 @@ name: flugschreiber
 on:
   push:
     branches: [main]
-    paths: ['flugschreiber/**', '.github/workflows/flugschreiber.yml']
+    paths: ['flugschreiber/**', '.github/runs-on-old.sh', '.github/workflows/flugschreiber.yml']
     tags: ['flugschreiber-v*']
   pull_request:
-    paths: ['flugschreiber/**', '.github/workflows/flugschreiber.yml']
+    paths: ['flugschreiber/**', '.github/runs-on-old.sh', '.github/workflows/flugschreiber.yml']
   workflow_dispatch:
 
 permissions:
@@ -30,6 +30,8 @@ jobs:
         run: for t in tests/unit.mjs tests/*.test.mjs; do node "$t" || exit 1; done
       - name: build Flugschreiber.app
         run: ./build.sh
+      - name: both processors, macOS 11.0 and later
+        run: ${{ github.workspace }}/.github/runs-on-old.sh 11.0 build/Flugschreiber.app/Contents/MacOS/Flugschreiber
       - name: package
         run: ditto -c -k --keepParent build/Flugschreiber.app Flugschreiber-macOS.zip
       - uses: actions/upload-artifact@v4
@@ -72,6 +74,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: selftest-linux, path: "${{ runner.temp }}/flug/*.log", if-no-files-found: ignore }
+      - name: runs on Ubuntu 22.04 (glibc 2.35) and later (the web view of Tauri 2 is in no older one)
+        run: ${{ github.workspace }}/.github/runs-on-old.sh 2.35 desktop/target/release/bundle/appimage/*.AppImage
       - uses: actions/upload-artifact@v4
         with:
           name: Flugschreiber-linux

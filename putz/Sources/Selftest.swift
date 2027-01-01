@@ -128,7 +128,7 @@ enum Shots {
 
     static func mount<V: View>(_ view: V, dark: Bool, size: CGSize) -> NSWindow {
         let host = NSHostingView(rootView: view.frame(minWidth: 1040, maxWidth: .infinity, minHeight: 680, maxHeight: .infinity))
-        host.sizingOptions = []
+        if #available(macOS 13, *) { host.sizingOptions = [] }
         host.frame = NSRect(origin: .zero, size: size)
         let win = NSWindow(contentRect: host.frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                            backing: .buffered, defer: false)

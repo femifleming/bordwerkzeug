@@ -43,7 +43,8 @@ const moving = {
       ['<code>cd field</code> first.'], { files: REC }),
     t(`<p>A <b>path</b> names a place. One starting with <code>/</code> is <b>absolute</b>: it begins at the top of the
       disk and means the same from anywhere. Without the slash it is <b>relative</b>: it begins where you stand.
-      <code>~</code> is short for your home folder, and <code>..</code> can sit inside a path.</p>`,
+      <code>~</code> is short for your home folder, and <code>..</code> can sit inside a path. A single dot,
+      <code>.</code>, means the folder you are in now.</p>`,
       'You start inside <code>park</code>. Go to <code>station</code> in one command.', 'cd ../station',
       r => r.cwd === '/Users/you/field/station' && r.runs.length === 1 ? true : 'One cd, from a fresh start (press "start over"). You are in ' + r.cwd + '.',
       ['Up one, then down into station: <code>../station</code>.'], { files: REC, cwd: '~/field/park' }),
@@ -129,7 +130,8 @@ const words = {
       'Print the sentence <code>$HOME is /Users/you</code> with one echo, the first part literally and the second from the variable.',
       `echo '$HOME is' "$HOME"`, r => gave(r, '$HOME is /Users/you') && ran(r, /\$HOME.*\$HOME/) ? true : 'You need $HOME twice: once protected, once not.',
       ['Single quotes stop the swap.', `<code>echo '$HOME is' "$HOME"</code>`]),
-    q(`<p>You want <code>find</code> to receive the pattern <code>*.wav</code> itself.</p>`, 'How do you write it?',
+    q(`<p>You want <code>find</code> to receive the pattern <code>*.wav</code> itself. (<code>find . -name</code> searches
+      from <code>.</code>, the folder you are in, for names that match.)</p>`, 'How do you write it?',
       ['find . -name *.wav', 'find . -name "*.wav"', 'find . -name $*.wav'], 1,
       'Quoted, the star reaches find. Bare, the shell swaps it first for whatever matches in the current folder.',
       { 0: 'It may seem to work when nothing matches here, and then fail in another folder.' }),
@@ -142,8 +144,10 @@ const pipes = {
     t(`<p><code>grep word file</code> prints only the lines that contain the word.</p>`, 'Show the takes from the park.',
       'grep park log.csv', r => gave(r, 'park,rain,30\npark,birds,45\npark,rain,18') ? true : 'Only the lines with park.',
       ['<code>grep park log.csv</code>'], { files: { '~/log.csv': LOG } }),
-    t(`<p>A <b>pipe</b>, <code>|</code>, feeds what one program prints into the next one. Each does a small job:
-      <code>grep rain log.csv | wc -l</code> finds, then counts.</p>`, 'Count the takes from the station.', 'grep station log.csv | wc -l',
+    t(`<p>A <b>pipe</b> is the upright bar <code>|</code> (shift and backslash on most keyboards). It sits between two
+      commands. What the left one prints does not go to the screen: it becomes the input of the right one.
+      <code>grep rain log.csv | wc -l</code> finds the rain lines, and wc counts them. Only the last program in the line
+      prints to the screen.</p>`, 'Count the takes from the station.', 'grep station log.csv | wc -l',
       r => r.runs.some(x => /\|/.test(x.line) && x.out.trim() === '2') ? true : 'Pipe grep into wc -l: the answer is one number.',
       ['grep first, then <code>| wc -l</code>'], { files: { '~/log.csv': LOG } }),
     t(`<p><code>&gt;</code> sends the output into a file instead of the screen, replacing what was there.
@@ -151,9 +155,20 @@ const pipes = {
       'grep park log.csv > park.csv\ngrep yard log.csv >> park.csv',
       r => (r.m.text('~/park.csv') || '') === 'park,rain,30\npark,birds,45\npark,rain,18\nyard,wind,5\n' ? true : 'park.csv should hold three park lines and then the yard line.',
       ['The second command uses two arrows.'], { files: { '~/log.csv': LOG } }),
-    t(`<p><code>sort</code> puts lines in order. <code>uniq -c</code> squashes neighbouring repeats and counts them, so sort
-      first. <code>sort -rn</code> sorts by number, biggest first. <code>cut -d, -f1</code> keeps the first field of each
-      line, cutting at commas.</p>`, 'Print how many takes each place has, the busiest first.',
+    t(`<p>This line has four programs joined by pipes, so read it left to right, one program at a time:</p>
+      <pre>cut -d, -f1 log.csv | sort | uniq -c | sort -rn</pre>
+      <p><code>cut</code> keeps part of each line. <code>-d</code> names the character to cut at, and the character comes
+      straight after it: in <code>-d,</code> the comma is that character, not punctuation. <code>-f1</code> keeps field 1,
+      the part before the first comma. So <code>park,rain,30</code> becomes <code>park</code>.</p>
+      <p><code>sort</code> puts the lines in alphabetical order, so the same places end up next to each other.</p>
+      <p><code>uniq</code> squashes a run of identical lines that sit next to each other into one. It only compares
+      neighbours, which is why sort comes first. <code>-c</code> (count) writes how many there were in front of each:
+      <code>3 park</code>.</p>
+      <p><code>sort</code> once more, with two flags written together. <code>-n</code> sorts by number, so 10 comes after
+      9 instead of after 1. <code>-r</code> reverses the order, biggest first. <code>-rn</code> is the same as
+      <code>-r -n</code>.</p>
+      <p>Build it up: run the first part alone, look at what it prints, then add the next <code>| ...</code> and run it
+      again.</p>`, 'Print how many takes each place has, the busiest first.',
       'cut -d, -f1 log.csv | sort | uniq -c | sort -rn', r => gave(r, '3 park\n2 station\n1 yard') ? true : 'I want: 3 park, 2 station, 1 yard, one a line.',
       ['Start: <code>cut -d, -f1 log.csv | sort</code>', 'Then <code>| uniq -c | sort -rn</code>'], { files: { '~/log.csv': LOG } }),
     q(`<p>A tempting line: <code>sort log.csv &gt; log.csv</code></p>`, 'What is in log.csv afterwards?',
@@ -166,20 +181,31 @@ const pipes = {
 const text = {
   id: 'columns', title: 'cut, sed and awk', minutes: 11, bench: 'term', blurb: 'work on columns and rewrite lines',
   steps: [
-    t(`<p>The file has three columns: place, sound, seconds. <code>sort -t, -k3 -n</code> sorts by the third one as a number
-      (<code>-t,</code> says fields are split by commas).</p>`, 'Print the longest take only.', 'sort -t, -k3 -n log.csv | tail -n 1',
+    t(`<p>The file has three columns: place, sound, seconds. <code>sort -t, -k3 -n</code> sorts by the third one as a number.
+      <code>-t,</code> says the fields are split at commas (the comma after <code>-t</code> is the character, as with
+      cut's <code>-d,</code>). <code>-k3</code> says to sort by field 3, the key. <code>-n</code> compares numbers.</p>`, 'Print the longest take only.', 'sort -t, -k3 -n log.csv | tail -n 1',
       r => gave(r, 'station,trains,61') ? true : 'One line: the take with the most seconds.', ['Sort, then take the tail.'], { files: { '~/log.csv': LOG } }),
-    t(`<p><code>sed 's/old/new/' file</code> prints the file with the first <i>old</i> on each line replaced. Add
-      <code>g</code> at the end for every one. The file itself is not changed.</p>`,
+    t(`<p><code>sed 's/old/new/' file</code> prints the file with the first <i>old</i> on each line replaced. The
+      <code>s</code> stands for substitute, and the slashes separate what to find from what to put in. Add
+      <code>g</code> (global) after the last slash to replace every one on the line. The single quotes keep the shell from
+      touching any of it. The file itself is not changed.</p>`,
       'Print the log with <code>park</code> renamed to <code>marsh</code>, saved as <code>new.csv</code>.', `sed 's/park/marsh/' log.csv > new.csv`,
       r => (r.m.text('~/new.csv') || '') === LOG.replace(/park/g, 'marsh') && r.m.text('~/log.csv') === LOG ? true : 'new.csv needs marsh where log.csv says park, and log.csv stays as it was.',
       [`<code>sed 's/park/marsh/' log.csv &gt; new.csv</code>`], { files: { '~/log.csv': LOG } }),
     t(`<p><code>awk</code> is a tiny language for columns. It runs your rule on every line, with <code>$1</code>,
-      <code>$2</code> for the fields. <code>-F,</code> splits at commas.</p>
-      <p><code>awk -F, '$3 &gt; 20 {print $2}'</code> means: where the third field is over 20, print the second.</p>`,
+      <code>$2</code> for the fields. <code>-F,</code> splits at commas (again the comma is the character to split at).</p>
+      <p><code>awk -F, '$3 &gt; 20 {print $2}'</code> means: where the third field is over 20, print the second.
+      A rule is a test followed by an action in braces <code>{ }</code>. Here the braces belong to awk and simply hold
+      what to do.</p>
+      <p>The single quotes matter. They hand the whole rule to awk untouched, so <code>$3</code> is awk's field and not a
+      shell variable, and <code>&gt;</code> means "greater than" and not "write to a file". Without quotes the shell would
+      also treat braces its own way: <code>echo take{1,2}</code> becomes <code>echo take1 take2</code>, which is called
+      brace expansion.</p>`,
       'Print the sounds (second field) of takes longer than 40 seconds.', `awk -F, '$3 > 40 {print $2}' log.csv`,
       r => gave(r, 'birds\ntrains') ? true : 'Expected birds and trains, nothing else.', ['Change the number in the example.'], { files: { '~/log.csv': LOG } }),
-    t(`<p>awk can keep a total in a variable of its own, and an <code>END</code> rule runs after the last line.</p>`,
+    t(`<p>awk can keep a total in a variable of its own. A rule with no test runs on every line, and
+      <code>total += $3</code> means add field 3 to what total holds. An <code>END</code> rule runs once, after the last
+      line.</p>`,
       'Add up all the seconds in the log and print the total.', `awk -F, '{total += $3} END {print total}' log.csv`,
       r => gave(r, '171') ? true : 'One number: all the third fields added.', [`<code>'{total += $3} END {print total}'</code>`], { files: { '~/log.csv': LOG } }),
   ],
@@ -202,8 +228,10 @@ const finding = {
       'Delete every <code>.tmp</code> file under <code>field</code>.', `find field -name '*.tmp'\nfind field -name '*.tmp' -delete`,
       r => r.m.has('~/field/station/hum.tmp') || r.m.has('~/field/park/old/test.tmp') ? 'There are still .tmp files.' : r.m.has('~/field/station/hum.wav') && r.m.has('~/field/notes.txt') ? true : 'Something else is gone too. Start over.',
       [`Add <code>-delete</code> at the very end.`], { files: DEEP }),
-    t(`<p><code>xargs</code> turns incoming lines into arguments of another command. File names with spaces would be cut
-      apart, so pair <code>find -print0</code> with <code>xargs -0</code>: names are then separated by an invisible zero.</p>`,
+    t(`<p><code>xargs</code> reads what comes in through the pipe and adds it as arguments to another command:
+      <code>... | xargs wc -l</code> runs <code>wc -l</code> with every name on the end. File names with spaces would be
+      cut apart, so pair <code>find -print0</code> with <code>xargs -0</code>: names are then separated by an invisible
+      zero character instead of a new line.</p>`,
       'Use find and xargs to count the lines of every <code>.wav</code> with <code>wc -l</code>.', `find field -name '*.wav' -print0 | xargs -0 wc -l`,
       r => r.runs.some(x => /xargs/.test(x.line) && !x.err && /late night\.wav/.test(x.out) && /3 total/.test(x.out)) ? true : 'wc should list all three, the spaced name included, with no complaint.',
       [`<code>find … -print0 | xargs -0 wc -l</code>`], { files: DEEP }),

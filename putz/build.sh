@@ -5,9 +5,14 @@ cd "${0:A:h}"
 APP=build/putz.app
 rm -rf $APP
 mkdir -p $APP/Contents/MacOS $APP/Contents/Resources/fonts
-swiftc -O -swift-version 5 -target arm64-apple-macos14.0 \
-    -parse-as-library -module-name putz \
-    -o $APP/Contents/MacOS/putz Sources/*.swift -lsqlite3
+MIN=12.0   # the oldest macOS it runs on; both kinds of processor in one program
+for A in arm64 x86_64; do
+  swiftc -O -swift-version 5 -target $A-apple-macos$MIN \
+      -parse-as-library -module-name putz \
+      -o build/putz-$A Sources/*.swift -lsqlite3
+done
+lipo -create build/putz-arm64 build/putz-x86_64 -output $APP/Contents/MacOS/putz
+rm build/putz-arm64 build/putz-x86_64
 cp Resources/fonts/*.ttf $APP/Contents/Resources/fonts/
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns $APP/Contents/Resources/
 cat > $APP/Contents/Info.plist <<EOF
@@ -22,7 +27,7 @@ cat > $APP/Contents/Info.plist <<EOF
   <key>CFBundleShortVersionString</key><string>1.6.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSMinimumSystemVersion</key><string>$MIN</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSAppleEventsUsageDescription</key><string>putz asks System Events for your login items and the Finder to remove apps installed by a package.</string>

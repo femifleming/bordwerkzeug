@@ -44,7 +44,14 @@ function topbar() {
     const n = progress.streak();
     streakEl.className = 'streak' + (n ? ' on' : ''); streakEl.textContent = (n ? '◉ ' : '○ ') + n + (n === 1 ? ' day' : ' days');
   });
-  return h('header', { class: 'top' },
+  return h('header', {
+      class: 'top',
+      // floating window (no title bar): an empty part of the bar moves the window, a double press toggles full screen
+      onmousedown: e => {
+        if (e.button !== 0 || e.target.closest('a,button,input,select,textarea')) return;
+        e.preventDefault(); api(e.detail >= 2 ? 'window.zoom' : 'window.drag');
+      },
+    },
     h('a', { href: '#/', class: 'brand' }, 'Wirewood'),
     h('nav', {},
       h('a', { href: '#/' }, 'the route'),
@@ -278,6 +285,12 @@ function lessonView(t, lesson, { onDone, title, crumbs } = {}) {
       else if (ed) { ed.value = s.solution; if (!globalThis.WIREWOOD_TEST) try { localStorage.setItem(saved(i), s.solution); } catch (e) {} }
       toast('there it is: run it, then change something');
     } }, 'show me'));
+    // start over: the step as it first opened (starting code, fresh bench). Skipped when the bench has its own.
+    if (s.check && ![...benchEl.querySelectorAll('button')].some(b => b.textContent.trim() === 'start over'))
+      helpers.append(h('button', { class: 'btn ghost', onclick: () => {
+        try { localStorage.removeItem(saved(i)); } catch (e) {}
+        show(i);
+      } }, 'start over'));
     kids.push(helpers, h('div', { class: 'step-nav' },
       i > 0 ? h('button', { class: 'btn ghost', onclick: () => show(i - 1) }, '← back') : h('span'), nextBtn));
     story.replaceChildren(...kids);

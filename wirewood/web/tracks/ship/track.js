@@ -6,6 +6,7 @@
 // no real git, no network, no devices. The examples are the owner's own: Neurosonde's CI and its
 // Windows stack crash, the one Homebrew tap, the UNIQLO screen saver and its Fire tablet kiosk,
 // the Kindle Wake Clock.
+import { rx } from '../../core/rx.js';
 import { FURTHER_GIT } from './lessons-git.js';
 import { RELEASING } from './lessons-release.js';
 import { gitBench, yamlBench, ciBench, flakyBench, jsBench, caskBench, deviceBench, boxBench, innoBench, pipeBench } from './benches.js';
@@ -17,14 +18,14 @@ import { bumpVersion, compareVersions } from './cask.js';
 // ------------------------------------------------------------------ the editor's colours for this module's languages
 
 const SH = {
-  rules: [[/#.*/, 'c'], [/"(?:\\.|[^"\\])*"|'[^']*'/, 's'], [/(?<![\w.-])(?:git|gh|adb|echo|cat|ls|rm|mv|cp|zip|shasum|touch|mkdir|brew|codesign|xattr)(?=\s|$)/, 'k'],
+  rules: [[/#.*/, 'c'], [/"(?:\\.|[^"\\])*"|'[^']*'/, 's'], [rx(String.raw`(?<![\w.-])(?:git|gh|adb|echo|cat|ls|rm|mv|cp|zip|shasum|touch|mkdir|brew|codesign|xattr)(?=\s|$)`), 'k'],
     [/\b(?:init|status|add|commit|log|diff|show|branch|switch|checkout|merge|tag|remote|push|pull|fetch|restore|repo|release|create|edit|install|uninstall|shell|devices|settings|put|get|am|start|input|keyevent|getprop)\b/, 'f'],
-    [/(?<=\s)--?[\w-]+/, 'v'], [/>>?/, 'p'], [/\b\d+(?:\.\d+)*\b/, 'n']],
+    [rx(String.raw`(?<=\s)--?[\w-]+`), 'v'], [/>>?/, 'p'], [/\b\d+(?:\.\d+)*\b/, 'n']],
   words: ['git init', 'git status', 'git add', 'git commit -m', 'git commit -am', 'git log --oneline', 'git diff', 'git branch', 'git switch', 'git switch -c', 'git merge', 'git tag', 'git remote add origin', 'git push', 'git push -u origin main', 'git pull', 'gh repo create', 'gh release create', 'adb install -r', 'adb uninstall', 'adb push', 'adb shell'],
   comment: '#', pairs: '""\'\'', balance: false, word: /[\w.\-/]/,
 };
 const YAML = {
-  rules: [[/#.*/, 'c'], [/\$\{\{[^}]*\}\}/, 'm'], [/"(?:\\.|[^"\\])*"|'[^']*'/, 's'], [/(?<=^|\n)\s*(?:- )?[\w.-]+(?=:(?:\s|$))/, 'f'], [/(?<=^|\n)\s*-(?=\s)/, 'p'],
+  rules: [[/#.*/, 'c'], [/\$\{\{[^}]*\}\}/, 'm'], [/"(?:\\.|[^"\\])*"|'[^']*'/, 's'], [rx(String.raw`(?<=^|\n)\s*(?:- )?[\w.-]+(?=:(?:\s|$))`), 'f'], [rx(String.raw`(?<=^|\n)\s*-(?=\s)`), 'p'],
     [/\b(?:true|false|null)\b/, 'k'], [/\b\d+(?:\.\d+)?\b/, 'n'], [/[|>]-?$/, 'p']],
   words: ['name:', 'on:', 'push:', 'pull_request:', 'workflow_dispatch:', 'branches:', 'tags:', 'jobs:', 'runs-on:', 'steps:', 'uses:', 'run:', 'with:', 'needs:', 'if:', 'strategy:', 'matrix:', 'include:', 'fail-fast:', 'ubuntu-latest', 'macos-latest', 'windows-latest', 'actions/checkout@v4', 'actions/upload-artifact@v4', 'actions/download-artifact@v4', 'softprops/action-gh-release@v2', 'startsWith(github.ref, \'refs/tags/v\')', 'matrix.os', 'runner.os'],
   comment: '#', pairs: '""\'\'[]{}', balance: false, word: /[\w.\-/@:]/,
@@ -35,7 +36,7 @@ const CMAKE = {
   comment: '#', pairs: '()""', word: /[\w${}]/,
 };
 const RUBY = {
-  rules: [[/#(?!\{).*/, 'c'], [/"(?:\\.|[^"\\])*"|'[^']*'/, 's'], [/\b(?:cask|do|end)\b/, 'k'], [/(?<=^|\n)\s*[a-z_0-9]+(?=\s)/, 'f'], [/:[a-z_]+/, 'v'], [/\b\d+(?:\.\d+)*\b/, 'n']],
+  rules: [[/#(?!\{).*/, 'c'], [/"(?:\\.|[^"\\])*"|'[^']*'/, 's'], [/\b(?:cask|do|end)\b/, 'k'], [rx(String.raw`(?<=^|\n)\s*[a-z_0-9]+(?=\s)`), 'f'], [/:[a-z_]+/, 'v'], [/\b\d+(?:\.\d+)*\b/, 'n']],
   words: ['cask', 'version', 'sha256', 'url', 'name', 'desc', 'homepage', 'app', 'vst3_plugin', 'audio_unit_plugin', 'screen_saver', 'depends_on macos:', 'zap trash:', 'livecheck do', 'end', '#{version}'],
   comment: '#', pairs: '""', balance: false,
 };

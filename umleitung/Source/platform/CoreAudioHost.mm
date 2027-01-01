@@ -430,7 +430,7 @@ struct CoreAudioHost::Impl
         return v;
     }
 
-    static CATapDescription* describe (const TapSpec& s, const std::vector<AudioObjectID>& objects)
+    API_AVAILABLE (macos (14.2)) static CATapDescription* describe (const TapSpec& s, const std::vector<AudioObjectID>& objects)
     {
         NSMutableArray<NSNumber*>* list = [NSMutableArray array];
         for (auto o : objects) [list addObject: @(o)];
@@ -472,6 +472,7 @@ struct CoreAudioHost::Impl
     void checkTapTracking()
     {
         if (! isRunning) return;
+        if (@available (macOS 14.2, *)) {} else return;   // no taps before that
         auto procs = rawProcesses();
         bool rebuild = false;
         for (size_t i = 0; i < taps.size() && i < cfg.taps.size(); ++i)

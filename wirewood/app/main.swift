@@ -10,6 +10,7 @@
 //   Wirewood --selftest               run every track's checks, print them, quit (exit 1 if any fail)
 import Cocoa
 import WebKit
+import UniformTypeIdentifiers
 
 // ------------------------------------------------------------------ places on disk
 
@@ -378,6 +379,18 @@ let er301Lock = NSLock()   // one emulator and one build at a time
 func b64(_ d: Data) -> String { d.base64EncodedString() }
 
 /// Every request from the pages: name + arguments in, a JSON-able dictionary out.
+/// the colour theme all Bordwerkzeug apps share (kit/themes/THEMES.md): the page reads it, this only carries the text.
+/// A test run has none, unless it is given a folder of its own.
+let themeFile: URL? = {
+    if let t = ProcessInfo.processInfo.environment["BORDWERKZEUG_THEME_DIR"], !t.isEmpty { return URL(fileURLWithPath: t, isDirectory: true).appendingPathComponent("theme.svg") }
+    return quietRun || e2eMode ? nil : home.appendingPathComponent("Library/Application Support/bordwerkzeug/theme.svg")
+}()
+func themeText() -> String {   // as a JavaScript string
+    guard let f = themeFile, let n = (try? FileManager.default.attributesOfItem(atPath: f.path))?[.size] as? Int, n <= 65536, let d = try? Data(contentsOf: f),
+          let j = try? JSONSerialization.data(withJSONObject: String(decoding: d, as: UTF8.self), options: .fragmentsAllowed) else { return "''" }
+    return String(decoding: j, as: UTF8.self)
+}
+
 func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
     switch name {
 
@@ -392,6 +405,17 @@ func api(_ name: String, _ a: [String: Any]) -> [String: Any] {
             try? d.write(to: f, options: .atomic); return ["ok": true]
         }
         return ["ok": false]
+
+    case "theme.save":    // {text}: the shared theme; empty: back to each app's own look
+        guard let f = themeFile else { return ["ok": true] }
+        let text = a["text"] as? String ?? ""
+        do {
+            if text.isEmpty { if FileManager.default.fileExists(atPath: f.path) { try FileManager.default.removeItem(at: f) }; return ["ok": true] }
+            guard text.utf8.count <= 65536 else { return ["ok": false] }
+            try FileManager.default.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: f, options: .atomic)
+            return ["ok": true]
+        } catch { return ["ok": false, "error": error.localizedDescription] }
 
     case "file.save":     // your creations: ~/Documents/Wirewood/<name>
         guard let n = a["name"] as? String, !n.contains(".."), let t = a["text"] as? String else { return ["ok": false] }
@@ -873,6 +897,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         guard let o = m.body as? [String: Any], let name = o["name"] as? String else { replyHandler(nil, "bad request"); return }
         let args = o["args"] as? [String: Any] ?? [:]
+        // floating window: the page's top bar moves it (one press) or toggles full screen (double press)
+        if name == "window.drag" { dragWindow(m.webView?.window); replyHandler(["ok": true], nil); return }
+        if name == "window.zoom" { m.webView?.window?.toggleFullScreen(nil); replyHandler(["ok": true], nil); return }
         DispatchQueue.global(qos: .userInitiated).async {
             let r = api(name, args)
             DispatchQueue.main.async { replyHandler(r, nil) }
@@ -907,11 +934,12 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         let cfg = WKWebViewConfiguration()
         cfg.setURLSchemeHandler(pages, forURLScheme: "wirewood")
         // the end-to-end test keeps its own web storage (it must outlive a restart), so a run that is stopped halfway can't touch your editor text
-        if e2eMode { cfg.websiteDataStore = WKWebsiteDataStore(forIdentifier: UUID(uuidString: "E2E00000-0000-4000-8000-00000000000\(e2ePart)")!) }
+        if e2eMode, #available(macOS 14, *) { cfg.websiteDataStore = WKWebsiteDataStore(forIdentifier: UUID(uuidString: "E2E00000-0000-4000-8000-00000000000\(e2ePart)")!) }
         cfg.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "api")
         cfg.mediaTypesRequiringUserActionForPlayback = []
         let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "").filter { $0.isNumber || $0 == "." }
         cfg.userContentController.addUserScript(WKUserScript(source: "window.WIREWOOD_VERSION = '\(version)';", injectionTime: .atDocumentStart, forMainFrameOnly: true))   // shown in the strip along the bottom
+        cfg.userContentController.addUserScript(WKUserScript(source: "window.WIREWOOD_THEME = \(themeText());", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if e2eMode { cfg.userContentController.addUserScript(WKUserScript(source: "window.WIREWOOD_E2E = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         if shot != nil {                 // a screenshot is silent: the page turns its own volume to nothing (see core/app.js)
             cfg.userContentController.addUserScript(WKUserScript(source: "window.WIREWOOD_SHOT = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -926,8 +954,9 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         if #available(macOS 13.3, *) { web.isInspectable = true }
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
-                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = "Wirewood"
+        floating(window)
         window.minSize = NSSize(width: 1000, height: 680)
         window.contentView = web
         window.backgroundColor = NSColor(red: 0.02, green: 0.02, blue: 0.02, alpha: 1)
@@ -947,8 +976,16 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         if !quietRun { NSApp.activate(ignoringOtherApps: true) }
     }
 
+    /// back from another app, or the page loaded again: the shared theme may have been changed there
+    func readTheme() { if themeFile != nil && !quietRun { web?.evaluateJavaScript("window.BordThemes && BordThemes.got && BordThemes.got(\(themeText()))") } }
+    func applicationDidBecomeActive(_ n: Notification) { readTheme() }
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        let p = NSOpenPanel(); p.allowedContentTypes = [.svg]   // (a theme file: the only thing a page asks for)
+        p.begin { completionHandler($0 == .OK ? p.urls : nil) }
+    }
+
     func webView(_ w: WKWebView, didFinish nav: WKNavigation!) {
-        guard let out = shot else { return }
+        guard let out = shot else { readTheme(); return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             let c = WKSnapshotConfiguration()
             w.takeSnapshot(with: c) { img, _ in
@@ -1000,11 +1037,37 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         view.addItem(withTitle: "Reload", action: #selector(reload), keyEquivalent: "r")
         view.addItem(withTitle: "Show My Files", action: #selector(showFiles), keyEquivalent: "")
         viewItem.submenu = view
+        let winItem = NSMenuItem(); main.addItem(winItem)
+        let wm = NSMenu(title: "Window")
+        wm.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        wm.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        wm.addItem(withTitle: "Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f").keyEquivalentModifierMask = [.control, .command]
+        winItem.submenu = wm
+        NSApp.windowsMenu = wm
         NSApp.mainMenu = main
     }
     @objc func goHome() { web.evaluateJavaScript("location.hash = '#/'") }
     @objc func reload() { web.reload() }
     @objc func showFiles() { NSWorkspace.shared.open(documents) }
+}
+
+// Floating window: no title bar and no window buttons. The window stays .titled so it keeps focus, resizing,
+// ⌘M and full screen; the whole title bar view is hidden so the page's top bar has no dead strip under it.
+func floating(_ w: NSWindow) {
+    w.titleVisibility = .hidden
+    w.titlebarAppearsTransparent = true
+    let hide = { w.standardWindowButton(.closeButton)?.superview?.superview?.isHidden = true }
+    hide()
+    _ = NotificationCenter.default.addObserver(forName: NSWindow.didExitFullScreenNotification, object: w, queue: .main) { _ in hide() }   // AppKit shows the bar again after full screen
+}
+
+// The page asks for this on a mouse-down in an empty part of its top bar: hand that press to the window server.
+func dragWindow(_ w: NSWindow?) {
+    guard let w = w, NSEvent.pressedMouseButtons & 1 == 1,
+          let e = NSEvent.mouseEvent(with: .leftMouseDown, location: w.mouseLocationOutsideOfEventStream, modifierFlags: [],
+                                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber,
+                                     context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return }
+    w.performDrag(with: e)
 }
 
 let app = NSApplication.shared

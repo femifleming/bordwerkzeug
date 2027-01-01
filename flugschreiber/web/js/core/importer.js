@@ -1,6 +1,7 @@
 // Bringing in what already exists. Nothing here touches the Mac: the shell hands over the text of the documents
 // in a folder (or the notes of the Notes app) and these functions decide what becomes which notebook, which
 // application and which note. The words themselves are never rewritten, only cut apart and un-wrapped.
+import { rx } from './rx.js';
 import { findDates, findLimit, parseCall } from './call.js';
 import { countWords, isOrca, looksLikeCode, STOP } from './text.js';
 
@@ -294,7 +295,7 @@ function spelled(name, text) {
   return name.split(' ').map((w) => {
     if (w.length < 4 || !/^\p{L}+$/u.test(w) || w === w.toUpperCase()) return w;
     const seen = new Map();
-    for (const m of String(text).matchAll(new RegExp(`(?<![\\p{L}])${w}(?![\\p{L}])`, 'giu'))) if (m[0] !== m[0].toUpperCase() && m[0] !== m[0].toLowerCase()) seen.set(m[0], (seen.get(m[0]) || 0) + 1);
+    for (const m of String(text).matchAll(rx(`(?<![\\p{L}])${w}(?![\\p{L}])`, 'giu'))) if (m[0] !== m[0].toUpperCase() && m[0] !== m[0].toLowerCase()) seen.set(m[0], (seen.get(m[0]) || 0) + 1);
     const best = [...seen].sort((a, b) => b[1] - a[1])[0];
     return best ? best[0] : w;
   }).join(' ');
@@ -460,7 +461,7 @@ export function vocabulary(texts, { minDocs = 2, minTotal = 4, max = 600, proper
   for (const t of texts) {
     const seen = new Set();
     const plainText = String(t).replace(/\S*(?:https?:|www\.|@)\S*|\S+\.(?:com|org|net|edu|io|pdf|wav|aif|png|jpe?g|webp|mov|mp[34])\S*|&[a-z]+;?/gi, ' ');
-    for (const m of plainText.matchAll(/(?<![=&/_?#%\d.\-\p{L}])[\p{L}][\p{L}'’-]*[\p{L}](?![=&/_#%\d\p{L}])/gu)) {
+    for (const m of plainText.matchAll(rx(String.raw`(?<![=&/_?#%\d.\-\p{L}])[\p{L}][\p{L}'’-]*[\p{L}](?![=&/_#%\d\p{L}])`, 'gu'))) {
       const w = m[0].replace(/’/g, "'");
       if (w.length < 4 || w.length > 28 || /^https?$/i.test(w)) continue;
       if (/[bcdfghjklmnpqrstvwxz]{5}|(.)\1\1|^[^aeiouyäöüéèáíóú]+$|^(?:quot|nbsp|ltbr|ltimg|ltspan|amp)/i.test(w) || (w.match(/-/g) || []).length > 1) continue;   // not a word a person says

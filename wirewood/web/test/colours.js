@@ -1,5 +1,5 @@
-// Can everything be read, in every set of colours? Opens pages and lesson steps, puts each of the ten looks on them and
-// measures the contrast of every piece of text against the ground it stands on.
+// Can everything be read, in every set of colours? Opens pages and lesson steps, puts each of the ten looks and the
+// bundled shared themes on them and measures the contrast of every piece of text against the ground it stands on.
 //   Wirewood --selftest colours            the shared pages, and the first lesson of every module
 //   Wirewood --selftest colours:orca       every step of one module
 import { SCHEMES } from '../core/look.js';
@@ -43,17 +43,19 @@ export function measure(root = document.body) {
 }
 
 export async function run({ only, tracks, log, go, lessonView, stop }) {
-  const worst = new Map(); let texts = 0;
+  const worst = new Map(), B = globalThis.BordThemes; let texts = 0;
   const wear = (scheme, theme) => { for (const el of [document.body, ...document.querySelectorAll('[data-device]')]) { el.dataset.scheme = scheme; el.dataset.theme = el.dataset.device ? 'dark' : theme; } };
   const all = where => {
-    for (const s of SCHEMES) for (const t of ['dark', 'light']) {
-      wear(s.id, t);
+    const looks = [...SCHEMES.flatMap(s => ['dark', 'light'].map(t => [s.id + ' ' + t, () => wear(s.id, t)])), ...B.names.map(n => [n, () => B.got(B.svg(B.bundled(n)))])];
+    for (const [set, put] of looks) {
+      put();
       for (const [name, r, words, device] of measure()) {
         texts++; if (r >= (device ? 3 : 4.5)) continue;
         const k = (device ? 'device ' : '') + name, had = worst.get(k);
-        if (!had || r < had.r) worst.set(k, { r, words, where, set: s.id + ' ' + t, device, sets: (had ? had.sets : new Set()).add(s.id + ' ' + t) }); else had.sets.add(s.id + ' ' + t);
+        if (!had || r < had.r) worst.set(k, { r, words, where, device, sets: (had ? had.sets : new Set()).add(set) }); else had.sets.add(set);
       }
     }
+    B.got('');
   };
   const breathe = () => new Promise(r => setTimeout(r, 15));
   if (!only) for (const p of ['#/', '#/today', '#/files', '#/colours', ...tracks.map(t => '#/track/' + t.id)]) { go(p); await breathe(); all(p); }
@@ -73,6 +75,6 @@ export async function run({ only, tracks, log, go, lessonView, stop }) {
     }
   }
   wear('flight', 'dark');
-  for (const [name, w] of [...worst].sort((a, b) => a[1].r - b[1].r)) log(false, `colours: ${w.r.toFixed(2)} ${name} "${w.words}" at ${w.where} in ${w.sets.size === 10 ? 'every set' : [...w.sets].join(', ')}`);
-  if (!worst.size) log(true, `colours: ${texts} pieces of text can be read, in all ten looks`);
+  for (const [name, w] of [...worst].sort((a, b) => a[1].r - b[1].r)) log(false, `colours: ${w.r.toFixed(2)} ${name} "${w.words}" at ${w.where} in ${w.sets.size === 10 + B.names.length ? 'every set' : [...w.sets].join(', ')}`);
+  if (!worst.size) log(true, `colours: ${texts} pieces of text can be read, in all ten looks and ${B.names.length} shared themes`);
 }

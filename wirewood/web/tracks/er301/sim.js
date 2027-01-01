@@ -11,6 +11,7 @@
 //   parseUnitReport(stdout)        what the Lua harness found in a unit file
 //   checkImports / stackOf / neonAlign / costOf   the package checker, on nm and objdump output
 //   parseFrames(stdout)            the screens the rig drew
+import { rx } from '../../core/rx.js';
 export const FRAME = 128, SR = 48000;
 
 // ------------------------------------------------------------------ test sounds
@@ -207,7 +208,7 @@ export function lintCpp(cpp) {
       stack += (+m[3]) * (m[2] === 'double' ? 8 : m[2] === 'int16_t' ? 2 : 4);
       if (stack > 512) { out.push([at(m.index), `about ${stack} bytes of arrays on the stack in process(): the whole audio task has 2 KB; keep one process() under 512 bytes (make big arrays members of the class).`, 'error']); break; }
     }
-    const dbl = /\bdouble\b|(?<![\w.])\d+\.\d*(?:e-?\d+)?(?![\w.])(?!f)/g;
+    const dbl = rx(String.raw`\bdouble\b|(?<![\w.])\d+\.\d*(?:e-?\d+)?(?![\w.])(?!f)`, 'g');
     let warned = 0;
     while ((m = dbl.exec(p.text)) && warned < 2) { warned++; out.push([at(m.index), m[0] === 'double' ? 'double in process(): the ER-301 works in float; doubles are much slower.' : `${m[0]} is a double: write ${m[0]}f so the maths stays in float.`, 'warn']); }
   }

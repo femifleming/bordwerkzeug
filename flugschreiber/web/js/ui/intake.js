@@ -2,6 +2,7 @@
 // everything that was found is laid out for a look, each field beside the sentence it came from, before anything
 // is written. When the page belongs to an application that is already here, the look shows what would change and
 // only what is ticked is changed.
+import { rx } from '../core/rx.js';
 import { S, set, call, saveLib, saveNote, emit } from './state.js';
 import { brain, models, askBrain } from './brain.js';
 import { el, $, clear, row, toast, scan, rise, countTo, scramble, spaced } from './fx.js';
@@ -471,7 +472,7 @@ export async function review(parsed, text, page = {}, into = null, { step = null
 const FIND = { 'Artist statement': /statement/i, 'Project proposal': /propos|project (description|plan)|statement of|letter of intent/i, 'Cover letter': /(cover|motivation)/i, Bio: /\bbio/i, CV: /\b(cv|c\.v\.|curriculum|r[ée]sum[ée])/i, 'Work samples': /sample|portfolio|images? of|documentation/i, 'Image list': /list|description|inventory/i, References: /reference|recommend|letters? of support/i, Timeline: /timeline|plan|schedule/i, 'Website and links': /website|links?/i };
 function sentenceWith(text, label) {
   const re = FIND[label] || new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-  for (const line of text.split('\n')) if (re.test(line)) { const s = line.split(/(?<=[.;!?])\s+/).find((x) => re.test(x)) || line; return s.trim().slice(0, 240); }
+  for (const line of text.split('\n')) if (re.test(line)) { const s = line.split(rx(String.raw`(?<=[.;!?])\s+`)).find((x) => re.test(x)) || line; return s.trim().slice(0, 240); }
   return '';
 }
 const around = (text, i) => (i === undefined ? '' : text.slice(Math.max(0, i - 70), i + 60).replace(/\s+/g, ' ').trim());

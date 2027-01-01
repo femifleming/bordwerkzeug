@@ -1,6 +1,7 @@
 // Reads the text of an open call (a web page, or text pasted from a website or an e-mail) and pulls out what an
 // application needs: the deadline, the fee, the money, the documents asked for and their word limits. What it says
 // is what the text says; where the text is not clear the field is marked as unsure, with the reason, or left empty.
+import { rx } from './rx.js';
 import { MENU_WORDS, domainOf, withoutSite } from './page.js';
 
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
@@ -11,7 +12,7 @@ const MONTH = new Map();
 MONTHS.forEach((m, i) => { MONTH.set(m, i); MONTH.set(m.slice(0, 3), i); });
 MONTH.set('sept', 8);
 OTHER.forEach((l, i) => l.split(' ').forEach((m) => MONTH.set(m, i)));
-const MON_RE = new RegExp(`(?<![\\p{L}])(${[...MONTH.keys()].sort((a, b) => b.length - a.length).join('|')})(?![\\p{L}])`, 'giu');
+const MON_RE = rx(`(?<![\\p{L}])(${[...MONTH.keys()].sort((a, b) => b.length - a.length).join('|')})(?![\\p{L}])`, 'giu');
 const DAYNAME = '(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?\\.?,?\\s+)?';
 const TO = '(?:-|–|—|−|to|through|thru|until|till|and|bis|au|al|tot|t/m)';
 
@@ -37,9 +38,9 @@ export function findDates(text, today = new Date()) {
   const link = (a, b) => { if (a && b) { a.to = b; b.from = a; } };
   let m;
   // numbers first, so that their parts are taken: 2027-01-15, 1/15/2027, 15.01.2027
-  const c = /(?<![\d-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d-])/g;
+  const c = rx(String.raw`(?<![\d-])(\d{4})-(\d{1,2})-(\d{1,2})(?![\d-])`, 'g');
   while ((m = c.exec(text))) add(m.index, m.index + m[0].length, +m[1], +m[2] - 1, +m[3]);
-  const n = /(?<![\d./])(\d{1,2})([/.])\s?(\d{1,2})\2\s?(\d{4}|\d{2})(?![\d/]|\.\d)/g;
+  const n = rx(String.raw`(?<![\d./])(\d{1,2})([/.])\s?(\d{1,2})\2\s?(\d{4}|\d{2})(?![\d/]|\.\d)`, 'g');
   while ((m = n.exec(text))) {
     const p = +m[1], q = +m[3];
     const dayFirst = m[2] === '.' || p > 12;
@@ -51,7 +52,7 @@ export function findDates(text, today = new Date()) {
     const mo = MONTH.get(w[1].toLowerCase()), at = w.index, stop = at + w[1].length;
     const used = out.length ? Math.max(...out.slice(-4).map((o) => (o.index < at ? o.end : 0))) : 0;
     const before = text.slice(Math.max(used, at - 40), at), after = text.slice(stop, stop + 60);
-    const B = new RegExp(`(?<![\\d:.,/$€£])(?:(\\d{1,2})(?:st|nd|rd|th|\\.)?\\s*${TO}\\s*)?(?<![\\d:/$€£])(\\d{1,2})(?:st|nd|rd|th|er|\\.|º|°)?(?:\\s+(?:of\\s+|de\\s+)?|-)$`, 'i').exec(before);
+    const B = rx(`(?<![\\d:.,/$€£])(?:(\\d{1,2})(?:st|nd|rd|th|\\.)?\\s*${TO}\\s*)?(?<![\\d:/$€£])(\\d{1,2})(?:st|nd|rd|th|er|\\.|º|°)?(?:\\s+(?:of\\s+|de\\s+)?|-)$`, 'i').exec(before);
     const A = new RegExp(`^\\.?\\s+(\\d{1,2})(?![\\d:%]|[.,]\\d)(?:st|nd|rd|th)?(?:\\s*${TO}\\s*(\\d{1,2})(?![\\d:%/]|[.,]\\d|\\s*(?:[ap]\\.?m\\b|de\\b|${[...MONTH.keys()].slice(0, 25).join('|')}))(?:st|nd|rd|th)?)?(?:\\s*,?\\s+(20\\d\\d)(?![\\d]|\\s*(?:words|char)))?`, 'i').exec(after);
     const Y = /^\.?(?:,?\s+(?:de\s+|del\s+)?|-)(20\d\d)(?!\d|\s*(?:words|char))/i.exec(after);
     const english = MONTHS.some((x) => x.startsWith(w[1].toLowerCase().slice(0, 3)) && (x === w[1].toLowerCase() || w[1].length <= 4));
@@ -100,17 +101,17 @@ const DOCS = [
   ['CV', /\b(cvs?|c\.v\.|curriculum\s+vitae|r[ée]sum[ée]s?)(?![\w])/i],
   ['Work samples', /work\s+samples?|portfolio|images?\s+of\s+(recent\s+|your\s+)?work|samples?\s+of\s+(recent\s+|your\s+)?work|documentation\s+of/i],
   ['Image list', /image\s+(list|descriptions?)|inventory\s+list|work\s+sample\s+descriptions?/i],
-  ['Budget', /(?<!\b(?:travel|modest|small|limited|within|production|total|overall|maximum)\s+)\bbudget\b(?!\s+(?:of|is|for\s+travel|will|up\s+to))/i],
+  ['Budget', rx(String.raw`(?<!\b(?:travel|modest|small|limited|within|production|total|overall|maximum)\s+)\bbudget\b(?!\s+(?:of|is|for\s+travel|will|up\s+to))`, 'i')],
   ['Timeline', /\btimeline\b|work\s?plan|project\s+schedule/i],
   ['References', /\breferences?\b(?!\s+(to|library|material|number))|letters?\s+of\s+(recommendation|support|reference)|recommenders?/i],
-  ['Website and links', /\b(?<!\b(?:our|the|this|via|on|its|my|their|full|farm)\s)(websites?|links?\s+to\s+(?:your|an?|the|artist\S*|previous|recent|online|web|work\S*|portfolio|audio|video|documentation)\b(?!\s+(?:application|form|apply|site|page|full)))/i],
-  ['Technical support needs', /technical\s+(rider|needs|support\s+needs)|(?<!\b(?:meet|these|following|must|with)\b[^.\n]{0,24})technical\s+requirements/i],
+  ['Website and links', rx(String.raw`\b(?<!\b(?:our|the|this|via|on|its|my|their|full|farm)\s)(websites?|links?\s+to\s+(?:your|an?|the|artist\S*|previous|recent|online|web|work\S*|portfolio|audio|video|documentation)\b(?!\s+(?:application|form|apply|site|page|full)))`, 'i')],
+  ['Technical support needs', rx(String.raw`technical\s+(rider|needs|support\s+needs)|(?<!\b(?:meet|these|following|must|with)\b[^.\n]{0,24})technical\s+requirements`, 'i')],
 ];
 
 // "500 words", "max. 2,000 characters", "250-word", "two pages"
 const NUMWORD = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, ten: 10 };
 export function findLimit(s) {
-  const m = s.match(/(?<![\d,.])(\d[\d,.]{0,11}|\b(?:one|two|three|four|five|six|ten))[\s-]{0,4}(?:\([^)\n]{1,8}\)\s?)?(words?|characters?|chars?|pages?)\b/i);
+  const m = s.match(rx(String.raw`(?<![\d,.])(\d[\d,.]{0,11}|\b(?:one|two|three|four|five|six|ten))[\s-]{0,4}(?:\([^)\n]{1,8}\)\s?)?(words?|characters?|chars?|pages?)\b`, 'i'));
   if (!m) return null;
   const raw = m[1].toLowerCase();
   const n = NUMWORD[raw] || parseInt(raw.replace(/[,.](?=\d{3})/g, ''), 10);
@@ -147,7 +148,7 @@ const CONTENT = /^(?:how\s+to\s+apply|eligib|application|apply|timeline|key\s+da
 const DATEY = /\b(?:deadlines?|dates?|timeline|schedule|calendar|key|cycle)\b/i;
 
 const ZONE = `(?:(?:UTC|GMT)(?:\\s?[+-−]\\s?\\d{1,2}(?::\\d\\d)?)?|A?[ECMP][SD]?T|AK[SD]T|HST|BST|CES?T|EES?T|WES?T|AE[SD]T|AW[SD]T|NZ[SD]T|JST|KST|IST|SGT|AoE|MEZ|MESZ|anywhere\\s+on\\s+earth|(?:Eastern|Central|Mountain|Pacific)(?:\\s+(?:Standard|Daylight))?(?:\\s+Time)?|(?:local\\s+|mainland\\s+)?(?:[A-Z][\\p{L}-]+\\s+){1,2}(?:local\\s+)?[Tt]ime(?:\\s*\\((?:UTC|GMT)[^)]{0,6}\\))?|local\\s+time)`;
-const TIME = new RegExp(`(?<![\\d:.,$€£/-])(?:(\\d{1,2})(?:[:.](\\d{2}))?\\s?([ap])\\.?\\s?m\\b\\.?|([01]?\\d|2[0-4])[:h](\\d{2})(?!\\d)(?:\\s?(?:hrs?|h|uhr|uur)\\b)?|([01]?\\d|2[0-4])\\s?(?:h|uhr|uur)\\b|([01]\\d|2[0-3])\\.([0-5]\\d)(?!\\d|\\.\\d)|\\b(midnight|noon|midday|mitternacht|minuit|medianoche)\\b)(?:[\\s,(\\[]*(${ZONE})(?![\\p{L}]))?`, 'u');
+const TIME = rx(`(?<![\\d:.,$€£/-])(?:(\\d{1,2})(?:[:.](\\d{2}))?\\s?([ap])\\.?\\s?m\\b\\.?|([01]?\\d|2[0-4])[:h](\\d{2})(?!\\d)(?:\\s?(?:hrs?|h|uhr|uur)\\b)?|([01]?\\d|2[0-4])\\s?(?:h|uhr|uur)\\b|([01]\\d|2[0-3])\\.([0-5]\\d)(?!\\d|\\.\\d)|\\b(midnight|noon|midday|mitternacht|minuit|medianoche)\\b)(?:[\\s,(\\[]*(${ZONE})(?![\\p{L}]))?`, 'u');
 function readTime(s) {
   // the zone is told by its capitals, the rest of the time is not
   const m = TIME.exec(s.replace(/\b(?:midnight|noon|midday|mitternacht|minuit|medianoche|uhr|uur)\b/gi, (x) => x.toLowerCase()).replace(/(\d\s?)([AP])(\.?\s?)M\b/g, (x, a, b, c) => a + b.toLowerCase() + c + 'm'));
@@ -284,7 +285,7 @@ function labelBelow(solid, l, up) {
 }
 // a date without a year: a year in the heading above it, then the year of the call itself, then the next time that day comes
 function resolveYear(item, l, solid, titleYears, now) {
-  const ys = (s) => [...new Set([...s.matchAll(/(?<![\d/])(20[0-4]\d)(?!\d)/g)].map((m) => +m[1]))];
+  const ys = (s) => [...new Set([...s.matchAll(rx(String.raw`(?<![\d/])(20[0-4]\d)(?!\d)`, 'g'))].map((m) => +m[1]))];
   const shift = (y) => { const len = item.to ? +item.to.slice(0, 4) - +item.date.slice(0, 4) : 0; item.date = setYear(item.date, y); if (item.to) item.to = setYear(item.to, y + len); };
   for (let n = l.n, c = 0; n >= 0 && c < 14; n--, c++) {
     const p = solid[n];
@@ -430,7 +431,7 @@ export function parseCall(text, today = new Date(), page = null) {
   readName(out, put, full, page);
 
   // ---- dates
-  const years = [...new Set([...((page && page.title) || (full[0] ? bare(full[0].s) : '')).matchAll(/(?<!\d)(20[0-4]\d)(?!\d)/g)].map((m) => +m[1]))];
+  const years = [...new Set([...((page && page.title) || (full[0] ? bare(full[0].s) : '')).matchAll(rx(String.raw`(?<!\d)(20[0-4]\d)(?!\d)`, 'g'))].map((m) => +m[1]))];
   const { found, spans, now } = readDates(lines, t, today, years);
   out.dates = spans.map(({ index, date }) => ({ index, date }));
   const shut = /\b(?:applications?|open\s+call|call|submissions?|portal|deadline|registration)\b[^.\n!]{0,60}?\b(?:(?:is|are|has|have)\s+(?:now\s+|already\s+|since\s+)?)(?:closed|passed|ended|expired)\b/i.exec(t);
@@ -511,8 +512,8 @@ export function parseCall(text, today = new Date(), page = null) {
   const link = t.match(/https?:\/\/[^\s)>\]|]+/i);
   if (page && page.url) put('url', page.url, '', 'high');
   else if (link) put('url', link[0].replace(/[.,;:'"]+$/, ''), sentence(link.index), 'high');
-  const mails = [...t.matchAll(/(?<![\w.+-])[\w][\w.+-]{0,63}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,5}/g)].map((m) => ({ v: m[0].replace(/[.-]+$/, ''), at: m.index }))
-    .concat([...t.matchAll(/(?<![\w.+-])([\w][\w.+-]{0,63})\s?[([{]\s?(?:at|@)\s?[)\]}]\s?([\w-]{1,63}(?:\.[\w-]{1,63}){1,5})/gi)].map((m) => ({ v: `${m[1]}@${m[2]}`.replace(/[.-]+$/, ''), at: m.index })))
+  const mails = [...t.matchAll(rx(String.raw`(?<![\w.+-])[\w][\w.+-]{0,63}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,5}`, 'g'))].map((m) => ({ v: m[0].replace(/[.-]+$/, ''), at: m.index }))
+    .concat([...t.matchAll(rx(String.raw`(?<![\w.+-])([\w][\w.+-]{0,63})\s?[([{]\s?(?:at|@)\s?[)\]}]\s?([\w-]{1,63}(?:\.[\w-]{1,63}){1,5})`, 'gi'))].map((m) => ({ v: `${m[1]}@${m[2]}`.replace(/[.-]+$/, ''), at: m.index })))
     .filter((m) => !/\.(?:png|jpe?g|gif|svg|webp)$/i.test(m.v) && !lineAt(m.at).furniture);
   const home = page ? domainOf(page.url) : '';
   if (mails.length) {
@@ -643,7 +644,7 @@ function readDocuments(out, full) {
     const item = /^\s*(?:[-•*]|\d+[.)])\s/.test(l.s);
     // sentence by sentence, so that a limit lands on the right document
     let told = null;
-    for (const chunk of b.split(/(?<=[.;!?])\s+/)) {
+    for (const chunk of b.split(rx(String.raw`(?<=[.;!?])\s+`))) {
       const hits = DOCS.map(([label, re]) => ({ label, m: chunk.match(re) })).filter((h) => h.m);
       if (!hits.length) {
         // "(…, etc. Maximum 4 pages)": a limit in a sentence of its own is about the document before it

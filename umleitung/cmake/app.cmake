@@ -39,7 +39,7 @@ if(UM_UI_SOURCES)
         ICON_BIG "${CMAKE_CURRENT_LIST_DIR}/../Resources/icon.png"
         MICROPHONE_PERMISSION_ENABLED TRUE
         MICROPHONE_PERMISSION_TEXT "umleitung records and routes what your audio inputs bring in."
-        PLIST_TO_MERGE "<plist><dict><key>NSAudioCaptureUsageDescription</key><string>umleitung captures the sound of the apps you choose (or the whole mac) to route, process and record it.</string><key>LSApplicationCategoryType</key><string>public.app-category.music</string></dict></plist>")
+        PLIST_TO_MERGE "<plist><dict><key>LSMinimumSystemVersion</key><string>${CMAKE_OSX_DEPLOYMENT_TARGET}</string><key>NSAudioCaptureUsageDescription</key><string>umleitung captures the sound of the apps you choose (or the whole mac) to route, process and record it.</string><key>LSApplicationCategoryType</key><string>public.app-category.music</string></dict></plist>")
     target_sources(umleitung PRIVATE Source/Main.cpp ${UM_UI_SOURCES} ${UM_ENGINE_SOURCES})
     target_include_directories(umleitung PRIVATE Source)
     target_compile_definitions(umleitung PRIVATE ${UM_JUCE_DEFS} JUCE_APPLICATION_NAME_STRING="umleitung" JUCE_APPLICATION_VERSION_STRING="${PROJECT_VERSION}")

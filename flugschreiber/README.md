@@ -16,7 +16,7 @@ Evernote (notebooks, tags, a search field over everything).
     ./build.sh            # build/Flugschreiber.app   (swiftc, no Xcode project)
     ./build.sh install    # and copy it to /Applications
 
-macOS 14 or later. Swift shell (`app/`), interface in plain HTML/CSS/JS (`web/`), no dependencies.
+macOS 11 or later, Apple silicon and Intel. Swift shell (`app/`), interface in plain HTML/CSS/JS (`web/`), no dependencies.
 
 Windows and Linux: the same interface in a Tauri shell (`desktop/`, Rust). Ready packages (an installer for Windows, an
 AppImage and a deb for Linux) are on the releases page. To build them yourself:

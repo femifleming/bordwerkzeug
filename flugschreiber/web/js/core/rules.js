@@ -2,6 +2,7 @@
 // punctuation and spacing, and the style habits that weaken an application (hedges, filler, passive voice,
 // worn art-world phrases, the same word too close together, sentences that run on).
 // Every issue is { start, len, kind, rule, message, fixes[] }. A fix of '' means "delete it".
+import { rx } from './rx.js';
 import { sentences, words, countWords, isComment, STOP } from './text.js';
 
 export const KINDS = ['spelling', 'grammar', 'punctuation', 'repeat', 'style', 'jargon', 'long'];
@@ -127,7 +128,7 @@ export function skipRanges(text) {
   const out = [];
   for (const m of text.matchAll(/\b(?:https?:\/\/|www\.)\S+|\b[\w.+-]+@[\w-]+\.[\w.-]+|\[\[[^\]\n]*\]\]|\b[\w-]+\.(?:com|org|net|edu|io|art|nl|de|uk|fr|eu|gov|info|co)\b\S*/gi)) out.push([m.index, m.index + m[0].length]);
   // file names, handles, identifiers and the debris of web addresses are not prose
-  for (const m of text.matchAll(/\S+\.(?:pdf|jpe?g|png|webp|gif|tiff?|heic|wav|aiff?|flac|mp3|mp4|m4a|mov|docx?|pages|rtf|txt|zip|html?|orca|scd|maxpat|amxd)\b|(?<![\w@])@\w[\w.]*|\S*\w_\S*|\b(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z\d-]{7,}\b|[?&]?\b\w+=\S+|&?amp;\S*|\b\p{L}+…/giu)) out.push([m.index, m.index + m[0].length]);
+  for (const m of text.matchAll(rx(String.raw`\S+\.(?:pdf|jpe?g|png|webp|gif|tiff?|heic|wav|aiff?|flac|mp3|mp4|m4a|mov|docx?|pages|rtf|txt|zip|html?|orca|scd|maxpat|amxd)\b|(?<![\w@])@\w[\w.]*|\S*\w_\S*|\b(?=[A-Za-z]*\d)(?=\d*[A-Za-z])[A-Za-z\d-]{7,}\b|[?&]?\b\w+=\S+|&?amp;\S*|\b\p{L}+…`, 'giu'))) out.push([m.index, m.index + m[0].length]);
   let pos = 0;
   for (const line of text.split('\n')) {
     if (isComment(line)) out.push([pos, pos + line.length]);
@@ -193,15 +194,15 @@ export function lint(text, opts = {}) {
   }
 
   if (o.punctuation) {
-    for (const m of text.matchAll(/(?<=\S) {2,}(?=\S)/g)) add(m.index, m[0].length, 'punctuation', 'spaces', 'more than one space', [' ']);
-    for (const m of text.matchAll(/(?<=[\p{L}\p{N})\]"”’])[ \t]+([,;:!?]|\.(?!\.))(?![)(\-])/gu)) {
+    for (const m of text.matchAll(rx(String.raw`(?<=\S) {2,}(?=\S)`, 'g'))) add(m.index, m[0].length, 'punctuation', 'spaces', 'more than one space', [' ']);
+    for (const m of text.matchAll(rx(String.raw`(?<=[\p{L}\p{N})\]"”’])[ \t]+([,;:!?]|\.(?!\.))(?![)(\-])`, 'gu'))) {
       if (m[1] === ':' && /^[ \t]+:\w+:/.test(text.slice(m.index, m.index + 12))) continue;
       add(m.index, m[0].length, 'punctuation', 'space-before', 'no space before punctuation', [m[1]]);
     }
     for (const m of text.matchAll(/[,;](?=\p{L})/gu)) add(m.index, 1, 'punctuation', 'space-after', 'a space is missing after the punctuation', [m[0] + ' ']);
-    for (const m of text.matchAll(/(?<=\p{Ll})([.!?])(?=\p{Lu}\p{Ll})/gu)) add(m.index, 1, 'punctuation', 'space-after', 'a space is missing after the full stop', [m[1] + ' ']);
+    for (const m of text.matchAll(rx(String.raw`(?<=\p{Ll})([.!?])(?=\p{Lu}\p{Ll})`, 'gu'))) add(m.index, 1, 'punctuation', 'space-after', 'a space is missing after the full stop', [m[1] + ' ']);
     for (const m of text.matchAll(/,{2,}/g)) add(m.index, m[0].length, 'punctuation', 'repeated', 'one comma is enough', [',']);
-    for (const m of text.matchAll(/(?<!\.)\.\.(?!\.)/g)) add(m.index, 2, 'punctuation', 'repeated', 'one full stop, or three for an ellipsis', ['.', '…']);
+    for (const m of text.matchAll(rx(String.raw`(?<!\.)\.\.(?!\.)`, 'g'))) add(m.index, 2, 'punctuation', 'repeated', 'one full stop, or three for an ellipsis', ['.', '…']);
     for (const m of text.matchAll(/([!?])\1+/g)) add(m.index, m[0].length, 'punctuation', 'repeated', 'one is enough in an application', [m[1]]);
     // brackets and quotes that never close, paragraph by paragraph
     let pos = 0;

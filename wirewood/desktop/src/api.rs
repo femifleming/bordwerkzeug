@@ -293,6 +293,28 @@ fn proc_running(name: &str) -> (bool, String) {
     }
 }
 
+/// the colour theme all Bordwerkzeug apps share (kit/themes/THEMES.md): the page reads it, this only carries the text.
+/// A test run has none, unless it is given a folder of its own.
+fn theme_file() -> Option<PathBuf> {
+    if let Some(d) = std::env::var_os("BORDWERKZEUG_THEME_DIR").filter(|d| !d.is_empty()) { return Some(PathBuf::from(d).join("theme.svg")); }
+    let p = places();
+    if p.e2e || p.test_run { return None; }
+    p.support.parent().map(|d| d.join("bordwerkzeug").join("theme.svg"))
+}
+/// as a JavaScript string
+pub fn theme_text() -> String {
+    let t = theme_file().filter(|f| std::fs::metadata(f).map(|m| m.len() <= 65536).unwrap_or(false)).and_then(|f| std::fs::read(f).ok());
+    Value::String(t.map(|d| String::from_utf8_lossy(&d).into_owned()).unwrap_or_default()).to_string()
+}
+fn save_theme(text: &str) -> std::io::Result<()> {
+    let Some(f) = theme_file() else { return Ok(()) };
+    if text.is_empty() { return match std::fs::remove_file(&f) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) }; }
+    if text.len() > 65536 { return Err(std::io::ErrorKind::InvalidInput.into()); }
+    if let Some(d) = f.parent() { std::fs::create_dir_all(d)?; }
+    let tmp = f.with_extension(format!("{}.tmp", std::process::id()));
+    std::fs::write(&tmp, text).and_then(|_| std::fs::rename(&tmp, &f)).inspect_err(|_| { let _ = std::fs::remove_file(&tmp); })
+}
+
 // ------------------------------------------------------------------ the API
 
 pub fn api(name: &str, a: &Map<String, Value>) -> Value {
@@ -317,6 +339,7 @@ pub fn api(name: &str, a: &Map<String, Value>) -> Value {
                 None => json!({"ok": false}),
             }
         }
+        "theme.save" => match save_theme(s(a, "text").unwrap_or("")) { Ok(_) => json!({"ok": true}), Err(e) => json!({"ok": false, "error": e.to_string()}) },
         "file.save" => {
             let (Some(n), Some(text)) = (s(a, "name"), s(a, "text")) else { return json!({"ok": false}) };
             if !safe_rel(n) { return json!({"ok": false}); }

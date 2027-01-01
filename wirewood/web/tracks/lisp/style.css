@@ -22,12 +22,12 @@
 /* the tree, as bowls inside bowls */
 .lisp-tree { background: var(--bg); border: 0; padding: 10px; overflow: auto; max-height: 420px; }
 .lisp-bowl { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 4px 8px; margin: 2px; border: 1.5px solid; vertical-align: middle; font: 13px var(--mono); max-width: 100%; }
-.lisp-bowl.d0 { border-color: #a3b86c; background: rgba(163,184,108,.08); }
-.lisp-bowl.d1 { border-color: #6fb3a6; background: rgba(111,179,166,.08); }
-.lisp-bowl.d2 { border-color: #e8b26a; background: rgba(232,178,106,.08); }
-.lisp-bowl.d3 { border-color: #c79bd6; background: rgba(199,155,214,.08); }
+.lisp-bowl.d0 { border-color: #a3b86c; background: var(--bowl, rgba(163,184,108,.08)); }
+.lisp-bowl.d1 { border-color: #6fb3a6; background: var(--bowl, rgba(111,179,166,.08)); }
+.lisp-bowl.d2 { border-color: #e8b26a; background: var(--bowl, rgba(232,178,106,.08)); }
+.lisp-bowl.d3 { border-color: #c79bd6; background: var(--bowl, rgba(199,155,214,.08)); }
 .lisp-head { font-weight: 600; color: #f1e7cf; }
-.lisp-num { color: #c9b8ff; }
+.lisp-num { color: var(--num, #c9b8ff); }
 .lisp-word { color: #f0c98a; }
 .lisp-other { color: var(--dim); }
 .lisp-val { font: 12px var(--mono); color: #151a0a; background: #a3b86c; padding: 0 6px; margin-left: 2px; }

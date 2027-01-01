@@ -114,21 +114,36 @@ final class Assist {
         let emit: ([String: Any]) -> Void = { [weak self] m in DispatchQueue.main.async { self?.send?(m) } }
         tasks[id] = Task {
             do {
-                let (bytes, resp) = try await URLSession.shared.bytes(for: req)
-                if let h = resp as? HTTPURLResponse, h.statusCode >= 400 {
-                    emit(["id": id, "error": "the model answered with HTTP \(h.statusCode)"]); return
-                }
-                for try await line in bytes.lines {
-                    if Task.isCancelled { break }
-                    guard line.hasPrefix("data:") else { continue }
+                // one line of the stream; false: that was the last one
+                func take(_ line: String) -> Bool {
+                    if Task.isCancelled { return false }
+                    guard line.hasPrefix("data:") else { return true }
                     let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-                    if payload == "[DONE]" { break }
+                    if payload == "[DONE]" { return false }
                     guard let d = payload.data(using: .utf8),
                           let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
-                          let choices = j["choices"] as? [[String: Any]], let first = choices.first else { continue }
+                          let choices = j["choices"] as? [[String: Any]], let first = choices.first else { return true }
                     if let delta = first["delta"] as? [String: Any], let c = delta["content"] as? String, !c.isEmpty {
                         emit(["id": id, "delta": c])
                     }
+                    return true
+                }
+                func refused(_ resp: URLResponse?) -> Bool {
+                    guard let h = resp as? HTTPURLResponse, h.statusCode >= 400 else { return false }
+                    emit(["id": id, "error": "the model answered with HTTP \(h.statusCode)"]); return true
+                }
+                if #available(macOS 12, *) {
+                    let (bytes, resp) = try await URLSession.shared.bytes(for: req)
+                    if refused(resp) { return }
+                    for try await line in bytes.lines { if !take(line) { break } }
+                } else {   // macOS 11 can't read an answer line by line: it comes in one piece at the end
+                    let (data, resp): (Data, URLResponse?) = try await withCheckedThrowingContinuation { c in
+                        URLSession.shared.dataTask(with: req) { d, r, e in
+                            if let e = e { c.resume(throwing: e) } else { c.resume(returning: (d ?? Data(), r)) }
+                        }.resume()
+                    }
+                    if refused(resp) { return }
+                    for line in String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline) { if !take(String(line)) { break } }
                 }
                 emit(["id": id, "done": true])
             } catch {

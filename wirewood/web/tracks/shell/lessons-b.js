@@ -8,26 +8,42 @@ const permissions = {
   id: 'permissions', title: 'permissions and sudo', minutes: 11, bench: 'term', blurb: 'who may read, write and run a file',
   chapter: 'the machine', chapterNote: 'permissions, processes, settings, other computers',
   steps: [
-    t(`<p><code>ls -l</code> starts each line with something like <code>-rw-r--r--</code>. After the first character come
-      three groups of three: what the <b>owner</b>, the <b>group</b> and <b>everyone else</b> may do.
-      <code>r</code> read, <code>w</code> write, <code>x</code> execute (run it).</p>
-      <p><code>chmod +x file</code> adds the x. <code>./name</code> runs a program from the folder you are in.</p>`,
+    t(`<p>Every file has an <b>owner</b>, usually the account that made it, and belongs to a <b>group</b> of accounts.
+      <code>ls -l</code> shows both, and starts each line with something like <code>-rw-r--r--</code>.</p>
+      <p>The first character is the kind of thing: <code>-</code> a file, <code>d</code> a folder. After it come three
+      groups of three letters. The first group is what the owner may do, the second what members of the group may do,
+      the third what every other account may do. <code>r</code> is read, <code>w</code> write, <code>x</code> execute
+      (run it as a program), and <code>-</code> means not allowed. So <code>-rw-r--r--</code> is a file the owner may
+      read and change, and everyone else may only read.</p>
+      <p><code>chmod</code> (change mode) changes these. <code>chmod +x file</code> adds the x for all three.</p>
+      <p>To run a program in the folder you are in, type <code>./name</code>: <code>.</code> is this folder. A bare name
+      is only looked up in the system's program folders, so <code>hello.sh</code> alone would not be found.</p>`,
       'Try to run <code>./hello.sh</code>, see it refused, make it executable and run it.', './hello.sh\nchmod +x hello.sh\n./hello.sh',
       r => printed(r, /^sound check$/m) ? true : 'It needs the x before it will run.', ['<code>chmod +x hello.sh</code>'],
       { files: { '~/hello.sh': '#!/bin/sh\necho sound check\n' } }),
-    t(`<p>Modes are also written as three digits: read is 4, write 2, execute 1, added up per group.
-      <code>chmod 600 file</code> is read and write for you, nothing for anyone else.</p>`,
+    t(`<p>The same nine letters can be written as three digits, one per group: owner, then group, then everyone else.
+      Each digit is built by adding: read counts 4, write 2, execute 1, nothing 0. Read and write is 4 + 2 = 6,
+      all three is 4 + 2 + 1 = 7, read only is 4.</p>
+      <p>So <code>chmod 600 file</code> is 6 for the owner (read and write), 0 for the group, 0 for everyone else.
+      <code>chmod 755</code> is the usual mode for a program: 7 for the owner, 5 (4 + 1, read and run) for the rest.</p>
+      <p>These are <b>octal</b> numbers, which means base 8: each digit only goes from 0 to 7, because 7 is the most that
+      4, 2 and 1 can add up to. Read 600 as three separate digits, not as six hundred.</p>`,
       'Make <code>fees.txt</code> readable and writable by you only, and check it with <code>ls -l</code>.', 'chmod 600 fees.txt\nls -l fees.txt',
       r => r.m.mode('~/fees.txt') !== '600' ? 'Its mode is ' + r.m.mode('~/fees.txt') + ' and should be 600.' : printed(r, /-rw-------/) ? true : 'Now look at it with ls -l.',
       ['6 is 4 + 2.'], { files: { '~/fees.txt': 'gallery fee 200\n' } }),
-    t(`<p><code>root</code> is the account that may do anything. <code>sudo</code> runs one command as root. On a real
-      computer it asks for your password, which stays invisible while you type. Read the command twice first.</p>
+    t(`<p>Permissions are checked against the account that runs a command. As yourself you may change your own files, and
+      only the owner can chmod a file. System files such as <code>/etc/hosts</code> are owned by <code>root</code>, the
+      account that may do anything, whatever the permission letters say.</p>
+      <p><code>sudo</code> (do as the superuser) runs one command as root. On a real computer it asks for your password,
+      which stays invisible while you type. Read the command twice first.</p>
       <p><code>&gt;&gt;</code> is done by your shell, not by sudo, so <code>sudo echo x &gt;&gt; file</code> still fails on a
-      root file. <code>tee -a</code> is a program that appends its input, and sudo can run that.</p>`,
+      root file. <code>tee</code> is a program that writes what comes in through the pipe into a file, and
+      <code>-a</code> (append) makes it add to the end. sudo can run tee, so the writing is done as root.</p>`,
       'Add the line <code>192.168.1.30 pi</code> to <code>/etc/hosts</code>.', `echo "192.168.1.30 pi" | sudo tee -a /etc/hosts`,
       r => /^192\.168\.1\.30 pi$/m.test(r.m.text('/etc/hosts')) ? true : 'The line is not in /etc/hosts yet.',
       [`<code>echo "192.168.1.30 pi" | sudo tee -a /etc/hosts</code>`]),
-    q(`<p>A forum post says: a script gives "permission denied", so run <code>sudo chmod -R 777 ~</code>.</p>`, 'What is wrong with that?',
+    q(`<p>A forum post says: a script gives "permission denied", so run <code>sudo chmod -R 777 ~</code>.
+      (<code>-R</code> is recursive: every file and folder inside as well.)</p>`, 'What is wrong with that?',
       ['nothing, it only affects your files', 'it lets every account on the machine change everything in your home folder', '777 removes permissions'], 1,
       'You needed one x on one file. -R with 777 opens everything to everyone, including keys that ssh then refuses to use.',
       { 0: 'They are your files, and now anyone may rewrite them.' }),
@@ -42,13 +58,15 @@ const processes = {
   id: 'processes', title: 'processes and signals', minutes: 11, bench: 'term', blurb: 'see what is running, pause it, stop it',
   steps: [
     t(`<p>A running program is a <b>process</b>, and each has a number, its PID. <code>ps aux</code> lists all of them with
-      the share of processor each takes. <code>kill 123</code> asks process 123 to stop.</p>`,
+      the share of processor each takes. <code>aux</code> is three old-style flags written without a dash:
+      <code>a</code> and <code>x</code> together mean every process, <code>u</code> adds the owner and the %CPU column. <code>kill 123</code> asks process 123 to stop.</p>`,
       'The fans are loud. Find the process eating the processor and stop it.', 'ps aux | grep render\nkill 2211',
       r => alive(r.m, /render/) ? 'render is still running.' : alive(r.m, /coreaudiod/) ? true : 'You stopped something the Mac needs. Start over.',
       ['Look at the %CPU column of <code>ps aux</code>.', '<code>kill 2211</code>'], { processes: [HOG] }),
     t(`<p><code>kill</code> sends a <b>signal</b>, a short message to a process. The usual one, TERM, asks it to finish up,
       and a program may ignore it. <code>kill -9</code> (KILL) cannot be ignored, and gives the program no chance to save.
-      Try TERM first.</p>`, 'Stop <code>midi-bridge</code>. Start politely.', 'pgrep -l midi\nkill 2340\nkill -9 2340',
+      Try TERM first. <code>pgrep -l name</code> finds processes by name and lists their numbers, <code>-l</code> adding
+      the names.</p>`, 'Stop <code>midi-bridge</code>. Start politely.', 'pgrep -l midi\nkill 2340\nkill -9 2340',
       r => alive(r.m, /midi-bridge/) ? 'It is still there. It ignored the polite request.' : ran(r, /kill (-9 |-KILL )?2340|pkill/) && r.typed.findIndex(l => /kill/.test(l) && !/-9|-KILL/.test(l)) > -1 ? true : 'Gone, but try a plain kill first. Start over.',
       ['<code>pgrep -l midi</code> gives the number.', 'Then <code>kill -9 2340</code>.'], { processes: [stubborn] }),
     t(`<p><b>ctrl-z</b> pauses the program in front of you. <code>bg</code> lets it carry on in the background,
@@ -67,16 +85,23 @@ const env = {
   id: 'environment', title: 'PATH and dotfiles', minutes: 12, bench: 'term', blurb: 'variables programs inherit, and settings that stay',
   steps: [
     t(`<p><code>NAME=value</code> (no spaces) sets a variable in this shell only. <code>export NAME=value</code> also
-      hands it to every program started from here. Those handed down are the <b>environment</b>.</p>`,
+      hands it to every program started from here. Those handed down are the <b>environment</b>.</p>
+      <p><code>bash -c 'text'</code> starts a new shell that runs the text as a command. The single quotes stop your
+      shell swapping <code>$PLACE</code> first, so the new shell has to find it.</p>`,
       'Set and export <code>PLACE</code> as <code>park</code>, then ask a new shell for it with <code>bash -c \'echo $PLACE\'</code>.',
       `export PLACE=park\nbash -c 'echo $PLACE'`, r => r.runs.some(x => /bash -c/.test(x.line) && x.out === 'park\n') ? true : 'The inner shell should print park.', ['Start with <code>export</code>.']),
     t(`<p>When you type a name, the shell searches the folders in <code>PATH</code>, left to right, separated by colons.
-      A folder of your own on that list turns your scripts into commands.</p>`,
+      A folder of your own on that list turns your scripts into commands.</p>
+      <p><code>export PATH="$HOME/bin:$PATH"</code> builds the new value from your folder, a colon, then the old value, so
+      nothing already on the list is lost.</p>`,
       'There is a script <code>~/bin/check</code>. Add <code>~/bin</code> to PATH and run it by name alone.',
       'export PATH="$HOME/bin:$PATH"\ncheck', r => r.runs.some(x => /^check$/.test(x.line) && /batteries charged/.test(x.out)) ? true : 'Typing just check should work.',
       [`<code>export PATH="$HOME/bin:$PATH"</code>`], { files: { '~/bin/check': { text: '#!/bin/sh\necho batteries charged\n', mode: 0o755 } } }),
     t(`<p>Those settings vanish when the window closes. On a Mac your shell, zsh, reads <code>~/.zshrc</code> each time it
-      starts, so lasting settings go there. An <code>alias</code> is a short name for a longer command.</p>`,
+      starts, so lasting settings go there. An <code>alias</code> is a short name for a longer command.
+      <code>source file</code> runs a file's lines in the shell you are in, as if you had typed them.</p>
+      <p>The line to append holds double quotes, so wrap it in single quotes for echo: the inner double quotes then go
+      into the file as they are.</p>`,
       'Append <code>alias ll="ls -l"</code> to <code>~/.zshrc</code>, then read the file into this shell with <code>source</code> and try <code>ll</code>.',
       `echo 'alias ll="ls -l"' >> ~/.zshrc\nsource ~/.zshrc\nll`,
       r => { const s = r.m.session(); const a = s.run('alias').out; return !/^ll=/m.test(a) ? 'A new terminal would not know ll yet: is it in ~/.zshrc?' : /^# keep/m.test(r.m.text('~/.zshrc')) ? true : 'The old line is gone: append with two arrows.'; },
@@ -105,7 +130,8 @@ const beyond = {
       type then runs there, until you type <code>exit</code>.</p>`, 'You run <code>ssh pi@pi.local</code> and then <code>rm -r takes</code>. Which takes go?',
       ['the ones on your laptop', 'the ones on the Pi', 'both'], 1, 'Read the prompt before you press Enter: it says which computer you are on.',
       { 0: 'After ssh, every command runs on the far machine.' }),
-    q(`<p>Install pages often say <code>curl -fsSL https://… | sh</code>.</p>`, 'What does that line do?',
+    q(`<p>Install pages often say <code>curl -fsSL https://… | sh</code>. (<code>-s</code> is silent, <code>-S</code> still
+      shows errors, <code>-L</code> follows the page if it has moved.)</p>`, 'What does that line do?',
       ['downloads a script to read later', 'runs whatever the server sends, as you, at once', 'installs inside a safe box'], 1,
       'Download to a file, read it, then decide. Run it only if you trust where it came from.',
       { 0: 'There is no file: it goes straight into a shell.', 2: 'There is no box. It can do anything you can.' }),
@@ -141,7 +167,10 @@ mkdir -p ⟪"$1/audio"¦gig/audio⟫
 `, r => r.m.has('~/night one/audio') ? (r.m.has('~/night') ? 'You made a folder called night as well: quote $1.' : true) : 'I ran ./tool.sh "night one" and expected the folder night one/audio.', ['Use <code>"$1/audio"</code>.'], {}, ['./tool.sh "night one"']),
     sc(`<p>Every command ends with an <b>exit code</b>: 0 for success, anything else for failure. <code>$?</code> holds the
       last one. A script can give its own with <code>exit 2</code>. Errors belong on the error stream:
-      <code>echo "…" &gt;&amp;2</code>.</p><p><code>a || b</code> runs b only if a failed. <code>a &amp;&amp; b</code> only if it worked.</p>`,
+      <code>echo "…" &gt;&amp;2</code>. A program has two output streams: 1 for normal output and 2 for errors, and
+      <code>&gt;&amp;2</code> sends this echo to stream 2.</p><p><code>a || b</code> runs b only if a failed. <code>a &amp;&amp; b</code> only if it worked.</p>
+      <p>The <code>if ... fi</code> block in the editor runs its lines only when the test holds. <code>[ $# -eq 0 ]</code>
+      asks whether the number of arguments equals 0 (<code>-eq</code> compares numbers). The next lesson covers tests.</p>`,
       'With no argument, the script should complain on the error stream and exit with code 2.',
       S`#!/bin/bash
 if [ $# -eq 0 ]; then
@@ -158,7 +187,10 @@ const loops = {
   id: 'loops', title: 'tests and loops', minutes: 13, bench: 'script', lang: 'sh', blurb: 'if, for and while read',
   steps: [
     sc(`<p><code>[ -f "$x" ]</code> asks whether x is a file, <code>[ -d "$x" ]</code> a folder. The spaces inside the
-      brackets matter: <code>[</code> is itself a command. <code>if</code> runs its block when the command succeeds.</p>`,
+      brackets matter: <code>[</code> is itself a command. <code>if</code> runs its block when the command succeeds.</p>
+      <p>The block starts after <code>then</code> and ends at <code>fi</code> (if backwards). Lines after
+      <code>else</code> run when the test failed. The <code>;</code> ends a command, the same as a new line would, so
+      <code>then</code> can sit on the same line.</p>`,
       'Print <code>found</code> if the argument is a file, <code>missing</code> if not.',
       S`#!/bin/bash
 if ⟪[ -f "$1" ]¦true⟫; then
@@ -168,8 +200,12 @@ else
 fi
 `, r => r.runs[0].out === 'found\n' && r.runs[1].out === 'missing\n' ? true : 'I ran it on a real file and on a name that is not there.', ['<code>[ -f "$1" ]</code>'],
       { files: TAKES }, ['./tool.sh "takes/c d.wav"', './tool.sh nothing.wav']),
-    sc(sh(`<p><code>for f in takes/*.wav</code> runs the block once per matching file, with its name in <code>f</code>.
-      <code>@{f%.wav}</code> is f with <code>.wav</code> cut off the end.</p>`),
+    sc(sh(`<p><code>for f in takes/*.wav</code> runs the block between <code>do</code> and <code>done</code> once per matching
+      file, with its name in <code>f</code>.</p>
+      <p><code>@{f%.wav}</code> is f with <code>.wav</code> cut off the end. A dollar sign followed by braces is another
+      meaning for braces: they wrap a variable's name, so the shell knows where the name ends, and room for an
+      instruction after it. <code>%</code> cuts a pattern off the end of the value. This is not brace expansion, which
+      needs a comma inside and no dollar sign.</p>`),
       'Copy every <code>x.wav</code> to <code>x.bak</code> in the same folder.',
       sh(S`#!/bin/bash
 for f in takes/*.wav; do
@@ -178,7 +214,11 @@ done
 `), r => ['a', 'b', 'c d'].every(n => r.m.has(`~/takes/${n}.bak`)) ? true : 'Each take needs its own .bak, "c d" included. Look at the quotes.',
       [sh('The new name is <code>"@{f%.wav}.bak"</code>.')], { files: TAKES }),
     sc(`<p><code>while IFS=, read -r place sound secs; do … done &lt; file</code> reads a file line by line, splitting each
-      at commas into those variables. <code>$(( ))</code> does whole-number sums.</p>`,
+      at commas into those variables. <code>IFS</code> is the list of characters the shell splits at, and
+      <code>IFS=,</code> just before <code>read</code> sets it to a comma for that one command. <code>-r</code> keeps
+      backslashes as they are. <code>&lt; file</code> at the end feeds the file into the loop as its input, the opposite
+      way to <code>&gt;</code>.</p>
+      <p><code>$(( ))</code> does whole-number sums. Inside it, names need no dollar sign.</p>`,
       'Print the total of the third column of <code>log.csv</code>.',
       S`#!/bin/bash
 total=0
@@ -189,7 +229,8 @@ echo "$total"
 `, r => gave(r, '87') ? true : 'The three takes last 30, 12 and 45 seconds: 87 in all.', ['Add secs to what total already holds.'],
       { files: { '~/log.csv': 'park,rain,30\nstation,hum,12\npark,birds,45\n' } }),
     q(`<p>In zsh at the prompt, <code>x="a b"; printf '[%s]' $x</code> prints <code>[a b]</code>. In a bash script it prints
-      <code>[a][b]</code>.</p>`, 'What should a script writer do?',
+      <code>[a][b]</code>. (printf prints its pattern once per argument, with <code>%s</code> marking where the argument
+      goes, and <code>;</code> separates two commands on one line.)</p>`, 'What should a script writer do?',
       ['write "$x" whenever a variable holds a name or text', 'avoid variables', 'rely on zsh behaviour'], 0,
       'bash splits an unquoted variable at spaces. Quoted, it behaves the same everywhere.', { 2: 'A script starting #!/bin/bash is read by bash.' }),
   ],
@@ -198,8 +239,12 @@ echo "$total"
 const safe = {
   id: 'safety', title: 'scripts that fail safely', minutes: 14, bench: 'script', lang: 'sh', blurb: 'functions, set -euo pipefail and traps',
   steps: [
-    sc(`<p>A <b>function</b> names a block of commands. Inside it, <code>$1</code> is the function's own argument, and
-      <code>local</code> keeps a variable private to it.</p>`, 'Write <code>stamp</code> so it prints the date, a dash, then its argument.',
+    sc(`<p>A <b>function</b> names a block of commands. <code>stamp() { ... }</code> defines one called stamp: the
+      <code>()</code> marks it as a function and stays empty, and the braces hold its commands. Here braces group
+      commands, a third meaning, so they need a space after <code>{</code> and a new line or <code>;</code> before
+      <code>}</code>. Afterwards <code>stamp rain</code> runs it like any command.</p>
+      <p>Inside it, <code>$1</code> is the function's own argument, and <code>local</code> keeps a variable private to
+      it.</p>`, 'Write <code>stamp</code> so it prints the date, a dash, then its argument.',
       S`#!/bin/bash
 stamp() {
   ⟪local name=$1
@@ -211,7 +256,9 @@ stamp "night trains"
     sc(`<p>Bug hunt. By default a script carries on after a failure. Here the folder name is wrong, <code>cd</code> fails,
       and <code>rm</code> runs wherever you happen to be.</p>
       <p><code>set -euo pipefail</code> at the top: <code>-e</code> stops at a failed command, <code>-u</code> at a
-      variable never set, <code>pipefail</code> makes a pipe fail if any part of it did.</p>`,
+      variable never set, <code>-o pipefail</code> makes a pipe fail if any part of it did. The three are written
+      together, with <code>pipefail</code> as the name that <code>-o</code> takes.</p>
+      <p><code>rm -f</code> (force) does not complain when there is nothing to remove.</p>`,
       'Run it, look at what got removed, then add the line that makes it stop.',
       S`#!/bin/bash
 ⟪set -euo pipefail¦# one line is missing here⟫
@@ -220,7 +267,7 @@ rm -f *.tmp
 `, r => !r.m.has('~/keep.tmp') ? 'keep.tmp in your home folder was deleted: cd failed and the script carried on.' : !r.m.has('~/work/junk.tmp') ? true : 'When the folder exists it should still clean it.',
       ['The line begins with <code>set</code>.'], { files: { '~/keep.tmp': 'x', '~/work/junk.tmp': 'x' } }, ['./tool.sh wrok', './tool.sh work']),
     q(`<p><code>set -e</code> has gaps. It ignores a failure in an <code>if</code> condition and on the left of
-      <code>||</code> or <code>&amp;&amp;</code>. And <code>((n++))</code> counts as a failure when n was 0.</p>`, 'So what is it?',
+      <code>||</code> or <code>&amp;&amp;</code>. And <code>((n++))</code>, which adds one to n, counts as a failure when n was 0.</p>`, 'So what is it?',
       ['a full guarantee', 'a net that catches many mistakes, not a replacement for checking', 'useless'], 1,
       'Keep it, and still test the things that matter. Count with n=$((n+1)).', { 0: 'The cases above slip past it or surprise you.' }),
     sc(`<p><code>trap 'command' EXIT</code> runs the command when the script ends, whether it succeeded or not. It is how
@@ -253,8 +300,11 @@ const capstone = {
   steps: [
     sc(sh(`<p>Your recorder names files <code>date_place_sound.wav</code>. You will build a tool:
       <code>tool.sh card library</code> copies each recording into <code>library/place/</code>. First, get the place out of
-      a name. <code>@{f##*/}</code> drops the folders, <code>@{n#*_}</code> drops up to the first underscore,
-      <code>@{p%%_*}</code> drops from the first underscore on.</p>`), 'Make it print the place of each recording.',
+      a name, with the braces you met in the loops lesson. After the name, <code>#</code> cuts a pattern off the start
+      and <code>%</code> off the end. Doubled, <code>##</code> and <code>%%</code> cut as much as the pattern can match,
+      and single they cut as little. <code>*</code> means any characters, as in file names.</p>
+      <p>So <code>@{f##*/}</code> drops everything up to the last slash (the folders), <code>@{name#*_}</code> drops up
+      to the first underscore, and <code>@{rest%%_*}</code> drops from the first underscore on.</p>`), 'Make it print the place of each recording.',
       sh(S`#!/bin/bash
 for f in "$1"/*.wav; do
   name=@{f##*/}
@@ -276,7 +326,7 @@ for f in "$1"/*.wav; do
 done
 `), r => !kept(r) ? 'The card lost a file: copy, never move.' : sorted(r) ? true : 'The library is not filled in by place.', ['mkdir -p, then cp, both with quotes.'], { files: CARD }, GO),
     sc(`<p>Run it twice and it should be harmless: never write over a file already in the library. Count what is new.</p>`,
-      'Skip files that already exist (<code>continue</code> jumps to the next one), count the copies, and print <code>copied N</code>.',
+      'Skip files that already exist (<code>[ -e path ]</code> asks whether something is there, <code>continue</code> jumps to the next file), count the copies, and print <code>copied N</code>.',
       sh(S`#!/bin/bash
 set -euo pipefail
 new=0
@@ -294,7 +344,10 @@ echo "copied $new"
       ['<code>[ -e "$dir/$name" ]</code> asks whether it exists.'], { files: CARD },
       ['./tool.sh card library', 'echo my note >> library/park/2026-03-02_park_rain.wav', './tool.sh card library']),
     sc(sh(`<p>Last, refuse bad input before doing anything. <code>@{2:-}</code> means the second argument, or nothing if
-      there is none, which keeps <code>-u</code> quiet.</p><p>A real tool would also compare the copies (with
+      there is none, which keeps <code>-u</code> quiet. In a test, <code>-ne</code> is not equal and <code>!</code> turns
+      the answer round, so <code>[ ! -d "$1" ]</code> asks whether $1 is not a folder.</p>
+      <p><code>[ -e "$f" ] || continue</code> in the loop skips the pattern itself: when no .wav matches, the shell leaves
+      <code>card/*.wav</code> as it is.</p><p>A real tool would also compare the copies (with
       <code>cmp</code>) before you wipe the card.</p>`), 'Stop with code 2 and a message on the error stream unless there are two arguments and the first is a folder.',
       sh(S`#!/bin/bash
 set -euo pipefail

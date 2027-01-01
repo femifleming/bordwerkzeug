@@ -5,10 +5,10 @@ name: putz
 on:
   push:
     branches: [main]
-    paths: ['putz/**', 'kit/fonts/**', '.gitmodules', '.github/workflows/putz.yml', '.github/workflows/putz-cross.yml']
+    paths: ['putz/**', 'kit/fonts/**', '.gitmodules', '.github/runs-on-old.sh', '.github/workflows/putz.yml', '.github/workflows/putz-cross.yml']
     tags: ['putz-v*']
   pull_request:
-    paths: ['putz/**', 'kit/fonts/**', '.gitmodules', '.github/workflows/putz.yml', '.github/workflows/putz-cross.yml']
+    paths: ['putz/**', 'kit/fonts/**', '.gitmodules', '.github/runs-on-old.sh', '.github/workflows/putz.yml', '.github/workflows/putz-cross.yml']
   workflow_dispatch:
 
 permissions:
@@ -24,6 +24,8 @@ jobs:
         run: putz/build.sh
       - name: Check (read-only scan, removes nothing)
         run: putz/build/putz.app/Contents/MacOS/putz --startup | tail -5
+      - name: both processors, macOS 12.0 and later
+        run: ${{ github.workspace }}/.github/runs-on-old.sh 12.0 putz/build/putz.app/Contents/MacOS/putz
       - name: Package
         run: mkdir -p dist && ditto -c -k --keepParent putz/build/putz.app dist/putz-macOS.zip
       - uses: actions/upload-artifact@v4

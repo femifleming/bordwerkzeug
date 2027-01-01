@@ -5,10 +5,10 @@ name: tongval
 on:
   push:
     branches: [main]
-    paths: ['tongval/**', '.github/workflows/tongval.yml']
+    paths: ['tongval/**', '.github/runs-on-old.sh', '.github/workflows/tongval.yml']
     tags: ['tongval-v*']
   pull_request:
-    paths: ['tongval/**', '.github/workflows/tongval.yml']
+    paths: ['tongval/**', '.github/runs-on-old.sh', '.github/workflows/tongval.yml']
   workflow_dispatch:
 
 env:
@@ -33,6 +33,8 @@ jobs:
         run: tests/run.sh data
       - name: build Tongval.app
         run: ./build.sh --no-install
+      - name: both processors, macOS 11.0 and later
+        run: ${{ github.workspace }}/.github/runs-on-old.sh 11.0 build/Tongval.app/Contents/MacOS/Tongval
       - name: package
         run: ditto -c -k --keepParent build/Tongval.app Tongval-macos.zip
       - uses: actions/upload-artifact@v4
@@ -80,6 +82,8 @@ jobs:
           mkdir -p home
           TONGVAL_SMOKE=1 TONGVAL_HOME=$PWD/home WEBKIT_DISABLE_DMABUF_RENDERER=1 LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a "$APP" | tee smoke.txt
           grep -q '"native":true' smoke.txt
+      - name: runs on Ubuntu 22.04 (glibc 2.35) and later (the web view of Tauri 2 is in no older one)
+        run: ${{ github.workspace }}/.github/runs-on-old.sh 2.35 desktop/target/release/bundle/appimage/*.AppImage
       - uses: actions/upload-artifact@v4
         with:
           name: Tongval-linux

@@ -8,7 +8,7 @@ const box = (g, x, y, s, c) => { g.fillStyle = c; g.fillRect(x - s / 2, y - s / 
 const line = (g, pts, c, w = 2, dash = []) => { g.strokeStyle = c; g.lineWidth = w; g.setLineDash(dash); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.setLineDash([]); };
 /** a field of cells: at(i, j) -> -1..1, drawn w x h cells into a rectangle */
 export function cells(g, w, h, at, X, Y, W, H) {
-  const c = new OffscreenCanvas(w, h), k = c.getContext('2d'), im = k.createImageData(w, h);
+  const c = window.OffscreenCanvas ? new OffscreenCanvas(w, h) : Object.assign(document.createElement("canvas"), { width: w, height: h }), k = c.getContext('2d'), im = k.createImageData(w, h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = tint(at(i, j)), o = (j * w + i) * 4; im.data[o] = q[0]; im.data[o + 1] = q[1]; im.data[o + 2] = q[2]; im.data[o + 3] = 255; }
   k.putImageData(im, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(c, X, Y, W, H);
 }

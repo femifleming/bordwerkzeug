@@ -6,6 +6,7 @@
 //
 // Languages are lists of [regex, class]: the first rule that matches at a spot colours it.
 // A track adds its own with addLanguage('orca', rules).
+import { rx } from './rx.js';
 import { h } from './ww.js';
 
 const langs = {}, opts = {};
@@ -19,7 +20,7 @@ const langs = {}, opts = {};
  *   balance  false: don't warn about brackets left open
  */
 export function addLanguage(name, rules, o = {}) {
-  langs[name] = rules.map(([re, cls]) => [new RegExp(re.source, 'y' + re.flags.replace(/[gy]/g, '')), cls]);
+  langs[name] = rules.map(([re, cls]) => [rx(re.source, 'y' + re.flags.replace(/[gy]/g, '')), cls]);
   opts[name] = Object.assign({ words: [], snippets: {}, comment: '//', pairs: '()[]{}""', word: /[\w$.]/, balance: true }, opts[name] || {}, o);
 }
 export function languageOptions(name, o) { opts[name] = Object.assign(opts[name] || {}, o); }
@@ -36,9 +37,9 @@ addLanguage('c', [
 ]);
 addLanguage('forth', [
   [/\\ .*/, 'c'], [/\( [^)]*\)/, 'c'], [/\.?" [^"]*"/, 's'], [/s" [^"]*"/, 's'],
-  [/(?:^|(?<=\s)): \S+/, 'f'], [/(?<=\s|^);(?=\s|$)/, 'f'],
-  [/(?<=\s|^)-?\d+(?=\s|$)/, 'n'],
-  [/(?<=\s|^)(?:dup|drop|swap|over|rot|if|else|then|do|loop|begin|until|while|repeat|variable|constant|create|allot|i|j)(?=\s|$)/i, 'k'],
+  [rx(String.raw`(?<=\s|^): \S+`), 'f'], [rx(String.raw`(?<=\s|^);(?=\s|$)`), 'f'],
+  [rx(String.raw`(?<=\s|^)-?\d+(?=\s|$)`), 'n'],
+  [rx(String.raw`(?<=\s|^)(?:dup|drop|swap|over|rot|if|else|then|do|loop|begin|until|while|repeat|variable|constant|create|allot|i|j)(?=\s|$)`, 'i'), 'k'],
 ]);
 addLanguage('ps', [
   [/%.*/, 'c'], [/\((?:\\.|[^)\\])*\)/, 's'], [/\/[^\s/{}()[\]]+/, 'f'], [/-?\d+(?:\.\d+)?/, 'n'],
@@ -72,8 +73,8 @@ addLanguage('go', [
   [/\b(?:0x[0-9a-fA-F]+|\d[\d_]*(?:\.\d+)?)\b/, 'n'], [/[A-Za-z_]\w*(?=\()/, 'f'], [/[A-Za-z_]\w*/, ''], [/[{}()[\];,.:=<\-*&]/, 'p'],
 ]);
 addLanguage('sh', [
-  [/(?<=^|\s)#.*/, 'c'], [/'[^']*'|"(?:\\.|[^"\\])*"/, 's'], [/\$\{[^}]*\}|\$\w+|\$[@*#?$!-]/, 'v'],
-  [/\b(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|return|export|local|exit|set)\b/, 'k'], [/(?<=^|[|;&]\s*)\w[\w.-]*/, 'f'], [/(?<=\s)--?[A-Za-z][\w-]*/, 'm'], [/[|&;<>()]+/, 'p'],
+  [rx(String.raw`(?<=^|\s)#.*`), 'c'], [/'[^']*'|"(?:\\.|[^"\\])*"/, 's'], [/\$\{[^}]*\}|\$\w+|\$[@*#?$!-]/, 'v'],
+  [/\b(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|return|export|local|exit|set)\b/, 'k'], [rx(String.raw`(?<=^|[|;&]\s*)\w[\w.-]*`), 'f'], [rx(String.raw`(?<=\s)--?[A-Za-z][\w-]*`), 'm'], [/[|&;<>()]+/, 'p'],
 ]);
 addLanguage('sql', [
   [/--.*/, 'c'], [/\/\*[\s\S]*?\*\//, 'c'], [/'(?:''|[^'])*'/, 's'], [/"[^"]*"/, 'v'],
@@ -81,7 +82,7 @@ addLanguage('sql', [
   [/\b(?:integer|int|bigint|text|real|numeric|boolean|timestamptz|timestamp|date|serial|varchar|jsonb?|blob|uuid)\b/i, 'm'], [/\b\d+(?:\.\d+)?\b/, 'n'], [/\b\w+(?=\()/, 'f'], [/\b\w+/, ''], [/[(),;.*=<>]/, 'p'],
 ]);
 addLanguage('yaml', [
-  [/(?<=^|\s)#.*/, 'c'], [/"(?:\\.|[^"\\])*"|'[^']*'/, 's'], [/[\w./$-]+(?=:(?:\s|$))/, 'f'], [/\b(?:true|false|null|yes|no)\b/, 'k'], [/\$\{\{.*?\}\}|\$\w+|[&*]\w+/, 'v'], [/\b\d+(?:\.\d+)?(?:[a-zA-Z]{1,2})?\b/, 'n'], [/[\w./$-]+/, ''], [/[-:|>[\]{},]/, 'p'],
+  [rx(String.raw`(?<=^|\s)#.*`), 'c'], [/"(?:\\.|[^"\\])*"|'[^']*'/, 's'], [/[\w./$-]+(?=:(?:\s|$))/, 'f'], [/\b(?:true|false|null|yes|no)\b/, 'k'], [/\$\{\{.*?\}\}|\$\w+|[&*]\w+/, 'v'], [/\b\d+(?:\.\d+)?(?:[a-zA-Z]{1,2})?\b/, 'n'], [/[\w./$-]+/, ''], [/[-:|>[\]{},]/, 'p'],
 ]);
 addLanguage('json', [[/"(?:\\.|[^"\\])*"(?=\s*:)/, 'f'], [/"(?:\\.|[^"\\])*"/, 's'], [/\b(?:true|false|null)\b/, 'k'], [/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/, 'n'], [/[{}[\],:]/, 'p']]);
 addLanguage('docker', [[/^\s*#.*/m, 'c'], [/"(?:\\.|[^"\\])*"|'[^']*'/, 's'], [/\b(?:FROM|RUN|CMD|ENTRYPOINT|COPY|ADD|WORKDIR|ENV|ARG|EXPOSE|USER|VOLUME|HEALTHCHECK|LABEL|SHELL|AS)\b/, 'k'], [/\$\{[^}]*\}|\$\w+/, 'v'], [/--?[a-z][\w-]*/, 'm'], [/[\w./:@-]+/, '']]);
