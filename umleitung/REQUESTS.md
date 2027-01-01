@@ -49,3 +49,7 @@ What was asked for, in the asker's words.
 > Add configurable spectrogram settings.
 
 (Both on the settings page: cables on the grid or loose; the spectrogram's quietest level, pitch scale and speed. Found on the way: every change on the settings page, the look too, started the audio engine again; now only the clock, the sample rate and the buffer do.)
+
+## 2027-01-01: one session at a time
+
+> i shoulnt be able to run two sessions at the same time in umleitung also, it breaks that. i think i may have mentioned that before so if you alreadty fixed it ignore

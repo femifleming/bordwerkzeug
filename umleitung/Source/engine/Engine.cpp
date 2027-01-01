@@ -701,7 +701,7 @@ void Engine::valueTreePropertyChanged (juce::ValueTree& t, const juce::Identifie
 {
     if (t.hasType (ids::session) && p == ids::on)
     {
-        if ((bool) t[ids::on]) t.setProperty ("onSince", (double) juce::Time::getCurrentTime().toMilliseconds(), nullptr);
+        if ((bool) t[ids::on]) { model.runOnly (t); t.setProperty ("onSince", (double) juce::Time::getCurrentTime().toMilliseconds(), nullptr); }
         dirty = true; return;
     }
     if (t.hasType (ids::block))

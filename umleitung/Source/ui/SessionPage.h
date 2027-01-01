@@ -2,6 +2,7 @@
 // umleitung — a session: blocks on a canvas, wired together (drag from a block's output mark onto another block),
 // the selected block's controls on the right, and the session's own switch, timer and templates on top.
 #include "Widgets.h"
+#include "engine/Presets.h"
 
 namespace um::ui
 {
@@ -53,6 +54,33 @@ private:
     int hot = -1, pressed = -1; bool dragStarted = false;
 };
 
+/** ready-made sessions to look through: a filter, then the user's own and the factory's by group, each with its blocks
+    drawn small. Double-click (or return, on the chosen one): into the session, under what is there. */
+class PresetList : public juce::Component
+{
+public:
+    explicit PresetList (Model& m);
+    std::function<void (juce::ValueTree)> onLoad;
+    std::function<void (juce::ValueTree)> onRemove;   // one of the user's own
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent& e) override { const int h = rowAt (e.y); if (h != hot) { hot = h; repaint(); } }
+    void mouseExit (const juce::MouseEvent&) override { hot = -1; repaint(); }
+    bool keyPressed (const juce::KeyPress&) override;
+    int heightNeeded() const;
+    void layoutRows();
+private:
+    struct Row { juce::String header, name, blurb; juce::ValueTree tree; bool own = false; int y = 0, h = 0; };
+    int rowAt (int y) const;
+    void relayout();
+    Model& model;
+    std::vector<Row> all, rows;   // (the factory's are read once)
+    juce::TextEditor filter; std::set<juce::String> folded;
+    int hot = -1, chosen = -1;
+};
+
 /** the canvas */
 class BlockCanvas : public juce::Component, public juce::DragAndDropTarget, private juce::Timer
 {
@@ -78,6 +106,8 @@ public:
     void blockMenu (juce::ValueTree b);
     void select (int id) { selected = id; selectedWire = { -1, -1 }; if (onSelect) onSelect (Model::blockById (session, id)); repaint(); }
     juce::ValueTree addBlockAt (BlockType t, juce::Point<float> at);
+    void duplicate (int id);
+    void reveal (int id);   // moves the view when the block is outside it
     /** a block from the library: where it was dropped (centred there), or a free place; into a wire when dropped on one */
     juce::ValueTree dropBlock (BlockType t, juce::Point<float> at, bool free = false);
     // the library's blocks, dragged in
@@ -111,20 +141,25 @@ public:
     void resized() override;
     void tick() override;
     void refresh() override;
-    void templates (juce::Component* near);
+    /** a preset into this session (none open: a new one) */
+    void loadPreset (const juce::ValueTree& preset);
+    void savePreset();
     void timerDialog();
     BlockCanvas canvas;
     juce::Viewport inspectorView;
     Inspector inspector;
     juce::Viewport libraryView;
     BlockLibrary library;
-    /** the right side: the library (nothing selected) or the selected block's controls */
-    void showLibrary (bool lib);
+    juce::Viewport presetView;
+    PresetList presets;
+    /** the right side: the library, the selected block's controls, or the presets */
+    enum class Panel { blocks, inspector, presets };
+    void showPanel (Panel p);
     static constexpr int kPanel = 340;   // the panel on the right: the blocks to drag in, or the selected block's controls
 private:
-    bool libraryShown = true;
-    TextLink blocksTab, inspectorTab;
+    Panel panel = Panel::blocks;
+    TextLink blocksTab, inspectorTab, presetsTab;
     void valueTreePropertyChanged (juce::ValueTree& t, const juce::Identifier& p) override { if (t == canvas.session && (p == ids::on || p == ids::name)) repaint(); }
-    TextLink run, add, tmpl, timer, rename, remove;
+    TextLink run, add, arrange, timer, rename, keep, remove;
 };
 } // namespace um::ui

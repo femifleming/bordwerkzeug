@@ -51,7 +51,7 @@
     <tr><td>Loopback</td><td><b>virtual devices</b>: umleitung's own driver publishes audio devices with any name and 1 to 256 channels, for calls, streams and DAWs.</td></tr>
     <tr><td>eqMac</td><td>the <b>system eq</b>: everything the Mac plays through a hi-fi eq made for tuning speakers (exact filters, faders that mean what they say, room-correction imports).</td></tr>
   </table>
-  <p>All sessions run on one clock: umleitung builds one private aggregate device of every device they use, with drift compensation, so
+  <p>A session runs on one clock: umleitung builds one private aggregate device of every device they use, with drift compensation, so
   sources from different devices stay in time.</p>
   <div class="box blue"><b>its own app now</b>Until 1.0.1 umleitung was part of the faltung suite and wore its look. From 1.1 it has its own repository; from 1.3
   the look of Luftlinie: flat fields and hairlines, the pages as tabs in a header strip, one orange for whatever is selected.</div>
@@ -64,13 +64,14 @@
       <code>umleitung-macOS.zip</code> from the releases into Applications.</li>
     <li><b>Allow capture</b>: the first time a session takes an app's sound, macOS asks. Allow umleitung in <i>System Settings → Privacy &amp;
       Security → Screen &amp; System Audio Recording</i> (the settings page has a button that opens it). Inputs need the microphone permission.</li>
-    <li><b>Start from a template</b>: on the sessions page click <b>templates</b>. There are seven: record an app; an app into a virtual device
-      (for a call or a stream) with a monitor; microphone + app mixed into a virtual device; an app through plug-ins to your speakers; record the whole
-      Mac; a podcast chain (microphone → gate → eq → leveler → limiter → recorder); a multichannel interface's inputs into one file.</li>
+    <li><b>Start from a preset</b>: on the sessions page click <b>presets</b> on the right. There are 59, by group; type to filter them and
+      double-click one to put it into the session, under what is there. <b>Save as a preset</b> keeps your own session in the same list
+      (right-click it there to remove it). Presets that play into a virtual device need one: make it on its page first.</li>
     <li><b>Choose the app</b>: click the application block. The right side shows its controls: tick the app (Google Chrome, Music, a browser tab's
       helper process with "show background processes too").</li>
     <li><b>Run</b>: the <b>run</b> button switches the session on. Wires brighten with the level going through them; the tiles show a thin
-      meter per channel.</li>
+      meter per channel. One session runs at a time: starting one stops the other, and closes its recording. The system eq can run beside it.</li>
+    <li><b>Arrange</b>: <b>arrange</b> puts the blocks in columns along their wires, cmd D copies the chosen block, the arrow keys move it, cmd Z takes back one step at a time.</li>
   </ol>
   <img class="shot" src="img/umleitung-0-sessions.png">
 </section>

@@ -194,3 +194,7 @@ What was asked for, in the words it was typed.
 > on the map the song needs to follow the playing song
 
 (done in 2.9.0, except: the crawler over every feature was written but not run; Kodi sources answered, no new film source added; the landslide video was not watched again; rekordbox gets an xml file, not its database.)
+
+## 2027-01-01: the map
+
+> the map on wartechelive needs to be fixed and make more sense as well. take inspo from https://www.zig-zag.fm/ . the wholke design needs to make more sense. i like the idea of archipelagos

@@ -44,7 +44,7 @@ int main()
     {
         Model m; Engine e (m);
         m.settings().setProperty (ids::device, "BlackHole16ch_UID", nullptr);
-        auto a = m.addSession ("play"); auto b = m.addSession ("record");
+        auto a = m.addSession ("loop"), b = a;   // (one session runs at a time)
         auto tone = m.addBlock (a, BlockType::Tone, 0, 0); tone.setProperty (ids::freq, 1000.0f, nullptr); tone.setProperty (ids::level, -12.0f, nullptr);
         auto out = m.addBlock (a, BlockType::Output, 1, 0); out.setProperty (ids::device, "BlackHole16ch_UID", nullptr);
         m.connect (a, tone[ids::id], out[ids::id]);
@@ -178,7 +178,7 @@ int main()
         {
             Model m; Engine e (m);
             m.settings().setProperty (ids::device, uid, nullptr);
-            auto a = m.addSession ("in"); auto b = m.addSession ("out");
+            auto a = m.addSession ("driver"), b = a;
             auto tone = m.addBlock (a, BlockType::Tone, 0, 0); tone.setProperty (ids::freq, 750.0f, nullptr); tone.setProperty (ids::level, -9.0f, nullptr);
             auto mx = m.addBlock (a, BlockType::Matrix, 1, 0); mx.setProperty (ids::outs, 16, nullptr); mx.setProperty (ids::matrix, Model::matrixText ({ { 0, 12, 1.0f }, { 1, 13, 0.5f } }), nullptr);
             auto out = m.addBlock (a, BlockType::Output, 2, 0); out.setProperty (ids::device, uid, nullptr);

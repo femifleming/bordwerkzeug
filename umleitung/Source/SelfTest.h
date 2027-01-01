@@ -199,7 +199,7 @@ private:
     void build()
     {
         // the tone app → a meter, and → a recorder
-        auto s1 = session ("self-test: app"); sessions.push_back (s1);
+        auto s1 = session ("self-test"); sessions.push_back (s1);
         app = block (s1, BlockType::App);
         app.setProperty (ids::pids, juce::String (tonePid), nullptr); app.setProperty (ids::dry, "play", nullptr);
         appMeter = block (s1, BlockType::Meter); model.connect (s1, app[ids::id], appMeter[ids::id]);
@@ -208,11 +208,11 @@ private:
         rec.setProperty (ids::folder, recFolder.getFullPathName(), nullptr); rec.setProperty (ids::format, "wav", nullptr); rec.setProperty (ids::bits, 24, nullptr);
         model.connect (s1, app[ids::id], rec[ids::id]);
         // the whole system → a meter
-        auto s2 = session ("self-test: system"); sessions.push_back (s2);
+        auto s2 = s1;
         auto sys = block (s2, BlockType::System); sys.setProperty (ids::dry, "play", nullptr);
         sysMeter = block (s2, BlockType::Meter); model.connect (s2, sys[ids::id], sysMeter[ids::id]);
         // a test tone → the default output (and, where umleitung makes virtual devices, → the virtual device → a meter)
-        auto s3 = session ("self-test: tone"); sessions.push_back (s3);
+        auto s3 = s1;
         // (Windows: -6 dB, so it stands out of the cable's mix with the tone app, which plays into the same cable)
         auto tone = block (s3, BlockType::Tone); tone.setProperty (ids::shape, 0, nullptr); tone.setProperty (ids::freq, 1000.0f, nullptr); tone.setProperty (ids::level, os::kWindows ? -6.0f : -20.0f, nullptr);
         auto out = block (s3, BlockType::Output); out.setProperty (ids::device, vdUid, nullptr);   // (none: the default output)
@@ -225,7 +225,7 @@ private:
         // the default output's own sound (Linux: a sink taken as an input is its monitor): the app's original
         if (os::kLinux)
         {
-            auto s4 = session ("self-test: output monitor"); sessions.push_back (s4);
+            auto s4 = s1;
             auto in = block (s4, BlockType::Input); in.setProperty (ids::device, CoreAudioHost::defaultOutputUid(), nullptr); in.setProperty (ids::count, 2, nullptr);
             monMeter = block (s4, BlockType::Meter); model.connect (s4, in[ids::id], monMeter[ids::id]);
         }

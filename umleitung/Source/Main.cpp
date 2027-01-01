@@ -102,6 +102,7 @@ public:
         dataDir().createDirectory();
         file = shots ? juce::File::createTempFile (".xml") : dataDir().getChildFile ("umleitung.xml");
         if (auto x = juce::XmlDocument::parse (file)) { auto t = juce::ValueTree::fromXml (*x); if (t.hasType (ids::umleitung)) model.root = t; }
+        for (auto s : model.root) if (s.hasType (ids::session) && (bool) s[ids::on] && s[ids::kind].toString() != "system eq") { model.runOnly (s); break; }   // (saved by a version that ran several)
         // (a test run keeps a theme of its own: in its data folder, or none)
         if (juce::SystemStats::getEnvironmentVariable ("UMLEITUNG_DATA", {}).isNotEmpty()) bord::themeTestDir = dataDir();
         else if (shots) bord::themeTestDir = file.getSiblingFile (file.getFileNameWithoutExtension());

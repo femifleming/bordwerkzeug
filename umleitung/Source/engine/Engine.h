@@ -120,8 +120,9 @@ private:
     struct Plan { std::vector<Step> steps; };
 
     void valueTreePropertyChanged (juce::ValueTree&, const juce::Identifier&) override;
-    void valueTreeChildAdded (juce::ValueTree&, juce::ValueTree&) override { structureChanged(); }
-    void valueTreeChildRemoved (juce::ValueTree&, juce::ValueTree&, int) override { structureChanged(); }
+    // (the saved presets are not running: keeping or removing one leaves the sound alone)
+    void valueTreeChildAdded (juce::ValueTree& p, juce::ValueTree& c) override { if (! p.hasType ("presets") && ! c.hasType ("presets")) structureChanged(); }
+    void valueTreeChildRemoved (juce::ValueTree& p, juce::ValueTree&, int) override { if (! p.hasType ("presets")) structureChanged(); }
     void valueTreeRedirected (juce::ValueTree&) override { structureChanged(); }
     void timerCallback() override;
     void structureChanged() { dirty = true; }

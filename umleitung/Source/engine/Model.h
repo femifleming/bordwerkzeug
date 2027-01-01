@@ -166,6 +166,57 @@ struct Model
         }
         return false;
     }
+    /** the blocks in columns by how far they are down the chain, in rows as they stood; top left where it was */
+    static void arrange (juce::ValueTree session, juce::UndoManager* um = nullptr)
+    {
+        std::vector<juce::ValueTree> bs; std::map<int, int> depth;
+        for (auto b : session) if (b.hasType (ids::block)) { bs.push_back (b); depth[b[ids::id]] = 0; }
+        if (bs.empty()) return;
+        for (size_t pass = 0; pass < bs.size(); ++pass)   // (no loops: as many passes as blocks settle it)
+            for (auto w : session) if (w.hasType (ids::wire) && depth.count (w[ids::from]) && depth.count (w[ids::to])) depth[w[ids::to]] = std::max (depth[w[ids::to]], depth[w[ids::from]] + 1);
+        float x0 = 1.0e9f, y0 = 1.0e9f; for (auto& b : bs) { x0 = std::min (x0, (float) b[ids::x]); y0 = std::min (y0, (float) b[ids::y]); }
+        std::stable_sort (bs.begin(), bs.end(), [] (const juce::ValueTree& a, const juce::ValueTree& b) { return (float) a[ids::y] < (float) b[ids::y]; });
+        std::map<int, int> row;
+        for (auto& b : bs) { const int d = depth[b[ids::id]]; b.setProperty (ids::x, x0 + 210.0f * (float) d, um); b.setProperty (ids::y, y0 + 110.0f * (float) row[d]++, um); }
+    }
+    /** a preset's (or a session's) blocks and wires into a session, under what is there: new ids, wires kept. Returns the new ids. */
+    std::vector<int> addFrom (juce::ValueTree session, const juce::ValueTree& preset)
+    {
+        float bottom = 20.0f, top = 1.0e9f, left = 1.0e9f;
+        for (auto b : session) if (b.hasType (ids::block)) bottom = std::max (bottom, (float) b[ids::y] + 130.0f);
+        for (auto b : preset) if (b.hasType (ids::block)) { top = std::min (top, (float) b[ids::y]); left = std::min (left, (float) b[ids::x]); }
+        std::map<int, int> to; std::vector<int> added;
+        for (auto b : preset) if (b.hasType (ids::block))
+        {
+            auto c = b.createCopy(); const int id = nextId();
+            to[b[ids::id]] = id; added.push_back (id);
+            c.setProperty (ids::id, id, nullptr); c.setProperty (ids::x, (float) b[ids::x] - left + 20.0f, nullptr); c.setProperty (ids::y, (float) b[ids::y] - top + bottom, nullptr);
+            session.appendChild (c, &undo);
+        }
+        for (auto w : preset) if (w.hasType (ids::wire) && to.count (w[ids::from]) && to.count (w[ids::to]))
+        {
+            auto c = w.createCopy(); c.setProperty (ids::from, to[w[ids::from]], nullptr); c.setProperty (ids::to, to[w[ids::to]], nullptr);
+            session.appendChild (c, &undo);
+        }
+        return added;
+    }
+    /** one session runs at a time (the system eq beside it): the others go off */
+    void runOnly (const juce::ValueTree& session)
+    {
+        if (session[ids::kind].toString() == "system eq") return;
+        for (auto s : root) if (s != session && s.hasType (ids::session) && (bool) s[ids::on] && s[ids::kind].toString() != "system eq") s.setProperty (ids::on, false, nullptr);
+    }
+    /** a session kept as a preset; one of the same name is replaced */
+    void keepPreset (const juce::ValueTree& session, const juce::String& name)
+    {
+        juce::ValueTree p ("preset"); p.setProperty (ids::name, name, nullptr);
+        for (auto c : session) p.appendChild (c.createCopy(), nullptr);
+        auto all = presets(); auto old = all.getChildWithProperty (ids::name, name);
+        if (old.isValid()) all.removeChild (old, &undo);
+        all.appendChild (p, &undo);
+    }
+    /** the presets the user saved */
+    juce::ValueTree presets() { auto s = root.getChildWithName ("presets"); if (! s.isValid()) { s = juce::ValueTree ("presets"); root.appendChild (s, nullptr); } return s; }
     void removeBlock (juce::ValueTree session, int id)
     {
         for (int i = session.getNumChildren(); --i >= 0;)

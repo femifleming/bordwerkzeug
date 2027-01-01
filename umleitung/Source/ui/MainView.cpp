@@ -99,6 +99,8 @@ void MainView::openPlugin (int id)
 
 void MainView::timerCallback()
 {
+    // every gesture is an undo step of its own (a drag: one, until the button is up)
+    if (! juce::Component::isMouseButtonDownAnywhere()) ctx.model.undo.beginNewTransaction();
     if (auto* p = pageAt (page)) { p->tick(); p->tickHeader(); }
     // a plug-in window whose instance went away (its session stopped) closes
     for (auto it = pluginWindows.begin(); it != pluginWindows.end();)
@@ -340,6 +342,13 @@ void MainView::screenshots (const juce::File& dir, int watchBlock)
         if (watchBlock && p == Meters) meters->watch (watchBlock);
         for (int k = 0; k < (watchBlock ? 40 : 6); ++k) { if (watchBlock) juce::Thread::sleep (40); timerCallback(); }
         snapshot (dir.getChildFile ("umleitung-" + juce::String (p) + "-" + juce::String (pageName (p)).replace (" ", "-") + ".png"));
+    }
+    // the presets, one of them loaded
+    if (auto* sp = dynamic_cast<SessionPage*> (pageAt (Sessions)))
+    {
+        show (Sessions, sessionShown); sp->loadPreset (presetTree (factoryPresets()[3])); sp->showPanel (SessionPage::Panel::presets); timerCallback();
+        snapshot (dir.getChildFile ("umleitung-presets.png"));
+        ctx.model.undo.undo(); sp->showPanel (SessionPage::Panel::blocks);
     }
     // the cables hanging loose
     ctx.model.settings().setProperty ("cables", "loose", nullptr); show (Sessions, sessionShown); timerCallback();

@@ -51,7 +51,8 @@ app do with its sound:
 ## What it does
 
 - **Sessions**: blocks wired on a canvas. Drag them in from the library on the right (drop an effect onto a wire to put it into that wire),
-  or start from a template.
+  or start from one of the 59 presets (right side, **presets**: filter, double-click), and save your own.
+  One session runs at a time: starting one stops the other. The system eq can run beside it.
   - **Sources:** an app (or several; background processes too), the whole system (apart from the apps you leave out), an input device (any
     channels), a test tone, a file.
   - **Effects:** volume, a 10- or 31-band graphic eq, a parametric eq, VST3 / Audio Unit plug-ins, a channel matrix, delay, leveler, gate,

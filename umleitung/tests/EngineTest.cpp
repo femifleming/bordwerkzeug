@@ -2,6 +2,7 @@
 // comes out is measured: levels, routing, channel mapping, the eqs, dynamics, loudness, delay, recording, plug-ins.
 #include "engine/Engine.h"
 #include "engine/PluginHost.h"
+#include "engine/Presets.h"
 #include "engine/Correction.h"
 #include "ui/Themes.h"
 #include <iostream>
@@ -347,20 +348,16 @@ int main (int argc, char** argv)
         check (e.wantedConfig().taps[0].kind == TapSpec::Kind::System, "that session off: the system eq takes the whole system again");
     }
 
-    std::cout << "== two sessions at the same time\n";
+    std::cout << "== one session at a time\n";
     {
         Model m; Engine e (m);
-        auto a = m.addSession ("a"); a.setProperty (ids::on, true, nullptr);
-        auto b = m.addSession ("b"); b.setProperty (ids::on, true, nullptr);
-        auto ta = m.addBlock (a, BlockType::Tone, 0, 0); ta.setProperty (ids::freq, 300.0f, nullptr); ta.setProperty (ids::level, -20.0f, nullptr);
-        auto oa = m.addBlock (a, BlockType::Output, 1, 0); oa.setProperty (ids::device, "out2", nullptr); m.connect (a, ta[ids::id], oa[ids::id]);
-        auto tb = m.addBlock (b, BlockType::Tone, 0, 0); tb.setProperty (ids::freq, 300.0f, nullptr); tb.setProperty (ids::level, -20.0f, nullptr);
-        auto ob = m.addBlock (b, BlockType::Output, 1, 0); ob.setProperty (ids::device, "out2", nullptr); m.connect (b, tb[ids::id], ob[ids::id]);
-        e.runOffline (fakeLayout());
-        auto both = run (e, 9600, [] (int, int) { return 0.0f; });
-        a.setProperty (ids::on, false, nullptr); e.rebuild();
-        auto one = run (e, 9600, [] (int, int) { return 0.0f; });
-        check (rms (one, 8, 4800, 4800) > 0.05f && std::abs (rms (both, 8, 4800, 4800) / rms (one, 8, 4800, 4800) - 2.0f) < 0.05f, "both play into one device (mixed), and one going off leaves the other running");
+        auto a = m.addSession ("a"), b = m.addSession ("b"), eq = e.systemEqSession();
+        a.setProperty (ids::on, true, nullptr); eq.setProperty (ids::on, true, nullptr);
+        check ((bool) a[ids::on] && (bool) eq[ids::on], "the system eq runs beside a session");
+        b.setProperty (ids::on, true, nullptr);
+        check (! (bool) a[ids::on] && (bool) b[ids::on] && (bool) eq[ids::on], "starting a session stops the other one, and leaves the system eq");
+        auto r = m.addBlock (a, BlockType::Recorder, 0, 0); e.startRecording (r[ids::id]);
+        check ((bool) a[ids::on] && ! (bool) b[ids::on], "a recorder started in a session that is off: its session runs, the other stops");
     }
 
     std::cout << "== the hi-fi eq: matched filters, steep cuts, linear phase, speakers, imports, transparency\n";
@@ -528,6 +525,50 @@ int main (int argc, char** argv)
         f.replaceWithText ("<svg><rect id='background' fill='url(x)'/></svg>"); check (! bord::readTheme (f), "a broken file: the app's own look");
         f.replaceWithText (juce::String (bord::themeSvg (*orca)) + juce::String::repeatedString (" ", 70000)); check (! bord::readTheme (f), "a file too big to be a theme is left alone");
         check (bord::saveSharedTheme ({}) && ! f.exists(), "back to the app's own look: the file is gone");
+    }
+
+    std::cout << "== presets\n";
+    {
+        juce::StringArray bad, names;
+        for (auto& p : factoryPresets())
+        {
+            auto t = presetTree (p); int blocks = 0, wires = 0; std::set<juce::String> places;
+            const auto specs = juce::StringArray::fromTokens (p.blocks, ";", "");
+            for (auto c : t)
+            {
+                if (c.hasType (ids::wire)) { ++wires; auto f = Model::blockById (t, c[ids::from]), g = Model::blockById (t, c[ids::to]); if (! f.isValid() || ! g.isValid() || isSink (typeFromId (f[ids::type])) || isSource (typeFromId (g[ids::type])) || (float) f[ids::x] >= (float) g[ids::x]) bad.add (juce::String (p.name) + ": a wire"); continue; }
+                const auto spec = specs[blocks++];
+                if (c[ids::type].toString() != spec.upToFirstOccurrenceOf ("{", false, false)) bad.add (juce::String (p.name) + ": " + spec);
+                places.insert (c[ids::x].toString() + " " + c[ids::y].toString());
+                if (c[ids::type] == "peq") for (auto& band : juce::StringArray::fromTokens (c[ids::bands].toString(), "|", "")) if (juce::StringArray::fromTokens (band, " ", "").size() < 5) bad.add (juce::String (p.name) + ": " + band);
+                // every block is on a wire
+                bool on = false; for (auto w : t) if (w.hasType (ids::wire) && (w[ids::from] == c[ids::id] || w[ids::to] == c[ids::id])) on = true;
+                if (! on) bad.add (juce::String (p.name) + ": a loose block");
+                // a microphone never goes to the speakers by itself: that howls
+                if (c[ids::type] == "output" && c[ids::device] != "@virtual") { std::vector<int> up { c[ids::id] }; while (! up.empty()) { const int n = up.back(); up.pop_back(); if (Model::blockById (t, n)[ids::type] == "input") bad.add (juce::String (p.name) + ": microphone to speakers"); for (auto w : t) if (w.hasType (ids::wire) && (int) w[ids::to] == n) up.push_back (w[ids::from]); } }
+            }
+            if (places.size() != (size_t) blocks || wires == 0) bad.add (juce::String (p.name) + ": the layout");
+            if (names.contains (p.name)) bad.add (juce::String (p.name) + ": twice");
+            names.add (p.name);
+        }
+        check (bad.isEmpty() && names.size() > 50, juce::String (names.size()) + " presets, every one whole " + bad.joinIntoString (", "));
+        Model m; auto s = m.addSession ("here"); auto first = m.addBlock (s, BlockType::Tone, 20, 20);
+        const auto& pod = factoryPresets()[3];
+        const auto ids1 = m.addFrom (s, presetTree (pod)), ids2 = m.addFrom (s, presetTree (pod));
+        std::set<int> all (ids1.begin(), ids1.end()); all.insert (ids2.begin(), ids2.end()); all.insert ((int) first[ids::id]);
+        check (all.size() == ids1.size() + ids2.size() + 1 && (float) Model::blockById (s, ids1[0])[ids::y] > 100.0f, "added twice: new ids, under what is there");
+        check (Model::blockById (s, ids1[1])[ids::type] == "gate" && Model::blockById (s, ids1[5])[ids::pattern] == "{session} {date} {time}", "its blocks keep their settings");
+        m.undo.beginNewTransaction(); m.addBlock (s, BlockType::Volume, 0, 0); const int n = s.getNumChildren();
+        m.undo.undo(); check (s.getNumChildren() == n - 1, "one undo takes one step back");
+        m.keepPreset (s, "mine"); m.keepPreset (s, "mine");
+        check (m.presets().getNumChildren() == 1 && m.presets().getChild (0).getNumChildren() == s.getNumChildren(), "a session saved twice under a name is one preset, whole");
+        // the sides of a mix: what both channels share is gone
+        Engine e (m); m.root.removeChild (s, nullptr); auto t = m.addSession ("sides"); t.setProperty (ids::on, true, nullptr);
+        for (auto& p : factoryPresets()) if (juce::String (p.name) == "the sides only") m.addFrom (t, presetTree (p));
+        for (auto b : t) { if (b[ids::type] == "app") b.setProperty (ids::pids, "4242", nullptr); if (b[ids::type] == "output") b.setProperty (ids::device, "out8", nullptr); }
+        e.runOffline (fakeLayout());
+        auto same = run (e, 9600, [] (int c, int i) { return c < 2 ? sine (i, 1000, 0.5f) : 0.0f; }), apart = run (e, 9600, [] (int c, int i) { return c == 0 ? sine (i, 1000, 0.5f) : c == 1 ? sine (i, 1000, -0.5f) : 0.0f; });
+        check (rms (same, 0, 4800, 4800) < 0.001f && rms (apart, 0, 4800, 4800) > 0.3f, "a loaded preset plays: the sides alone");
     }
 
     std::cout << "== save and load\n";

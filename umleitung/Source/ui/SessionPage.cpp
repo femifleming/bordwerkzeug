@@ -401,6 +401,22 @@ juce::ValueTree BlockCanvas::addBlockAt (BlockType t, juce::Point<float> at)
     select (b[ids::id]);
     return b;
 }
+void BlockCanvas::duplicate (int id)
+{
+    auto b = Model::blockById (session, id); if (! b.isValid()) return;
+    auto c = b.createCopy(); c.setProperty (ids::id, ctx.model.nextId(), nullptr);
+    // under it, at the first free place
+    auto taken = [&] (float y) { for (auto o : session) if (o.hasType (ids::block) && std::abs ((float) o[ids::x] - (float) b[ids::x]) < kW && std::abs ((float) o[ids::y] - y) < kH) return true; return false; };
+    float y = (float) b[ids::y] + 110.0f; while (taken (y)) y += 110.0f;
+    c.setProperty (ids::y, y, nullptr);
+    session.appendChild (c, &ctx.model.undo); select (c[ids::id]);
+}
+void BlockCanvas::reveal (int id)
+{
+    auto b = Model::blockById (session, id); if (! b.isValid()) return;
+    if (! getLocalBounds().toFloat().reduced (10.0f).contains (boxOf (b))) origin = { 20.0f - (float) b[ids::x] + 20.0f, 20.0f - (float) b[ids::y] + 20.0f };
+    repaint();
+}
 juce::ValueTree BlockCanvas::dropBlock (BlockType t, juce::Point<float> at, bool free)
 {
     if (! session.isValid()) return {};
@@ -470,7 +486,7 @@ void BlockCanvas::blockMenu (juce::ValueTree b)
             w->enterModalState (true, juce::ModalCallbackFunction::create ([w, b] (int res) mutable { if (res == 1 && w->getTextEditorContents ("n").trim().isNotEmpty()) b.setProperty (ids::name, w->getTextEditorContents ("n").trim(), nullptr); }), true);
         }
         else if (r == 2) b.setProperty (ids::bypass, ! (bool) b[ids::bypass], nullptr);
-        else if (r == 3) { auto c = b.createCopy(); c.setProperty (ids::id, ctx.model.nextId(), nullptr); c.setProperty (ids::x, (float) b[ids::x] + 30.0f, nullptr); c.setProperty (ids::y, (float) b[ids::y] + 90.0f, nullptr); c.setProperty (ids::state, b[ids::state], nullptr); session.appendChild (c, &ctx.model.undo); select (c[ids::id]); }
+        else if (r == 3) duplicate (id);
         else if (r == 4) { ctx.model.removeBlock (session, id); selected = 0; if (onSelect) onSelect ({}); }
         else if (r == 5 && ctx.openPlugin) ctx.openPlugin (id);
         else if (r == 6 && ctx.watch) ctx.watch (id);
@@ -507,7 +523,7 @@ void BlockCanvas::mouseDrag (const juce::MouseEvent& e)
     {
         auto b = Model::blockById (session, dragBlock); if (! b.isValid()) return;
         const auto at = e.position - dragOff - origin;
-        b.setProperty (ids::x, std::round (at.x / 10.0f) * 10.0f, nullptr); b.setProperty (ids::y, std::round (at.y / 10.0f) * 10.0f, nullptr);
+        b.setProperty (ids::x, std::round (at.x / 10.0f) * 10.0f, &ctx.model.undo); b.setProperty (ids::y, std::round (at.y / 10.0f) * 10.0f, &ctx.model.undo);
         repaint();
     }
 }
@@ -541,6 +557,12 @@ bool BlockCanvas::keyPressed (const juce::KeyPress& k)
             for (int i = session.getNumChildren(); --i >= 0;) { auto w = session.getChild (i); if (w.hasType (ids::wire) && (int) w[ids::from] == selectedWire.x && (int) w[ids::to] == selectedWire.y) session.removeChild (i, &ctx.model.undo); }
         selectedWire = { -1, -1 }; repaint(); return true;
     }
+    if (k == juce::KeyPress ('d', juce::ModifierKeys::commandModifier, 0)) { if (selected) duplicate (selected); return true; }
+    if (selected && ! k.getModifiers().isAnyModifierKeyDown())
+    {
+        const int c = k.getKeyCode(), dx = c == juce::KeyPress::leftKey ? -10 : c == juce::KeyPress::rightKey ? 10 : 0, dy = c == juce::KeyPress::upKey ? -10 : c == juce::KeyPress::downKey ? 10 : 0;
+        if (dx || dy) { auto b = Model::blockById (session, selected); b.setProperty (ids::x, (float) b[ids::x] + (float) dx, &ctx.model.undo); b.setProperty (ids::y, (float) b[ids::y] + (float) dy, &ctx.model.undo); repaint(); return true; }
+    }
     if (k == juce::KeyPress ('z', juce::ModifierKeys::commandModifier, 0)) { ctx.model.undo.undo(); return true; }
     if (k == juce::KeyPress ('z', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0)) { ctx.model.undo.redo(); return true; }
     return false;
@@ -550,21 +572,28 @@ bool BlockCanvas::keyPressed (const juce::KeyPress& k)
 //  the page
 // =====================================================================================================================
 SessionPage::SessionPage (Ctx& c) : PageBase (c, Sessions), canvas (c), inspector (c), library (),
-    blocksTab ("blocks"), inspectorTab ("selected block"),
-    run ("run"), add ("+ block"), tmpl ("templates"), timer ("timer"), rename ("rename"), remove ("remove session")
+    presets (c.model),
+    blocksTab ("blocks"), inspectorTab ("selected block"), presetsTab ("presets"),
+    run ("run"), add ("+ block"), arrange ("arrange"), timer ("timer"), rename ("rename"), keep ("save as a preset"), remove ("remove session")
 {
     addAndMakeVisible (canvas);
     inspectorView.setViewedComponent (&inspector, false); inspectorView.setScrollBarsShown (true, false); addChildComponent (inspectorView);
     libraryView.setViewedComponent (&library, false); libraryView.setScrollBarsShown (true, false); addAndMakeVisible (libraryView);
+    presetView.setViewedComponent (&presets, false); presetView.setScrollBarsShown (true, false); addChildComponent (presetView);
+    presets.onLoad = [this] (juce::ValueTree t) { loadPreset (t); };
+    presets.onRemove = [this] (juce::ValueTree t) { ctx.model.undo.beginNewTransaction(); ctx.model.presets().removeChild (t, &ctx.model.undo); presets.layoutRows(); resized(); presets.repaint(); if (ctx.status) ctx.status ("preset removed (cmd Z brings it back)"); };
     library.onAdd = [this] (BlockType t) { canvas.dropBlock (t, {}, true); };
-    for (auto* l : { &blocksTab, &inspectorTab }) { l->asTab = true; addAndMakeVisible (l); }
-    blocksTab.onClick = [this] { showLibrary (true); };
-    inspectorTab.onClick = [this] { if (canvas.selected) showLibrary (false); else ctx.status ("select a block on the canvas to see its controls"); };
-    for (auto* l : { &run, &add, &tmpl, &timer, &rename, &remove }) addAndMakeVisible (l);
+    for (auto* l : { &blocksTab, &inspectorTab, &presetsTab }) { l->asTab = true; addAndMakeVisible (l); }
+    blocksTab.onClick = [this] { showPanel (Panel::blocks); };
+    inspectorTab.onClick = [this] { if (canvas.selected) showPanel (Panel::inspector); else ctx.status ("select a block on the canvas to see its controls"); };
+    for (auto* l : { &run, &add, &arrange, &timer, &rename, &keep, &remove }) addAndMakeVisible (l);
     run.onClick = [this] { if (canvas.session.isValid()) canvas.session.setProperty (ids::on, ! (bool) canvas.session[ids::on], nullptr); };
     run.setTooltip ("run the session: its sources are captured, its effects and outputs play, its recorders record");
     add.onClick = [this] { canvas.addMenu ({ 60.0f + (float) canvas.getWidth() * 0.3f, 60.0f }); };
-    tmpl.onClick = [this] { templates (&tmpl); };
+    presetsTab.onClick = [this] { showPanel (Panel::presets); };
+    arrange.onClick = [this] { if (canvas.session.isValid()) { ctx.model.undo.beginNewTransaction(); Model::arrange (canvas.session, &ctx.model.undo); canvas.repaint(); } };
+    arrange.setTooltip ("the blocks in columns, along the wires");
+    keep.onClick = [this] { savePreset(); };
     timer.onClick = [this] { timerDialog(); };
     rename.onClick = [this]
     {
@@ -579,9 +608,9 @@ SessionPage::SessionPage (Ctx& c) : PageBase (c, Sessions), canvas (c), inspecto
         juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, "remove \"" + s[ids::name].toString() + "\"?", "its blocks and wires go too (recordings stay where they are).", "remove", "keep", nullptr,
             juce::ModalCallbackFunction::create ([this, s] (int r) { if (r == 1) { s.getParent().removeChild (s, &ctx.model.undo); if (ctx.show) ctx.show (Sessions, 0); } }));
     };
-    canvas.onSelect = [this] (juce::ValueTree b) { inspector.setSize (inspectorView.getWidth() - 10, 200); inspector.show (b); showLibrary (! b.isValid()); };
-    inspectorView.setScrollBarThickness (8); libraryView.setScrollBarThickness (8);
-    showLibrary (true);
+    canvas.onSelect = [this] (juce::ValueTree b) { inspector.setSize (inspectorView.getWidth() - 10, 200); inspector.show (b); if (b.isValid()) showPanel (Panel::inspector); else if (panel == Panel::inspector) showPanel (Panel::blocks); };
+    inspectorView.setScrollBarThickness (8); libraryView.setScrollBarThickness (8); presetView.setScrollBarThickness (8);
+    showPanel (Panel::blocks);
     ctx.model.root.addListener (this);
 }
 void SessionPage::setSession (int id)
@@ -616,23 +645,25 @@ void SessionPage::paint (juce::Graphics& g)
     hairlineV (g, (float) px, 0.0f, (float) getHeight());
     hairlineH (g, (float) px, 47.0f, (float) kPanel);
 }
-void SessionPage::showLibrary (bool lib)
+void SessionPage::showPanel (Panel p)
 {
-    libraryShown = lib;
-    libraryView.setVisible (lib); inspectorView.setVisible (! lib);
-    blocksTab.setLit (lib); inspectorTab.setLit (! lib);
+    panel = p;
+    libraryView.setVisible (p == Panel::blocks); inspectorView.setVisible (p == Panel::inspector); presetView.setVisible (p == Panel::presets);
+    blocksTab.setLit (p == Panel::blocks); inspectorTab.setLit (p == Panel::inspector); presetsTab.setLit (p == Panel::presets);
+    if (p == Panel::presets) presets.layoutRows();
     resized();
 }
 void SessionPage::resized()
 {
     // the session's actions: a line of words under its headline
-    int x = kPad - 9; for (auto* l : { &run, &add, &tmpl, &timer, &rename }) { const int w = l->wordWidth(); l->setBounds (x, kTop, w, 24); x += w + 4; }
+    int x = kPad - 9; for (auto* l : { &run, &add, &arrange, &timer, &rename, &keep }) { const int w = l->wordWidth(); l->setBounds (x, kTop, w, 24); x += w + 4; }
     const int px = getWidth() - kPanel, top = kTop + 32;
     remove.setBounds (px - kPad + 9 - remove.wordWidth(), kTop, remove.wordWidth(), 24);
     canvas.setBounds (0, top, px, getHeight() - top);
-    blocksTab.setBounds (px + 12, 12, blocksTab.wordWidth(), 24); inspectorTab.setBounds (blocksTab.getRight() + 4, 12, inspectorTab.wordWidth(), 24);
+    blocksTab.setBounds (px + 12, 12, blocksTab.wordWidth(), 24); inspectorTab.setBounds (blocksTab.getRight() + 4, 12, inspectorTab.wordWidth(), 24); presetsTab.setBounds (inspectorTab.getRight() + 4, 12, presetsTab.wordWidth(), 24);
     const auto inner = juce::Rectangle<int> (px + 1, 48, kPanel - 1, getHeight() - 48);
-    libraryView.setBounds (inner); inspectorView.setBounds (inner);
+    libraryView.setBounds (inner); inspectorView.setBounds (inner); presetView.setBounds (inner);
+    presets.setSize (inner.getWidth() - 10, std::max (presets.heightNeeded(), inner.getHeight()));
     library.setSize (inner.getWidth() - 10, std::max (library.heightNeeded(), inner.getHeight()));
     inspector.setSize (inner.getWidth() - 10, std::max (inspector.contentHeight + 20, inner.getHeight()));
     inspector.resized();
@@ -653,35 +684,43 @@ void SessionPage::timerDialog()
         s.setProperty (ids::stopAfter, std::max (0, w->getTextEditorContents ("for").getIntValue()), nullptr);
     }), true);
 }
-void SessionPage::templates (juce::Component* near)
+void SessionPage::loadPreset (const juce::ValueTree& preset)
 {
-    juce::PopupMenu m;
-    m.addItem (1, "record an app (app -> recorder, and to your speakers)");
-    m.addItem (2, "an app into a virtual device (for a call or a stream), with a monitor");
-    m.addItem (3, "microphone + app, mixed, into a virtual device");
-    m.addItem (4, "an app through plug-ins to your speakers");
-    m.addItem (5, "record the whole " + os::machine().fromFirstOccurrenceOf ("the ", false, false) + " (system audio -> recorder)");
-    m.addItem (6, "podcast: microphone -> gate -> eq -> leveler -> limiter -> recorder");
-    m.addItem (7, "a multichannel interface's inputs -> recorder (all channels, one file)");
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (near), [this] (int r)
+    auto& mdl = ctx.model;
+    mdl.undo.beginNewTransaction();
+    auto s = canvas.session;
+    if (! s.isValid()) { s = mdl.addSession (preset[ids::name].toString()); if (ctx.show) ctx.show (Sessions, s[ids::id]); }
+    auto p = preset.createCopy(); bool missing = false;
+    juce::String virt; for (auto& d : CoreAudioHost::devices()) if (d.isOurs) { virt = d.uid; break; }
+    for (auto b : p)
     {
-        auto s = canvas.session; if (! s.isValid() || r <= 0) return;
-        auto& mdl = ctx.model;
-        auto chain = [&] (std::initializer_list<BlockType> ts, float y) { std::vector<juce::ValueTree> v; float x = 20; for (auto t : ts) { v.push_back (mdl.addBlock (s, t, x, y)); x += 210; } for (size_t i = 1; i < v.size(); ++i) mdl.connect (s, v[i - 1][ids::id], v[i][ids::id]); return v; };
-        juce::String virtualUid; for (auto& d : CoreAudioHost::devices()) if (d.isOurs) { virtualUid = d.uid; break; }
-        switch (r)
+        if (b[ids::device] == "@mic") b.setProperty (ids::device, CoreAudioHost::defaultInputUid(), nullptr);
+        else if (b[ids::device] == "@virtual")
         {
-            case 1: { auto v = chain ({ BlockType::App, BlockType::Volume, BlockType::Recorder }, 40); auto o = mdl.addBlock (s, BlockType::Output, 440, 160); mdl.connect (s, v[1][ids::id], o[ids::id]); break; }
-            case 2: { auto v = chain ({ BlockType::App, BlockType::Volume, BlockType::Output }, 40); v[0].setProperty (ids::mute, true, nullptr); v[2].setProperty (ids::device, virtualUid, nullptr); v[2].setProperty (ids::name, "virtual device", nullptr); auto mon = mdl.addBlock (s, BlockType::Output, 440, 160); mon.setProperty (ids::name, "monitor", nullptr); mdl.connect (s, v[1][ids::id], mon[ids::id]); break; }
-            case 3: { auto mic = mdl.addBlock (s, BlockType::Input, 20, 40); mic.setProperty (ids::device, CoreAudioHost::defaultInputUid(), nullptr); mic.setProperty (ids::count, 1, nullptr); auto app = mdl.addBlock (s, BlockType::App, 20, 160); auto vol = mdl.addBlock (s, BlockType::Volume, 240, 100); auto out = mdl.addBlock (s, BlockType::Output, 460, 100); out.setProperty (ids::device, virtualUid, nullptr); mdl.connect (s, mic[ids::id], vol[ids::id]); mdl.connect (s, app[ids::id], vol[ids::id]); mdl.connect (s, vol[ids::id], out[ids::id]); break; }
-            case 4: chain ({ BlockType::App, BlockType::Plugin, BlockType::Plugin, BlockType::Output }, 40); break;
-            case 5: chain ({ BlockType::System, BlockType::Recorder }, 40); break;
-            case 6: { auto v = chain ({ BlockType::Input, BlockType::Gate, BlockType::Peq, BlockType::Leveler, BlockType::Limiter, BlockType::Recorder }, 40); v[0].setProperty (ids::device, CoreAudioHost::defaultInputUid(), nullptr); v[0].setProperty (ids::count, 1, nullptr); auto m2 = mdl.addBlock (s, BlockType::Meter, 1060, 160); mdl.connect (s, v[4][ids::id], m2[ids::id]); break; }
-            case 7: { auto v = chain ({ BlockType::Input, BlockType::Recorder }, 40); v[0].setProperty (ids::count, 16, nullptr); break; }
-            default: break;
+            // without the virtual device: bypassed (silent), or it would play on the speakers, microphone and all
+            b.setProperty (ids::device, virt, nullptr);
+            if (virt.isEmpty()) { b.setProperty (ids::bypass, true, nullptr); missing = true; }
         }
-        canvas.repaint();
-    });
+    }
+    const auto added = mdl.addFrom (s, p);
+    if (! added.empty()) canvas.reveal (added.front());
+    if (ctx.status) ctx.status (missing ? "no virtual device yet: make one on its page, choose it in the output and un-bypass it" : "added: " + preset[ids::name].toString() + " (cmd Z takes it back)");
+    canvas.repaint();
+}
+void SessionPage::savePreset()
+{
+    auto s = canvas.session; if (! s.isValid()) return;
+    auto* w = new juce::AlertWindow ("save the session as a preset", "its blocks, wires and settings, the plug-ins' too. a name you used before is replaced.", juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor ("n", s[ids::name].toString()); w->addButton ("save", 1, juce::KeyPress (juce::KeyPress::returnKey)); w->addButton ("cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([this, w, s] (int r) mutable
+    {
+        const auto name = w->getTextEditorContents ("n").trim(); if (r != 1 || name.isEmpty()) return;
+        ctx.engine.keepPluginStates();   // (plug-ins that are running: as they sound now)
+        ctx.model.undo.beginNewTransaction();
+        ctx.model.keepPreset (s, name);
+        presets.layoutRows(); showPanel (Panel::presets);
+        if (ctx.status) ctx.status ("preset saved: " + name);
+    }), true);
 }
 // =====================================================================================================================
 //  the block library
@@ -794,6 +833,113 @@ void BlockLibrary::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const int i = rowAt (e.y);
     if (i >= 0 && ! rows[(size_t) i].header && onAdd) onAdd (rows[(size_t) i].type);
+}
+
+// =====================================================================================================================
+//  the presets
+// =====================================================================================================================
+PresetList::PresetList (Model& m) : model (m)
+{
+    setWantsKeyboardFocus (true);
+    filter.setTextToShowWhenEmpty ("filter", col::dim); filter.setFont (mono (13.0f)); filter.setIndents (10, 7);
+    filter.onTextChange = [this] { relayout(); };
+    filter.onEscapeKey = [this] { filter.clear(); relayout(); };
+    filter.onReturnKey = [this] { for (auto& r : rows) if (r.header.isEmpty()) { if (onLoad) onLoad (r.tree); break; } };
+    addAndMakeVisible (filter);
+    for (auto& p : factoryPresets()) { Row r; r.header = p.group; r.name = p.name; r.blurb = p.blurb; r.tree = presetTree (p); all.push_back (r); }
+    layoutRows();
+}
+void PresetList::relayout() { layoutRows(); if (auto* vp = findParentComponentOfClass<juce::Viewport>()) if (auto* p = vp->getParentComponent()) p->resized(); repaint(); }
+void PresetList::layoutRows()
+{
+    rows.clear(); chosen = hot = -1;
+    const auto words = juce::StringArray::fromTokens (filter.getText().trim().toLowerCase(), " ", "");
+    std::vector<Row> list;
+    for (auto t : model.presets())
+    {
+        juce::StringArray bs; for (auto b : t) if (b.hasType (ids::block)) bs.add (b[ids::name].toString());
+        Row r; r.header = "your own"; r.name = t[ids::name].toString(); r.blurb = bs.joinIntoString (", "); r.tree = t; r.own = true; list.push_back (r);
+    }
+    list.insert (list.end(), all.begin(), all.end());
+    int y = kFilterH + 16; juce::String group;
+    for (auto r : list)
+    {
+        const auto text = r.header + " " + r.name + " " + r.blurb; bool fits = true;
+        for (auto& w : words) if (! text.containsIgnoreCase (w)) fits = false;
+        if (! fits) continue;
+        if (r.header != group) { group = r.header; Row h; h.header = group; h.y = y; h.h = kHeaderH; rows.push_back (h); y += kHeaderH; }
+        if (folded.count (group) && words.isEmpty()) continue;
+        r.header.clear(); r.y = y; r.h = 74; rows.push_back (r); y += r.h;
+    }
+}
+int PresetList::heightNeeded() const { return rows.empty() ? kFilterH + 60 : rows.back().y + rows.back().h + 12; }
+int PresetList::rowAt (int y) const { for (int i = 0; i < (int) rows.size(); ++i) if (y >= rows[(size_t) i].y && y < rows[(size_t) i].y + rows[(size_t) i].h) return i; return -1; }
+void PresetList::resized() { filter.setBounds (12, 8, getWidth() - 16, kFilterH); }
+void PresetList::paint (juce::Graphics& g)
+{
+    for (int i = 0; i < (int) rows.size(); ++i)
+    {
+        const auto& r = rows[(size_t) i];
+        if (r.header.isNotEmpty())
+        {
+            if (i > 0) hairlineH (g, 0.0f, (float) r.y, (float) getWidth());
+            label (g, r.header, { 14, r.y + 4, getWidth() - 60, r.h - 4 });
+            g.setColour (i == hot ? col::ink : col::dimInk); g.setFont (mono (12.0f)); g.drawText (folded.count (r.header) && filter.isEmpty() ? "+" : "-", getWidth() - 40, r.y + 4, 28, r.h - 4, juce::Justification::centredRight);
+            continue;
+        }
+        if (i == hot || i == chosen) { g.setColour (col::ink.withAlpha (i == chosen ? 0.14f : 0.07f)); g.fillRect (0, r.y, getWidth(), r.h); }
+        // the session, small: its blocks by kind and its wires
+        float x0 = 1.0e9f, y0 = 1.0e9f, x1 = -1.0e9f, y1 = -1.0e9f;
+        for (auto b : r.tree) if (b.hasType (ids::block)) { x0 = std::min (x0, (float) b[ids::x]); y0 = std::min (y0, (float) b[ids::y]); x1 = std::max (x1, (float) b[ids::x] + BlockCanvas::kW); y1 = std::max (y1, (float) b[ids::y] + BlockCanvas::kH); }
+        const juce::Rectangle<float> box (14.0f, (float) r.y + 12.0f, 92.0f, (float) r.h - 24.0f);
+        const float k = std::min ({ box.getWidth() / std::max (1.0f, x1 - x0), box.getHeight() / std::max (1.0f, y1 - y0), 0.16f });
+        const float oy = box.getY() + (box.getHeight() - (y1 - y0) * k) * 0.5f;
+        auto rect = [&] (const juce::ValueTree& b) { return juce::Rectangle<float> (box.getX() + ((float) b[ids::x] - x0) * k, oy + ((float) b[ids::y] - y0) * k, std::max (3.0f, BlockCanvas::kW * k), std::max (3.0f, BlockCanvas::kH * k)); };
+        g.setColour (col::ink.withAlpha (0.45f));
+        for (auto w : r.tree) if (w.hasType (ids::wire))
+        {
+            auto a = Model::blockById (r.tree, w[ids::from]), b = Model::blockById (r.tree, w[ids::to]); if (! a.isValid() || ! b.isValid()) continue;
+            const auto f = rect (a), t = rect (b); const float mx = (f.getRight() + t.getX()) * 0.5f;
+            juce::Path p; p.startNewSubPath (f.getRight(), f.getCentreY()); p.lineTo (mx, f.getCentreY()); p.lineTo (mx, t.getCentreY()); p.lineTo (t.getX(), t.getCentreY());
+            g.strokePath (p, juce::PathStrokeType (1.0f));
+        }
+        for (auto b : r.tree) if (b.hasType (ids::block))
+        {
+            const auto q = rect (b); const auto kind = kindOf (typeFromId (b[ids::type]));
+            g.setColour (kind == Kind::source ? col::ink : col::night); g.fillRect (q);
+            g.setColour (col::ink.withAlpha (0.7f)); g.drawRect (q, 1.0f);
+        }
+        const int tx = 120, tw = getWidth() - tx - 10;
+        g.setColour (col::ink); g.setFont (sans (14.0f, true)); g.drawText (r.name, tx, r.y + 9, tw, 18, juce::Justification::centredLeft, true);
+        g.setColour (col::dimInk); g.setFont (sans (11.5f)); g.drawFittedText (r.blurb, tx, r.y + 28, tw, 36, juce::Justification::topLeft, 2, 0.9f);
+    }
+    if (rows.empty()) { g.setColour (col::dimInk); g.setFont (sans (13.0f)); g.drawText ("no preset matches \"" + filter.getText().trim() + "\"", 14, kFilterH + 20, getWidth() - 24, 20, juce::Justification::centredLeft); }
+}
+void PresetList::mouseDown (const juce::MouseEvent& e)
+{
+    grabKeyboardFocus();
+    const int i = rowAt (e.y);
+    if (i >= 0 && rows[(size_t) i].header.isNotEmpty()) { const auto h = rows[(size_t) i].header; if (folded.count (h)) folded.erase (h); else folded.insert (h); relayout(); return; }
+    chosen = i; repaint();
+    if (i >= 0 && e.mods.isPopupMenu())
+    {
+        const auto r = rows[(size_t) i];
+        juce::PopupMenu m; m.addItem (1, "add to the session"); if (r.own) m.addItem (2, "remove this preset");
+        m.showMenuAsync (juce::PopupMenu::Options(), [this, r] (int k) { if (k == 1 && onLoad) onLoad (r.tree); if (k == 2 && onRemove) onRemove (r.tree); });
+    }
+}
+void PresetList::mouseDoubleClick (const juce::MouseEvent& e) { const int i = rowAt (e.y); if (i >= 0 && rows[(size_t) i].header.isEmpty() && ! e.mods.isPopupMenu() && onLoad) onLoad (rows[(size_t) i].tree); }
+bool PresetList::keyPressed (const juce::KeyPress& k)
+{
+    const int d = k.getKeyCode() == juce::KeyPress::downKey ? 1 : k.getKeyCode() == juce::KeyPress::upKey ? -1 : 0;
+    if (d)
+    {
+        int i = chosen + d; while (i >= 0 && i < (int) rows.size() && rows[(size_t) i].header.isNotEmpty()) i += d;
+        if (i >= 0 && i < (int) rows.size()) { chosen = i; if (auto* vp = findParentComponentOfClass<juce::Viewport>()) { const auto& r = rows[(size_t) i]; if (r.y < vp->getViewPositionY()) vp->setViewPosition (0, r.y); else if (r.y + r.h > vp->getViewPositionY() + vp->getHeight()) vp->setViewPosition (0, r.y + r.h - vp->getHeight()); } repaint(); }
+        return true;
+    }
+    if (k == juce::KeyPress::returnKey && chosen >= 0) { if (onLoad) onLoad (rows[(size_t) chosen].tree); return true; }
+    return false;
 }
 
 } // namespace um::ui
