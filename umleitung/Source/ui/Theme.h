@@ -6,6 +6,7 @@
 // with handles and tags) that glide to whatever is under the pointer.
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "BinaryData.h"
+#include "Themes.h"
 #include <unordered_map>
 
 namespace um::ui
@@ -21,16 +22,23 @@ inline juce::Colour ink      { 0xffe9e5dc };   // type on every field
 inline juce::Colour dim      { 0xff716c66 };   // secondary type
 inline juce::Colour dimInk   { 0xff8e8982 };   // column heads and labels
 inline juce::Colour line     { 0x21e9e5dc };   // the hairline: ink at 13 % (16 % in light)
-inline const juce::Colour orange   { 0xfff2a71d };   // the one accent: "this one"
-inline const juce::Colour onOrange { 0xff131311 };   // type on orange
-inline const juce::Colour red      { 0xffe5484d };   // a warning, where data needs it (clipping, recording)
-inline const juce::Colour strip    { 0xff0d0d0c };   // the header and footer strips: near-black in both themes
-inline const juce::Colour stripInk { 0xffe9e5dc };
+inline juce::Colour orange   { 0xfff2a71d };   // the one accent: "this one"
+inline juce::Colour onOrange { 0xff131311 };   // type on orange
+inline juce::Colour red      { 0xffe5484d };   // a warning, where data needs it (clipping, recording)
+inline juce::Colour strip    { 0xff0d0d0c };   // the header and footer strips: near-black in dark and in light
+inline juce::Colour stripInk { 0xffe9e5dc };
+inline juce::Colour stripDim { 0xff8e8982 };
+inline juce::Colour stripFaint { 0xff716c66 };
+inline juce::Colour stripField { 0xff2e2c29 };   // the page counter's
+// the spectrogram: the deepest field for silence, up through the greys to ink; only the loudest turns orange
+inline juce::Colour heat[] { juce::Colour (0xff0d0d0c), juce::Colour (0xff252321), juce::Colour (0xff716c66), juce::Colour (0xffb9b4ab), juce::Colour (0xffe9e5dc), juce::Colour (0xfff2a71d) };
 inline bool dark = true;
 inline juce::Colour on (juce::Colour bg) { return bg == orange ? onOrange : ink; }
 }
 
-/** the palette: dark (the default) or light */
+/** the suite's shared theme (kit/themes/THEMES.md); none: the app's own look */
+inline std::optional<bord::Theme> theme;
+/** the palette: the shared theme's while there is one, otherwise dark (the default) or light */
 inline void setDark (bool d)
 {
     col::dark = d;
@@ -41,6 +49,21 @@ inline void setDark (bool d)
     col::dim    = juce::Colour (d ? 0xff716c66 : 0xff7a746f);
     col::dimInk = juce::Colour (d ? 0xff8e8982 : 0xff5c5854);
     col::line   = col::ink.withAlpha (d ? 0.13f : 0.16f);
+    static const std::vector<juce::Colour> own { col::orange, col::onOrange, col::red, col::strip, col::stripInk, col::stripDim, col::stripFaint, col::stripField };
+    static const std::vector<juce::Colour> ownHeat (std::begin (col::heat), std::end (col::heat));
+    auto fixed = own; auto heat = ownHeat;
+    if (theme)
+    {
+        const auto r = bord::themeRoles (*theme);
+        auto c = [] (bord::Rgb x) { return juce::Colour (0xff000000u | (juce::uint32) x); };
+        col::grey = c (r.a); col::paper = c (r.b); col::night = c (r.c);
+        col::ink = c (r.ink); col::dim = c (r.dim); col::dimInk = c (r.soft);
+        col::line = col::ink.withAlpha (r.dark ? 0.13f : 0.16f);
+        fixed = { c (r.accent), c (r.onAccent), c (r.bad), col::night, col::ink, col::dimInk, col::dimInk, col::grey };
+        heat = { col::night, col::night.interpolatedWith (col::ink, 0.12f), col::dim, col::dimInk, col::ink, c (r.accent) };
+    }
+    int i = 0; for (auto* k : { &col::orange, &col::onOrange, &col::red, &col::strip, &col::stripInk, &col::stripDim, &col::stripFaint, &col::stripField }) *k = fixed[(size_t) i++];
+    std::copy (heat.begin(), heat.end(), std::begin (col::heat));
 }
 inline bool isDark() { return col::dark; }
 

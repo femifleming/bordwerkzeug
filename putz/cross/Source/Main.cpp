@@ -101,8 +101,18 @@ struct Header : juce::Component, private juce::Timer
     int tabAt (juce::Point<int> p) const { for (int i = 0; i < kNumPages; ++i) if (tab (i).contains (p)) return i; return -1; }
     void mouseMove (const juce::MouseEvent& e) override { const int t = tabAt (e.getPosition()); if (t != hover) { hover = t; repaint(); } }
     void mouseExit (const juce::MouseEvent&) override { if (hover != -1) { hover = -1; repaint(); } }
-    void mouseDown (const juce::MouseEvent& e) override { const int t = tabAt (e.getPosition()); if (t >= 0 && onPage) onPage (t); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        const int t = tabAt (e.getPosition());
+        if (t >= 0) { if (onPage) onPage (t); return; }
+        if (auto* w = getTopLevelComponent()) drag.startDraggingComponent (w, e.getEventRelativeTo (w));   // no title bar: the empty strip moves the window
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (tabAt (e.getMouseDownPosition()) < 0) if (auto* w = getTopLevelComponent()) drag.dragComponent (w, e.getEventRelativeTo (w), nullptr);
+    }
 private:
+    juce::ComponentDragger drag;
     void timerCallback() override { ++step; repaint (0, getHeight() - 2, getWidth(), 2); }
     bool busy = false; int step = 0, hover = -1; ui::Flaps flaps { *this };
 };
@@ -111,13 +121,40 @@ private:
 struct Footer : juce::Component
 {
     int current = 0; juce::String status { "nothing is removed until you confirm it" };
-    Footer() { setOpaque (true); }
+    std::function<void (std::optional<bord::Theme>)> onTheme;
+    std::unique_ptr<juce::FileChooser> chooser;
+    Footer() { setOpaque (true); setMouseCursor (juce::MouseCursor::PointingHandCursor); setTitle ("colours"); }
+    void mouseUp (const juce::MouseEvent& e) override { if (e.mouseWasClicked()) menu(); }
+    void menu()
+    {   // the colours of every bordwerkzeug app: putz's own, a bundled theme, or a file
+        const auto now = col::shared ? juce::String (bord::themeName (*col::shared)) : juce::String();
+        juce::PopupMenu m, all; int id = 10;
+        m.addSectionHeader ("colours, all bordwerkzeug apps");
+        m.addItem (1, "putz's own", true, ! col::shared);
+        for (auto& b : bord::bundledThemes) all.addItem (id++, b.first, true, now == b.first);
+        m.addSubMenu ("themes", all, true, nullptr, now.isNotEmpty());
+        m.addItem (2, "open a theme file...");
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<Footer> (this)] (int r)
+        {
+            if (safe == nullptr || r == 0) return;
+            if (r == 1) return safe->onTheme ({});
+            if (r >= 10) return safe->onTheme (bord::bundledTheme (bord::bundledThemes[r - 10].first));
+            safe->chooser = std::make_unique<juce::FileChooser> ("a theme file", juce::File(), "*.svg");
+            safe->chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe] (const juce::FileChooser& c)
+            { if (safe != nullptr && c.getResult() != juce::File()) safe->openFile (c.getResult()); });
+        });
+    }
+    void openFile (const juce::File& f)
+    {
+        if (const auto t = bord::readTheme (f)) onTheme (t);
+        else { status = "that is not a theme file"; repaint(); }
+    }
     void paint (juce::Graphics& g) override
     {
         const int h = getHeight();
         g.fillAll (col::night);
         const auto f = ui::mono (9.5f); g.setFont (f); g.setColour (col::ink);
-        const juce::String left = juce::String (kPages[current].code) + "  " + kPages[current].subtitle, right ("putz " PUTZ_VERSION);
+        const juce::String left = juce::String (kPages[current].code) + "  " + kPages[current].subtitle, right ("colours   putz " PUTZ_VERSION);
         const int lw = juce::roundToInt (ui::width (f, left)) + 2, rw = juce::roundToInt (ui::width (f, right)) + 2;
         g.drawText (left, 12, 0, lw, h, juce::Justification::centredLeft, false);
         g.drawText (right, getWidth() - 20 - rw, 0, rw, h, juce::Justification::centredRight, false);
@@ -134,14 +171,14 @@ struct Rows : juce::Component
     struct Row { juce::String left, sub, mid, right; bool toggle = false, on = false, dim = false, link = false; };
     /** rules: a tick, a name, its group, a size · items: small paths · files: a name over its folder · places: big board rows */
     enum class Style { rules, items, files, places };
-    std::vector<Row> rows; Style style = Style::rules; bool ticks = false; Colour ground = col::paper;
+    std::vector<Row> rows; Style style = Style::rules; bool ticks = false; const Colour* ground = &col::paper;   // (the field itself: a theme can change its colour)
     int selected = -1, rowH = kRowH; float leftW = 0.55f, midW = 0.27f;
     juce::String empty { "(nothing yet)" }; bool emptyBig = false;
     std::function<void (int)> onSelect, onToggle;
 
-    void use (Style s, bool withTicks, Colour field = col::paper)
+    void use (Style s, bool withTicks, const Colour& field = col::paper)
     {
-        style = s; ticks = withTicks; ground = field;
+        style = s; ticks = withTicks; ground = &field;
         rowH = s == Style::rules ? kRowH : s == Style::items ? 22 : s == Style::files ? 40 : 34;
     }
     int contentHeight() const { return juce::jmax (40, (int) rows.size() * rowH + 4); }
@@ -165,7 +202,7 @@ struct Rows : juce::Component
             const juce::Rectangle<int> b (0, i * rowH, getWidth(), rowH);
             if (i == selected)   // "this one": the other dark field and the orange bar
             {
-                g.setColour (ground == col::night ? col::paper : col::night); g.fillRect (b);
+                g.setColour (ground == &col::night ? col::paper : col::night); g.fillRect (b);
                 g.setColour (col::orange); g.fillRect (b.withWidth (3));
             }
             const float a = r.dim ? 0.45f : 1.0f;
@@ -657,7 +694,7 @@ private:
 };
 
 // ---- the window ----------------------------------------------------------------------------------------------------------
-class MainView : public juce::Component
+class MainView : public juce::Component, public juce::FileDragAndDropTarget
 {
 public:
     MainView()
@@ -677,6 +714,9 @@ public:
         show (0);
         setSize (1100, 720);
     }
+    Footer& foot() { return footer; }
+    bool isInterestedInFileDrag (const juce::StringArray& f) override { return f.size() == 1 && f[0].endsWithIgnoreCase (".svg"); }
+    void filesDropped (const juce::StringArray& f, int, int) override { footer.openFile (juce::File (f[0])); }
     void show (int i)
     {
         current = i; header.current = i; footer.current = i;
@@ -719,6 +759,8 @@ public:
             emit (rep); setApplicationReturnValue (f == 0 ? 0 : 1); quit(); return;
         }
         if (args.contains ("--scan")) { emit (scanReport()); setApplicationReturnValue (0); quit(); return; }
+        if (args.contains ("--screenshots")) bord::themeTestDir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("putz-no-theme");
+        col::wear (bord::readTheme (bord::sharedThemeFile()));
         look = std::make_unique<ui::Look>();
         juce::LookAndFeel::setDefaultLookAndFeel (look.get());
         if (const int si = args.indexOf ("--screenshots"); si >= 0 && si + 1 < args.size())
@@ -768,13 +810,34 @@ private:
     {
         Window() : juce::DocumentWindow ("putz", col::night, juce::DocumentWindow::allButtons)
         {
-            setUsingNativeTitleBar (true);
-            setContentOwned (new MainView(), true);
+            setUsingNativeTitleBar (false); setTitleBarHeight (0);   // floating, no title bar
+            auto* v = new MainView();
+            v->foot().onTheme = [this, v] (std::optional<bord::Theme> t) { if (! bord::saveSharedTheme (t)) v->foot().status = "the theme could not be saved"; wear (t); };
+            setContentOwned (v, true);
             setResizable (true, true); setResizeLimits (900, 620, 2400, 1600);
             centreWithSize (getWidth(), getHeight());
             setVisible (true);
         }
+        void wear (const std::optional<bord::Theme>& t)
+        {
+            col::wear (t); setBackgroundColour (col::night);
+            auto& app = *static_cast<PutzApp*> (juce::JUCEApplication::getInstance());
+            auto next = std::make_unique<ui::Look>(); juce::LookAndFeel::setDefaultLookAndFeel (next.get()); app.look = std::move (next);
+            sendLookAndFeelChange(); repaint();
+        }
+        /// back from another app: the shared theme may have been changed there
+        void activeWindowStatusChanged() override
+        {
+            juce::DocumentWindow::activeWindowStatusChanged();
+            if (isActiveWindow()) if (const auto t = bord::readTheme (bord::sharedThemeFile()); t != col::shared) wear (t);
+        }
         void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
+        bool keyPressed (const juce::KeyPress& k) override
+        {
+            if (k == juce::KeyPress ('w', juce::ModifierKeys::commandModifier, 0)) { closeButtonPressed(); return true; }
+            if (k == juce::KeyPress (juce::KeyPress::F11Key)) { setFullScreen (! isFullScreen()); return true; }
+            return juce::DocumentWindow::keyPressed (k);
+        }
     };
     std::unique_ptr<ui::Look> look; std::unique_ptr<Window> window;
 };

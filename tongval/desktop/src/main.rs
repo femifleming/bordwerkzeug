@@ -25,7 +25,7 @@ use tauri_plugin_dialog::DialogExt;
 
 const OS: &str = if cfg!(target_os = "windows") { "windows" } else if cfg!(target_os = "macos") { "mac" } else { "linux" };
 
-struct Places { dir: PathBuf, store: PathBuf, voice: PathBuf, plays: PathBuf, web: PathBuf, listen: Arc<listen::Ctx> }
+struct Places { dir: PathBuf, store: PathBuf, theme: PathBuf, voice: PathBuf, plays: PathBuf, web: PathBuf, listen: Arc<listen::Ctx> }
 static PLACES: OnceLock<Places> = OnceLock::new();
 static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 static QUEUE: OnceLock<Mutex<mpsc::Sender<Value>>> = OnceLock::new();
@@ -63,13 +63,28 @@ fn save(s: &str) {
     let _ = std::fs::write(b.join(format!("progress-{}.json", chrono::Local::now().format("%Y-%m-%d"))), s);
 }
 
+/// the suite's shared colour theme (kit/themes/THEMES.md): the page reads it, this only carries the text
+fn theme() -> String {
+    let f = &places().theme;
+    if std::fs::metadata(f).map(|m| m.len() > 65536).unwrap_or(true) { return String::new(); }
+    std::fs::read(f).map(|d| String::from_utf8_lossy(&d).into_owned()).unwrap_or_default()
+}
+fn save_theme(s: &str) {
+    let f = &places().theme;
+    if s.is_empty() { let _ = std::fs::remove_file(f); return; }
+    if s.len() > 65536 { return; }
+    if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
+    let tmp = f.with_extension(format!("{}.tmp", std::process::id()));
+    if std::fs::write(&tmp, s).and_then(|_| std::fs::rename(&tmp, f)).is_err() { eprintln!("Tongval: could not save the theme"); let _ = std::fs::remove_file(&tmp); }
+}
+
 // ------------------------------------------------------------------ the page
 
 fn boot_script() -> String {
     let p = places();
     let home = p.dir.to_string_lossy().into_owned();
-    format!("window.TV_NATIVE=true;window.TV_TEST=false;window.TV_CASE=\"\";window.TV_OS={};window.TV_HOME={};window.TV_STATE={};window.TV_PLAYS={};",
-        jstr(OS), jstr(&(home + std::path::MAIN_SEPARATOR_STR)), read_json(&p.store), read_json(&p.plays)).replace("</", "<\\/")
+    format!("window.TV_NATIVE=true;window.TV_TEST=false;window.TV_CASE=\"\";window.TV_OS={};window.TV_HOME={};window.TV_STATE={};window.TV_PLAYS={};window.TV_THEME={};",
+        jstr(OS), jstr(&(home + std::path::MAIN_SEPARATOR_STR)), read_json(&p.store), read_json(&p.plays), jstr(&theme())).replace("</", "<\\/")
 }
 
 /// TV_POST (what app.js calls instead of the Mac's message handler) and TVX, which plays what native code made
@@ -166,6 +181,10 @@ fn handle(m: Value) {
     let id = m.get("id").and_then(|x| x.as_i64()).unwrap_or(0);
     let p = places();
     match cmd {
+        // frameless window: the page's top bar moves it, a double click there toggles full screen
+        "drag" => { if let Some(w) = APP.get().and_then(|a| a.get_webview_window("main")) { let _ = w.start_dragging(); } }
+        "zoom" => { if let Some(w) = APP.get().and_then(|a| a.get_webview_window("main")) { let _ = w.set_fullscreen(!w.is_fullscreen().unwrap_or(false)); } }
+        "theme" => { if let Some(d) = m.get("data").and_then(|x| x.as_str()) { save_theme(d); } }
         "speak" => {
             let text = m.get("text").and_then(|x| x.as_str()).unwrap_or("");
             let rate = m.get("rate").and_then(|x| x.as_f64()).unwrap_or(1.0);
@@ -306,6 +325,8 @@ fn main() {
     let _ = std::fs::create_dir_all(&dir);
     let voice_dir = env("TONGVAL_VOICE").unwrap_or_else(|| support.join("voice"));
     let plays = env("TONGVAL_PLAYS").unwrap_or_else(|| data_root().join("Spreekbuis").join("plays.json"));
+    // a test profile (TONGVAL_HOME) keeps its own theme, so a test neither sees nor changes the real one
+    let theme_file = env("BORDWERKZEUG_THEME_DIR").or_else(|| env("TONGVAL_HOME")).unwrap_or_else(|| data_root().join("bordwerkzeug")).join("theme.svg");
     let smoke = std::env::var_os("TONGVAL_SMOKE").is_some();
 
     let (tx, rx) = mpsc::channel::<Value>();
@@ -321,14 +342,16 @@ fn main() {
             let handle = app.handle().clone();
             let _ = APP.set(handle.clone());
             let ctx = Arc::new(listen::Ctx { lib_dirs: vosk_dirs(Some(&handle)), model_root: support.join("speech") });
-            let _ = PLACES.set(Places { store: dir.join("progress.json"), dir: dir.clone(), voice: voice_dir.clone(), plays: plays.clone(), web: find_web(&handle), listen: ctx });
+            let _ = PLACES.set(Places { store: dir.join("progress.json"), dir: dir.clone(), theme: theme_file.clone(), voice: voice_dir.clone(), plays: plays.clone(), web: find_web(&handle), listen: ctx });
             std::thread::spawn(|| { voice::rescan(&places().voice); });
 
             let mut b = WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(format!("{}/index.html", origin()).parse().expect("url")))
                 .title("Tongval")
+                .decorations(false)
                 .inner_size(1200.0, 820.0)
                 .min_inner_size(820.0, 600.0)
                 .center()
+                .disable_drag_drop_handler()   // the page takes a dropped theme file itself
                 .initialization_script(PAGE_KIT)
                 .on_navigation(|u| {
                     let local = u.scheme() == "tongval" || u.host_str() == Some("tongval.localhost") || u.scheme() == "blob";
@@ -352,7 +375,7 @@ fn main() {
                     if let Some(a) = APP.get() { let a = a.clone(); std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(1500)); a.exit(0); }); }
                 }
                 // a voice may just have been installed in Settings
-                WindowEvent::Focused(true) => { std::thread::spawn(send_voices); }
+                WindowEvent::Focused(true) => { std::thread::spawn(|| { send_voices(); js(format!("window.BordThemes && BordThemes.got({})", jstr(&theme()))); }); }
                 _ => {}
             });
             Ok(())

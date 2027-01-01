@@ -118,6 +118,7 @@ public:
     void resized() override;
     void refresh() override { build(); }
     std::function<void (bool)> onDark, onMenuBar;
+    std::function<void (std::optional<bord::Theme>)> onTheme;
 private:
     void build();
     int columnWidth() const;

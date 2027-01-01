@@ -5,6 +5,7 @@
 #pragma once
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "BinaryData.h"
+#include "Themes.h"
 #include <unordered_map>
 
 namespace putz::ui
@@ -12,18 +13,34 @@ namespace putz::ui
 namespace col
 {
 // dark: three dark fields, light type on all of them, dark type only on the orange
-inline const juce::Colour grey      { 0xff252321 };   // field A, the main field: side columns
-inline const juce::Colour paper     { 0xff1a1917 };   // field B, the second field: lists, boards
-inline const juce::Colour night     { 0xff0d0d0c };   // field C, the darkest: header, footer, where the work happens
-inline const juce::Colour ink       { 0xffe9e5dc };   // type on every field
-inline const juce::Colour orange    { 0xfff2a71d };
-inline const juce::Colour onOrange  { 0xff131311 };   // type on orange
-inline const juce::Colour dim       { 0xff716c66 };   // secondary type
-inline const juce::Colour dimInk    { 0xff8e8982 };   // column heads and labels
-inline const juce::Colour rule      { 0x21e9e5dc };   // hairline: ink at 13 %
-inline const juce::Colour headHover { 0xff2a2826 };   // a tab of the header strip under the pointer, the page counter
-inline const juce::Colour red       { 0xffe5484d };   // a warning, where data needs one
+inline juce::Colour grey      { 0xff252321 };   // field A, the main field: side columns
+inline juce::Colour paper     { 0xff1a1917 };   // field B, the second field: lists, boards
+inline juce::Colour night     { 0xff0d0d0c };   // field C, the darkest: header, footer, where the work happens
+inline juce::Colour ink       { 0xffe9e5dc };   // type on every field
+inline juce::Colour orange    { 0xfff2a71d };
+inline juce::Colour onOrange  { 0xff131311 };   // type on orange
+inline juce::Colour dim       { 0xff716c66 };   // secondary type
+inline juce::Colour dimInk    { 0xff8e8982 };   // column heads and labels
+inline juce::Colour rule      { 0x21e9e5dc };   // hairline: ink at 13 %
+inline juce::Colour headHover { 0xff2a2826 };   // a tab of the header strip under the pointer, the page counter
+inline juce::Colour red       { 0xffe5484d };   // a warning, where data needs one
 inline juce::Colour on (juce::Colour bg) { return bg == orange ? onOrange : ink; }
+
+/// the theme all Bordwerkzeug apps share (kit/themes/THEMES.md); nothing: the colours above
+inline std::optional<bord::Theme> shared;
+inline void wear (const std::optional<bord::Theme>& t)
+{
+    static const std::array<juce::Colour, 11> own { grey, paper, night, ink, orange, onOrange, dim, dimInk, rule, headHover, red };
+    shared = t;
+    auto now = own;
+    if (t)
+    {
+        const auto r = bord::themeRoles (*t);
+        auto c = [] (bord::Rgb v) { return juce::Colour (0xff000000u | (juce::uint32) v); };
+        now = { c (r.a), c (r.b), c (r.c), c (r.ink), c (r.accent), c (r.onAccent), c (r.soft), c (r.soft), c (r.ink).withAlpha (0.15f), c (r.a), c (r.bad) };
+    }
+    std::tie (grey, paper, night, ink, orange, onOrange, dim, dimInk, rule, headHover, red) = std::tuple_cat (now);
+}
 }
 
 struct Fonts

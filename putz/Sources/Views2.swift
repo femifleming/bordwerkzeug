@@ -386,6 +386,7 @@ struct TuneView: View {
 // MARK: - se8 settings
 
 struct SettingsView: View {
+    @ObservedObject var skin = Skin.shared
     @ObservedObject var p = Prefs.shared
     @ObservedObject var history = History.shared
     @EnvironmentObject var cleaner: Cleaner
@@ -410,6 +411,18 @@ struct SettingsView: View {
                     Head(text: "look").padding(.top, 8)
                     SetRow(label: "appearance") {
                         Tabs(items: [(0, "follow mac"), (1, "light"), (2, "dark")], selection: $p.appearance)
+                    }
+                    SetRow(label: "theme in all apps") {
+                        Picker("", selection: Binding(get: { skin.name }, set: { if $0 != "your own" { skin.choose($0) } })) {
+                            Text("putz's own").tag("")
+                            ForEach(skin.names, id: \.self) { Text($0).tag($0) }
+                            if skin.name == "your own" { Text("your own").tag("your own") }
+                        }
+                        .labelsHidden().font(.mono(12)).fixedSize()
+                    }
+                    Row(label: "open a theme file", value: skin.problem) {
+                        let o = NSOpenPanel(); o.allowedContentTypes = [.svg]
+                        o.begin { if $0 == .OK, let u = o.url { skin.open(u) } }
                     }
 
                     Head(text: "access").padding(.top, 8)

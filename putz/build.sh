@@ -9,6 +9,7 @@ swiftc -O -swift-version 5 -target arm64-apple-macos14.0 \
     -parse-as-library -module-name putz \
     -o $APP/Contents/MacOS/putz Sources/*.swift -lsqlite3
 cp Resources/fonts/*.ttf $APP/Contents/Resources/fonts/
+cp Resources/themes.js $APP/Contents/Resources/
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns $APP/Contents/Resources/
 cat > $APP/Contents/Info.plist <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

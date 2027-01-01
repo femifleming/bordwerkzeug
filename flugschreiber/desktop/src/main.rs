@@ -256,7 +256,7 @@ fn open_window(app: &AppHandle, a: &Arc<App>) -> tauri::Result<()> {
     let shim = include_str!("shim.js").replace("__TOKEN__", &a.token).replace("__PLATFORM__", platform).replace("__TEST__", if quiet { "true" } else { "false" }).replace("__KEYS__", &menu::for_page().to_string());
     let start = if cfg!(windows) { "http://flug.localhost/index.html" } else { "flug://localhost/index.html" };
     let mut b = WebviewWindowBuilder::new(app, "main", WebviewUrl::CustomProtocol(start.parse().unwrap()))
-        .title("Flugschreiber").inner_size(1280.0, 820.0).min_inner_size(860.0, 520.0).background_color(PAPER).initialization_script(shim)
+        .title("Flugschreiber").decorations(false).inner_size(1280.0, 820.0).min_inner_size(860.0, 520.0).background_color(PAPER).initialization_script(shim)
         .zoom_hotkeys_enabled(false).disable_drag_drop_handler().focused(!a.launch.importing())
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .on_navigation(move |u| {

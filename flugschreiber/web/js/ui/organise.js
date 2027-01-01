@@ -208,7 +208,7 @@ async function sortByModel(quiet, only) {
     if (!to.model && !to.mac) to.model = m[0];
     return { ...(await modelSort(items, job)), stopped: job.stop };
   }, to);
-  if (!r) { set().lookup = false; saveLib(); emit('settings'); } return r;
+  if (!r) { set().lookup = false; saveLib(); emit('settings'); return r; }
   if (r.error) { if (!quiet) say(r.error); return r; }
   await flush();
   emit('sorted');
@@ -224,7 +224,7 @@ export async function lookupNow() {
   const items = lookable();
   if (!items.length) { say('no names left to look up'); set().lookup = false; saveLib(); emit('settings'); return { total: 0 }; }
   const r = await run('looking names up', async (job) => ({ ...(await lookupSort(items, job)), stopped: job.stop }));
-  if (!r) { set().lookup = false; saveLib(); emit('settings'); } return r;
+  if (!r) { set().lookup = false; saveLib(); emit('settings'); return r; }
   emit('sorted');
   say(r.error ? 'the lookup stopped: ' + r.error : `${r.stopped ? 'stopped. ' : ''}${spaced(r.got)} of ${spaced(r.done)} names found.`);
   set().lookup = false; saveLib(); emit('settings');

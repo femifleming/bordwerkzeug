@@ -102,6 +102,7 @@ final class DiskScan: ObservableObject {
                 guard let v = try? k.resourceValues(forKeys: keys) else { continue }
                 if v.isSymbolicLink == true { continue }
                 if k.path == "/System/Volumes" || k.path == "/Volumes" || k.path == "/dev" { continue }
+                if v.isDirectory == true && Drives.skipDir(k.lastPathComponent) { continue }   // time machine, indexes: never walked
                 if v.isDirectory == true && v.isPackage != true {
                     let c = Node(name: k.lastPathComponent, path: k.path, isDir: true)
                     c.parent = node; c.modified = v.contentModificationDate
@@ -204,7 +205,8 @@ final class Duplicates: ObservableObject {
                 for case let u as URL in e {
                     n += 1
                     if n % 2000 == 0 { stageSink("listing · \(Fmt.count(n)) files"); if cancel() { return [] } }
-                    guard let v = try? u.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]),
+                    if Drives.skipDir(u.lastPathComponent) { e.skipDescendants(); continue }
+                guard let v = try? u.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]),
                           v.isRegularFile == true, let s = v.fileSize, Int64(s) >= minBytes else { continue }
                     // the same file reached twice (hard link / overlapping folders)
                     if let st = try? FileManager.default.attributesOfItem(atPath: u.path), let ino = st[.systemFileNumber] as? UInt64 {

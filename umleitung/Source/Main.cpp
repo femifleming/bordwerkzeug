@@ -102,6 +102,10 @@ public:
         dataDir().createDirectory();
         file = shots ? juce::File::createTempFile (".xml") : dataDir().getChildFile ("umleitung.xml");
         if (auto x = juce::XmlDocument::parse (file)) { auto t = juce::ValueTree::fromXml (*x); if (t.hasType (ids::umleitung)) model.root = t; }
+        // (a test run keeps a theme of its own: in its data folder, or none)
+        if (juce::SystemStats::getEnvironmentVariable ("UMLEITUNG_DATA", {}).isNotEmpty()) bord::themeTestDir = dataDir();
+        else if (shots) bord::themeTestDir = file.getSiblingFile (file.getFileNameWithoutExtension());
+        ui::theme = bord::readTheme (bord::sharedThemeFile());
         ui::setDark ((bool) model.settings().getProperty ("dark", true));   // dark unless set otherwise
         ui::motion = ! ui::systemReducesMotion();
         // a still, off-screen run for the pictures: nothing moves, no window is shown and no dock icon either
@@ -139,7 +143,7 @@ public:
     void shutdown() override
     {
         selfTest.reset(); tone.reset();
-        if (file != juce::File()) save();
+        if (file != juce::File()) { if (engine) engine->keepPluginStates(); save(); }   // (plug-ins that are running: their state now)
         menuBar.reset(); window.reset();
         engine.reset(); plugins.reset();
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr); look.reset();
@@ -193,11 +197,14 @@ private:
     class Window : public juce::DocumentWindow
     {
     public:
-        Window (App& a, bool visible) : DocumentWindow ("umleitung", ui::col::night, DocumentWindow::allButtons), app (a)
+        Window (App& a, bool visible) : DocumentWindow ("umleitung", ui::col::night, 0), app (a)
         {
-            setUsingNativeTitleBar (true);
+            // seamless: no title bar and no window buttons; the header moves it (double-click: full screen),
+            // cmd W closes, cmd M minimises, ctrl cmd F full screen
+            setUsingNativeTitleBar (false); setTitleBarHeight (0);
             auto* v = new ui::MainView (a.model, *a.engine, *a.plugins);
             v->onDark = [this] (bool d) { ui::setDark (d); if (app.look) app.look->refresh(); setBackgroundColour (ui::col::night); app.save(); juce::MessageManager::callAsync ([this] { rebuild(); }); };
+            v->onTheme = [this] (std::optional<bord::Theme> t) { if (! bord::saveSharedTheme (t)) view()->ctx.status ("the theme could not be saved"); setTheme (t); };
             v->onMenuBar = [this] (bool on) { if (on && ! app.menuBar) app.menuBar = std::make_unique<MenuBarItem> (app.model, *app.engine, [this] { app.showWindow(); }); else if (! on) app.menuBar.reset(); };
             v->setSize (1440, 900);
             setContentOwned (v, true);
@@ -206,7 +213,19 @@ private:
             setVisible (visible);
         }
         ui::MainView* view() { return dynamic_cast<ui::MainView*> (getContentComponent()); }
-        void rebuild() { const auto b = getBounds(); auto* v = new ui::MainView (app.model, *app.engine, *app.plugins); v->onDark = view()->onDark; v->onMenuBar = view()->onMenuBar; setContentOwned (v, false); setBounds (b); }
+        /** (later: the settings row that asked for it is made again) */
+        void setTheme (std::optional<bord::Theme> t)
+        {
+            juce::MessageManager::callAsync ([w = juce::Component::SafePointer<Window> (this), t]
+            {
+                if (! w || t == ui::theme) return;
+                ui::theme = t; ui::setDark (ui::isDark()); if (w->app.look) w->app.look->refresh();
+                w->setBackgroundColour (ui::col::night); w->view()->recolour();
+            });
+        }
+        /** back from another app: the theme may have been changed there */
+        void activeWindowStatusChanged() override { DocumentWindow::activeWindowStatusChanged(); if (isActiveWindow() && view()) setTheme (bord::readTheme (bord::sharedThemeFile())); }
+        void rebuild() { const auto b = getBounds(); auto* v = new ui::MainView (app.model, *app.engine, *app.plugins); v->onDark = view()->onDark; v->onTheme = view()->onTheme; v->onMenuBar = view()->onMenuBar; setContentOwned (v, false); setBounds (b); }
         void closeButtonPressed() override
         {
             // with the menu bar item, closing the window leaves umleitung running (the sessions go on); the menu bar

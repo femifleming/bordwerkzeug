@@ -620,6 +620,26 @@ void SettingsPage::build()
     addRow (boundChoice (st, "rate", "sample rate", { "the clock device's", "44.1 khz", "48 khz", "88.2 khz", "96 khz", "192 khz" }, { "0", "44100", "48000", "88200", "96000", "192000" }), 24);
     addRow (boundChoice (st, "buffer", "buffer", { "64", "128", "256", "512", "1024", "2048" }, { "64", "128", "256", "512", "1024", "2048" }), 24);
     { auto t = std::make_unique<ValueToggle> (os::trayName(), (bool) st.getProperty ("menubar", true)); t->onChange = [this, st] (bool v) mutable { st.setProperty ("menubar", v, nullptr); if (onMenuBar) onMenuBar (v); }; addRow (std::move (t), 24); }
+    {
+        // the colours every Bordwerkzeug app shares
+        juce::StringArray looks { "umleitung's own" }; for (auto& [n, hex] : bord::bundledThemes) { juce::ignoreUnused (hex); looks.add (n); }
+        const juce::String now = theme ? juce::String (bord::themeName (*theme)) : looks[0];
+        looks.addIfNotAlreadyThere (now);   // ("your own")
+        auto c = std::make_unique<ValueChoice> ("colours (all bordwerkzeug apps)", looks, looks.indexOf (now));
+        c->onChange = [this, looks] (int i) { auto t = bord::bundledTheme (looks[i].toStdString()); if (onTheme && (t || i == 0)) onTheme (t); };
+        addRow (std::move (c), 24);
+        auto l = std::make_unique<TextLink> ("open a theme file...");
+        l->onClick = [this]
+        {
+            auto fc = std::make_shared<juce::FileChooser> ("a theme (.svg)", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.svg");
+            fc->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, fc] (const juce::FileChooser& r)
+            {
+                if (! r.getResult().existsAsFile()) return;
+                if (auto t = bord::readTheme (r.getResult())) { if (onTheme) onTheme (t); } else ctx.status ("that is not a theme file");
+            });
+        };
+        addRow (std::move (l), 24);
+    }
     head (os::kMac ? "permissions and the driver" : os::kWindows ? "permissions and devices" : "devices and files");
     if (os::kMac)
     {

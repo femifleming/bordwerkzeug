@@ -8,6 +8,10 @@ final class Linguist {
     private let checker = NSSpellChecker.shared
     private let tag = NSSpellChecker.uniqueSpellDocumentTag()
     private var embeddings: [String: NLEmbedding] = [:]
+    // Guesses take tens of milliseconds a word. On the main queue they held the whole app (and every key press) for
+    // seconds after each pause in a long note, so they are made on a queue of their own and kept per word.
+    private let work = DispatchQueue(label: "linguist.guesses", qos: .userInitiated)
+    private var guessed: [String: [String]] = [:]       // touched on `work` only
 
     func languages() -> [String] { checker.availableLanguages }
 
@@ -22,18 +26,22 @@ final class Linguist {
         let docTag = tag
         checker.requestChecking(of: text, range: NSRange(location: 0, length: ns.length), types: types, options: nil,
                                 inSpellDocumentWithTag: docTag) { [weak self] _, results, orthography, _ in
-            DispatchQueue.main.async {
+            self?.work.async {
                 guard let self = self else { return }
                 var issues: [[String: Any]] = []
-                var guessed = 0
+                var fresh = 0
                 for r in results {
                     if r.resultType == .spelling {
                         guard r.range.location != NSNotFound, NSMaxRange(r.range) <= ns.length else { continue }
                         var guesses: [String] = []
-                        if guessed < 300 {
-                            guessed += 1
-                            guesses = self.checker.guesses(forWordRange: r.range, in: text, language: auto ? nil : language,
-                                                           inSpellDocumentWithTag: docTag) ?? []
+                        let key = language + "\u{1}" + ns.substring(with: r.range)
+                        if let g = self.guessed[key] { guesses = g }
+                        else if fresh < 300 {
+                            fresh += 1
+                            guesses = Array((self.checker.guesses(forWordRange: r.range, in: text, language: auto ? nil : language,
+                                                                  inSpellDocumentWithTag: docTag) ?? []).prefix(6))
+                            if self.guessed.count > 20000 { self.guessed.removeAll() }
+                            self.guessed[key] = guesses
                         }
                         issues.append(["start": r.range.location, "len": r.range.length, "kind": "spelling", "rule": "spelling",
                                        "message": "not in the dictionary", "fixes": Array(guesses.prefix(6))])
@@ -51,7 +59,8 @@ final class Linguist {
                         }
                     }
                 }
-                reply(["issues": issues, "language": orthography.dominantLanguage])
+                let out: [String: Any] = ["issues": issues, "language": orthography.dominantLanguage]
+                DispatchQueue.main.async { reply(out) }
             }
         }
     }

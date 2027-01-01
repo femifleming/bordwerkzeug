@@ -18,6 +18,13 @@ struct Launch {
     var dataDir: URL
     var webDir: URL
 
+    /// the suite's shared colour theme; another data folder keeps its own, so a test never sees or changes the real one
+    var themeFile: URL {
+        if let t = ProcessInfo.processInfo.environment["BORDWERKZEUG_THEME_DIR"], !t.isEmpty { return URL(fileURLWithPath: t, isDirectory: true).appendingPathComponent("theme.svg") }
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return dataDir.standardizedFileURL.path == support.appendingPathComponent("Flugschreiber").standardizedFileURL.path
+            ? support.appendingPathComponent("bordwerkzeug/theme.svg") : dataDir.appendingPathComponent("theme.svg")
+    }
     init() {
         let env = ProcessInfo.processInfo.environment
         let args = CommandLine.arguments
@@ -74,7 +81,12 @@ final class QuietWindow: NSWindow {
     override var canBecomeMain: Bool { false }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
+    // the page's file field (a colour theme)
+    func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler done: @escaping ([URL]?) -> Void) {
+        let o = NSOpenPanel(); o.allowedContentTypes = [.svg, .json]
+        done(launch.selftest == nil && o.runModal() == .OK ? o.urls : nil)
+    }
     let launch = Launch()
     var window: NSWindow!
     var web: WKWebView!
@@ -112,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             let sel = NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")
             if web.responds(to: sel) { typealias Fn = @convention(c) (AnyObject, Selector, Bool) -> Void; unsafeBitCast(web.method(for: sel), to: Fn.self)(web, sel, false) }
         }
-        web.navigationDelegate = self
+        web.navigationDelegate = self; web.uiDelegate = self
         web.setValue(false, forKey: "drawsBackground")
         if #available(macOS 13.3, *) { web.isInspectable = true }
         web.appearance = NSApp.effectiveAppearance
@@ -125,11 +137,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             frame.size = NSSize(width: size[0], height: size[1])       // the self-test looks at a narrow window as well
         }
         let quiet = launch.selftest != nil && !launch.keys
-        window = (quiet ? QuietWindow.self : NSWindow.self).init(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window = (quiet ? QuietWindow.self : NSWindow.self).init(contentRect: frame, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.ignoresMouseEvents = quiet
         window.title = "Flugschreiber"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        // no title bar: the page fills the whole window and its own header moves it (sys.drag, sys.fullscreen)
+        for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(b)?.isHidden = true }
+        window.collectionBehavior.insert(.fullScreenPrimary)
         window.backgroundColor = NSColor(srgbRed: 0x0d / 255, green: 0x0d / 255, blue: 0x0c / 255, alpha: 1)
         window.appearance = NSAppearance(named: .darkAqua)   // the header is ink in both themes
         window.minSize = NSSize(width: 860, height: 520)
@@ -144,7 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         web.load(URLRequest(url: URL(string: "flug://app/index.html")!))
         if launch.selftest != nil {
             // only the run that sends real key presses takes the keyboard; the others stay out of the way
-            if launch.keys { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) } else { window.orderFrontRegardless() }
+            if launch.keys { window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) } else { window.orderBack(nil) }   // behind every other window: it keeps drawing there
             DispatchQueue.main.asyncAfter(deadline: .now() + 300) { print("SELFTEST timed out"); exit(2) }
         } else if launch.importing {
             window.orderFrontRegardless()          // an import run from the command line: do the work, do not take the keyboard
@@ -438,7 +453,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         case "sys.copy":
             NSPasteboard.general.clearContents(); NSPasteboard.general.setString(str("text"), forType: .string); ok(true)
+        case "sys.drag":
+            // the mouse-down that asked for this is still the current event: AppKit moves the window with the pointer
+            if test == nil, let e = NSApp.currentEvent, e.type == .leftMouseDown || e.type == .leftMouseDragged { window.performDrag(with: e) }
+            ok(true)
+        case "sys.fullscreen": if test == nil { window.toggleFullScreen(nil) }; ok(true)
+        case "sys.frame": ok(["window": window.frame.height, "web": web.frame.height, "buttons": window.standardWindowButton(.closeButton)?.isHidden ?? true])
         case "sys.clipboard": ok(NSPasteboard.general.string(forType: .string) ?? "")
+        case "sys.theme":
+            let size = (try? FileManager.default.attributesOfItem(atPath: launch.themeFile.path))?[.size] as? Int ?? 0
+            ok(size > 0 && size <= 65536 ? (try? String(contentsOf: launch.themeFile, encoding: .utf8)) ?? "" : "")
+        case "sys.themeSave":
+            let f = launch.themeFile, s = str("text")
+            if s.isEmpty { try? FileManager.default.removeItem(at: f) } else if s.utf8.count <= 65536 {
+                try? FileManager.default.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? Data(s.utf8).write(to: f, options: .atomic)
+            }
+            ok(true)
         case "sys.open":
             if test == nil, let u = URL(string: str("url")), ["http", "https", "mailto"].contains(u.scheme ?? "") { NSWorkspace.shared.open(u) }
             ok(true)
@@ -574,7 +605,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Bigger Text", "bigger", "+"), item("Smaller Text", "smaller", "-"),
         ])
         add("Window", [
+            NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"),
             NSMenuItem(title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"),
+            { let f = NSMenuItem(title: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f"); f.keyEquivalentModifierMask = [.command, .control]; return f }(),
             NSMenuItem(title: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: ""),
         ])
         NSApp.mainMenu = main

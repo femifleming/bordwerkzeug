@@ -4,6 +4,7 @@
 import SwiftUI
 import AppKit
 import CoreText
+import JavaScriptCore
 
 // MARK: - colour
 
@@ -27,14 +28,16 @@ struct Theme {
     var rule: Color     // hairline
     var dark: Bool
 
-    static let orange = Color(hex: 0xf2a71d)
-    static let onOrange = Color(hex: 0x131311)
-    static let red = Color(hex: 0xe5484d)
-    // header and footer strips stay near-black in both themes
-    static let head = Color(hex: 0x0d0d0c)
-    static let headInk = Color(hex: 0xe9e5dc)
-    static let headDim = Color(hex: 0x8e8982)
-    static let headHover = Color(hex: 0x2a2826)
+    /// the theme all Bordwerkzeug apps share, as roles; nil: putz's own colours
+    static var shared: [String: Color]? = nil
+    static var orange: Color { shared?["accent"] ?? Color(hex: 0xf2a71d) }
+    static var onOrange: Color { shared?["onAccent"] ?? Color(hex: 0x131311) }
+    static var red: Color { shared?["bad"] ?? Color(hex: 0xe5484d) }
+    // header and footer strips stay near-black in both of putz's own themes
+    static var head: Color { shared?["c"] ?? Color(hex: 0x0d0d0c) }
+    static var headInk: Color { shared?["ink"] ?? Color(hex: 0xe9e5dc) }
+    static var headDim: Color { shared?["soft"] ?? Color(hex: 0x8e8982) }
+    static var headHover: Color { shared?["a"] ?? Color(hex: 0x2a2826) }
 
     static let night = Theme(a: Color(hex: 0x252321), b: Color(hex: 0x1a1917), c: Color(hex: 0x0d0d0c),
                              ink: Color(hex: 0xe9e5dc), dim: Color(hex: 0x716c66), dimInk: Color(hex: 0x8e8982),
@@ -42,7 +45,73 @@ struct Theme {
     static let day = Theme(a: Color(hex: 0xb5aea9), b: Color(hex: 0xd3cec6), c: Color(hex: 0xedeae2),
                            ink: Color(hex: 0x131311), dim: Color(hex: 0x7a746f), dimInk: Color(hex: 0x5c5854),
                            rule: Color(hex: 0x131311).opacity(0.16), dark: false)
-    static func of(dark: Bool) -> Theme { dark ? night : day }
+    static func of(dark: Bool) -> Theme {
+        guard let s = shared, let a = s["a"], let b = s["b"], let c = s["c"], let ink = s["ink"], let soft = s["soft"] else { return dark ? night : day }
+        return Theme(a: a, b: b, c: c, ink: ink, dim: soft, dimInk: soft, rule: ink.opacity(0.15), dark: dark)
+    }
+}
+
+/// The theme file all Bordwerkzeug apps share (kit/themes/THEMES.md). The reading and the choice of readable colours are
+/// done by the kit's themes.js, in JavaScriptCore; a theme file is never drawn or run, only its nine colours are read.
+@MainActor
+final class Skin: ObservableObject {
+    static let shared = Skin()
+    @Published private(set) var name = ""        // a bundled one, "your own", or "" for putz's own look
+    @Published private(set) var problem = ""
+    private(set) var text = ""
+    private let js: JSValue?
+    private let file: URL?
+
+    private init() {
+        let c = JSContext()
+        if let u = Bundle.main.url(forResource: "themes", withExtension: "js"), let s = try? String(contentsOf: u, encoding: .utf8) { c?.evaluateScript(s) }
+        js = c?.objectForKeyedSubscript("BordThemes").flatMap { $0.isObject ? $0 : nil }
+        if let t = ProcessInfo.processInfo.environment["BORDWERKZEUG_THEME_DIR"], !t.isEmpty { file = URL(fileURLWithPath: t, isDirectory: true).appendingPathComponent("theme.svg") }
+        else if CommandLine.arguments.contains(where: { $0.hasPrefix("--") }) { file = nil }      // a test run has none
+        else { file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/bordwerkzeug/theme.svg") }
+        reload()
+    }
+    var names: [String] { js?.objectForKeyedSubscript("names").toArray() as? [String] ?? [] }
+
+    private static func read(_ u: URL) -> String? {
+        guard let n = (try? FileManager.default.attributesOfItem(atPath: u.path))?[.size] as? Int, n <= 65536, let d = try? Data(contentsOf: u) else { return nil }
+        return String(decoding: d, as: UTF8.self)
+    }
+    /// at the start and whenever putz comes to the front: another app may have changed it
+    func reload() { _ = wear(file.flatMap(Self.read) ?? "") }
+
+    /// false when the text is not a theme; then putz wears its own look
+    @discardableResult func wear(_ svg: String) -> Bool {
+        let slots = js?.invokeMethod("parse", withArguments: [svg]), good = slots?.isObject == true
+        let now = good ? js?.invokeMethod("svg", withArguments: [slots!])?.toString() ?? "" : ""
+        guard now != text else { return good }
+        text = now
+        Theme.shared = good ? js?.invokeMethod("roles", withArguments: [slots!])?.toDictionary().reduce(into: [:]) { d, kv in
+            if let k = kv.key as? String, let h = kv.value as? String, let v = UInt32(h.dropFirst(), radix: 16) { d[k] = Color(hex: v) }
+        } : nil
+        let known = good ? js?.invokeMethod("nameOf", withArguments: [slots!]) : nil
+        name = !good ? "" : known?.isString == true && known?.toString() != "" ? known!.toString() : "your own"
+        return good
+    }
+    /// a bundled name, or "" for putz's own look
+    func choose(_ n: String) {
+        let slots = n.isEmpty ? nil : js?.invokeMethod("bundled", withArguments: [n])
+        wear(slots?.isObject == true ? js?.invokeMethod("svg", withArguments: [slots!])?.toString() ?? "" : ""); save()
+    }
+    /// a dropped or opened file
+    func open(_ u: URL) {
+        let was = text
+        if let s = Self.read(u), wear(s) { save() } else { wear(was); problem = "that is not a theme file" }
+    }
+    private func save() {
+        problem = ""
+        guard let file else { return }
+        do {
+            if text.isEmpty { if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }; return }
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: file, options: .atomic)
+        } catch { problem = "the theme could not be saved" }
+    }
 }
 
 private struct ThemeKey: EnvironmentKey { static let defaultValue = Theme.night }

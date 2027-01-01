@@ -15,6 +15,12 @@ const BLOKKEN = [null,
 const NATIVE = !!(window.TV_NATIVE && (window.TV_POST || (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tv)));
 // to the native shell: the Mac app's WebKit message handler, or TV_POST from the Windows / Linux shell (desktop/)
 const tvPost = m => window.TV_POST ? window.TV_POST(m) : window.webkit.messageHandlers.tv.postMessage(m);
+// floating window (no title bar): an empty part of the top bar moves the window, a double click there toggles full screen
+if (NATIVE) document.addEventListener('mousedown', e => {
+  if (e.button !== 0 || !e.target.closest('#header') || e.target.closest('a,button,input,select,textarea,canvas,[data-go]')) return;
+  e.preventDefault();
+  tvPost({ cmd: e.detail >= 2 ? 'zoom' : 'drag' });
+});
 // which desktop the native shell runs on: texts that point at system settings differ ('mac' unless the shell says otherwise)
 const OS = window.TV_OS || 'mac';
 const SYS = { mac: 'Apple', windows: 'Windows', linux: 'espeak-ng' }[OS] || 'Apple';
@@ -107,7 +113,30 @@ function saveNow() {
 function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 250); }
 // a save that is still waiting must not be lost when the window closes (the Mac app also asks for TVN.flush() on quit)
 window.addEventListener('pagehide', () => { if (saveT) saveNow(); });
-function applyTheme() { const t = S.settings.theme; if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t; }
+// The suite's shared theme (themes.js, kit/themes/THEMES.md) lies over the app's own look while one is chosen: its roles
+// become the variables of style.css, and light / dark follows its background.
+const SCOPE = { ground: 'rgba(13,13,13,0.45)', listen: '#e5484d', speak: '#f2a71d', idle: '#716c66' }, SCOPE_OWN = { ...SCOPE };   // the look's red, orange and dim
+let themed = [];
+function applyTheme() {
+  const el = document.documentElement, B = BordThemes, s = B.current, t = S.settings.theme;
+  for (const k of themed) el.style.removeProperty(k); themed = [];
+  Object.assign(SCOPE, SCOPE_OWN);
+  if (!s) { if (t === 'auto') el.removeAttribute('data-theme'); else el.dataset.theme = t; return; }
+  const r = B.roles(s), v = {
+    a: r.a, b: r.b, c: r.c, ink: r.ink, soft: r.soft, dim: r.dim, dimink: r.soft, rule: B.alpha(r.ink, r.dark ? 0.13 : 0.16), sel: B.alpha(r.accent, 0.35),
+    orange: r.accent, 'on-orange': r.onAccent, head: r.c, 'head-ink': r.ink, 'head-dim': r.soft, 'head-hover': B.tint(r.c, r.ink, [r.ink]),
+    bad: r.bad, ok: r.good, badbg: B.tint(r.b, r.bad, [r.ink, r.soft, r.bad]), okbg: B.tint(r.b, r.good, [r.ink, r.soft, r.good]), 'm-line': r.c,
+  };
+  for (const [k, c] of [['red', r.accent], ['yellow', s.b_med], ['blue', s.f_low], ['white', r.ink], ['black', s.b_low]]) { v['m-' + k] = c; v['on-' + k] = B.on(s, c); }
+  for (const k in v) { el.style.setProperty('--' + k, v[k]); themed.push('--' + k); }
+  el.dataset.theme = r.dark ? 'dark' : 'light';
+  Object.assign(SCOPE, { ground: B.alpha(r.c, 0.45), listen: r.bad, speak: r.accent, idle: r.dim });
+}
+BordThemes.start({
+  text: window.TV_THEME || '', save: t => { if (NATIVE) tvPost({ cmd: 'theme', data: t }); },
+  change: () => { applyTheme(); const c = $('#colours'); if (c) { c.innerHTML = BordThemes.options(L('van de app zelf', "the app's own")); $('#theme').disabled = !!BordThemes.current; } },
+  bad: () => toast(L('Dat is geen themabestand.', 'That is not a theme file.')),
+});
 
 function addXP(n) {
   if (!n) return;
@@ -211,8 +240,8 @@ const Scope = (() => {
   function draw() {
     level += (target - level) * 0.2; wordKick *= 0.9; ph += 0.12;
     const W = cv.width, H = cv.height;
-    cx.fillStyle = 'rgba(13,13,13,0.45)'; cx.fillRect(0, 0, W, H);
-    cx.strokeStyle = mode === 'listen' ? '#e5484d' : mode === 'speak' ? '#f2a71d' : '#716c66';   // the look's red, orange and dim
+    cx.fillStyle = SCOPE.ground; cx.fillRect(0, 0, W, H);
+    cx.strokeStyle = SCOPE[mode];
     cx.lineWidth = 3; cx.beginPath();
     const amp = mode === 'idle' ? 1.5 : (mode === 'speak' ? 8 + wordKick * 18 : 2 + level * 220);
     for (let x = 0; x <= W; x += 3) {
@@ -1055,7 +1084,8 @@ VIEWS.settings = () => {
       ${lab('Spreekoefeningen', 'Speaking exercises')}<div><div class="row"><input type="checkbox" id="mic" ${S.settings.mic ? 'checked' : ''}><span class="muted">${NATIVE || window.SpeechRecognition || window.webkitSpeechRecognition ? L('microfoon + Nederlandse spraakherkenning', 'microphone + Dutch speech recognition') : L('niet beschikbaar in deze browser', 'not available in this browser')}</span>${NATIVE || window.SpeechRecognition || window.webkitSpeechRecognition ? `<button class="btn small" id="micTest">test</button>` : ''}</div><div class="muted mt2" id="micOut" style="font-size:13px"></div></div>
       ${lab('Antwoord automatisch voorlezen', 'Read answers aloud automatically')}<div><input type="checkbox" id="auto" ${S.settings.autoplay ? 'checked' : ''}></div>
       ${lab('Geluidjes', 'Sound effects')}<div><input type="checkbox" id="sfx" ${S.settings.sfx ? 'checked' : ''}></div>
-      ${lab('Thema', 'Theme')}<div><select id="theme">${['auto', 'light', 'dark'].map(t => `<option ${t === S.settings.theme ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      ${lab('Thema', 'Theme')}<div><select id="theme" ${BordThemes.current ? 'disabled' : ''}>${['auto', 'light', 'dark'].map(t => `<option ${t === S.settings.theme ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      ${lab('Kleuren (voor alle Bordwerkzeug-apps)', 'Colours (for all Bordwerkzeug apps)')}<div class="row"><select id="colours">${BordThemes.options(L('van de app zelf', "the app's own"))}</select><label class="btn small">${L('Open bestand', 'Open a file')}<input type="file" id="themeFile" accept=".svg" hidden></label></div>
       ${lab('Alle lessen open', 'Unlock all lessons')}<div class="row"><input type="checkbox" id="ul" ${S.settings.unlockAll ? 'checked' : ''}><span class="muted">${L('voor als je al wat Nederlands kent', 'for if you already know some Dutch')}</span></div>
       ${lab('Voortgang', 'Progress')}<div class="row"><button class="btn small" id="exp">${L('Exporteer', 'Export')}</button><label class="btn small">${L('Importeer', 'Import')}<input type="file" id="imp" accept=".json" hidden></label><button class="btn small" id="rst">${L('Alles wissen', 'Erase everything')}</button></div>
     </div>
@@ -1081,6 +1111,8 @@ VIEWS.settings = () => {
   $('#auto').onchange = e => set('autoplay', e.target.checked);
   $('#sfx').onchange = e => set('sfx', e.target.checked);
   $('#theme').onchange = e => { set('theme', e.target.value); applyTheme(); };
+  $('#colours').onchange = e => { if (e.target.value !== 'your own') BordThemes.choose(e.target.value); };
+  $('#themeFile').onchange = e => { const f = e.target.files[0]; if (f) BordThemes.read(f); e.target.value = ''; };
   $('#ul').onchange = e => set('unlockAll', e.target.checked);
   const ov = $('#openv'); if (ov) ov.onclick = () => tvPost({ cmd: 'openVoices' });
   if ($('#vwasOk')) {

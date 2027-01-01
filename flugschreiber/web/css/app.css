@@ -213,6 +213,8 @@ body.nomotion *, body.nomotion *::before, body.nomotion *::after { transition: n
 .row.act:hover > .v, .row.hot > .v { color: inherit; }
 .row.act:active, .row.down { background: var(--orange); color: var(--on-orange); }
 .row.off { color: var(--faint); }
+.row select.edit { appearance: none; -webkit-appearance: none; border: 0; border-radius: 0; font: 400 12px var(--mono); text-align: right; text-align-last: right; background: var(--b); color: var(--ink); max-width: 62%; height: 22px; padding: 0 5px; }
+.row select.edit:focus-visible { outline: 2px solid var(--orange); }
 .row input.edit { font: 400 12px var(--mono); text-align: right; background: var(--b); color: var(--ink); width: 62%; height: 22px; padding: 0 5px; box-shadow: inset 0 0 0 1px var(--ink); }
 .head { font: 400 24px/1 var(--sans); letter-spacing: -0.03em; padding: 20px var(--pad) 9px; }
 .cap { font: 700 9.5px/1.25 var(--lab); color: var(--dim); padding: 16px var(--pad) 5px; text-transform: lowercase; }
