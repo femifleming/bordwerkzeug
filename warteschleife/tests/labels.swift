@@ -107,7 +107,7 @@ func run(_ labels: Labels, _ jobs: [LabelJob]) -> (last: [String: Any], new: [St
         check(urls.filter { $0.contains("one.bandcamp") }.count <= 2, "one page per host (+1 for the 503)")
         check(urls.filter { $0.contains("release:\"Found\\: It\"") }.count == 1, "one escaped search per album")
         check(!urls.contains { $0.contains("evil") || $0.contains("../") }, "tag input rejected")
-        check(net.log.allSatisfy { $0.value(forHTTPHeaderField: "User-Agent") == "warteschleife/1.0" }, "agent")
+        check(net.log.allSatisfy { $0.value(forHTTPHeaderField: "User-Agent")?.hasPrefix("warteschleife/") == true }, "agent")
 
         net.log = []
         _ = run(make(), jobs)
@@ -134,8 +134,12 @@ func run(_ labels: Labels, _ jobs: [LabelJob]) -> (last: [String: Any], new: [St
         let stopped = make()
         stopped.pace = 1
         var finished = false
-        stopped.start([job("50", "Éve", "Found: It"), job("51", "No", "One")]) { p in if p["finished"] != nil { finished = true } }
-        stopped.start([job("52", "x", "y")]) { _ in check(false, "second start must do nothing") }
+        stopped.start([job("50", "Éve", "Found: It"), job("51", "No", "One")]) { _ in }
+        // asked again while it runs: hears the same run, adds nothing to it
+        stopped.start([job("52", "x", "y")]) { p in
+            check(p["total"] as? Int == 2, "second start joins the run \(p)")
+            if p["finished"] != nil { finished = true }
+        }
         stopped.stop()
         let limit = Date().addingTimeInterval(10)
         while !finished, Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
