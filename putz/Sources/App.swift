@@ -123,9 +123,12 @@ struct Root: View {
             FooterStrip()
         }
         .id(skin.text)        // another theme: draw everything again
-        .dropDestination(for: URL.self) { urls, _ in
-            guard let u = urls.first(where: { $0.pathExtension.lowercased() == "svg" }) else { return false }
-            skin.open(u); return true
+        .onDrop(of: ["public.file-url"], isTargeted: nil) { got in     // dropDestination needs macOS 13
+            guard let p = got.first else { return false }
+            _ = p.loadObject(ofClass: URL.self) { u, _ in
+                if let u, u.pathExtension.lowercased() == "svg" { DispatchQueue.main.async { skin.open(u) } }
+            }
+            return true
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in skin.reload() }
         .environmentObject(nav)
