@@ -112,6 +112,24 @@ final class Bridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegat
         try? d.write(to: b, options: .atomic)
     }
 
+    // the suite's shared colour theme (kit/themes/THEMES.md): the page reads it, this only carries the text. A test
+    // profile (TONGVAL_HOME) keeps its own, so a test neither sees nor changes the real one.
+    lazy var themeFile: URL = {
+        if let t = Bridge.env["BORDWERKZEUG_THEME_DIR"], !t.isEmpty { return URL(fileURLWithPath: t, isDirectory: true).appendingPathComponent("theme.svg") }
+        if let h = Bridge.env["TONGVAL_HOME"], !h.isEmpty { return dir.appendingPathComponent("theme.svg") }
+        return dir.deletingLastPathComponent().appendingPathComponent("bordwerkzeug/theme.svg")
+    }()
+    func theme() -> String {
+        guard let n = (try? FileManager.default.attributesOfItem(atPath: themeFile.path))?[.size] as? Int, n <= 65536, let d = try? Data(contentsOf: themeFile) else { return "" }
+        return String(decoding: d, as: UTF8.self)
+    }
+    func saveTheme(_ s: String) {
+        if s.isEmpty { try? FileManager.default.removeItem(at: themeFile); return }
+        guard s.utf8.count <= 65536 else { return }
+        try? FileManager.default.createDirectory(at: themeFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data(s.utf8).write(to: themeFile, options: .atomic)
+    }
+
     func js(_ s: String) {
         DispatchQueue.main.async { self.web?.evaluateJavaScript(s, completionHandler: nil) }
     }
@@ -131,10 +149,13 @@ final class Bridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegat
         case "listen": listen(b["id"] as? Int ?? 0)
         case "stopListen": finishListening()
         case "save": if let d = b["data"] as? String { save(d) }
+        case "theme": if let d = b["data"] as? String { saveTheme(d) }
         case "export": export(b["data"] as? String ?? "", name: b["name"] as? String ?? "tongval.json")
         case "test": if testMode { test(b) }
         case "lang": uiEnglish = b["en"] as? Bool ?? false   // language the page is showing, for the native dialog buttons
         case "voices": sendVoices()
+        case "drag": dragWindow(web?.window)
+        case "zoom": web?.window?.toggleFullScreen(nil)
         case "openVoices":
             if let u = URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpokenContent") { NSWorkspace.shared.open(u) }
         default: break
@@ -533,9 +554,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         loadPage()
 
         win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 820),
-                       styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                       styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                        backing: .buffered, defer: false)
         win.title = "Tongval"
+        floating(win)
         win.minSize = NSSize(width: 820, height: 600)
         win.contentView = web
         win.center()
@@ -563,7 +585,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     func loadPage() {
         let ucc = web.configuration.userContentController
         ucc.removeAllUserScripts()
-        let boot = "window.TV_NATIVE=true;window.TV_TEST=\(bridge.testMode);window.TV_CASE=\(bridge.jstr(Bridge.env["TONGVAL_CASE"] ?? ""));window.TV_STATE=\(bridge.savedState());window.TV_PLAYS=\(bridge.spreekbuisPlays());"
+        let boot = "window.TV_NATIVE=true;window.TV_TEST=\(bridge.testMode);window.TV_CASE=\(bridge.jstr(Bridge.env["TONGVAL_CASE"] ?? ""));window.TV_STATE=\(bridge.savedState());window.TV_PLAYS=\(bridge.spreekbuisPlays());window.TV_THEME=\(bridge.jstr(bridge.theme()));"
         ucc.addUserScript(WKUserScript(source: boot, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web.loadFileURL(res.appendingPathComponent("index.html"), allowingReadAccessTo: res)
     }
@@ -596,7 +618,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
 
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
     // re-scan voices whenever the app regains focus (the user may just have downloaded one in System Settings)
-    func applicationDidBecomeActive(_ n: Notification) { bridge.sendVoices() }
+    func applicationDidBecomeActive(_ n: Notification) { bridge.sendVoices(); bridge.js("window.BordThemes && BordThemes.got(\(bridge.jstr(bridge.theme())))") }
     // progress is saved a quarter of a second after each change; on quit, fetch the page's state once more so nothing is lost
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if quitting { return .terminateNow }
@@ -617,7 +639,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
         let p = NSOpenPanel()
         p.allowsMultipleSelection = false
-        p.allowedContentTypes = [.json]
+        p.allowedContentTypes = [.json, .svg]
         p.begin { r in completionHandler(r == .OK ? p.urls : nil) }
     }
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
@@ -654,9 +676,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         let wm = NSMenu(title: "Venster")
         wm.addItem(withTitle: "Minimaliseer", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         wm.addItem(withTitle: "Sluit", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        wm.addItem(withTitle: "Volledig scherm", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f").keyEquivalentModifierMask = [.control, .command]
         winItem.submenu = wm
         NSApp.mainMenu = main
     }
+}
+
+// Floating window: no title bar and no window buttons. The window stays .titled so it keeps focus, resizing,
+// ⌘M and full screen; the whole title bar view is hidden so the page's top bar has no dead strip under it.
+func floating(_ w: NSWindow) {
+    w.titleVisibility = .hidden
+    w.titlebarAppearsTransparent = true
+    let hide = { w.standardWindowButton(.closeButton)?.superview?.superview?.isHidden = true }
+    hide()
+    _ = NotificationCenter.default.addObserver(forName: NSWindow.didExitFullScreenNotification, object: w, queue: .main) { _ in hide() }   // AppKit shows the bar again after full screen
+}
+
+// The page asks for this on a mouse-down in an empty part of its top bar: hand that press to the window server.
+func dragWindow(_ w: NSWindow?) {
+    guard let w = w, NSEvent.pressedMouseButtons & 1 == 1,
+          let e = NSEvent.mouseEvent(with: .leftMouseDown, location: w.mouseLocationOutsideOfEventStream, modifierFlags: [],
+                                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber,
+                                     context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return }
+    w.performDrag(with: e)
 }
 
 let app = NSApplication.shared

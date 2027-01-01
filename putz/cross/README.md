@@ -16,6 +16,9 @@ Download `putz-Windows.zip` or `putz-Linux.tar.gz` from the [releases](https://g
 | dk4 | large and old | files over 10 – 1000 mb not changed for 0 – 365 days under a folder you choose, largest first; tick the ones to move to the recycle bin / trash |
 | mt7 | system | the places that need the system's permission (below) |
 
+The window has no title bar: drag it by the empty part of the top strip, ctrl+w (cmd+w) closes, F11 toggles full screen.
+Drives, backups and security (dr8, bk9, sc10) are Mac only for now.
+
 ## What it cleans
 
 **Windows**

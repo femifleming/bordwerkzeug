@@ -48,6 +48,60 @@ enum Selftest {
             let sem = DispatchSemaphore(value: 0)
             Task { @MainActor in await Shots.run(dir); sem.signal() }
             while sem.wait(timeout: .now()) == .timedOut { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        case "--guardtest":
+            // the rules of drives / backups / security; with a folder argument it also erases clutter, but only inside it
+            var bad = 0
+            func ok(_ c: Bool, _ what: String) { print(c ? "ok  " : "FAIL", what); if !c { bad += 1 } }
+            let s = ["2026-01-01-101010", "2026-03-01-101010", "2026-02-01-101010"]
+            ok(Backups.deletable(s, picked: Set(s)) == ["2026-01-01-101010", "2026-02-01-101010"], "newest backup never deletable, even when all are picked")
+            func tm(_ mac: String, _ st: String) -> TMBackup { TMBackup(mount: "/Volumes/X", path: mac.isEmpty ? st + ".backup" : "/Volumes/X/Backups.backupdb/\(mac)/\(st)", stamp: st, picked: true) }
+            let two = Backups.goes([tm("old", s[0]), tm("old", s[1]), tm("new", s[2]), tm("new", s[0])])
+            ok(Set(two.map(\.path)).count == 2 && !two.contains { $0.stamp == s[2] } && two.allSatisfy { $0.deleteCommand.contains(" -p '/Volumes/X/Backups.backupdb/") }, "two macs on one drive: each keeps its newest")
+            ok(tm("", s[0]).deleteCommand == "/usr/bin/tmutil delete -d '/Volumes/X' -t '\(s[0])'" && !tm("../../x", s[0]).onHFS, "the right tmutil call, and no .. paths")
+            ok(Backups.deletable(["2026-03-01-101010"], picked: ["2026-03-01-101010"]).isEmpty, "a single backup is never deletable")
+            ok(Backups.deletable(s, picked: ["x; rm -rf /", "2025-01-01-000000"]).isEmpty, "only listed, well-formed stamps")
+            ok(Backups.stamp(in: "/Volumes/.timemachine/ABC/2026-02-01-101010.backup/2026-02-01-101010.backup") == "2026-02-01-101010", "stamp from a backup path")
+            let d = Backups.parseDestinations("====\nName          : TM\nKind          : Local\nMount Point   : /Volumes/TM\nID            : X1\n====\nName : net\nID : X2\n")
+            ok(d.count == 2 && d[0].mount == "/Volumes/TM" && d[1].mount.isEmpty, "destinationinfo parsed")
+            ok(Drives.inside("/Volumes/ext/a/.DS_Store", "/Volumes/ext"), "inside the drive")
+            ok(!Drives.inside("/Volumes/ext", "/Volumes/ext") && !Drives.inside("/Volumes/ext2/x", "/Volumes/ext")
+               && !Drives.inside("/Volumes/ext/../other/x", "/Volumes/ext") && !Drives.inside(H("x"), home), "never the drive itself or outside it")
+            ok(Safety.check("/Volumes/ext") != nil && Safety.check("/Volumes/ext/Backups.backupdb/mac/2026/x") != nil
+               && Safety.check("/Volumes/ext/x.backupbundle/y") != nil && Safety.check("/Volumes/ext/.Spotlight-V100") != nil, "guard rails: drive roots and time machine")
+            ok(Safety.check("/Volumes/ext/photos/.DS_Store") == nil, "guard rails let clutter through")
+            ok(Backups.isPhoneBackup(Backups.phoneDir + "/00008030-ABC") && !Backups.isPhoneBackup(Backups.phoneDir)
+               && !Backups.isPhoneBackup(Backups.phoneDir + "/a/b") && !Backups.isPhoneBackup(Backups.phoneDir + "/../x"), "iphone backup paths")
+            ok(Safety.check(Backups.phoneDir) != nil, "iphone backup folder itself protected")
+            ok(Signed.parse("Authority=Developer ID Application: Foo (AB12)\nTeamIdentifier=AB12").signer == "Foo (AB12)"
+               && Signed.parse("x: code object is not signed at all").signer == "unsigned"
+               && Signed.parse("Signature=adhoc\nTeamIdentifier=not set").signer == "ad-hoc"
+               && Signed.parse("Authority=Software Signing\nAuthority=Apple Root CA").signer == "apple", "codesign output")
+            ok(Security.quarantineAgent("0083;5f1c2d3e;Safari;UUID") == "Safari", "quarantine agent")
+            if a.count > 2 {
+                let vol = a[2]
+                let found = Drives.scanClutter(vol, cancel: { false })
+                for g in found { print("    \(g.kind.rawValue) \(g.paths.count) \(Fmt.bytes(g.bytes))") }
+                ok(!found.contains { $0.paths.contains { $0.contains("Backups.backupdb") } }, "backup folder never walked")
+                let scratch = NSTemporaryDirectory() + "putz-outside"
+                let r = Drives.erase([scratch], kind: .dsStore, root: vol)
+                ok(r.count == 0, "erase refuses a path outside the drive")
+                for g in found where g.kind == .dsStore || g.kind == .appleDouble {
+                    let out = Drives.erase(g.paths, kind: g.kind, root: vol)
+                    print("    erased \(out.count) \(g.kind.rawValue), \(out.failed) refused")
+                }
+                let again = Drives.scanClutter(vol, cancel: { false })
+                ok(!vol.hasPrefix("/Volumes/") || !again.contains { $0.kind == .dsStore || $0.kind == .appleDouble }, "no clutter left after erase")
+                ok(!Files.exists(vol + "/Backups.backupdb") || Files.exists(vol + "/Backups.backupdb/mac/.DS_Store"),
+                   "the .DS_Store inside Backups.backupdb is still there")
+            }
+            MainActor.assumeIsolated {
+                let k = Skin.shared, was = k.text
+                ok(k.names.count > 40 && k.names.allSatisfy { k.choose($0); return k.name == $0 && Theme.shared?["ink"] != nil }, "every shared theme can be worn")
+                ok(!k.wear("<svg><script/></svg>") && Theme.shared == nil && k.name.isEmpty, "a broken theme file: putz's own look")
+                k.wear(was)
+            }
+            print(bad == 0 ? "all passed" : "\(bad) failed")
+            exit(bad == 0 ? 0 : 1)
         case "--fixture":
             // deletes only inside the given throwaway folder
             let dir = a[2]

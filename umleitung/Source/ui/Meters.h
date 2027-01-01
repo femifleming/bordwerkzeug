@@ -250,10 +250,8 @@ public:
     }
     static juce::Colour heat (float t)
     {
-        // the deepest field for silence, up through the greys to ink; only the loudest turns orange
-        const juce::Colour stops[] = { juce::Colour (0xff0d0d0c), juce::Colour (0xff252321), juce::Colour (0xff716c66), juce::Colour (0xffb9b4ab), juce::Colour (0xffe9e5dc), juce::Colour (0xfff2a71d) };
         const float p = t * 5.0f; const int i = juce::jlimit (0, 4, (int) p);
-        return stops[i].interpolatedWith (stops[i + 1], p - (float) i);
+        return col::heat[i].interpolatedWith (col::heat[i + 1], p - (float) i);
     }
     void paint (juce::Graphics& g) override { g.drawImageAt (img, 0, 0); g.setColour (col::stripInk.withAlpha (0.55f)); g.setFont (labelFont (9.0f)); g.drawText ("spectrogram", 4, 2, 120, 12, juce::Justification::centredLeft); }
 private:

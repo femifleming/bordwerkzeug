@@ -31,6 +31,7 @@
   --bad: #e5484d; --ok: #62b77a; --badbg: #2e1516; --okbg: #15261b;
   /* data colours: the Mondrian painting of the course map */
   --m-red: #d7261e; --m-yellow: #f4c20d; --m-blue: #3d74d6; --m-white: #fff; --m-black: #111; --m-line: #000;
+  --on-red: #fff; --on-yellow: #111; --on-blue: #fff; --on-white: #111; --on-black: #fff;
 }
 /* Thema "auto" follows the system; "light" and "dark" pin it */
 @media (prefers-color-scheme: light) {
@@ -168,11 +169,11 @@ main:has(.set) .card { background: var(--b); }
 .cell.locked { color: var(--dim); background-color: var(--b); }
 .cell.cur { box-shadow: inset 0 0 0 3px var(--orange); }
 .cell.cur:hover { outline-color: var(--orange); outline-offset: -8px; }
-.cell.c-red { background: var(--m-red); color: #fff; }
-.cell.c-yellow { background: var(--m-yellow); color: #111; }
-.cell.c-blue { background: var(--m-blue); color: #fff; }
-.cell.c-white { background: var(--m-white); color: #111; }
-.cell.c-black { background: var(--m-black); color: #fff; }
+.cell.c-red { background: var(--m-red); color: var(--on-red); }
+.cell.c-yellow { background: var(--m-yellow); color: var(--on-yellow); }
+.cell.c-blue { background: var(--m-blue); color: var(--on-blue); }
+.cell.c-white { background: var(--m-white); color: var(--on-white); }
+.cell.c-black { background: var(--m-black); color: var(--on-black); }
 .cell.narrow { padding: 9px 8px; }
 .cell.narrow .t { font-size: 12px; hyphens: auto; }
 .cell.narrow .e { display: none; }

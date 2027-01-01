@@ -30,6 +30,7 @@ MainView::MainView (Model& m, Engine& e, PluginHost& p)
     meters = std::make_unique<MetersPage> (ctx); recordings = std::make_unique<RecordingsPage> (ctx); plugins = std::make_unique<PluginsPage> (ctx); settings = std::make_unique<SettingsPage> (ctx);
     for (int i = 0; i < NumPages; ++i) addChildComponent (pageAt (i));
     settings->onDark = [this] (bool d) { if (onDark) onDark (d); };
+    settings->onTheme = [this] (std::optional<bord::Theme> t) { if (onTheme) onTheme (t); };
     settings->onMenuBar = [this] (bool d) { if (onMenuBar) onMenuBar (d); };
     // a plug-in instance about to go (its session stopped, its block removed, the devices changed): its window first
     pluginGoingOwner = this;
@@ -68,6 +69,11 @@ void MainView::show (int p, int sid)
     for (int i = 0; i < NumPages; ++i) pageAt (i)->setVisible (i == page);
     pageAt (page)->refresh();
     resized(); repaint();
+}
+void MainView::filesDropped (const juce::StringArray& f, int, int)
+{
+    if (auto t = bord::readTheme (juce::File (f[0]))) { if (onTheme) onTheme (t); }
+    else ctx.status ("that is not a theme file");
 }
 void MainView::newSession()
 {
@@ -149,13 +155,13 @@ void MainView::paint (juce::Graphics& g)
     auto& h = ctx.engine.host();
     {
         const auto pill = juce::Rectangle<float> ((float) W - 64.0f, 12.0f, 48.0f, (float) kHeader - 24.0f);
-        g.setColour (juce::Colour (0xff2e2c29)); g.fillRoundedRectangle (pill, 3.0f);
+        g.setColour (col::stripField); g.fillRoundedRectangle (pill, 3.0f);
         g.setColour (col::stripInk); g.setFont (mono (12.0f)); g.drawText (juce::String (page + 1) + "/" + juce::String ((int) NumPages), pill, juce::Justification::centred, false);
         const juce::String st = ctx.engine.lastError().isNotEmpty() ? juce::String ("see the engine")
                               : h.running() ? juce::String (h.layout().sampleRate / 1000.0, 1) + " khz   load " + juce::String (juce::roundToInt (h.load() * 100)) + " %"
                                             : juce::String ("nothing running");
         const int left = tabRect (NumPages - 1).getRight() + 16;
-        g.setColour (ctx.engine.lastError().isNotEmpty() ? col::red : juce::Colour (0xff8e8982)); g.setFont (mono (12.0f));
+        g.setColour (ctx.engine.lastError().isNotEmpty() ? col::red : col::stripDim); g.setFont (mono (12.0f));
         g.drawText (st, left, 0, W - 76 - left, kHeader, juce::Justification::centredRight, true);
     }
     // how far along the pages: a line under the strip
@@ -173,9 +179,9 @@ void MainView::paint (juce::Graphics& g)
         recs.push_back (rec); if (rec) ++recording;
     }
     g.setFont (mono (11.0f));
-    g.setColour (statusText.isNotEmpty() ? col::stripInk : juce::Colour (0xff716c66));
+    g.setColour (statusText.isNotEmpty() ? col::stripInk : col::stripFaint);
     g.drawText (statusText.isNotEmpty() ? statusText : "route, process, record " + juce::String (um::os::kMac ? "the mac's" : "your") + " sound", 16, H - kFooter, W / 2 - 140, kFooter, juce::Justification::centredLeft, true);
-    g.setColour (juce::Colour (0xff8e8982));
+    g.setColour (col::stripDim);
     g.drawText (juce::String ((int) list.size()) + " sessions   " + juce::String (running) + " running   " + juce::String (recording) + " recording", W / 2 - 160, H - kFooter, 320, kFooter, juce::Justification::centred, false);
     g.drawText ("umleitung " + juce::String (JUCE_APPLICATION_VERSION_STRING), W - 216, H - kFooter, 200, kFooter, juce::Justification::centredRight, false);
 
@@ -229,6 +235,7 @@ void MainView::mouseExit (const juce::MouseEvent&) { if (hot != -1) { hot = -1; 
 void MainView::mouseDown (const juce::MouseEvent& e)
 {
     const int t = thingAt (e.getPosition());
+    if (t < 0 && e.y < kHeader) { if (auto* w = window(); w && ! w->isFullScreen()) dragger.startDraggingComponent (w, e.getEventRelativeTo (w)); return; }   // the header moves the window (it has no title bar)
     if (t >= 0 && t < NumPages) { show (t); return; }
     if (t == 99) { newSession(); return; }
     if (t >= 100)
@@ -240,8 +247,18 @@ void MainView::mouseDown (const juce::MouseEvent& e)
         show (Sessions, s[ids::id]);
     }
 }
+juce::DocumentWindow* MainView::window() { return dynamic_cast<juce::DocumentWindow*> (getTopLevelComponent()); }
+void MainView::mouseDrag (const juce::MouseEvent& e) { if (auto* w = window(); w && e.mouseDownPosition.y < kHeader && thingAt (e.mouseDownPosition.toInt()) < 0 && ! w->isFullScreen()) dragger.dragComponent (w, e.getEventRelativeTo (w), nullptr); }
+void MainView::mouseDoubleClick (const juce::MouseEvent& e) { if (auto* w = window(); w && e.y < kHeader && thingAt (e.getPosition()) < 0) w->setFullScreen (! w->isFullScreen()); }
 bool MainView::keyPressed (const juce::KeyPress& k)
 {
+    // the window's own controls, as keys (there is no title bar): close, minimise, full screen
+    if (auto* w = window())
+    {
+        if (k == juce::KeyPress ('w', juce::ModifierKeys::commandModifier, 0)) { w->closeButtonPressed(); return true; }
+        if (k == juce::KeyPress ('m', juce::ModifierKeys::commandModifier, 0)) { w->setMinimised (true); return true; }
+        if (k == juce::KeyPress ('f', juce::ModifierKeys::commandModifier | juce::ModifierKeys::ctrlModifier, 0)) { w->setFullScreen (! w->isFullScreen()); return true; }
+    }
     if (k == juce::KeyPress ('z', juce::ModifierKeys::commandModifier, 0)) { ctx.model.undo.undo(); return true; }
     if (k == juce::KeyPress ('z', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier, 0)) { ctx.model.undo.redo(); return true; }
     if (k == juce::KeyPress ('n', juce::ModifierKeys::commandModifier, 0)) { newSession(); return true; }

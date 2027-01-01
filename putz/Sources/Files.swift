@@ -106,6 +106,12 @@ enum Safety {
         if p.hasPrefix("/System/") || p.hasPrefix("/usr/") || p.hasPrefix("/bin/") || p.hasPrefix("/sbin/") { return "system path" }
         for n in neverInside where p == n || p.hasPrefix(n + "/") { return "protected folder" }
         if isExcluded(p) { return "excluded in settings" }
+        let comps = p.split(separator: "/")
+        if comps.count == 2 && comps[0] == "Volumes" { return "a whole drive" }
+        // time machine and the indexes macos keeps on a drive: only apple's own tools (tmutil, mdutil) change them
+        if comps.contains(where: { $0 == "Backups.backupdb" || $0.hasSuffix(".backupbundle") || $0 == ".timemachine"
+                                   || $0 == ".MobileBackups" || $0 == ".Spotlight-V100" || $0 == ".fseventsd" }) { return "time machine or system data" }
+        if p == H("Library/Application Support/MobileSync/Backup").standardizedPath { return "protected folder" }
         return nil
     }
 }
@@ -244,17 +250,18 @@ enum Shell {
         let deadline = Date().addingTimeInterval(timeout)
         while p.isRunning && Date() < deadline { usleep(20_000) }
         if p.isRunning { p.terminate() }
-        _ = done.wait(timeout: .now() + 2)
-        return Result(status: p.isRunning ? -2 : p.terminationStatus, out: String(decoding: data, as: UTF8.self))
+        // a child that keeps the pipe open would still be writing `data`: only read it once the reader is done
+        let read = done.wait(timeout: .now() + 2) == .success
+        return Result(status: p.isRunning ? -2 : p.terminationStatus, out: read ? String(decoding: data, as: UTF8.self) : "")
     }
 
     static func sh(_ cmd: String, timeout: TimeInterval = 120) -> Result { run("/bin/sh", ["-c", cmd], timeout: timeout) }
 
     /// a shell command run as root through the standard macOS password prompt
-    static func admin(_ cmd: String, prompt: String) -> Result {
+    static func admin(_ cmd: String, prompt: String, timeout: TimeInterval = 600) -> Result {
         let esc = cmd.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         let p = prompt.replacingOccurrences(of: "\"", with: "'")
-        return run("/usr/bin/osascript", ["-e", "do shell script \"\(esc)\" with prompt \"\(p)\" with administrator privileges"], timeout: 600)
+        return run("/usr/bin/osascript", ["-e", "do shell script \"\(esc)\" with prompt \"\(p)\" with administrator privileges"], timeout: timeout)
     }
 
     static func osascript(_ src: String) -> Result { run("/usr/bin/osascript", ["-e", src]) }

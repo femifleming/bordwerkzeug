@@ -1,5 +1,6 @@
 // The one place that holds what the app knows while it runs, talks to the Mac shell, and writes things down.
 // Saving is automatic: a change is on disk a fraction of a second later, and again when the app quits.
+import '../themes.js';
 import { DEFAULT_SETTINGS, newLibrary, seed, newNote, noteTitle } from '../core/model.js';
 import { countFor } from '../core/text.js';
 
@@ -168,7 +169,27 @@ export const KIND_NAMES = ['spelling', 'grammar', 'punctuation', 'repeat', 'styl
 export const POS_NAMES = ['noun', 'verb', 'adjective', 'adverb', 'pronoun', 'preposition', 'conjunction', 'determiner', 'number', 'other'];
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`; };
 const dark = window.matchMedia('(prefers-color-scheme: dark)');
-export const themeName = () => (set().theme === 'auto' ? (dark.matches ? 'dark' : 'light') : set().theme === 'light' ? 'light' : 'dark');
+// the suite's shared colour theme (kit/themes/THEMES.md): while one is chosen it goes over the schemes below
+const B = globalThis.BordThemes;
+export async function startTheme() {
+  const text = () => call('sys.theme').catch(() => '');
+  B.start({ text: await text(), save: (svg) => call('sys.themeSave', { text: svg }).catch((e) => log('theme', String(e))),
+    change: () => { applyTheme(); emit('settings', 'shared'); }, bad: () => emit('badtheme') });
+  window.addEventListener('focus', async () => B.got(await text()));
+}
+const SHARED = ['a', 'b', 'c', 'ink', 'dim', 'faint', 'line', 'line2', 'orange', 'signal', 'red', 'blue', 'yellow', 'on-orange', 'on-red', 'on-hue', 'ed-ink', 'sel'];
+function wearShared() {
+  const st = document.body.style, s = B.current;
+  for (const k of SHARED) st.removeProperty('--' + k);
+  if (!s) return;
+  const r = B.roles(s), put = (o) => { for (const [k, v] of Object.entries(o)) st.setProperty('--' + k, v); };
+  const sel = [0.32, 0.16, 0.08].find((k) => B.contrast(r.ink, B.mix(r.c, r.accent, k)) >= 4.5) || 0.08;
+  put({ a: r.a, b: r.b, c: r.c, ink: r.ink, dim: r.soft, faint: r.soft, line: B.alpha(r.ink, 0.14), line2: B.alpha(r.ink, 0.32), orange: r.accent, signal: r.signal,
+    red: r.bad, 'on-orange': r.onAccent, 'on-red': B.on(s, r.bad), 'on-hue': r.dark ? '#131311' : '#ffffff', 'ed-ink': r.ink, sel: B.alpha(r.accent, sel) });
+  const h = hues();
+  put({ blue: h.grammar, yellow: h.style });
+}
+export const themeName = () => (B.current ? (B.roles(B.current).dark ? 'dark' : 'light') : set().theme === 'auto' ? (dark.matches ? 'dark' : 'light') : set().theme === 'light' ? 'light' : 'dark');
 export const schemeName = () => (SCHEMES.some((s) => s.id === set().scheme) ? set().scheme : SCHEMES[0].id);
 
 // The hues start from HUES. Only their lightness moves, a hundredth at a time, until they read at 4.5 to 1 on the
@@ -187,7 +208,7 @@ const lighter = (c, by) => {                                 // the same hue and
 };
 const fitted = {};
 function hues() {
-  const t = themeName(), id = `${schemeName()} ${t}`;
+  const t = themeName(), id = B.current ? JSON.stringify(B.current) : `${schemeName()} ${t}`;
   if (fitted[id]) return fitted[id];
   const css = getComputedStyle(document.body), read = (v) => css.getPropertyValue(v).trim();
   if (!/^#/.test(read('--a'))) return HUES[t];           // the stylesheet is not there yet
@@ -205,6 +226,7 @@ export const hue = (name) => hues()[name] || hues().other;
 export function nextScheme() {
   const i = SCHEMES.findIndex((s) => s.id === schemeName()), next = SCHEMES[(i + 1) % SCHEMES.length];
   set().scheme = next.id;
+  B.choose('');
   applyTheme();
   saveLib();
   return next;
@@ -214,6 +236,7 @@ export function applyTheme() {
   const t = themeName();
   document.body.dataset.scheme = schemeName();
   document.body.dataset.theme = t;
+  wearShared();
   const H = hues(), signal = H.signal || H.orange;
   const root = document.documentElement.style;
   for (const k of [...KIND_NAMES, ...POS_NAMES]) root.setProperty('--k-' + k, H[k]);

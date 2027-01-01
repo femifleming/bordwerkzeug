@@ -6,7 +6,8 @@ import { S, on, emit, note, set, saveNote, saveUi, limitState, saveVersion, note
 import { el, $, clear, fmtWhen, spaced, toast } from './fx.js';
 import * as T from '../core/text.js';
 
-let ta, mirror, sheet, scroll, overlay, node;
+let ta, mirror, sheet, scroll, overlay;
+let chunks = [];        // the copy underneath, as text nodes of about CHUNK letters each
 let text = '';
 let loadedId = '';
 let sessionVersioned = false;
@@ -28,8 +29,7 @@ export const ed = {
 
 export function init() {
   ta = $('#ta'); mirror = $('#mirror'); sheet = $('#sheet'); scroll = $('#scroll'); overlay = $('#overlay');
-  node = document.createTextNode('​');
-  mirror.append(node);
+  fill('');
 
   ta.addEventListener('input', onInput);
   ta.addEventListener('keydown', onKey);
@@ -40,7 +40,7 @@ export function init() {
   scroll.addEventListener('mousedown', (e) => {
     if (e.target === scroll || e.target === sheet) { e.preventDefault(); ta.focus(); ta.setSelectionRange(text.length, text.length); onCaret(); }
   });
-  scroll.addEventListener('scroll', () => { const n = note(); if (n && loadedId === n.id) n.scroll = scroll.scrollTop; emit('scroll'); }, { passive: true });
+  scroll.addEventListener('scroll', () => { const n = note(); if (n && loadedId === n.id) n.scroll = scroll.scrollTop; queueWindow(); emit('scroll'); }, { passive: true });
   new ResizeObserver(() => emit('layout')).observe(sheet);
 
   const title = $('#title');
@@ -58,22 +58,89 @@ export function init() {
 
   on('flush', stash);
   on('theme', () => { requestAnimationFrame(() => emit('layout')); });
+  on('layout', queueWindow);
   on('note-meta', () => { renderMeta(); });
 }
 
 // ---- the copy underneath -------------------------------------------------------------------------------------
+// It is cut into pieces because WebKit places each highlight by walking the lines of the text node it is in: in one node
+// as long as the note, every mark cost a walk through the whole note. Pieces end after a space or a line break, so the
+// cuts never fall inside a word and the page looks the same.
+const CHUNK = 2000;
+function cutsOf(t, from = 0) {
+  const out = [];
+  let i = from;
+  while (t.length - i > CHUNK * 1.5) {
+    let j = i + CHUNK;
+    while (j < t.length && !/\s/.test(t[j - 1])) j++;
+    if (j >= t.length) break;
+    out.push(j); i = j;
+  }
+  return out;
+}
+function fill(t) {
+  const all = t + '\u200b';
+  let a = 0;
+  chunks = [];
+  for (const b of [...cutsOf(all), all.length]) { chunks.push(document.createTextNode(all.slice(a, b))); a = b; }
+  mirror.replaceChildren(...chunks);
+}
+// the piece a text index falls in, and where in it (an index at a cut belongs to the piece after it)
+function locate(i) {
+  for (let k = 0; k < chunks.length; k++) { if (i < chunks[k].length || k === chunks.length - 1) return [k, Math.min(i, chunks[k].length)]; i -= chunks[k].length; }
+}
+function edit(at, removed, inserted) {
+  const [k, o] = locate(at);
+  const c = chunks[k];
+  let left = removed - Math.min(removed, c.length - o);
+  c.replaceData(o, removed - left, inserted);
+  while (left > 0) {
+    const n = chunks[k + 1], t = Math.min(left, n.length);
+    if (t === n.length) { n.remove(); chunks.splice(k + 1, 1); } else n.deleteData(0, t);
+    left -= t;
+  }
+  if (!c.length && chunks.length > 1) { c.remove(); chunks.splice(k, 1); return; }
+  // a long paste is cut up again; splitText keeps every range where it was
+  const cuts = c.length > CHUNK * 3 ? cutsOf(c.data) : [];
+  for (let x = cuts.length - 1; x >= 0; x--) chunks.splice(k + 1, 0, c.splitText(cuts[x]));
+}
 export function range(start, len) {
   const r = new Range();
   const a = Math.max(0, Math.min(start, text.length)), b = Math.max(a, Math.min(start + len, text.length + 1));
-  r.setStart(node, a); r.setEnd(node, b);
+  const [ka, oa] = locate(a), [kb, ob] = locate(b);
+  r.setStart(chunks[ka], oa); r.setEnd(chunks[kb], ob);
   return r;
 }
-export function setHL(name, list, priority = 0) {
-  if (!list || !list.length) { CSS.highlights.delete(name); return; }
-  const h = new Highlight(...list.map(([s, l]) => range(s, l)));
+// WebKit measures every highlight range again after any change to the page, at a cost that grows with the length of the
+// note: thousands of marks in a long note held each key press for seconds. So only the marks near the screen are given
+// to it; the whole lists are kept here (their offsets follow the typing) and put up again when the view moves on.
+const hls = new Map();            // name -> { list, priority }
+let win = [0, Infinity];          // the stretch of text on screen
+const NEAR = 6000;                // characters either side of it that are painted too
+// a short list costs nothing, and is never lost to a stale window (one left from a longer text)
+const near = (list) => (win[1] === Infinity || list.length <= 200 ? list : list.filter(([s, l]) => s + l >= win[0] - NEAR && s <= win[1] + NEAR));
+function putHL(name, { list, priority }) {
+  const h = new Highlight(...near(list).map(([s, l]) => range(s, l)));
   h.priority = priority;
   CSS.highlights.set(name, h);
 }
+export function setHL(name, list, priority = 0) {
+  if (!list || !list.length) { hls.delete(name); CSS.highlights.delete(name); return; }
+  const one = { list: list.map(([s, l]) => [s, l]), priority };
+  hls.set(name, one);
+  putHL(name, one);
+}
+function shiftHL(at, removed, delta) {
+  for (const { list } of hls.values()) for (const r of list) if (r[0] >= at + removed) r[0] += delta;
+}
+function reWindow(force = false) {
+  const [a, b] = visibleRange();
+  if (!force && Math.abs(a - win[0]) < NEAR / 2 && Math.abs(b - win[1]) < NEAR / 2) return;
+  win = [a, b];
+  for (const [name, one] of hls) putHL(name, one);
+}
+let winQueued = false;
+const queueWindow = () => { if (!winQueued) { winQueued = true; requestAnimationFrame(() => { winQueued = false; reWindow(); }); } };
 // rectangles of a stretch of text, relative to the sheet (so they can be used to place things in the overlay)
 export function rects(start, len) {
   const base = sheet.getBoundingClientRect();
@@ -91,8 +158,11 @@ export function indexAt(clientX, clientY) {
   ta.style.pointerEvents = 'none';
   const r = document.caretRangeFromPoint(clientX, clientY);
   ta.style.pointerEvents = '';
-  if (!r || r.startContainer !== node) return -1;
-  return Math.min(r.startOffset, text.length);
+  const k = r ? chunks.indexOf(r.startContainer) : -1;
+  if (k < 0) return -1;
+  let base = r.startOffset;
+  for (let i = 0; i < k; i++) base += chunks[i].length;
+  return Math.min(base, text.length);
 }
 // the stretch of text that is on screen right now
 export function visibleRange() {
@@ -133,7 +203,7 @@ export function load() {
   sessionVersioned = false;
   text = n ? n.body : '';
   ta.value = text;
-  node.data = text + '​';
+  fill(text);
   $('#title').value = n ? n.title : '';
   $('#ed-empty').textContent = 'no note here yet\ncmd-N starts one';
   applyMode();
@@ -146,6 +216,7 @@ export function load() {
     ta.setSelectionRange(a, b);
     const want = n.scroll || 0;
     scroll.scrollTop = want;
+    reWindow(true);
     requestAnimationFrame(() => { if (loadedId === n.id) { scroll.scrollTop = want; onCaret(true); } });
   }
   footer();
@@ -246,7 +317,8 @@ function onInput(e) {
   record(at, old.slice(at, at + removed), inserted, it === 'insertText' ? 'type' : it === 'insertCompositionText' ? 'compose' : /^deleteContent/.test(it) ? 'erase' : '');
   editing = true;
   text = now;
-  node.replaceData(at, removed, inserted);     // live ranges (every highlight) move along by themselves
+  edit(at, removed, inserted);     // live ranges (every highlight) move along by themselves
+  shiftHL(at, removed, inserted.length - removed);
   n.body = now;
   saveNote(n);
   const typed = !!(e && e.inputType && /^insert(Text|CompositionText)$/.test(e.inputType));
@@ -254,7 +326,7 @@ function onInput(e) {
   mdHighlights(); renderLimit(); stats(); renderMarkers();
   if (find.on) runFind(0, true);
   if (typed && inserted.length === 1) suggest(); else hideGhost();
-  requestAnimationFrame(() => { scrollToIndex(ta.selectionStart); onCaret(); });
+  requestAnimationFrame(() => { scrollToIndex(ta.selectionStart); onCaret(); queueWindow(); });
   emit('note-meta', n);
 }
 
@@ -412,8 +484,13 @@ function showSelTag(a, b) {
 function hideSelTag() { if (seltag) { seltag.remove(); seltag = null; } }
 
 // ---- completion: the rest of the word, offered quietly; tab takes it --------------------------------------------
-async function suggest() {
+let suggestTimer = 0;
+function suggest() {
   hideGhost();
+  clearTimeout(suggestTimer);                       // the word scan and the completion call are not worth doing on every keystroke
+  suggestTimer = setTimeout(suggestNow, 150);
+}
+async function suggestNow() {
   if (!set().autocomplete || isPatch()) return;
   const i = ta.selectionStart;
   if (i !== ta.selectionEnd) return;
@@ -442,7 +519,10 @@ function hideGhost() { compToken++; completion = null; if (ghost) { ghost.remove
 export const currentCompletion = () => completion;
 
 // ---- markers: the map of the note ------------------------------------------------------------------------------
-function mdHighlights() {
+let mdTimer = 0;
+function mdHighlights(soft = false) {
+  if (soft) { clearTimeout(mdTimer); mdTimer = setTimeout(() => mdHighlights(), 120); return; }   // while typing, the highlights may lag the text a beat
+  clearTimeout(mdTimer);
   const h = [], mark = [], comment = [], done = [], link = [];
   if (isPatch()) { for (const k of ['md-h', 'md-mark', 'md-comment', 'md-done', 'md-link']) setHL(k, []); return; }
   let pos = 0;

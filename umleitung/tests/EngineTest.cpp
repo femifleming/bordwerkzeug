@@ -3,6 +3,7 @@
 #include "engine/Engine.h"
 #include "engine/PluginHost.h"
 #include "engine/Correction.h"
+#include "ui/Themes.h"
 #include <iostream>
 
 using namespace um;
@@ -315,6 +316,13 @@ int main (int argc, char** argv)
                 // its state goes into the model, and back
                 juce::MemoryBlock mb; if (rt && rt->plugin) rt->plugin->getStateInformation (mb);
                 check (mb.getSize() > 0, "its state can be kept with the session");
+                // its session switched off: the state goes into the block, and comes back when it starts again
+                pl.setProperty (ids::state, "", nullptr);
+                s.setProperty (ids::on, false, nullptr); e.rebuild();
+                const auto kept = pl[ids::state].toString();
+                s.setProperty (ids::on, true, nullptr); e.rebuild();
+                juce::MemoryBlock back; if (auto* r2 = e.runtime (pl[ids::id]); r2 && r2->plugin) r2->plugin->getStateInformation (back);
+                check (kept.isNotEmpty() && back.getSize() > 0, "a stopped session keeps its plug-in's state, and the plug-in gets it back");
             }
         }
     }
@@ -327,6 +335,32 @@ int main (int argc, char** argv)
         check (blocks == 8 && wires == 7 && e.systemEqSession() == s, "made once: the mac's sound -> volume -> graphic -> parametric -> correction -> speakers -> limiter -> output");
         auto cfg = (s.setProperty (ids::on, true, nullptr), e.wantedConfig());
         check (cfg.taps.size() == 1 && cfg.taps[0].kind == TapSpec::Kind::System && cfg.taps[0].muteSource, "it taps the whole system, muted at the source");
+        // a second session running at the same time, with an app of its own: the system's tap leaves that app out
+        auto s2 = m.addSession ("chrome"); s2.setProperty (ids::on, true, nullptr);
+        auto app = m.addBlock (s2, BlockType::App, 0, 0); app.setProperty (ids::pids, "4242", nullptr); app.setProperty (ids::bundles, "com.google.Chrome", nullptr);
+        auto c2 = e.wantedConfig();
+        const bool leftOut = c2.taps.size() == 2 && c2.taps[0].kind == TapSpec::Kind::AllButProcesses && std::find (c2.taps[0].pids.begin(), c2.taps[0].pids.end(), (pid_t) 4242) != c2.taps[0].pids.end()
+                             && std::find (c2.taps[0].bundleIds.begin(), c2.taps[0].bundleIds.end(), juce::String ("com.google.Chrome")) != c2.taps[0].bundleIds.end()
+                             && c2.taps[1].kind == TapSpec::Kind::Processes;
+        check (leftOut, "two sessions at once: the system eq's tap leaves out the app the other session taps (no double sound)");
+        s2.setProperty (ids::on, false, nullptr);
+        check (e.wantedConfig().taps[0].kind == TapSpec::Kind::System, "that session off: the system eq takes the whole system again");
+    }
+
+    std::cout << "== two sessions at the same time\n";
+    {
+        Model m; Engine e (m);
+        auto a = m.addSession ("a"); a.setProperty (ids::on, true, nullptr);
+        auto b = m.addSession ("b"); b.setProperty (ids::on, true, nullptr);
+        auto ta = m.addBlock (a, BlockType::Tone, 0, 0); ta.setProperty (ids::freq, 300.0f, nullptr); ta.setProperty (ids::level, -20.0f, nullptr);
+        auto oa = m.addBlock (a, BlockType::Output, 1, 0); oa.setProperty (ids::device, "out2", nullptr); m.connect (a, ta[ids::id], oa[ids::id]);
+        auto tb = m.addBlock (b, BlockType::Tone, 0, 0); tb.setProperty (ids::freq, 300.0f, nullptr); tb.setProperty (ids::level, -20.0f, nullptr);
+        auto ob = m.addBlock (b, BlockType::Output, 1, 0); ob.setProperty (ids::device, "out2", nullptr); m.connect (b, tb[ids::id], ob[ids::id]);
+        e.runOffline (fakeLayout());
+        auto both = run (e, 9600, [] (int, int) { return 0.0f; });
+        a.setProperty (ids::on, false, nullptr); e.rebuild();
+        auto one = run (e, 9600, [] (int, int) { return 0.0f; });
+        check (rms (one, 8, 4800, 4800) > 0.05f && std::abs (rms (both, 8, 4800, 4800) / rms (one, 8, 4800, 4800) - 2.0f) < 0.05f, "both play into one device (mixed), and one going off leaves the other running");
     }
 
     std::cout << "== the hi-fi eq: matched filters, steep cuts, linear phase, speakers, imports, transparency\n";
@@ -482,6 +516,18 @@ int main (int argc, char** argv)
         check (muted(), "set to always muted: muted even with nothing playing it");
         app.removeProperty (ids::dry, nullptr); app.setProperty (ids::mute, false, nullptr); out.setProperty (ids::bypass, false, nullptr);
         check (Model::sourceDry (app) == "auto" && muted(), "an older file (mute off): muted when routed to the speakers");
+    }
+
+    std::cout << "== the shared theme file\n";
+    {
+        bord::themeTestDir = tmp.getChildFile ("theme");
+        const auto f = bord::sharedThemeFile(), d = bord::themeTestDir;
+        check (f.isAChildOf (tmp) && ! bord::readTheme (f), "no file: the app's own look");
+        const auto orca = bord::bundledTheme ("orca");
+        check (orca && bord::saveSharedTheme (orca) && bord::readTheme (f) == orca && d.getNumberOfChildFiles (juce::File::findFiles) == 1, "a theme is written whole and read back");
+        f.replaceWithText ("<svg><rect id='background' fill='url(x)'/></svg>"); check (! bord::readTheme (f), "a broken file: the app's own look");
+        f.replaceWithText (juce::String (bord::themeSvg (*orca)) + juce::String::repeatedString (" ", 70000)); check (! bord::readTheme (f), "a file too big to be a theme is left alone");
+        check (bord::saveSharedTheme ({}) && ! f.exists(), "back to the app's own look: the file is gone");
     }
 
     std::cout << "== save and load\n";

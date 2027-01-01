@@ -177,6 +177,20 @@ impl App {
             }
 
             // ---- small things ----
+            // no title bar: the page's header moves the window and two clicks there make it full screen
+            "sys.drag" => { if test.is_none() { if let Some(w) = self.handle.get_webview_window("main") { let _ = w.start_dragging(); } } json!(true) }
+            "sys.fullscreen" => { if test.is_none() { if let Some(w) = self.handle.get_webview_window("main") { let _ = w.set_fullscreen(!w.is_fullscreen().unwrap_or(false)); } } json!(true) }
+            "sys.theme" => {
+                let f = theme_file(l, &self.store.dir);
+                json!(if std::fs::metadata(&f).is_ok_and(|m| m.len() <= 65536) { std::fs::read_to_string(&f).unwrap_or_default() } else { String::new() })
+            }
+            "sys.themeSave" => {
+                let (f, s) = (theme_file(l, &self.store.dir), t("text"));
+                json!(if s.is_empty() { std::fs::remove_file(&f).is_ok() } else {
+                    let new = f.with_extension("new");
+                    s.len() <= 65536 && f.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok()) && std::fs::write(&new, s).is_ok() && std::fs::rename(&new, &f).is_ok()
+                })
+            }
             "sys.copy" => json!(copy(&t("text"))),
             "sys.clipboard" => json!(clipboard()),
             "sys.open" => json!(test.is_some() || open_link(&t("url"))),
@@ -223,4 +237,13 @@ mod tests {
         assert_eq!(file_name(" . "), "Flugschreiber");
         assert_eq!(file_name(&"x".repeat(300)).len(), 120);
     }
+}
+
+/// the suite's shared colour theme (kit/themes/THEMES.md); another data folder keeps its own, so a test never sees the real one
+fn theme_file(l: &crate::Launch, data: &Path) -> PathBuf {
+    let env = |k: &str| std::env::var_os(k).map(PathBuf::from).filter(|p| p.is_absolute());
+    if let Some(d) = env("BORDWERKZEUG_THEME_DIR") { return d.join("theme.svg"); }
+    if l.data.is_some() { return data.join("theme.svg"); }
+    let base = if cfg!(windows) { env("APPDATA") } else { env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share"))) };
+    base.map_or_else(|| data.join("theme.svg"), |b| b.join("bordwerkzeug/theme.svg"))
 }

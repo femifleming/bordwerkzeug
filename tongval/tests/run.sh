@@ -3,7 +3,7 @@
 #   tests/run.sh            data + voice-cache checks (node), then the end-to-end scenarios inside the real app
 #   tests/run.sh data       only the node checks
 #   tests/run.sh course     only the big walk-through (Lesson 0, every lesson, review, lab, stories, settings…)
-#   tests/run.sh second | voices | scope
+#   tests/run.sh second | voices | scope | window | themes
 #   tests/run.sh profile    open a COPY of your real profile with this build and report what you would see
 #   tests/run.sh speech     Apple's Dutch recogniser on the app's own clips — needs the Speech Recognition
 #                           permission you give Tongval the first time you use the microphone
@@ -82,6 +82,8 @@ if want voices; then
 fi
 
 if want scope; then HOME_DIR=$TMP/p-scope; mkdir -p "$HOME_DIR"; LIMIT=60 run scope; fi
+if want window; then HOME_DIR=$TMP/p-window; mkdir -p "$HOME_DIR"; LIMIT=60 run window; fi
+if want themes; then HOME_DIR=$TMP/p-themes; mkdir -p "$HOME_DIR"; LIMIT=60 run themes; fi
 if [ "$WHAT" = profile ]; then
   REAL="$HOME/Library/Application Support/Tongval"; HOME_DIR=$TMP/p-mine; mkdir -p "$HOME_DIR"
   cp "$REAL/progress.json" "$HOME_DIR/" 2>/dev/null || echo "(no profile yet: this runs on an empty one)"

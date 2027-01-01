@@ -6,7 +6,7 @@
 
 namespace um::ui
 {
-class MainView : public juce::Component, private juce::Timer, private juce::ValueTree::Listener
+class MainView : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer, private juce::ValueTree::Listener
 {
 public:
     MainView (Model&, Engine&, PluginHost&);
@@ -14,6 +14,8 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
     bool keyPressed (const juce::KeyPress&) override;
@@ -22,6 +24,12 @@ public:
     void openPlugin (int blockId);
     void newSession();
     std::function<void (bool)> onDark, onMenuBar;
+    std::function<void (std::optional<bord::Theme>)> onTheme;
+    /** the colours changed: what keeps its own (the inspector's labels) is made again */
+    void recolour() { show (page, sessionShown); sendLookAndFeelChange(); }
+    /** a theme dropped on the window */
+    bool isInterestedInFileDrag (const juce::StringArray& f) override { return f.size() == 1 && f[0].endsWithIgnoreCase (".svg"); }
+    void filesDropped (const juce::StringArray&, int, int) override;
     /** a picture of every page (tests, the manual) */
     void screenshots (const juce::File& dir, int watchBlock = 0);
     /** a few pages again, as they are now (the light palette's pictures), and what JUCE draws itself: dialogs, a menu */
@@ -46,6 +54,8 @@ private:
     juce::Rectangle<int> sessionRow (int i) const { return { 0, kHeader + 34 + i * kRow, kSide - 1, kRow }; }
     /** what the pointer is on: a tab (0..), a session's row (100..), "new session" (99), or nothing (-1) */
     int thingAt (juce::Point<int> p) const;
+    juce::DocumentWindow* window();
+    juce::ComponentDragger dragger;
     void snapshot (const juce::File& f);
     int page = Sessions, sessionShown = 0, hot = -1;
     juce::String statusText; juce::uint32 statusAt = 0;

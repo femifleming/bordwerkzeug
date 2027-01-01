@@ -21,12 +21,14 @@ export function init() {
   // the app stays open for days: the second folder gets each day's backup all the same
   setInterval(() => mirrorDaily(), 3600 * 1000);
   on('settings', () => { if (S.ui.page === 'setup') render(); });
+  on('badtheme', () => toast('that is not a colour theme'));
   on('cal', () => { if (S.ui.page === 'setup' && !$('#page-setup input.edit')) render(); });
 }
 
 export function change(key, value) {
   set()[key] = value;
   saveLib();
+  if (key === 'theme' || key === 'scheme') BordThemes.choose('');   // an own look again, in the whole suite
   if (['theme', 'scheme', 'font', 'size', 'measure', 'motion'].includes(key)) applyTheme();
   emit('settings', key);
 }
@@ -64,8 +66,9 @@ async function pickMirror() {
 // the four colours of every scheme, read from the stylesheet itself: each is put on the page for a moment, without
 // motion and before anything is painted, and the present one comes back
 function swatches() {
-  const b = document.body, was = b.dataset.scheme, still = b.classList.contains('nomotion');
+  const b = document.body, was = b.dataset.scheme, still = b.classList.contains('nomotion'), worn = b.style.cssText;
   b.classList.add('nomotion');
+  b.style.cssText = '';                                      // a shared theme would cover them
   const out = {};
   for (const s of SCHEMES) {
     b.dataset.scheme = s.id;
@@ -73,6 +76,7 @@ function swatches() {
     out[s.id] = ['--a', '--c', '--ink', '--orange'].map((v) => cs.getPropertyValue(v).trim());
   }
   if (was === undefined) delete b.dataset.scheme; else b.dataset.scheme = was;
+  b.style.cssText = worn;
   void getComputedStyle(b).color;
   if (!still) b.classList.remove('nomotion');
   return out;
@@ -80,10 +84,10 @@ function swatches() {
 function coloursRow() {
   const now = schemeName(), cols = swatches();
   const host = el('div.schemes', { role: 'radiogroup', 'aria-label': 'Colours', data: { key: 'scheme' } });
-  const pick = (id, focus) => { if (id !== set().scheme) change('scheme', id); if (focus) $(`#page-setup .scheme[data-scheme-id="${id}"]`)?.focus(); };
+  const pick = (id, focus) => { if (id !== set().scheme || BordThemes.current) change('scheme', id); if (focus) $(`#page-setup .scheme[data-scheme-id="${id}"]`)?.focus(); };
   for (const s of SCHEMES) {
-    const on = s.id === now;
-    host.append(el('button.scheme' + (on ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(on), tabindex: on ? '0' : '-1', data: { schemeId: s.id }, onclick: () => pick(s.id, true) },
+    const on = s.id === now && !BordThemes.current;
+    host.append(el('button.scheme' + (on ? '.on' : ''), { type: 'button', role: 'radio', 'aria-checked': String(on), tabindex: s.id === now ? '0' : '-1', data: { schemeId: s.id }, onclick: () => pick(s.id, true) },
       el('span.sw', { 'aria-hidden': 'true' }, ...cols[s.id].map((c) => el('i', { style: 'background:' + c }))), s.name));
   }
   host.addEventListener('keydown', (e) => {
@@ -94,6 +98,16 @@ function coloursRow() {
     pick(SCHEMES[(i + d + SCHEMES.length) % SCHEMES.length].id, true);
   });
   return host;
+}
+// one theme for every app of the suite: a bundled one, or a theme file of the Hundred Rabbits kind
+function sharedRow() {
+  const pick = el('select.edit', { id: 'shared-theme', 'aria-label': 'Theme for all Bordwerkzeug apps', onchange: () => { if (pick.value !== 'your own') BordThemes.choose(pick.value); } });
+  pick.innerHTML = BordThemes.options("Flugschreiber's own");
+  return el('div.row', { title: 'the other Bordwerkzeug apps wear it too; a theme file can also be dropped on the window' }, el('span.l', { text: 'Theme for all apps' }), pick);
+}
+function themeFile() {
+  const inp = el('input', { type: 'file', accept: '.svg,.json', onchange: () => { if (inp.files[0]) BordThemes.read(inp.files[0]); } });
+  inp.click();
 }
 
 const LANGS = ['auto', 'en', 'en_GB', 'nl', 'de', 'fr', 'es', 'it', 'pt_BR', 'sv', 'da'];
@@ -126,7 +140,8 @@ function render() {
 
   const look = col('Look');
   look.append(el('div.schemes-l', { text: 'Colours' }), coloursRow());
-  choice(look, 'Theme', 'theme', ['dark', 'light', 'auto'], 'auto follows the Mac');
+  look.append(sharedRow(), row('Theme from a file', 'open', themeFile));
+  choice(look, 'Light or dark', 'theme', ['dark', 'light', 'auto'], 'auto follows the Mac');
   choice(look, 'Writing type', 'font', ['mono', 'sans', 'serif']);
   typed(look, 'Type size', 'size', { suffix: ' px', parse: num(11, 28) });
   typed(look, 'Line length', 'measure', { suffix: ' characters', parse: num(40, 120) });

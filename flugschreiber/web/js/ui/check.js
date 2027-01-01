@@ -39,7 +39,7 @@ export function init() {
     hidePop();
     paint(false);
     posFor = null; boxes = null;
-    schedule(set().live ? 480 : -1);
+    schedule(set().live ? 1500 : -1);
   });
   on('caret', () => { if (lastTyped) { lastTyped = false; paint(true); } if (popKeys) hidePop(); });
   on('editor-load', () => { token++; raw = []; seen = new Set(); revealFrom = Infinity; hidePop(); clearPills(); paint(false); posFor = null; boxes = null; runCheck({ announce: false }); });

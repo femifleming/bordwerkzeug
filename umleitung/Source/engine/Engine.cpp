@@ -106,6 +106,7 @@ IOConfig Engine::wantedConfig()
     IOConfig c;
     tapOfBlock.clear(); inDevOfBlock.clear(); outDevOfBlock.clear();
     const auto procs = CoreAudioHost::audioProcesses();
+    std::vector<int> tapSession;   // the session of each tap
     auto indexOf = [] (std::vector<juce::String>& v, const juce::String& s) { for (size_t i = 0; i < v.size(); ++i) if (v[i] == s) return (int) i; v.push_back (s); return (int) v.size() - 1; };
     for (auto s : model.root)
     {
@@ -139,10 +140,25 @@ IOConfig Engine::wantedConfig()
                 else ts.bundleIds = strList (b[ids::exclude]);
                 ts.muteSource = muteSource (s, b); ts.mono = (bool) b[ids::mono]; ts.name = b[ids::name].toString();
                 if (t == BlockType::App && ts.pids.empty() && ts.bundleIds.empty()) continue;   // no app chosen yet
-                tapOfBlock[id] = (int) c.taps.size(); c.taps.push_back (ts);
+                tapOfBlock[id] = (int) c.taps.size(); c.taps.push_back (ts); tapSession.push_back ((int) s[ids::id]);
             }
             else if (t == BlockType::Input && b[ids::device].toString().isNotEmpty()) inDevOfBlock[id] = indexOf (c.inputDevices, b[ids::device].toString());
             else if (t == BlockType::Output) { const auto u = resolveOutput (b); if (u.isNotEmpty()) outDevOfBlock[id] = indexOf (c.outputDevices, u); }
+        }
+    }
+    // sessions at the same time: a whole-system tap (the system eq) leaves out the apps another running session taps,
+    // or those apps would play twice (once through their own session, once through the system's)
+    for (size_t i = 0; i < c.taps.size(); ++i)
+    {
+        auto& sys = c.taps[i];
+        if (sys.kind == TapSpec::Kind::Processes) continue;
+        for (size_t j = 0; j < c.taps.size(); ++j)
+        {
+            const auto& app = c.taps[j];
+            if (app.kind != TapSpec::Kind::Processes || tapSession[j] == tapSession[i]) continue;
+            for (auto p : app.pids) if (std::find (sys.pids.begin(), sys.pids.end(), p) == sys.pids.end()) sys.pids.push_back (p);
+            for (auto& b : app.bundleIds) if (std::find (sys.bundleIds.begin(), sys.bundleIds.end(), b) == sys.bundleIds.end()) sys.bundleIds.push_back (b);
+            sys.kind = TapSpec::Kind::AllButProcesses;
         }
     }
     const auto st = model.settings();
@@ -180,15 +196,20 @@ void Engine::prepare (const IOLayout& l)
     }
     layout = l;
     // a new rate or new devices: everything starts fresh (plug-ins keep their state through the model)
-    for (auto& [id, rt] : rts) if (rt->plugin) if (auto b = [&] { for (auto s : model.root) { auto x = Model::blockById (s, id); if (x.isValid()) return x; } return juce::ValueTree(); }(); b.isValid())
-    {
-        juce::MemoryBlock mb; rt->plugin->getStateInformation (mb); b.setProperty (ids::state, mb.toBase64Encoding(), nullptr);
-    }
+    keepPluginStates();
     for (auto& [id, rt] : rts) { rt->writer.store (nullptr); rt->writerOwned.reset(); }
     rts.clear();
     compile();
 }
 void Engine::stopped() {}
+
+void Engine::keepPluginState (int id, BlockRt& rt)
+{
+    if (! rt.plugin) return;
+    for (auto s : model.root)
+        if (auto b = Model::blockById (s, id); b.isValid()) { juce::MemoryBlock mb; rt.plugin->getStateInformation (mb); b.setProperty (ids::state, mb.toBase64Encoding(), nullptr); }
+}
+void Engine::keepPluginStates() { for (auto& [id, rt] : rts) keepPluginState (id, *rt); }
 
 std::shared_ptr<BlockRt> Engine::makeRuntime (const juce::ValueTree& b, int sessionId)
 {
@@ -428,7 +449,7 @@ void Engine::compile()
     for (auto& [id, rt] : rts)
         if (! keep.count (id) || keep[id] != rt)
         {
-            if (! keep.count (id)) { rt->writer.store (nullptr); rt->writerOwned.reset(); }
+            if (! keep.count (id)) { rt->writer.store (nullptr); rt->writerOwned.reset(); keepPluginState (id, *rt); }   // (its session went off, or it was taken out)
             else if (rt->writerOwned) { keep[id]->writerOwned = std::move (rt->writerOwned); keep[id]->writer.store (keep[id]->writerOwned.get()); keep[id]->currentFile = rt->currentFile; keep[id]->fileIndex = rt->fileIndex; keep[id]->fileStarted = rt->fileStarted; }
         }
     next.reset();   // the old plan (its last user, the io thread, has let go: the swap took its lock)

@@ -81,6 +81,8 @@ public:
     std::shared_ptr<BlockRt> runtimeShared (int blockId);
     /** the system eq (the eq page): its session, made if missing */
     juce::ValueTree systemEqSession();
+    /** every running plug-in's state into its block (so it is saved, and comes back when its session starts again) */
+    void keepPluginStates();
 
     // ---- recorder ----
     void startRecording (int blockId);
@@ -128,6 +130,7 @@ private:
     void refreshParams (BlockRt&, const juce::ValueTree& block);
     void prepareRuntime (BlockRt&, const juce::ValueTree& block);
     void compile();
+    void keepPluginState (int blockId, BlockRt&);
     void runBlock (Step&, const float* const* in, int numIn, float* const* out, int numOut, int n);
     void recorderTick (BlockRt&, const juce::ValueTree& block);
     juce::String resolveOutput (const juce::ValueTree& block) const;

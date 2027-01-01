@@ -461,7 +461,8 @@ final class Startup: ObservableObject {
             else { log.insert("moved \(Fmt.tilde(it.path)) to the bin", at: 0) }
         case .globalAgent, .daemon:
             let dom = it.domain == .daemon ? "system" : "gui/\(uid)"
-            let dest = H(".Trash/") + (it.path as NSString).lastPathComponent
+            // a stamp in the name: mv -f would otherwise overwrite an older copy already in the bin
+            let dest = H(".Trash/") + (it.path as NSString).lastPathComponent + " " + String(Int(Date().timeIntervalSince1970))
             let cmd = "/bin/launchctl bootout \(dom)/\(q(it.label)) 2>/dev/null; /bin/mv -f \(q(it.path)) \(q(dest))"
             let r = await Task.detached { Shell.admin(cmd, prompt: "putz needs your password to remove a system launch item.") }.value
             log.insert(r.status == 0 ? "moved \(it.path) to the bin" : "couldn't remove \(it.label)", at: 0)

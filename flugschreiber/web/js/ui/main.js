@@ -1,6 +1,6 @@
 // Start-up, and the list of commands. The menu bar, the palette and the interface all run the same commands.
 import { plain } from '../core/text.js';
-import { S, on, emit, load, flush, applyTheme, note, set, saveUi, saveVersion, byKind, notesIn, liveNotes, noteTitle, notebook, log, themeName, call, nextScheme } from './state.js';
+import { S, on, emit, load, flush, applyTheme, startTheme, note, set, saveUi, saveVersion, byKind, notesIn, liveNotes, noteTitle, notebook, log, themeName, call, nextScheme } from './state.js';
 import { $, toast } from './fx.js';
 import { TEMPLATES } from '../core/model.js';
 import * as E from './editor.js';
@@ -123,6 +123,7 @@ function paletteItems() {
 
 async function boot() {
   await load();
+  await startTheme();
   applyTheme();
   E.init(); C.init(); Shell.init(); Planner.init(); Apps.init(); Review.init(); Insp.init(); Setup.init(); Organise.init(); Ask.init();
   applyChrome();
@@ -135,6 +136,12 @@ async function boot() {
   Shell.setPage(Shell.PAGES.includes(S.ui.page) && S.ui.page !== 'review' ? S.ui.page : 'write');
   if (S.ui.inspector) Insp.render();
   on('note-meta', () => {});
+  // there is no title bar: an empty part of the header moves the window, and two clicks there make it full screen
+  $('#header').addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || e.target.closest('button, a, input, .tab')) return;
+    e.preventDefault();
+    call(e.detail === 2 ? 'sys.fullscreen' : 'sys.drag').catch(() => {});
+  });
   window.addEventListener('beforeunload', () => { flush(); });
   window.addEventListener('blur', () => { E.stash(); flush(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });

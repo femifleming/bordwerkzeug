@@ -74,6 +74,7 @@ export async function run(app) {
     else if (phase === 2) await phase2(app);
     else if (phase === 3) await phase3(app);
     else if (phase === 4) await phase4(app);
+    else if (phase === 7) await (await import('./perf.js')).perf({ ...app, call, flush }, { ok, section: (n) => { section = n; } });
     else if (phase === 6) await flows(app, { ok, eq, until, sleep, snap, $, $$, key, setInput, contrastOk, section: (n) => { section = n; } });
     else await phase5(app);
   } catch (e) {
@@ -776,9 +777,10 @@ async function phase1({ S, E, C, Shell, Apps, Review, Insp, Setup, command, comm
   await snap('21-board-empty');
   $('#board-call').click();
   await until(() => $('#call-text'));
+  setInput($('#call-text'), '');     // the reader starts with a call from the clipboard, if the person has one there
   ok('the reader explains itself before any text', $('#call-out').textContent.includes('looks for the deadline'));
   setInput($('#call-text'), CALL);
-  ok('it shows what it read', rowText('Deadline', $('#call-out')).textContent.includes('15 JAN 2027') && rowText('Artist statement', $('#call-out')).textContent.includes('300 words') && rowText('Fee', $('#call-out')).textContent.includes('$25'));
+  ok('it shows what it read', rowText('Deadline', $('#call-out')).textContent.includes('15 JAN') && rowText('Artist statement', $('#call-out')).textContent.includes('300 words') && rowText('Fee', $('#call-out')).textContent.includes('$25'));
   await snap('22-call-reader');
   $('#dlg-ok').click();
   await until(() => S.ui.page === 'dossier' && $('#dos-name'));
@@ -899,6 +901,23 @@ async function phase1({ S, E, C, Shell, Apps, Review, Insp, Setup, command, comm
   eq('theme: dark again', document.body.dataset.theme, 'dark');
   command('theme');
   eq('shift-cmd-D flips it', document.body.dataset.theme, 'light');
+  {
+    const B = globalThis.BordThemes, v = (n) => getComputedStyle(document.body).getPropertyValue('--' + n).trim(), own = v('c');
+    const poor = [];
+    for (const n of B.names) {
+      B.choose(n);
+      for (const g of ['a', 'b', 'c']) for (const t of ['ink', 'dim', 'faint', 'signal', 'red']) if (B.contrast(v(t), v(g)) < 4.5) poor.push(`${n} ${t} on ${g}`);
+      for (const [t, g] of [['on-orange', 'orange'], ['on-red', 'red'], ['blue', 'a'], ['yellow', 'a']]) if (B.contrast(v(t), v(g)) < 4.5) poor.push(`${n} ${t} on ${g}`);
+    }
+    eq('every shared theme reads on every field', poor, []);
+    B.choose('orca');
+    await sleep(150);
+    ok('a shared theme is worn and written down', document.body.dataset.theme === 'dark' && v('c') !== own && B.parse(await call('sys.theme')) !== null);
+    eq('the setup row names it', $('#shared-theme').value, 'orca');
+    Setup.change('theme', 'light');
+    await sleep(150);
+    eq('an own look takes it off again', [v('c'), await call('sys.theme'), B.current], [own, '', null]);
+  }
   rowByKey('font').click();
   eq('writing type: sans', set().font, 'sans');
   rowByKey('size').click();

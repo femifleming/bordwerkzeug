@@ -3,18 +3,20 @@ import SwiftUI
 import AppKit
 
 enum Page: String, CaseIterable, Identifiable {
-    case health, clean, apps, startup, disk, dupes, leftovers, tune, settings
+    case health, clean, apps, startup, disk, dupes, leftovers, tune, drives, backups, security, settings
     var id: String { rawValue }
     var code: String {
         switch self {
         case .health: "hc0"; case .clean: "cl1"; case .apps: "un2"; case .startup: "st3"; case .disk: "dk4"
-        case .dupes: "dp5"; case .leftovers: "or6"; case .tune: "mt7"; case .settings: "se8"
+        case .dupes: "dp5"; case .leftovers: "or6"; case .tune: "mt7"; case .drives: "dr8"; case .backups: "bk9"
+        case .security: "sc10"; case .settings: "se11"
         }
     }
     var title: String {
         switch self {
         case .health: "health"; case .clean: "clean"; case .apps: "uninstall"; case .startup: "startup"; case .disk: "disk"
-        case .dupes: "duplicates"; case .leftovers: "leftovers"; case .tune: "tune"; case .settings: "settings"
+        case .dupes: "duplicates"; case .leftovers: "leftovers"; case .tune: "tune"; case .drives: "drives"; case .backups: "backups"
+        case .security: "security"; case .settings: "settings"
         }
     }
     var subtitle: String {
@@ -27,6 +29,9 @@ enum Page: String, CaseIterable, Identifiable {
         case .dupes: "the same file, more than once"
         case .leftovers: "files of apps that are gone, and broken preferences"
         case .tune: "maintenance jobs macos hides in the terminal"
+        case .drives: "clutter on external drives: .DS_Store, ._ files, the drive's bin, spotlight"
+        case .backups: "old time machine backups, local snapshots, iphone backups"
+        case .security: "not an antivirus: what starts, who signed it, where downloads came from"
         case .settings: "how putz removes things, and what it never touches"
         }
     }
@@ -46,6 +51,9 @@ final class Store: ObservableObject {
     let disk = DiskScan()
     let dupes = Duplicates()
     let tune = Maintenance()
+    let drives = Drives()
+    let backups = Backups()
+    let security = Security()
 }
 
 @main
@@ -63,6 +71,21 @@ struct PutzApp: App {
     }
 }
 
+/// no title bar and no window buttons: the window floats. the hidden title bar still drags the window by the header,
+/// ⌘W closes, ⌃⌘F (view menu) goes full screen
+struct Chrome: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Probe() }
+    func updateNSView(_ v: NSView, context: Context) {}
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            guard let w = window else { return }
+            for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { w.standardWindowButton(b)?.isHidden = true }
+            w.titleVisibility = .hidden; w.titlebarAppearsTransparent = true
+            w.collectionBehavior.insert(.fullScreenPrimary)
+        }
+    }
+}
+
 final class Delegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
 }
@@ -71,6 +94,7 @@ struct Root: View {
     @StateObject var nav: Nav
     @StateObject var store: Store
     @ObservedObject var prefs = Prefs.shared
+    @ObservedObject var skin = Skin.shared
     @Environment(\.colorScheme) var scheme
     // only set by --shots (offscreen pictures of every page)
     var forceDark: Bool? = nil
@@ -98,6 +122,12 @@ struct Root: View {
                 .environment(\.theme, theme)
             FooterStrip()
         }
+        .id(skin.text)        // another theme: draw everything again
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let u = urls.first(where: { $0.pathExtension.lowercased() == "svg" }) else { return false }
+            skin.open(u); return true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in skin.reload() }
         .environmentObject(nav)
         .environmentObject(store)
         .environmentObject(store.cleaner)
@@ -107,7 +137,11 @@ struct Root: View {
         .environmentObject(store.disk)
         .environmentObject(store.dupes)
         .environmentObject(store.tune)
+        .environmentObject(store.drives)
+        .environmentObject(store.backups)
+        .environmentObject(store.security)
         .ignoresSafeArea()
+        .background(Chrome())
         .onAppear {
             // read-only: analyse on launch (for screenshots / checking)
             if ProcessInfo.processInfo.environment["PUTZ_ANALYSE"] != nil { Task { await store.cleaner.analyse() } }
@@ -124,6 +158,9 @@ struct Root: View {
         case .dupes: DupesView()
         case .leftovers: LeftoversView()
         case .tune: TuneView()
+        case .drives: DrivesView()
+        case .backups: BackupsView()
+        case .security: SecurityView()
         case .settings: SettingsView()
         }
     }
@@ -142,6 +179,9 @@ struct Pulse {
         case .dupes: Pulse(busy: s.dupes.busy, status: s.dupes.status)
         case .leftovers: Pulse(busy: s.orphans.busy, status: s.orphans.status)
         case .tune: Pulse(busy: s.tune.running != nil, status: "")
+        case .drives: Pulse(busy: s.drives.busy, status: s.drives.status)
+        case .backups: Pulse(busy: s.backups.busy, status: s.backups.notes.first ?? s.backups.status)
+        case .security: Pulse(busy: s.security.busy, status: s.security.log.first ?? s.security.status)
         case .settings: Pulse(busy: false, status: "")
         }
     }
@@ -158,6 +198,9 @@ struct HeaderStrip: View {
     @EnvironmentObject var disk: DiskScan
     @EnvironmentObject var dupes: Duplicates
     @EnvironmentObject var tune: Maintenance
+    @EnvironmentObject var drives: Drives
+    @EnvironmentObject var backups: Backups
+    @EnvironmentObject var security: Security
     @ObservedObject var history = History.shared
     @Environment(\.accessibilityReduceMotion) var still
 
@@ -184,7 +227,7 @@ struct HeaderStrip: View {
             }
             .font(.mono(10.5)).foregroundStyle(Theme.headInk).lineLimit(1).fixedSize()
         }
-        .padding(.leading, 86).padding(.trailing, 20)      // the window's three buttons sit at the left
+        .padding(.leading, 20).padding(.trailing, 20)      // no window buttons: the window floats
         .frame(height: 44)
         .background(Theme.head)
         .overlay(alignment: .bottom) { if busy && !still { BusyLine() } }
@@ -217,6 +260,9 @@ struct FooterStrip: View {
     @EnvironmentObject var disk: DiskScan
     @EnvironmentObject var dupes: Duplicates
     @EnvironmentObject var tune: Maintenance
+    @EnvironmentObject var drives: Drives
+    @EnvironmentObject var backups: Backups
+    @EnvironmentObject var security: Security
 
     static let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
 

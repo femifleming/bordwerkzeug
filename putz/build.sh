@@ -14,6 +14,7 @@ done
 lipo -create build/putz-arm64 build/putz-x86_64 -output $APP/Contents/MacOS/putz
 rm build/putz-arm64 build/putz-x86_64
 cp Resources/fonts/*.ttf $APP/Contents/Resources/fonts/
+cp Resources/themes.js $APP/Contents/Resources/
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns $APP/Contents/Resources/
 cat > $APP/Contents/Info.plist <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
