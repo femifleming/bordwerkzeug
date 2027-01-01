@@ -720,7 +720,9 @@ void Engine::valueTreePropertyChanged (juce::ValueTree& t, const juce::Identifie
         if (p == ids::armed) timerCallback();
         return;
     }
-    if (t.hasType (ids::wire) || t.hasType (ids::settings)) dirty = true;
+    if (t.hasType (ids::wire)) dirty = true;
+    // only what the sound depends on: a look or a meter's setting must not interrupt it
+    if (t.hasType (ids::settings) && (p == ids::device || p == juce::Identifier ("rate") || p == juce::Identifier ("buffer"))) dirty = true;
 }
 
 juce::ValueTree Engine::systemEqSession()

@@ -92,7 +92,7 @@ private:
     juce::ValueTree blockAt (juce::Point<float> p) const;
     bool hitOut (const juce::ValueTree& b, juce::Point<float> p) const { return ! isSink (typeFromId (b[ids::type])) && outPort (b).getDistanceFrom (p) < 11.0f; }
     juce::Point<int> wireAt (juce::Point<float> p) const;
-    static juce::Path wirePath (juce::Point<float> a, juce::Point<float> b);
+    juce::Path wirePath (juce::Point<float> a, juce::Point<float> b) const;
     Ctx& ctx;
     int hover = 0; RectGlide overlay;   // the measuring frame: on the block under the pointer, else on the selected one
     juce::Point<float> origin { 20, 20 };

@@ -233,18 +233,22 @@ class Spectrogram : public juce::Component
 public:
     Spectrogram() = default;
     double sampleRate = 48000;
+    float floorDb = -100.0f; bool linear = false; int speed = 2;   // the settings page's: speed in half pixels a frame
     void push (const std::vector<float>& mag)
     {
+        if (speed == 1 && (skip = ! skip)) return;
+        const int step = std::max (1, speed / 2);
         if (getWidth() <= 0 || getHeight() <= 0) return;
         if (img.getWidth() != getWidth() || img.getHeight() != getHeight()) { img = juce::Image (juce::Image::RGB, getWidth(), getHeight(), true); juce::Graphics (img).fillAll (heat (0.0f)); }
-        img.moveImageSection (0, 0, 1, 0, img.getWidth() - 1, img.getHeight());
-        const int x = img.getWidth() - 1, n = (int) mag.size();
+        if (img.getWidth() <= step) return;
+        img.moveImageSection (0, 0, step, 0, img.getWidth() - step, img.getHeight());
+        const int n = (int) mag.size();
         for (int y = 0; y < img.getHeight(); ++y)
         {
-            const double hz = 20.0 * std::pow (1000.0, 1.0 - (double) y / img.getHeight());
+            const double up = 1.0 - (double) y / img.getHeight(), hz = linear ? 20.0 + 19980.0 * up : 20.0 * std::pow (1000.0, up);
             const int k = juce::jlimit (0, n - 1, (int) (hz / sampleRate * n * 2));
-            const float t = juce::jlimit (0.0f, 1.0f, (mag[(size_t) k] + 100.0f) / 100.0f);
-            img.setPixelAt (x, y, heat (t));
+            const float t = juce::jlimit (0.0f, 1.0f, (mag[(size_t) k] - floorDb) / -floorDb);
+            for (int x = img.getWidth() - step; x < img.getWidth(); ++x) img.setPixelAt (x, y, heat (t));
         }
         repaint();
     }
@@ -255,7 +259,7 @@ public:
     }
     void paint (juce::Graphics& g) override { g.drawImageAt (img, 0, 0); g.setColour (col::stripInk.withAlpha (0.55f)); g.setFont (labelFont (9.0f)); g.drawText ("spectrogram", 4, 2, 120, 12, juce::Justification::centredLeft); }
 private:
-    juce::Image img;
+    juce::Image img; bool skip = false;
 };
 
 // ---- stereo field: goniometer (mid up, side across) and correlation --------------------------------------------------

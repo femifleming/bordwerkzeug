@@ -66,7 +66,7 @@ void Inspector::show (juce::ValueTree b)
             add (boundSlider (b, ids::channels, "channels", { 1, 64, 1 }, 2, [] (float v) { return juce::String ((int) v); }), 22);
             break;
         case BlockType::File:
-            addLink ("choose a file...  " + juce::File (b[ids::file].toString()).getFileName(), [this, b]
+            addLink ("choose a file...  " + juce::File (b[ids::file].toString()).getFileName(), [this, b] () mutable
             {
                 auto fc = std::make_shared<juce::FileChooser> ("a file to play", juce::File::getSpecialLocation (juce::File::userMusicDirectory), "*.wav;*.aif;*.aiff;*.flac;*.mp3;*.m4a;*.caf;*.ogg");
                 fc->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, b, fc] (const juce::FileChooser& c) mutable { if (c.getResult().existsAsFile()) { b.setProperty (ids::file, c.getResult().getFullPathName(), nullptr); b.setProperty (ids::name, c.getResult().getFileNameWithoutExtension(), nullptr); show (b); } });
@@ -242,8 +242,15 @@ juce::ValueTree BlockCanvas::blockAt (juce::Point<float> p) const
     for (int i = session.getNumChildren(); --i >= 0;) { auto b = session.getChild (i); if (b.hasType (ids::block) && boxOf (b).expanded (6.0f, 0.0f).contains (p)) return b; }
     return {};
 }
-juce::Path BlockCanvas::wirePath (juce::Point<float> a, juce::Point<float> b)
+juce::Path BlockCanvas::wirePath (juce::Point<float> a, juce::Point<float> b) const
 {
+    if (ctx.model.settings()["cables"].toString() == "loose")
+    {
+        // a cable that hangs: leaves and arrives level, and sags more the longer it is
+        const float d = a.getDistanceFrom (b), out = std::max (24.0f, d * 0.35f), sag = std::min (70.0f, d * 0.18f);
+        juce::Path c; c.startNewSubPath (a); c.cubicTo (a.x + out, a.y + sag, b.x - out, b.y + sag, b.x, b.y);
+        return c;
+    }
     // straight runs and right angles: out, across (half way), in; a wire that goes back runs round under its blocks
     a = { std::floor (a.x) + 0.5f, std::floor (a.y) + 0.5f }; b = { std::floor (b.x) + 0.5f, std::floor (b.y) + 0.5f };
     juce::Path p; p.startNewSubPath (a);

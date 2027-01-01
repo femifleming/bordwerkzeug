@@ -17,9 +17,9 @@ inline std::unique_ptr<ValueSlider> boundSlider (juce::ValueTree b, const juce::
     s->setLabelWidth (92);
     return s;
 }
-inline std::unique_ptr<ValueChoice> boundChoice (juce::ValueTree b, const juce::Identifier& prop, const juce::String& label, juce::StringArray items, juce::StringArray values)
+inline std::unique_ptr<ValueChoice> boundChoice (juce::ValueTree b, const juce::Identifier& prop, const juce::String& label, juce::StringArray items, juce::StringArray values, const juce::String& unset = {})
 {
-    int idx = values.indexOf (b[prop].toString()); if (idx < 0) idx = 0;
+    int idx = values.indexOf (b.getProperty (prop, unset).toString()); if (idx < 0) idx = 0;
     auto c = std::make_unique<ValueChoice> (label, items, idx);
     c->labelW = 92;
     c->onChange = [b, prop, values] (int i) mutable { if (i >= 0 && i < values.size()) b.setProperty (prop, values[i], nullptr); };

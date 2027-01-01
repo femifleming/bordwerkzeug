@@ -413,7 +413,10 @@ MetersPage::MetersPage (Ctx& c) : PageBase (c, Meters), choose ("look at..."), b
 {
     vuL.label = "left"; vuR.label = "right";
     for (auto* x : std::initializer_list<juce::Component*> { &choose, &bridge, &vuL, &vuR, &loud, &spectrum, &gram, &gonio, &scope }) addAndMakeVisible (x);
-    spectrum.onFrame = [this] (const std::vector<float>& m) { gram.sampleRate = spectrum.sampleRate(); gram.push (m); };
+    spectrum.onFrame = [this] (const std::vector<float>& m) { gram.sampleRate = spectrum.sampleRate();
+        const auto st = ctx.model.settings();
+        gram.floorDb = juce::jlimit (-140.0f, -20.0f, (float) st.getProperty ("gramfloor", -100)); gram.linear = st["gramscale"].toString() == "linear"; gram.speed = juce::jlimit (1, 8, (int) st.getProperty ("gramspeed", 2));
+        gram.push (m); };
     choose.onClick = [this]
     {
         juce::PopupMenu m; std::vector<int> idsList;
@@ -613,12 +616,12 @@ void SettingsPage::build()
         if (auto* l = dynamic_cast<TextLink*> (c.get())) l->asRow = true;
         juce::ignoreUnused (h); addAndMakeVisible (*c); rows.push_back ({ c.get(), column }); owned.push_back (std::move (c));
     };
-    head ("engine");
+    head ("engine and look");
     juce::StringArray names { "automatic (the first output)" }, uids { "" };
     for (auto& d : CoreAudioHost::devices()) if (! d.isAggregate && ! d.isHidden) { names.add (d.name); uids.add (d.uid); }
     addRow (boundChoice (st, ids::device, "clock", names, uids), 24);
     addRow (boundChoice (st, "rate", "sample rate", { "the clock device's", "44.1 khz", "48 khz", "88.2 khz", "96 khz", "192 khz" }, { "0", "44100", "48000", "88200", "96000", "192000" }), 24);
-    addRow (boundChoice (st, "buffer", "buffer", { "64", "128", "256", "512", "1024", "2048" }, { "64", "128", "256", "512", "1024", "2048" }), 24);
+    addRow (boundChoice (st, "buffer", "buffer", { "64", "128", "256", "512", "1024", "2048" }, { "64", "128", "256", "512", "1024", "2048" }, "512"), 24);
     { auto t = std::make_unique<ValueToggle> (os::trayName(), (bool) st.getProperty ("menubar", true)); t->onChange = [this, st] (bool v) mutable { st.setProperty ("menubar", v, nullptr); if (onMenuBar) onMenuBar (v); }; addRow (std::move (t), 24); }
     {
         // the colours every Bordwerkzeug app shares
@@ -640,6 +643,12 @@ void SettingsPage::build()
         };
         addRow (std::move (l), 24);
     }
+    addRow (boundChoice (st, "cables", "cables", { "on the grid", "loose" }, { "grid", "loose" }), 24);
+    for (auto& c : { std::tuple<const char*, const char*, juce::StringArray, juce::StringArray, const char*>
+         { "gramfloor", "spectrogram: quietest", { "-60 db", "-80 db", "-100 db", "-120 db" }, { "-60", "-80", "-100", "-120" }, "-100" },
+         { "gramscale", "spectrogram: pitch", { "by octaves", "linear" }, { "log", "linear" }, "log" },
+         { "gramspeed", "spectrogram: speed", { "slow", "normal", "fast", "faster" }, { "1", "2", "4", "8" }, "2" } })
+    { auto r = boundChoice (st, std::get<0> (c), std::get<1> (c), std::get<2> (c), std::get<3> (c), std::get<4> (c)); r->labelW = 150; addRow (std::move (r), 24); }
     head (os::kMac ? "permissions and the driver" : os::kWindows ? "permissions and devices" : "devices and files");
     if (os::kMac)
     {

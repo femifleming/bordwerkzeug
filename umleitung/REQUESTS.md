@@ -41,3 +41,11 @@ What was asked for, in the asker's words.
 ## 2026-12-03 — umleitung 1.3: the Luftlinie look
 
 > redesing buth putz and umeiltung to also be in the aesthetic of luftlinie ... make sure these changes dont change the funtionality of the apps and plugins. make sure they all still work.
+
+## 2027-01-01
+
+> Allow cables to be loose rather than grid-constrained. Alternatively, provide a switch between loose and grid-based connections.
+
+> Add configurable spectrogram settings.
+
+(Both on the settings page: cables on the grid or loose; the spectrogram's quietest level, pitch scale and speed. Found on the way: every change on the settings page, the look too, started the audio engine again; now only the clock, the sample rate and the buffer do.)

@@ -341,6 +341,9 @@ void MainView::screenshots (const juce::File& dir, int watchBlock)
         for (int k = 0; k < (watchBlock ? 40 : 6); ++k) { if (watchBlock) juce::Thread::sleep (40); timerCallback(); }
         snapshot (dir.getChildFile ("umleitung-" + juce::String (p) + "-" + juce::String (pageName (p)).replace (" ", "-") + ".png"));
     }
+    // the cables hanging loose
+    ctx.model.settings().setProperty ("cables", "loose", nullptr); show (Sessions, sessionShown); timerCallback();
+    snapshot (dir.getChildFile ("umleitung-cables-loose.png")); ctx.model.settings().removeProperty ("cables", nullptr);
     // the system eq in each of its modes (with something set, to see it)
     {
         auto es = ctx.model.eqSettings();

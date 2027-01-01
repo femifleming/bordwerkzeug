@@ -110,7 +110,7 @@ jobs:
         shell: bash
         run: |
           curl -sSL -o vosk.zip https://github.com/alphacep/vosk-api/releases/download/v$VOSK/vosk-win64-$VOSK.zip
-          unzip -q vosk.zip && mkdir -p desktop/vosk && cp vosk-win64-$VOSK/*.dll desktop/vosk/ && cp desktop/vosk-NOTICE.txt desktop/vosk/NOTICE.txt
+          7z x -y vosk.zip > /dev/null && mkdir -p desktop/vosk && cp vosk-win64-$VOSK/*.dll desktop/vosk/ && cp desktop/vosk-NOTICE.txt desktop/vosk/NOTICE.txt
       - name: build
         working-directory: tongval/desktop
         run: npx --yes @tauri-apps/cli@2.13.0 build
