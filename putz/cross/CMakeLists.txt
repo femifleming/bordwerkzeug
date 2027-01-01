@@ -70,5 +70,5 @@ target_compile_definitions(putz_cross PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
 target_link_libraries(putz_cross PRIVATE PutzData juce::juce_gui_extra
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 if(WIN32)
-    target_link_libraries(putz_cross PRIVATE shell32 advapi32)
+    target_link_libraries(putz_cross PRIVATE shell32 advapi32 wintrust)
 endif()

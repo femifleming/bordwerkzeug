@@ -178,12 +178,19 @@ struct SecurityView: View {
     @Environment(\.theme) var t
     @State var tab = 0
     @State var hold: StartItem? = nil
+    @State var holdFile: Download? = nil
+    @State var link = ""
+    @ObservedObject var prefs = Prefs.shared
 
     var body: some View {
         HStack(spacing: 0) {
             Side {
                 Row(label: s.busy ? "checking…" : "check again", value: "", disabled: s.busy) { Task { await s.load() } }
                 Row(label: "look at downloads", value: "\(s.downloads.count)", disabled: s.busy) { tab = 1; Task { await s.scanDownloads() } }
+                Row(label: "watch while putz is open", value: prefs.watch ? "on" : "off") {
+                    prefs.watch.toggle(); s.watch(prefs.watch)
+                    if prefs.watch { tab = 3; Notify.allow() }
+                }
                 Cap(label: "this mac").capPad()
                 ForEach(s.checks) { c in
                     SetRow(label: c.name, size: 13) {
@@ -191,7 +198,7 @@ struct SecurityView: View {
                     }
                     .help(c.text)
                 }
-                Hint(text: "putz is not an antivirus. it shows what starts with your mac, who signed it and where downloads came from; it doesn't look for malware.")
+                Hint(text: "putz is not an antivirus. it shows what starts with your mac, who signed it and where downloads came from. it doesn't know malware by sight and it doesn't block anything.")
                     .padding(.horizontal, 12).padding(.top, 14)
                 ForEach(s.log.prefix(5), id: \.self) { l in
                     Text(l).font(.mono(10)).foregroundStyle(t.dimInk).padding(.horizontal, 12).padding(.top, 6)
@@ -199,7 +206,7 @@ struct SecurityView: View {
             }
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Tabs(items: [(0, "startup"), (1, "downloads"), (2, "put aside \(s.held.count)")], selection: $tab)
+                    Tabs(items: [(0, "startup"), (1, "downloads"), (2, "put aside \(s.held.count)"), (3, "watch \(s.seen.count)"), (4, "check a link")], selection: $tab)
                     Spacer()
                 }
                 .padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 6)
@@ -210,8 +217,12 @@ struct SecurityView: View {
                         case 1:
                             if s.downloads.isEmpty { Text(s.busy ? "looking…" : "press look at downloads").font(.mono(12)).foregroundStyle(t.dimInk).padding(.vertical, 10) }
                             ForEach(s.downloads) { downloadRow($0) }
+                        case 3:
+                            if s.seen.isEmpty { note(prefs.watch ? "watching downloads and the folders things start from. nothing new yet." : "the watch is off. switched on, it tells you when an app, installer or script lands in downloads, or something new wants to start with your mac. it runs while putz is open and only reports.") }
+                            ForEach(s.seen) { seenRow($0) }
+                        case 4: linkPage
                         default:
-                            if s.held.isEmpty { Text("nothing put aside. a startup item you put aside is unloaded and its file kept in putz's folder, so you can restore it.").font(.mono(12)).foregroundStyle(t.dimInk).padding(.vertical, 10) }
+                            if s.held.isEmpty { Text("nothing put aside. what you put aside is kept in putz's folder with a note of where it was, so you can restore it.").font(.mono(12)).foregroundStyle(t.dimInk).padding(.vertical, 10) }
                             ForEach(s.held) { h in
                                 HStack(spacing: 12) {
                                     VStack(alignment: .leading, spacing: 2) {
@@ -236,6 +247,59 @@ struct SecurityView: View {
             Button("put aside") { if let h = hold { Task { await s.hold(h) } } }
             Button("cancel", role: .cancel) {}
         } message: { Text("it's unloaded and its file moved to putz's quarantine folder. nothing is deleted; restore brings it back.") }
+        .background(Color.clear.alert("put \((holdFile?.path as NSString?)?.lastPathComponent ?? "") aside?", isPresented: Binding(get: { holdFile != nil }, set: { if !$0 { holdFile = nil } })) {
+            Button("put aside") { if let h = holdFile { Task { await s.hold(h) } } }
+            Button("cancel", role: .cancel) {}
+        } message: { Text("it's moved out of downloads into putz's quarantine folder, under a name that doesn't open. nothing is deleted; restore brings it back.") })
+    }
+
+    func note(_ text: String) -> some View {
+        Text(text).font(.mono(12)).foregroundStyle(t.dimInk).fixedSize(horizontal: false, vertical: true).padding(.vertical, 10)
+    }
+
+    @ViewBuilder var linkPage: some View {
+        note("paste a link. putz reads how it is written, on this mac: it doesn't open it, look it up or send it anywhere.")
+        Field(placeholder: "https://", text: $link)
+        if !link.trimmingCharacters(in: .whitespaces).isEmpty {
+            if let v = Links.check(link, list: s.badSites) {
+                if !v.host.isEmpty { Text(v.host).font(.mono(18)).lineLimit(1).truncationMode(.head).padding(.top, 14).padding(.bottom, 4) }
+                ForEach(v.notes, id: \.self) { n in
+                    HStack(spacing: 10) {
+                        Rectangle().fill(v.listed && n == v.notes.first ? Theme.red : Theme.orange).frame(width: 3, height: 18)
+                        Text(n).font(.mono(12))
+                    }
+                    .padding(.vertical, 5)
+                }
+                if v.notes.isEmpty { note("nothing odd in how it is written. that doesn't prove the site is safe.") }
+            } else { note("that isn't a link to a site") }
+        }
+        Cap(label: "bad sites", trailing: "\(s.badSites.count)", rule: true).padding(.top, 24)
+        note("optional: a list of sites to warn about, one per line or in the form of a hosts file, as block lists are published. downloads that came from a site on it are marked too.")
+        Row(label: "open a list", value: "…") {
+            let o = NSOpenPanel(); o.allowedContentTypes = [.text, .data]
+            o.begin {
+                guard $0 == .OK, let u = o.url else { return }
+                let n = Links.use(u)
+                if n > 0 { s.badSites = Links.load() }
+                s.log.insert(n > 0 ? "\(n) sites on the list" : "no sites found in that file", at: 0)
+            }
+        }
+    }
+
+    func seenRow(_ x: Seen) -> some View {
+        HStack(spacing: 10) {
+            Rectangle().fill(x.ok ? t.rule : Theme.orange).frame(width: 3, height: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text((x.path as NSString).lastPathComponent).font(.mono(13)).lineLimit(1)
+                Text(Fmt.tilde(x.path)).font(.mono(10)).foregroundStyle(t.dimInk).lineLimit(1).truncationMode(.middle)
+            }
+            Spacer()
+            Text(x.text).font(.mono(10)).foregroundStyle(x.ok ? t.ink : Theme.red).lineLimit(1).frame(maxWidth: 320, alignment: .trailing)
+            Text(x.date, style: .time).font(.mono(10)).foregroundStyle(t.dimInk)
+            Mini(text: "↗") { Files.reveal(x.path) }
+        }
+        .frame(height: 40)
+        .overlay(alignment: .bottom) { Rectangle().fill(t.rule).frame(height: 1) }
     }
 
     func startRow(_ x: StartItem) -> some View {
@@ -270,6 +334,7 @@ struct SecurityView: View {
             }
             Spacer()
             Text(x.verdict).font(.mono(10)).foregroundStyle(x.ok ? t.ink : Theme.red).lineLimit(1).frame(maxWidth: 320, alignment: .trailing)
+            Mini(text: "put aside", disabled: s.busy) { holdFile = x }
             Mini(text: "↗") { Files.reveal(x.path) }
         }
         .frame(height: 40)

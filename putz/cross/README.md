@@ -15,9 +15,10 @@ Download `putz-Windows.zip` or `putz-Linux.tar.gz` from the [releases](https://g
 | cl1 | clean | every rule of this system: **analyse** is a dry run that lists exactly what each one found (click a line for its items); **clean** asks again with the list, then moves the items to the recycle bin / trash, or removes them for good if you switch that on |
 | dk4 | large and old | files over 10 – 1000 mb not changed for 0 – 365 days under a folder you choose, largest first; tick the ones to move to the recycle bin / trash |
 | mt7 | system | the places that need the system's permission (below) |
+| sc10 | security | new programs and scripts in your downloads, a watch, putting a file aside, a link check (below) |
 
 The window has no title bar: drag it by the empty part of the top strip, ctrl+w (cmd+w) closes, F11 toggles full screen.
-Drives, backups and security (dr8, bk9, sc10) are Mac only for now.
+Drives and backups (dr8, bk9) are Mac only for now.
 
 ## What it cleans
 
@@ -40,6 +41,21 @@ Drives, backups and security (dr8, bk9, sc10) are Mac only for now.
 - the systemd journal: its size (`journalctl --disk-usage`); *run it* keeps the last two weeks with `journalctl --vacuum-time=2weeks`
 - package caches, where present: apt (`apt-get clean`), dnf (`dnf clean packages`), pacman (`pacman -Sc`); their size is shown and the
   command is run only when you click, through `pkexec`, so the system asks for your password
+
+## Security
+
+putz is not an antivirus. It doesn't know malware by sight and it doesn't block anything; keep the protection your system has.
+The security page shows:
+
+- the programs, installers and scripts in your downloads folder (up to three folders deep), and the files in the folder things start from
+  (Windows: the Startup folder; Linux: `~/.config/autostart`). Each with where it came from, when the browser wrote that down, and on
+  Windows with the system's answer about its signature (without going online). Programs that start through the Windows registry,
+  a scheduled task, a service or systemd are not listed.
+- a **watch**, off until you switch it on: while putz is open it looks at those folders every few seconds and says what is new. It only reports.
+- **put aside**, after asking: the file moves into putz's own folder (`%LOCALAPPDATA%\putz\quarantine`, `~/.local/share/putz/quarantine`) under a
+  name that doesn't open, and putz writes down where it was. **restore** puts it back, and never over a file that is there now.
+- **check a link**: paste one and putz says what is odd in how it is written. It is read on your computer, never opened, looked up or sent.
+  A link with nothing odd in it can still be a bad one.
 
 ## Safety
 

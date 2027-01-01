@@ -31,7 +31,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .tune: "maintenance jobs macos hides in the terminal"
         case .drives: "clutter on external drives: .DS_Store, ._ files, the drive's bin, spotlight"
         case .backups: "old time machine backups, local snapshots, iphone backups"
-        case .security: "not an antivirus: what starts, who signed it, where downloads came from"
+        case .security: "not an antivirus: what starts, where downloads came from, a watch, a link check"
         case .settings: "how putz removes things, and what it never touches"
         }
     }
@@ -146,6 +146,7 @@ struct Root: View {
         .ignoresSafeArea()
         .background(Chrome())
         .onAppear {
+            if prefs.watch && forceDark == nil { store.security.watch(true) }
             // read-only: analyse on launch (for screenshots / checking)
             if ProcessInfo.processInfo.environment["PUTZ_ANALYSE"] != nil { Task { await store.cleaner.analyse() } }
         }

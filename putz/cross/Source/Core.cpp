@@ -1,6 +1,7 @@
 #include "Core.h"
 #include <algorithm>
 #include <chrono>
+#include <fstream>
 #include <map>
 #include <set>
 
@@ -11,9 +12,14 @@
  #include <windows.h>
  #include <shellapi.h>
  #include <shlobj.h>
+ #include <wintrust.h>
+ #include <softpub.h>
 #else
  #include <unistd.h>
  #include <sys/stat.h>
+#endif
+#if JUCE_LINUX
+ #include <sys/xattr.h>
 #endif
 
 namespace putz
@@ -639,6 +645,219 @@ static void writeFile (const fs::path& p, std::size_t bytes, double hoursOld = 0
     if (hoursOld > 0.0) f.setLastModificationTime (juce::Time::getCurrentTime() - juce::RelativeTime::hours (hoursOld));
 }
 
+// ---- security -----------------------------------------------------------------------------------------------------------
+LinkCheck checkLink (const juce::String& raw)
+{
+    LinkCheck r;
+    auto s = raw.trim().replaceCharacter ('\\', '/');
+    juce::String scheme ("https");
+    if (const int i = s.indexOf ("://"); i >= 0) { scheme = s.substring (0, i).toLowerCase(); s = s.substring (i + 3); }
+    else
+    {
+        const auto before = s.upToFirstOccurrenceOf (":", false, false).toLowerCase();
+        if (s.containsChar (':') && juce::StringArray ("javascript", "data", "vbscript").contains (before))
+        {
+            r.valid = true; r.notes.add ("this is code or a whole page inside the link, not the address of a site"); return r;
+        }
+        if (s.containsChar (':') && (before == "mailto" || before == "file")) return r;
+    }
+    const int end = s.indexOfAnyOf ("/?#");
+    auto host = end < 0 ? s : s.substring (0, end);
+    const auto path = end < 0 ? juce::String() : s.substring (end).upToFirstOccurrenceOf ("?", false, false).upToFirstOccurrenceOf ("#", false, false);
+    const bool user = host.containsChar ('@');
+    if (user) host = host.fromLastOccurrenceOf ("@", false, false);
+    juce::String port;
+    if (! host.endsWithChar (']') && host.containsChar (':')) { port = host.fromLastOccurrenceOf (":", false, false); host = host.upToLastOccurrenceOf (":", false, false); }
+    while (host.endsWithChar ('.')) host = host.dropLastCharacters (1);
+    host = host.toLowerCase();
+    const bool number = host.startsWithChar ('[') || (host.isNotEmpty() && host.containsOnly ("0123456789.")) || host.startsWith ("0x");
+    if (host.containsChar (' ') || ! (number || host.containsChar ('.'))) return r;
+    r.valid = true; r.host = host;
+    if (user) r.notes.add ("what stands before the @ is not the site: the link goes to " + host);
+    if (number) r.notes.add ("a number instead of a name: sites for the public have a name");
+    bool ascii = true; for (auto c : host) ascii = ascii && c < 128;
+    if (! ascii || host.contains ("xn--")) r.notes.add ("letters from another alphabet can imitate a known name");
+    for (auto* mark : { ".com.", ".com-" })
+        if (const int i = host.indexOf (mark); i >= 0 && host.length() - i - 5 != 2)
+        {
+            const auto words = juce::StringArray::fromTokens (host, ".", {});
+            r.notes.add ("a .com in the middle: the site is the end of the name, " + words.joinIntoString (".", words.size() - 2)); break;
+        }
+    if (juce::StringArray ("bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly", "cutt.ly", "rb.gy", "t.ly", "shorturl.at", "tiny.cc").contains (host))
+        r.notes.add ("a short link: it hides where it goes");
+    if (scheme == "http") r.notes.add ("not encrypted: others on the network can read and change it");
+    if (port.isNotEmpty() && port != "443" && port != "80") r.notes.add ("an unusual port, " + port);
+    const auto file = path.fromLastOccurrenceOf ("/", false, false);
+    if (file.containsChar ('.') && juce::StringArray ("exe", "msi", "scr", "bat", "cmd", "ps1", "vbs", "hta", "lnk", "jar", "apk", "dmg", "pkg", "iso", "command", "sh")
+                                       .contains (file.fromLastOccurrenceOf (".", false, false).toLowerCase()))
+        r.notes.add ("it downloads a program, a script or a disk image");
+    return r;
+}
+
+std::vector<fs::path> startFolders()
+{
+   #if JUCE_WINDOWS
+    return { env ("APPDATA") / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" };
+   #elif JUCE_LINUX
+    auto config = env ("XDG_CONFIG_HOME"); if (config.empty()) config = homeFolder() / ".config";
+    return { config / "autostart" };
+   #else
+    return {};
+   #endif
+}
+
+/** where the browser says the file came from */
+static juce::String originOf (const fs::path& p)
+{
+   #if JUCE_WINDOWS
+    const juce::MemoryBlock data = [&]
+    {
+        juce::MemoryBlock m; const auto h = CreateFileW ((p.wstring() + L":Zone.Identifier").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (h == INVALID_HANDLE_VALUE) return m;
+        char buf[4096]; DWORD n = 0;
+        if (ReadFile (h, buf, sizeof buf, &n, nullptr)) m.append (buf, n);
+        CloseHandle (h); return m;
+    }();
+    for (const auto& l : juce::StringArray::fromLines (data.toString())) if (l.startsWith ("HostUrl=")) return l.substring (8);
+    return data.isEmpty() ? juce::String() : "the internet";
+   #elif JUCE_LINUX
+    char buf[4096]; const auto n = getxattr (p.c_str(), "user.xdg.origin.url", buf, sizeof buf);
+    return n > 0 ? juce::String::fromUTF8 (buf, (int) n) : juce::String();
+   #else
+    juce::ignoreUnused (p); return {};
+   #endif
+}
+
+/** Windows: what the system says of the file's signature (WinVerifyTrust, without going online) */
+static juce::String signatureOf (const fs::path& p)
+{
+   #if JUCE_WINDOWS
+    if (! juce::File (S (p)).hasFileExtension ("exe;msi;dll;ps1")) return {};
+    const auto name = p.wstring();
+    WINTRUST_FILE_INFO file {}; file.cbStruct = sizeof file; file.pcwszFilePath = name.c_str();
+    WINTRUST_DATA d {}; d.cbStruct = sizeof d; d.dwUIChoice = WTD_UI_NONE; d.fdwRevocationChecks = WTD_REVOKE_NONE;
+    d.dwUnionChoice = WTD_CHOICE_FILE; d.pFile = &file; d.dwStateAction = WTD_STATEACTION_VERIFY; d.dwProvFlags = WTD_CACHE_ONLY_URL_RETRIEVAL;
+    GUID action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
+    const auto status = WinVerifyTrust ((HWND) INVALID_HANDLE_VALUE, &action, &d);
+    d.dwStateAction = WTD_STATEACTION_CLOSE; WinVerifyTrust ((HWND) INVALID_HANDLE_VALUE, &action, &d);
+    return status == ERROR_SUCCESS ? "signed" : status == TRUST_E_NOSIGNATURE ? "not signed" : "signature not trusted";
+   #else
+    juce::ignoreUnused (p); return {};
+   #endif
+}
+
+std::vector<Arrival> findArrivals (const fs::path& downloads, const std::vector<fs::path>& starts, const std::atomic<bool>* cancel)
+{
+    std::vector<Arrival> out;
+    const auto look = [&] (const fs::path& root, bool start)
+    {
+        std::vector<std::pair<fs::path, int>> stack { { root, 0 } };
+        while (! stack.empty())
+        {
+            const auto [dir, depth] = stack.back(); stack.pop_back();
+            if (! isDirNoFollow (dir)) continue;
+            for (const auto& c : children (dir))
+            {
+                if ((cancel != nullptr && cancel->load()) || out.size() >= 500) return;
+                if (isDirNoFollow (c)) { if (depth < 2 && ! start) stack.push_back ({ c, depth + 1 }); continue; }
+                std::error_code ec;
+                const auto st = fs::symlink_status (c, ec);
+                if (ec || isLink (c) || ! fs::is_regular_file (st)) continue;
+                const juce::File f (S (c));
+                bool program = f.hasFileExtension ("exe;msi;msix;appx;bat;cmd;ps1;vbs;js;hta;scr;lnk;jar;iso;reg;appimage;deb;rpm;run;sh;desktop;flatpakref");
+               #if ! JUCE_WINDOWS
+                program = program || (st.permissions() & fs::perms::owner_exec) != fs::perms::none;
+               #endif
+                if (! program) continue;
+                Arrival a; a.path = c; a.root = root; a.starts = start; a.from = originOf (c); a.sign = signatureOf (c); a.changed = f.getLastModificationTime();
+                out.push_back (a);
+            }
+        }
+    };
+    for (const auto& s : starts) look (s, true);
+    look (downloads, false);
+    std::stable_sort (out.begin(), out.end(), [] (const Arrival& a, const Arrival& b) { return a.changed > b.changed; });
+    return out;
+}
+
+fs::path shelfFolder()
+{
+   #if JUCE_WINDOWS
+    auto base = env ("LOCALAPPDATA"); if (base.empty()) base = homeFolder() / "AppData" / "Local";
+   #else
+    auto base = env ("XDG_DATA_HOME"); if (base.empty()) base = homeFolder() / ".local" / "share";
+   #endif
+    return base / "putz" / "quarantine";
+}
+
+static bool writeAside (const fs::path& shelf, const std::vector<Aside>& all)
+{
+    juce::Array<juce::var> list;
+    for (const auto& a : all)
+    {
+        auto* o = new juce::DynamicObject();
+        o->setProperty ("original", S (a.original)); o->setProperty ("stored", S (a.stored)); o->setProperty ("date", a.date.toMilliseconds());
+        list.add (juce::var (o));
+    }
+    const juce::File dir (S (shelf));
+    return dir.createDirectory().wasOk() && dir.getChildFile ("index.json").replaceWithText (juce::JSON::toString (juce::var (list)));
+}
+
+bool readAside (const fs::path& shelf, std::vector<Aside>& out)
+{
+    out.clear();
+    const auto f = juce::File (S (shelf)).getChildFile ("index.json");
+    if (! f.exists()) return true;
+    juce::var v;
+    if (juce::JSON::parse (f.loadFileAsString(), v).failed() || ! v.isArray()) return false;
+    for (const auto& o : *v.getArray()) out.push_back ({ P (o["original"].toString()), P (o["stored"].toString()), juce::Time ((juce::int64) o["date"]) });
+    return true;
+}
+
+/** never over something that is there; from one disk to another it is copied, and the original goes only after the copy is whole */
+static bool moveFile (const fs::path& from, const fs::path& to, juce::String& error)
+{
+    std::error_code ec;
+    if (fs::exists (fs::symlink_status (to, ec))) { error = "there is already a file at " + S (to); return false; }
+    fs::create_directories (to.parent_path(), ec);
+    fs::rename (from, to, ec);
+    if (! ec) return true;
+    std::error_code ec2;
+    if (fs::copy_file (from, to, fs::copy_options::none, ec2) && ! ec2 && fs::file_size (from, ec2) == fs::file_size (to, ec2) && ! ec2 && fs::remove (from, ec2)) return true;
+    fs::remove (to, ec2);
+    error = S (from) + ": " + juce::String (ec.message());
+    return false;
+}
+
+bool putAside (const fs::path& file, const fs::path& root, const fs::path& shelf, juce::String& error)
+{
+    std::error_code ec;
+    if (! safelyInside (root, file) || ! fs::is_regular_file (fs::symlink_status (file, ec))) { error = "not a file putz may move: " + S (file); return false; }
+    std::vector<Aside> all;
+    if (! readAside (shelf, all)) { error = "the record of what was put aside can't be read: " + S (shelf / "index.json"); return false; }
+    const auto before = all;
+    // (the added ending keeps it from opening by a double click)
+    const Aside a { normal (file), shelf / P (juce::Uuid().toString() + "-" + S (file.filename()) + ".putaside"), juce::Time::getCurrentTime() };
+    all.insert (all.begin(), a);
+    if (! writeAside (shelf, all)) { error = "couldn't write down where it came from, so nothing was moved"; return false; }
+    if (moveFile (file, a.stored, error)) return true;
+    writeAside (shelf, before);
+    return false;
+}
+
+bool restoreAside (const Aside& a, const fs::path& shelf, juce::String& error)
+{
+    if (! safelyInside (shelf, a.stored)) { error = "not in putz's folder: " + S (a.stored); return false; }
+    if (! moveFile (a.stored, a.original, error)) return false;
+    std::vector<Aside> all;
+    if (readAside (shelf, all))
+    {
+        all.erase (std::remove_if (all.begin(), all.end(), [&] (const Aside& x) { return x.stored == a.stored; }), all.end());
+        writeAside (shelf, all);
+    }
+    return true;
+}
+
 int selftest (juce::String& rep, bool withTrash)
 {
     int failures = 0;
@@ -741,6 +960,39 @@ int selftest (juce::String& rep, bool withTrash)
             const auto viaLink = findLarge (cacheA, 1024 * 1024, 0, 50);
             check (viaLink.empty(), "large and old never looks behind a link");
         }
+    }
+    {   // links, by how they are written
+        auto says = [] (const char* l, const char* w) { return checkLink (juce::String::fromUTF8 (l)).notes.joinIntoString ("\n").contains (w); };
+        check (checkLink ("https://www.google.com.au/a?b=http://x").valid && checkLink ("https://www.google.com.au/a?b=http://x").notes.isEmpty() && checkLink ("example.org").notes.isEmpty(), "ordinary links: nothing to say");
+        check (says ("https://paypal.com@evil.example/x", "goes to evil.example") && says ("http://10.0.0.1/", "number") && says ("http://a.example", "not encrypted")
+               && says ("https://paypal.com.login.example.ru", "the end of the name, example.ru") && says ("https://xn--pple-43d.com", "alphabet") && says ("https://\xd0\xb0pple.com", "alphabet")
+               && says ("https://bit.ly/x", "short link") && says ("https://a.example:8081", "port, 8081") && says ("https://a.example/get/Tool.EXE?x=1", "program")
+               && says ("https:\\\\good.com@bad.example", "goes to bad.example") && says ("javascript:alert(1)", "code"), "odd links are named");
+        check (! checkLink ("hello there").valid && ! checkLink ("mailto:a@b.example").valid, "not a link to a site");
+    }
+    {   // new programs, putting aside, restoring: only in the sandbox
+        const auto dl = home / "Downloads", starts = home / "starts", shelf = box / "shelf", tool = dl / "sub" / "tool.sh";
+        writeFile (tool, 1234); writeFile (starts / "thing.desktop", 20);
+        auto a = findArrivals (dl, { starts });
+        check (a.size() == 3 && std::count_if (a.begin(), a.end(), [] (const Arrival& x) { return x.starts; }) == 1, "the script and the disk image in downloads and the start item are seen (" + juce::String ((int) a.size()) + ")");
+        juce::String e; std::vector<Aside> held;
+        check (putAside (tool, dl, shelf, e) && ! fs::exists (tool) && readAside (shelf, held) && held.size() == 1 && held[0].original == normal (tool)
+               && held[0].stored.extension() == ".putaside" && fs::file_size (held[0].stored) == 1234, "put aside, its place written down");
+        writeFile (tool, 5);
+        check (! held.empty() && ! restoreAside (held[0], shelf, e) && fs::file_size (tool) == 5 && fs::exists (held[0].stored), "restore never replaces a file that is there");
+        fs::remove_all (dl / "sub");
+        check (! held.empty() && restoreAside (held[0], shelf, e) && fs::file_size (tool) == 1234 && readAside (shelf, held) && held.empty(), "restored to its place, the folder made again, the record gone");
+        check (! putAside (outside / "keep.txt", dl, shelf, e) && ! putAside (dl / ".." / ".." / "precious" / "keep.txt", dl, shelf, e) && ! putAside (dl, dl, shelf, e)
+               && fs::exists (outside / "keep.txt"), "nothing outside downloads is put aside, nor the folder itself");
+        juce::File (S (shelf)).getChildFile ("index.json").replaceWithText ("broken");
+        check (! putAside (tool, dl, shelf, e) && fs::exists (tool), "an unreadable record: nothing moves");
+       #if JUCE_WINDOWS
+        const auto self = P (juce::File (juce::String (env ("WINDIR").wstring().c_str())).getChildFile ("explorer.exe").getFullPathName());
+        check (signatureOf (self) == "signed", "windows' own explorer.exe is signed (" + signatureOf (self) + ")");
+        writeFile (dl / "fake.exe", 64);
+        { std::ofstream z (fs::path ((dl / "fake.exe").wstring() + L":Zone.Identifier")); z << "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://a.example/fake.exe\r\n"; }
+        check (originOf (dl / "fake.exe") == "https://a.example/fake.exe" && signatureOf (dl / "fake.exe") != "signed", "where a download came from, and that it is not signed");
+       #endif
     }
     {
         juce::String e;

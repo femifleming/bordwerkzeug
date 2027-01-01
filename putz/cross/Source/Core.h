@@ -97,6 +97,26 @@ bool emptyTrash (juce::String& error);
 struct Disk { std::uintmax_t total = 0, free = 0; juce::String name; };
 Disk homeDisk();
 
+// ---- security: what a link says about itself, new programs in downloads, putting a file aside --------------------------
+/** how a link is written, read here only: nothing is opened, looked up or sent. The same rules as putz/Sources/Links.swift */
+struct LinkCheck { bool valid = false; juce::String host; juce::StringArray notes; };
+LinkCheck checkLink (const juce::String&);
+
+/** a program, installer or script in the downloads folder, or something that starts with the system */
+struct Arrival { fs::path path, root; juce::String from, sign; juce::Time changed; bool starts = false; };
+std::vector<fs::path> startFolders();
+std::vector<Arrival> findArrivals (const fs::path& downloads, const std::vector<fs::path>& starts, const std::atomic<bool>* cancel = nullptr);
+
+/** a file putz moved into its own folder, with the place it came from */
+struct Aside { fs::path original, stored; juce::Time date; };
+fs::path shelfFolder();
+/** false: there is a record and it can't be read (then nothing may be put aside, or what is there would be forgotten) */
+bool readAside (const fs::path& shelf, std::vector<Aside>&);
+/** a file inside root, never through a link; its place is written down before it moves */
+bool putAside (const fs::path& file, const fs::path& root, const fs::path& shelf, juce::String& error);
+/** back to where it was; never over a file that is there now */
+bool restoreAside (const Aside&, const fs::path& shelf, juce::String& error);
+
 juce::String bytesText (std::uintmax_t);
 juce::String systemName();
 fs::path homeFolder();

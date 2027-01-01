@@ -420,6 +420,47 @@ struct Download: Identifiable {
 struct Quarantined: Codable, Identifiable, Hashable {
     var id: String { stored }
     var original: String, stored: String, label: String, admin: Bool, date: Date
+    var file: Bool? = nil      // a download, not a startup item (missing in the records of 1.6)
+}
+
+/// putz's quarantine folder and its record of where everything came from
+enum Shelf {
+    static var dir = H("Library/Application Support/putz/quarantine")
+    static var index: URL { URL(fileURLWithPath: dir + "/index.json") }
+
+    /// nil: there is a record but it can't be read. nothing may be put aside then, or what is there would be forgotten
+    static func read() -> [Quarantined]? {
+        guard Files.exists(index.path) else { return [] }
+        let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601
+        return (try? Data(contentsOf: index)).flatMap { try? d.decode([Quarantined].self, from: $0) }
+    }
+    static func write(_ held: [Quarantined]) -> Bool {
+        let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        guard let data = try? e.encode(held) else { return false }
+        return (try? data.write(to: index, options: .atomic)) != nil
+    }
+    /// writes down where it came from first, then moves; when the move fails the record goes again
+    static func put(_ q: Quarantined, move: () async -> Bool) async -> Bool {
+        guard let held = read(), write([q] + held) else { return false }
+        if await move() { return true }
+        if !Files.exists(q.stored) { _ = write(held) }
+        return false
+    }
+    /// a file or app from the downloads folder. the added ending keeps it from opening by a double click
+    static func put(file path: String, root: String) async -> Bool {
+        guard Safety.check(path) == nil, path.standardizedPath.hasPrefix(root.standardizedPath + "/"), !Files.isSymlink(path), Files.exists(path) else { return false }
+        let name = (path as NSString).lastPathComponent
+        let q = Quarantined(original: path, stored: dir + "/\(UUID().uuidString)-\(name).putaside", label: name, admin: false, date: Date(), file: true)
+        return await put(q) { (try? FileManager.default.moveItem(atPath: path, toPath: q.stored)) != nil }
+    }
+    static func restore(file h: Quarantined) -> Bool {
+        guard h.file == true, h.stored.hasPrefix(dir + "/"), Files.exists(h.stored), !Files.exists(h.original), !Files.isSymlink(h.original) else { return false }
+        try? FileManager.default.createDirectory(atPath: (h.original as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        guard (try? FileManager.default.moveItem(atPath: h.stored, toPath: h.original)) != nil else { return false }
+        if let held = read() { _ = write(held.filter { $0.stored != h.stored }) }
+        return true
+    }
 }
 
 @MainActor
@@ -432,23 +473,16 @@ final class Security: ObservableObject {
     @Published var status = "not an antivirus: what starts, who signed it, where downloads came from"
     @Published var log: [String] = []
 
-    nonisolated static let dir = H("Library/Application Support/putz/quarantine")
-    nonisolated static var index: URL { URL(fileURLWithPath: dir + "/index.json") }
-
-    nonisolated static func readHeld() -> [Quarantined] {
-        let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601
-        return (try? Data(contentsOf: index)).flatMap { try? d.decode([Quarantined].self, from: $0) } ?? []
-    }
-    func saveHeld() {
-        let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601
-        try? FileManager.default.createDirectory(atPath: Security.dir, withIntermediateDirectories: true)
-        if let data = try? e.encode(held) { try? data.write(to: Security.index) }
-    }
+    @Published var seen: [Seen] = []
+    @Published var badSites: Set<String> = Links.load()
+    private var watching: FolderWatch?
+    private var pending: Set<String> = []
 
     func load() async {
         busy = true; status = "checking"
         let r = await Task.detached { (Security.systemChecks(), Security.startItems()) }.value
-        checks = r.0; starts = r.1; held = Security.readHeld()
+        checks = r.0; starts = r.1; held = Shelf.read() ?? []
+        if Shelf.read() == nil { log.insert("the record of what was put aside can't be read: see \(Fmt.tilde(Shelf.index.path))", at: 0) }
         status = "\(starts.filter { !$0.flags.isEmpty }.count) of \(starts.count) startup items worth a look"
         busy = false
     }
@@ -490,33 +524,40 @@ final class Security: ObservableObject {
         return f.count > 2 ? String(f[2]) : ""
     }
 
+    /// an app, installer or script: where it came from and what gatekeeper says of it. nil: another kind of file
+    nonisolated static func inspect(_ u: URL, badSites: Set<String> = []) -> Download? {
+        let v = try? u.resourceValues(forKeys: [.isExecutableKey, .isRegularFileKey])
+        let type: String?
+        switch u.pathExtension.lowercased() {
+        case "app": type = "execute"
+        case "pkg", "mpkg": type = "install"
+        case "dmg", "command", "sh", "tool": type = "open"
+        default: type = (v?.isRegularFile == true && v?.isExecutable == true) ? "open" : nil
+        }
+        guard let type else { return nil }
+        let q = Security.xattr(u.path, "com.apple.quarantine").map { String(decoding: $0, as: UTF8.self) }
+        let from = Security.xattr(u.path, "com.apple.metadata:kMDItemWhereFroms")
+            .flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String] } ?? []
+        var args = ["-a", "-vv", "-t", type]
+        if type == "open" { args += ["--context", "context:primary-signature"] }
+        let r = Shell.run("/usr/sbin/spctl", args + [u.path], timeout: 30)
+        let lines = r.out.split(separator: "\n").map { $0.replacingOccurrences(of: u.path + ": ", with: "") }
+        let verdict = (lines.first ?? "") + (lines.first(where: { $0.hasPrefix("source=") }).map { " · " + $0.dropFirst(7) } ?? "")
+        let bad = badSites.isEmpty ? nil : from.map { Links.parts($0).host }.first { Links.onList($0, badSites) }
+        return Download(path: u.path, from: from, agent: q.map(Security.quarantineAgent) ?? "", quarantined: q != nil,
+                        verdict: bad.map { "from \($0), on your list of bad sites" } ?? (verdict.isEmpty ? "unknown" : verdict), ok: r.status == 0 && bad == nil && !verdict.contains("no usable signature"))
+    }
+
     func scanDownloads() async {
         busy = true; status = "looking at downloads"
+        let bad = badSites
         downloads = await Task.detached { () -> [Download] in
             guard let e = FileManager.default.enumerator(at: URL(fileURLWithPath: H("Downloads")), includingPropertiesForKeys: [.isExecutableKey, .isRegularFileKey],
                                                          options: [.skipsPackageDescendants, .skipsHiddenFiles], errorHandler: { _, _ in true }) else { return [] }
             var out: [Download] = []
             while let u = e.nextObject() as? URL, out.count < 200 {
                 if e.level > 3 { e.skipDescendants(); continue }
-                let v = try? u.resourceValues(forKeys: [.isExecutableKey, .isRegularFileKey])
-                let type: String?
-                switch u.pathExtension.lowercased() {
-                case "app": type = "execute"
-                case "pkg", "mpkg": type = "install"
-                case "dmg", "command", "sh", "tool": type = "open"
-                default: type = (v?.isRegularFile == true && v?.isExecutable == true) ? "open" : nil
-                }
-                guard let type else { continue }
-                let q = Security.xattr(u.path, "com.apple.quarantine").map { String(decoding: $0, as: UTF8.self) }
-                let from = Security.xattr(u.path, "com.apple.metadata:kMDItemWhereFroms")
-                    .flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String] } ?? []
-                var args = ["-a", "-vv", "-t", type]
-                if type == "open" { args += ["--context", "context:primary-signature"] }
-                let r = Shell.run("/usr/sbin/spctl", args + [u.path], timeout: 30)
-                let lines = r.out.split(separator: "\n").map { $0.replacingOccurrences(of: u.path + ": ", with: "") }
-                let verdict = (lines.first ?? "") + (lines.first(where: { $0.hasPrefix("source=") }).map { " · " + $0.dropFirst(7) } ?? "")
-                out.append(Download(path: u.path, from: from, agent: q.map(Security.quarantineAgent) ?? "", quarantined: q != nil,
-                                    verdict: verdict.isEmpty ? "unknown" : verdict, ok: r.status == 0))
+                if let d = Security.inspect(u, badSites: bad) { out.append(d) }
             }
             return out.sorted { ($0.ok ? 1 : 0, $0.path) < ($1.ok ? 1 : 0, $1.path) }
         }.value
@@ -529,39 +570,84 @@ final class Security: ObservableObject {
         let it = s.item
         guard it.domain != .login, it.path.hasSuffix(".plist"), Files.exists(it.path) else { return }
         busy = true
-        try? FileManager.default.createDirectory(atPath: Security.dir, withIntermediateDirectories: true)
-        let dest = Security.dir + "/\(Int(Date().timeIntervalSince1970))-" + (it.path as NSString).lastPathComponent
+        let dest = Shelf.dir + "/\(Int(Date().timeIntervalSince1970))-" + (it.path as NSString).lastPathComponent
         let uid = Startup.uid, q = Shell.quote
-        var ok = false
-        if it.domain == .agent {
-            Shell.run("/bin/launchctl", ["bootout", "gui/\(uid)/\(it.label)"])
-            ok = (try? FileManager.default.moveItem(atPath: it.path, toPath: dest)) != nil
-        } else {
+        let ok = await Shelf.put(Quarantined(original: it.path, stored: dest, label: it.label, admin: it.domain != .agent, date: Date())) {
+            if it.domain == .agent {
+                Shell.run("/bin/launchctl", ["bootout", "gui/\(uid)/\(it.label)"])
+                return (try? FileManager.default.moveItem(atPath: it.path, toPath: dest)) != nil
+            }
             let dom = it.domain == .daemon ? "system" : "gui/\(uid)"
             let cmd = "/bin/launchctl bootout \(dom)/\(q(it.label)) 2>/dev/null; /bin/mv \(q(it.path)) \(q(dest))"
-            ok = await Task.detached { Shell.admin(cmd, prompt: "putz needs your password to put \(it.label) aside.") }.value.status == 0
+            return await Task.detached { Shell.admin(cmd, prompt: "putz needs your password to put \(it.label) aside.") }.value.status == 0
         }
-        if ok { held.insert(Quarantined(original: it.path, stored: dest, label: it.label, admin: it.domain != .agent, date: Date()), at: 0); saveHeld() }
         log.insert(ok ? "put \(it.label) aside · it won't start until you restore it" : "couldn't put \(it.label) aside", at: 0)
         busy = false
         await load()
     }
 
     func restore(_ h: Quarantined) async {
-        guard h.stored.hasPrefix(Security.dir + "/"), Files.exists(h.stored), !Files.exists(h.original) else {
+        guard h.stored.hasPrefix(Shelf.dir + "/"), Files.exists(h.stored), !Files.exists(h.original) else {
             log.insert("can't restore \(h.label): \(Files.exists(h.original) ? "something is already in its place" : "the file is gone")", at: 0); return
         }
         busy = true
         var ok = false
-        if h.admin {
+        if h.file == true {
+            ok = Shelf.restore(file: h)
+        } else if h.admin {
             ok = await Task.detached { Shell.admin("/bin/mv \(Shell.quote(h.stored)) \(Shell.quote(h.original))", prompt: "putz needs your password to restore \(h.label).") }.value.status == 0
         } else {
             ok = (try? FileManager.default.moveItem(atPath: h.stored, toPath: h.original)) != nil
             if ok { Shell.run("/bin/launchctl", ["bootstrap", "gui/\(Startup.uid)", h.original]) }
         }
-        if ok { held.removeAll { $0.stored == h.stored }; saveHeld() }
+        if ok, h.file != true, let all = Shelf.read() { _ = Shelf.write(all.filter { $0.stored != h.stored }) }
         log.insert(ok ? "restored \(h.label)" + (h.admin ? " · it starts at the next restart" : "") : "couldn't restore \(h.label)", at: 0)
         busy = false
         await load()
+    }
+
+    /// moves a download into putz's quarantine folder; restore puts it back
+    func hold(_ d: Download) async {
+        busy = true
+        let ok = await Shelf.put(file: d.path, root: H("Downloads"))
+        if ok { downloads.removeAll { $0.path == d.path }; held = Shelf.read() ?? [] }
+        log.insert((ok ? "put aside " : "couldn't put aside ") + (d.path as NSString).lastPathComponent, at: 0)
+        busy = false
+    }
+
+    // MARK: the watch
+
+    nonisolated static let startFolders = [H("Library/LaunchAgents"), "/Library/LaunchAgents", "/Library/LaunchDaemons"]
+
+    func watch(_ on: Bool) {
+        watching = on ? FolderWatch([H("Downloads")] + Security.startFolders) { [weak self] paths in
+            MainActor.assumeIsolated { self?.changed(paths) }
+        } : nil
+        if on && watching == nil { log.insert("macos didn't let putz watch", at: 0) }
+    }
+
+    func changed(_ paths: [String]) {
+        for p in Set(paths.map(FolderWatch.outermost)) where pending.insert(p).inserted {
+            Task {
+                defer { pending.remove(p) }
+                // events also come for files that are only read or renamed away: once per version of a file is enough
+                guard await FolderWatch.settled(p), let m = Files.modified(p), !seen.contains(where: { $0.path == p && m <= $0.date }) else { return }
+                let bad = badSites
+                guard let s = await Task.detached(operation: { Security.look(p, badSites: bad) }).value else { return }
+                seen.insert(s, at: 0)
+                if seen.count > 200 { seen.removeLast() }
+                Notify.say(s.ok ? "putz saw something new" : "putz: worth a look", (p as NSString).lastPathComponent + " · " + s.text)
+            }
+        }
+    }
+
+    /// what the watch says of a new path; nil: nothing that runs
+    nonisolated static func look(_ p: String, badSites: Set<String>) -> Seen? {
+        if startFolders.contains((p as NSString).deletingLastPathComponent) {
+            guard let i = startItems().first(where: { $0.item.path == p }) else { return nil }
+            let odd = i.flags.filter { $0 != "new" }
+            return Seen(path: p, text: "starts with this mac · " + (odd.isEmpty ? i.sign.signer : odd.joined(separator: " · ")), ok: odd.isEmpty)
+        }
+        return inspect(URL(fileURLWithPath: p), badSites: badSites).map { Seen(path: p, text: $0.verdict, ok: $0.ok) }
     }
 }

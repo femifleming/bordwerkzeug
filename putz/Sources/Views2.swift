@@ -445,7 +445,11 @@ struct SettingsView: View {
                 .frame(maxWidth: .infinity, alignment: .topLeading)
 
                 VStack(alignment: .leading, spacing: 0) {
-                    Head(text: "history", trailing: Fmt.bytes(history.total))
+                    Head(text: "help")
+                    ForEach(Page.allCases.filter { $0 != .settings }) { Hint(text: "\($0.title): \($0.subtitle)").padding(.horizontal, 12).padding(.bottom, 4) }
+                    Hint(text: "looking never removes anything. before anything goes, putz asks.").padding(.horizontal, 12).padding(.vertical, 4)
+                    Row(label: "the manual", value: "↗") { NSWorkspace.shared.open(URL(string: "https://github.com/femifleming/bordwerkzeug/blob/main/putz/README.md")!) }
+                    Head(text: "history", trailing: Fmt.bytes(history.total)).padding(.top, 8)
                     ForEach(history.records.prefix(40)) { r in
                         HStack(spacing: 10) {
                             Text(Fmt.date(r.date)).font(.mono(11)).foregroundStyle(t.dimInk)

@@ -9,6 +9,7 @@
 #include "Core.h"
 #include "Controls.h"
 #include <juce_gui_extra/juce_gui_extra.h>
+#include <set>
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
   #define NOMINMAX
@@ -22,15 +23,16 @@ namespace col = putz::ui::col;
 using juce::Colour;
 
 // ---- pages -------------------------------------------------------------------------------------------------------
-enum class Page { health, clean, large, system };
+enum class Page { health, clean, large, system, security };
 struct PageInfo { Page page; const char* code; const char* title; const char* subtitle; };
 static const PageInfo kPages[] = {
     { Page::health, "hc0", "health", "how this computer is doing, and what there is to clean" },
     { Page::clean, "cl1", "clean", "temp files, caches, browsers, the bin - analyse first, then clean" },
     { Page::large, "dk4", "large and old", "the biggest files you have not opened in a long time" },
     { Page::system, "mt7", "system", "places that need the system's permission" },
+    { Page::security, "sc10", "security", "not an antivirus: new programs, a watch, a link check" },
 };
-constexpr int kNumPages = 4, kHeaderH = 44, kFooterH = 24, kSideW = 260, kRowH = 28;
+constexpr int kNumPages = 5, kHeaderH = 44, kFooterH = 24, kSideW = 260, kRowH = 28;
 
 /** the system asks for less motion (Windows: "show animations in Windows" off): values change without flapping */
 static bool systemWantsStillness()
@@ -645,6 +647,164 @@ private:
     int below = 0;
 };
 
+// ---- sc10 security -----------------------------------------------------------------------------------------------------
+struct SecurityPage : PageView, juce::Thread
+{
+    ui::Row again { "look again" }, watch { "watch while putz is open" }, act;
+    juce::TextEditor link; Board list; std::vector<Arrival> found; std::vector<Aside> held; std::set<juce::String> fresh;
+    fs::path downloads, shelf; std::atomic<bool> cancel { false }, watching { false }, want { false }; bool looking = false, once = false; int sel = -1;
+
+    SecurityPage() : juce::Thread ("putz security"), downloads (folderOf (downloadsFolder())), shelf (shelfFolder())
+    {
+        for (auto* c : std::initializer_list<juce::Component*> { &again, &watch, &act, &link, &list }) addAndMakeVisible (c);
+        list.rows.use (Rows::Style::files, false); list.rows.leftW = 0.56f; list.rows.midW = 0.26f; list.heads = { "file", "came from", "changed" };
+        list.rows.empty = "no programs, installers or scripts in downloads"; list.rows.emptyBig = true;
+        again.valueText = [this] { return looking ? juce::String ("looking") : juce::String(); };
+        again.onClick = [this] { look(); };
+        watch.valueText = [this] { return watching ? "on" : "off"; };
+        watch.onClick = [this] { watching = ! watching; watch.marked = watching; if (watching) look(); repaint(); };
+        act.onClick = [this] { doAction(); }; act.valueText = [] { return ui::dots(); };
+        act.setVisible (false);
+        list.rows.onSelect = [this] (int i) { sel = i; update(); };
+        link.setFont (ui::mono (13.0f)); link.setTitle ("a link to check");
+        link.onTextChange = [this] { resized(); repaint(); };
+        colours();
+    }
+    ~SecurityPage() override { cancel = true; stopThread (4000); }
+    static juce::File downloadsFolder()
+    {
+       #if JUCE_LINUX
+        const auto named = runQuiet ("xdg-user-dir DOWNLOAD").trim();   // (its name is translated on many systems)
+        if (named.startsWithChar ('/') && named != juce::File::getSpecialLocation (juce::File::userHomeDirectory).getFullPathName()) return juce::File (named);
+       #endif
+        return juce::File::getSpecialLocation (juce::File::userHomeDirectory).getChildFile ("Downloads");
+    }
+    static fs::path folderOf (const juce::File& f)
+    {
+       #if JUCE_WINDOWS
+        return fs::path (f.getFullPathName().toWideCharPointer());
+       #else
+        return fs::path (f.getFullPathName().toStdString());
+       #endif
+    }
+    static juce::String text (const fs::path& p) { return juce::String (p.wstring().c_str()); }
+    void colours()
+    {
+        link.setColour (juce::TextEditor::backgroundColourId, col::night); link.setColour (juce::TextEditor::outlineColourId, col::rule);
+        link.setColour (juce::TextEditor::focusedOutlineColourId, col::orange); link.setColour (juce::CaretComponent::caretColourId, col::orange);
+        link.applyColourToAllText (col::ink); link.setTextToShowWhenEmpty ("paste a link", col::dim);
+    }
+    void lookAndFeelChanged() override { colours(); }
+    void shown() override { if (! once) look(); }
+    void look() { want = true; if (isThreadRunning()) { notify(); return; } cancel = false; once = looking = true; if (onBusy) onBusy (true); startThread(); repaint(); }
+    void run() override
+    {
+        // shortcut: the watch looks every 4 seconds (cheap for a downloads folder); the system's own file events if that is ever too slow
+        do
+        {
+            want = false;
+            auto out = findArrivals (downloads, startFolders(), &cancel);
+            if (threadShouldExit() || cancel) return;
+            juce::MessageManager::callAsync ([sp = juce::Component::SafePointer<SecurityPage> (this), out] { if (sp) sp->looked (out); });
+            if (watching && ! want) wait (4000);
+        } while ((want || watching) && ! threadShouldExit());
+    }
+    void looked (const std::vector<Arrival>& out)
+    {
+        const bool first = looking; looking = false;
+        auto key = [] (const Arrival& a) { return text (a.path) + juce::String (a.changed.toMilliseconds()); };
+        std::set<juce::String> known; for (auto& a : found) known.insert (key (a));
+        const auto chosen = sel >= 0 && sel < (int) found.size() ? found[(size_t) sel].path : fs::path();
+        bool same = ! first && out.size() == found.size();
+        if (! first) for (auto& a : out) if (known.count (key (a)) == 0)
+        {
+            same = false; fresh.insert (key (a));
+            if (onStatus) onStatus ("new: " + text (a.path.filename()) + (a.starts ? ", it starts with the system" : ", in downloads"));
+        }
+        if (first && onBusy) onBusy (false);
+        if (same) return;
+        found = out; sel = -1;
+        for (size_t i = 0; i < found.size(); ++i) if (! chosen.empty() && found[i].path == chosen) sel = (int) i;
+        update();
+    }
+    void update()
+    {
+        const bool readable = readAside (shelf, held);
+        std::vector<Rows::Row> r;
+        for (auto& a : found)
+        {
+            Rows::Row row; row.left = text (a.path.filename()); row.sub = text (a.path.parent_path());
+            juce::StringArray m; if (fresh.count (text (a.path) + juce::String (a.changed.toMilliseconds()))) m.add ("new");
+            if (a.starts) m.add ("starts with the system"); if (a.sign.isNotEmpty()) m.add (a.sign);
+            m.add (a.from.isEmpty() ? juce::String ("unknown") : a.from.startsWith ("http") ? checkLink (a.from).host : a.from);
+            row.mid = m.joinIntoString (", "); row.right = a.changed.formatted ("%Y-%m-%d"); r.push_back (row);
+        }
+        for (auto& h : held)
+        {
+            Rows::Row row; row.left = text (h.original.filename()); row.sub = text (h.original.parent_path());
+            row.mid = "put aside"; row.right = h.date.formatted ("%Y-%m-%d"); row.dim = true; r.push_back (row);
+        }
+        if (sel >= (int) r.size()) sel = -1;
+        list.rows.selected = sel; list.set (r);
+        act.setVisible (sel >= 0); act.label = sel < (int) found.size() ? "put aside" : "restore";
+        if (! readable && onStatus) onStatus ("the record of what was put aside can't be read: " + text (shelf));
+        resized(); repaint();
+    }
+    void doAction()
+    {
+        if (sel < 0) return;
+        if (sel >= (int) found.size())
+        {
+            const size_t i = (size_t) sel - found.size(); if (i >= held.size()) return;
+            const auto h = held[i]; juce::String e; const bool ok = restoreAside (h, shelf, e);
+            if (onStatus) onStatus (ok ? "restored " + text (h.original) : "not restored: " + e);
+            sel = -1; update(); look(); return;
+        }
+        const auto a = found[(size_t) sel];
+        juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon).withTitle ("put " + text (a.path.filename()) + " aside?")
+                                          .withMessage (text (a.path) + "\n\nit is moved into putz's own folder, under a name that doesn't open. nothing is deleted; restore brings it back.")
+                                          .withButton ("put aside", 1).withButton ("cancel", 0).withAssociatedComponent (this),
+            [safe = juce::Component::SafePointer<SecurityPage> (this), a] (int r)
+            {
+                if (r != 1 || safe == nullptr) return;
+                juce::String e; const bool ok = putAside (a.path, a.root, safe->shelf, e);
+                if (ok) { auto& f = safe->found; f.erase (std::remove_if (f.begin(), f.end(), [&] (const Arrival& x) { return x.path == a.path; }), f.end()); }
+                if (safe->onStatus) safe->onStatus (ok ? "put aside " + text (a.path.filename()) : "not put aside: " + e);
+                safe->sel = -1; safe->update();
+            });
+    }
+    juce::StringArray notes() const
+    {
+        if (link.getText().trim().isEmpty()) return { "putz reads how the link is written, on this computer: it doesn't open it, look it up or send it anywhere" };
+        const auto c = checkLink (link.getText());
+        if (! c.valid) return { "that isn't a link to a site" };
+        auto n = c.notes; if (n.isEmpty()) n.add ("nothing odd in how it is written. that doesn't prove the site is safe");
+        if (c.host.isNotEmpty()) n.insert (0, c.host);
+        return n;
+    }
+    void paint (juce::Graphics& g) override
+    {
+        fields (g);
+        ui::sentences (g, column(), below + 14, "putz is not an antivirus. it shows which programs and scripts arrived and where they came from. it doesn't know malware by sight and it doesn't block anything."
+                                                "\nthe watch looks at downloads and at the folder things start from. it only reports, here, while putz is open.", ui::mono (11.0f), col::dimInk, 3.0f);
+        ui::cap (g, board().reduced (14, 0).withY (14), "check a link", {}, true);
+        int y = link.getBottom() + 8; const auto n = notes(); const bool some = checkLink (link.getText()).valid;
+        for (int i = 0; i < n.size(); ++i, y += 18)
+        {
+            g.setColour (some && i == 0 ? col::ink : col::dimInk); g.setFont (ui::mono (11.0f));
+            g.drawText (n[i], board().getX() + 14, y, board().getWidth() - 28, 18, juce::Justification::centredLeft, true);
+        }
+    }
+    void resized() override
+    {
+        below = stack ({ &again, &watch, &act });
+        link.setBounds (board().reduced (14, 0).withY (40).withHeight (28));
+        list.setBounds (board().withTrimmedTop (40 + 28 + 8 + notes().size() * 18 + 14));
+    }
+private:
+    int below = 0;
+};
+
 // ---- hc0 health -------------------------------------------------------------------------------------------------------
 struct HealthPage : PageView
 {
@@ -700,7 +860,7 @@ public:
     MainView()
     {
         setOpaque (true);
-        pages[0] = &health; pages[1] = &clean; pages[2] = &large; pages[3] = &system;
+        pages[0] = &health; pages[1] = &clean; pages[2] = &large; pages[3] = &system; pages[4] = &security;
         for (auto* p : pages)
         {
             p->onBusy = [this] (bool b) { working = juce::jmax (0, working + (b ? 1 : -1)); header.setBusy (working > 0); };
@@ -732,7 +892,7 @@ public:
         header.setBounds (b.removeFromTop (kHeaderH)); footer.setBounds (b.removeFromBottom (kFooterH));
         for (auto* p : pages) p->setBounds (b);
     }
-    HealthPage health; CleanPage clean; LargePage large; SystemPage system;
+    HealthPage health; CleanPage clean; LargePage large; SystemPage system; SecurityPage security;
 private:
     PageView* pages[kNumPages] {}; int current = 0, working = 0; Header header; Footer footer;
 };
@@ -786,6 +946,14 @@ public:
                         for (size_t k = 0; k < v.system.rules.size(); ++k) out[k] = scan (v.system.rules[k]);
                         v.system.stopThread (4000);
                         v.system.looked (out);
+                    }
+                    if (i == 4)
+                    {   // made-up files: the pictures are for the docs
+                        v.security.cancel = true; v.security.stopThread (4000); v.security.cancel = false;
+                        Arrival a; a.path = fs::path ("downloads") / "setup.exe"; a.from = "https://files.example/setup.exe"; a.changed = juce::Time (2026, 11, 30, 12, 0);
+                        v.security.shelf = fs::path (dir.getFullPathName().toStdString()) / "no-shelf";
+                        v.security.looked ({ a });
+                        v.security.link.setText ("https://paypal.com.login.example.ru/x", false); v.security.resized();
                     }
                     save (v, kPages[i].code);
                 }

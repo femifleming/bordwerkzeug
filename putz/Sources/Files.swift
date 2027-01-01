@@ -16,6 +16,7 @@ final class Prefs: ObservableObject {
     @Published var logAgeDays: Int { didSet { d.set(logAgeDays, forKey: "logAgeDays") } }
     @Published var downloadsAgeDays: Int { didSet { d.set(downloadsAgeDays, forKey: "downloadsAgeDays") } }
     @Published var skipRunning: Bool { didSet { d.set(skipRunning, forKey: "skipRunning") } }
+    @Published var watch: Bool { didSet { d.set(watch, forKey: "watch") } }
     @Published var appearance: Int { didSet { d.set(appearance, forKey: "appearance") } }   // 0 auto 1 light 2 dark
     @Published var exclusions: [String] { didSet { d.set(exclusions, forKey: "exclusions") } }
     @Published var includes: [String] { didSet { d.set(includes, forKey: "includes") } }
@@ -29,6 +30,7 @@ final class Prefs: ObservableObject {
         logAgeDays = d.integer(forKey: "logAgeDays")
         downloadsAgeDays = d.integer(forKey: "downloadsAgeDays")
         skipRunning = d.bool(forKey: "skipRunning")
+        watch = d.bool(forKey: "watch")
         appearance = d.integer(forKey: "appearance")
         exclusions = d.stringArray(forKey: "exclusions") ?? []
         includes = d.stringArray(forKey: "includes") ?? []

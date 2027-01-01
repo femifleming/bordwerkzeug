@@ -76,6 +76,18 @@ enum Selftest {
                && Signed.parse("x: code object is not signed at all").signer == "unsigned"
                && Signed.parse("Signature=adhoc\nTeamIdentifier=not set").signer == "ad-hoc"
                && Signed.parse("Authority=Software Signing\nAuthority=Apple Root CA").signer == "apple", "codesign output")
+            func says(_ l: String, _ w: String) -> Bool { Links.check(l)?.notes.contains { $0.contains(w) } ?? false }
+            ok(Links.check("https://www.google.com.au/a?b=http://x")?.notes == [] && Links.check("example.org")?.notes == [], "ordinary links: nothing to say")
+            ok(says("https://paypal.com@evil.example/x", "goes to evil.example") && says("http://10.0.0.1/", "number") && says("http://a.example", "not encrypted")
+               && says("https://paypal.com.login.example.ru", "the end of the name, example.ru") && says("https://xn--pple-43d.com", "alphabet") && says("https://аpple.com", "alphabet")
+               && says("https://bit.ly/x", "short link") && says("https://a.example:8081", "port, 8081") && says("https://a.example/get/Tool.EXE?x=1", "program")
+               && says("https:\\\\good.com@bad.example", "goes to bad.example") && says("javascript:alert(1)", "code"), "odd links are named")
+            ok(Links.check("hello there") == nil && Links.check("mailto:a@b.example") == nil, "not a link to a site")
+            let bl = Links.parse("# c\n0.0.0.0 bad.example # x\nworse.example\n127.0.0.1 localhost\nhttps://third.example/p\n")
+            ok(bl == ["bad.example", "worse.example", "third.example"] && Links.check("https://www.bad.example/", list: bl)?.listed == true
+               && Links.check("https://notbad.example/", list: bl)?.listed == false, "the list of bad sites, with their subdomains")
+            ok(FolderWatch.outermost("/a/b.app/Contents/x.app/y") == "/a/b.app" && FolderWatch.outermost("/a/b/c.sh") == "/a/b/c.sh", "a file in an app counts as the app")
+            shelfAndWatch(ok)
             ok(Security.quarantineAgent("0083;5f1c2d3e;Safari;UUID") == "Safari", "quarantine agent")
             if a.count > 2 {
                 let vol = a[2]
@@ -115,6 +127,60 @@ enum Selftest {
         default: return
         }
         exit(0)
+    }
+}
+
+extension Selftest {
+    /// putting aside, restoring and the watch, only with files made here in a throw-away folder
+    static func shelfAndWatch(_ ok: @escaping (Bool, String) -> Void) {
+        let box = (NSTemporaryDirectory() as NSString).resolvingSymlinksInPath + "/putz-guardtest-\(UUID().uuidString)", dl = box + "/downloads"
+        let was = Shelf.dir; Shelf.dir = box + "/quarantine"
+        defer { Shelf.dir = was; try? FileManager.default.removeItem(atPath: box) }
+        try? FileManager.default.createDirectory(atPath: dl, withIntermediateDirectories: true)
+        func make(_ p: String, _ text: String = "#!/bin/sh\necho test\n") { FileManager.default.createFile(atPath: p, contents: Data(text.utf8), attributes: [.posixPermissions: 0o755]) }
+        func wait(_ t: @escaping () async -> Void) {
+            let sem = DispatchSemaphore(value: 0)
+            Task { await t(); sem.signal() }
+            while sem.wait(timeout: .now()) == .timedOut { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        }
+        let f = dl + "/tool.sh", outside = box + "/outside.sh"
+        make(f); make(outside)
+        try? FileManager.default.createSymbolicLink(atPath: dl + "/link", withDestinationPath: outside)
+        wait {
+            let first = await Shelf.put(file: f, root: dl)
+            let h = Shelf.read()?.first
+            ok(first && !Files.exists(f) && h?.original == f && h.map { Files.exists($0.stored) && $0.stored.hasSuffix(".putaside") } == true, "a download put aside, its place written down")
+            guard let h else { return }
+            make(f, "another")
+            ok(!Shelf.restore(file: h) && (try? String(contentsOfFile: f, encoding: .utf8)) == "another", "restore never replaces a file that is there")
+            try? FileManager.default.removeItem(atPath: f)
+            ok(Shelf.restore(file: h) && (try? String(contentsOfFile: f, encoding: .utf8))?.contains("echo test") == true
+               && FileManager.default.isExecutableFile(atPath: f) && Shelf.read() == [], "restored as it was, the record gone")
+            let a = await Shelf.put(file: outside, root: dl), b = await Shelf.put(file: dl + "/../outside.sh", root: dl)
+            let c = await Shelf.put(file: dl, root: dl), l = await Shelf.put(file: dl + "/link", root: dl)
+            ok(!a && !b && !c && !l && Files.exists(outside) && Shelf.read() == [], "nothing outside downloads, not the folder itself, no links")
+            let failed = await Shelf.put(Quarantined(original: f, stored: Shelf.dir + "/x", label: "x", admin: false, date: Date())) { false }
+            ok(!failed && Shelf.read() == [], "a move that fails leaves no record")
+            try? Data("broken".utf8).write(to: Shelf.index)
+            let d = await Shelf.put(file: f, root: dl)
+            ok(!d && Files.exists(f) && (try? String(contentsOf: Shelf.index, encoding: .utf8)) == "broken", "an unreadable record: nothing moves, the record stays")
+        }
+        let old = try? JSONDecoder().decode(Quarantined.self, from: Data(#"{"original":"/a","stored":"/b","label":"l","admin":false,"date":0}"#.utf8))
+        ok(old != nil && old?.file == nil, "records of 1.6 still read")
+        var got: [String] = []
+        let w = FolderWatch([dl]) { got += $0 }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        make(dl + "/new.sh")
+        let end = Date().addingTimeInterval(10)
+        while !got.contains(where: { $0.hasSuffix("/downloads/new.sh") }) && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+        ok(w != nil && got.contains { $0.hasSuffix("/downloads/new.sh") }, "the watch sees a new file")
+        wait {
+            let still = await FolderWatch.settled(dl + "/new.sh"), gone = await FolderWatch.settled(dl + "/nothing.sh")
+            let s = Security.look(dl + "/new.sh", badSites: [])
+            ok(still && !gone && s?.ok == false, "a new unsigned script is worth a look (\(s?.text ?? "nothing"))")
+            make(dl + "/note.txt", "hi"); try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: dl + "/note.txt")
+            ok(Security.look(dl + "/note.txt", badSites: []) == nil, "a text file is not")
+        }
     }
 }
 
