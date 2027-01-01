@@ -1,6 +1,6 @@
 name: warteschleife
 
-# warteschleife (warteschleife/): a Mac app only (Swift).
+# warteschleife (warteschleife/): a Mac app only (Swift, with a helper in Rust).
 # A tag warteschleife-v1.0.0 publishes the release "warteschleife 1.0.0".
 on:
   push:
@@ -25,8 +25,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: sorting and shuffle checks (without the speed check, runners are uneven)
-        run: node --test --test-skip-pattern="fast enough" tests/core.test.mjs
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: 'aarch64-apple-darwin,x86_64-apple-darwin' }
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: warteschleife/werk }
+      - name: checks (without the speed check, runners are uneven)
+        run: node --test --test-skip-pattern="fast enough" tests/*.test.mjs
       - name: label checks (offline)
         run: swiftc -swift-version 5 -parse-as-library -wmo app/Sources/Labels.swift tests/labels.swift -o "$RUNNER_TEMP/labels" && "$RUNNER_TEMP/labels"
       - name: build

@@ -1,0 +1,38 @@
+[package]
+name = "rbl-link"
+version = "1.14.1"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "Link export: the library served to players over Pro DJ Link, as rekordbox serves it."
+
+
+[dependencies]
+# The player's side of the protocol, as chrisle/alphatheta-connect knows it:
+# interface discovery with MAC addresses, and the CDJ status packet, which
+# is how we learn which player has loaded which of our tracks.
+alphatheta-connect = { git = "https://github.com/chrisle/alphatheta-connect-rs", rev = "ed1c5b70cfc420ae3859461a12570bba8564567c", default-features = false }
+# The same crate alphatheta-connect lists interfaces with (and, on Apple
+# targets, the interface index the pin takes). `link-local` is on for every
+# target because Cargo unifies features: without it, if-addrs drops
+# 169.254.x.x IPv4 addresses on Windows, which is where a Pioneer USB LINK
+# adapter (XDJ-RX3) with no DHCP lease lives (#408).
+if-addrs = { version = "0.15", features = ["link-local"] }
+# The 240x240 medium artwork rekordbox builds when a track has no `_m`
+# file (#474); the same build rbl-db uses for the library's artwork sizes.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+parking_lot = "0.12"
+rbl-anlz = { path = "../rbl-anlz" }
+rbl-db = { path = "../rbl-db" }
+rbl-dbserver = { path = "../rbl-dbserver" }
+rbl-index = { path = "../rbl-index" }
+rbl-nfs = { path = "../rbl-nfs" }
+rbl-prolink = { path = "../rbl-prolink" }
+# `all` for the interface pins (`IP_BOUND_IF`, `SO_BINDTODEVICE`).
+socket2 = { version = "0.6", features = ["all"] }
+thiserror = "2"
+tracing = "0.1"
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+core-foundation = "0.10"
+system-configuration-sys = "0.6"
+

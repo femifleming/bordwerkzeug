@@ -1,21 +1,27 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>warteschleife</title>
-<link rel="stylesheet" href="css/look.css"><link rel="stylesheet" href="css/app.css"></head>
+<style>html { background: #0d0d0c; } body:has(#opening:not(.done)) > :not(#opening) { visibility: hidden !important; }</style><link rel="stylesheet" href="/css/look.css"><link rel="stylesheet" href="/css/app.css"></head>
 <body data-theme="dark">
-<header id="header"><div id="brand">warteschleife</div><nav id="tabs"></nav><div id="hstatus"><span id="h-note"></span><span id="h-work"></span><span id="h-pill"></span></div><div id="hline"></div></header>
+<div id="opening" role="status"><div class="o-in"><div class="o-name">warteschleife</div><div class="squares"></div><div class="o-steps"></div></div></div>
+<header id="header"><nav class="tabs" id="tabs-l"></nav><div id="brand">warteschleife</div><nav class="tabs" id="tabs-r"></nav><div id="hline"></div></header>
+<nav class="tabs" id="subs"></nav>
 <main id="main">
   <section class="page" id="pg-library"></section>
   <section class="page" id="pg-playlists"></section>
+  <section class="page" id="pg-radio"></section>
+  <section class="page" id="pg-discover"></section>
   <section class="page" id="pg-playing"></section>
   <section class="page" id="pg-visuals"><canvas id="canvas"></canvas><div id="vis-tabs"></div></section>
   <section class="page" id="pg-setup"></section>
 </main>
 <div id="deck">
-  <div id="d-art"></div><div id="d-song"><div id="d-title"></div><div id="d-artist"></div></div>
-  <div id="d-mid"><div id="d-keys"></div><div id="d-bar" role="slider" aria-label="place in the song" tabindex="0"></div></div>
-  <div id="d-right"><div class="vu"><i id="vu-l"></i></div><div class="vu"><i id="vu-r"></i></div><div id="d-vol" role="slider" aria-label="volume" tabindex="0"></div></div>
+  <div class="d-end" id="d-end-l"><div class="vu"><canvas id="vu-l"></canvas></div><div class="vol" id="d-vol" role="slider" aria-label="volume" aria-valuemin="0" aria-valuemax="100" tabindex="0"></div></div>
+  <div id="d-artist"></div><div id="d-art"></div><div id="d-title"></div>
+  <div class="d-end" id="d-end-r"><div class="vu"><canvas id="vu-r"></canvas></div><div class="vol" id="d-vol2" aria-hidden="true"></div></div>
+  <div id="d-row"><span id="d-t0"></span><div class="d-keys" id="d-keys-l"></div><div class="d-keys" id="d-keys-m"></div><div class="d-keys" id="d-keys-r"></div><span id="d-t1"></span></div>
+  <div id="d-bar" role="slider" aria-label="place in the song" aria-valuemin="0" aria-valuemax="100" tabindex="0"><i></i><b></b><b></b></div>
 </div>
 <footer id="footer"><span id="f-left"></span><span id="f-mid"></span><span id="f-right"></span></footer>
 <div id="menu"></div><div id="layer"></div>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="/js/app.js"></script>
 </body></html>

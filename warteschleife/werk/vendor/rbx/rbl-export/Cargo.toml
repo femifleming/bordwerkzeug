@@ -1,0 +1,31 @@
+[package]
+name = "rbl-export"
+version = "1.14.1"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "Writes rekordbox-compatible USB exports."
+
+
+[dependencies]
+rusqlite = { version = "0.40", features = ["bundled-sqlcipher-vendored-openssl"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+blake3 = "1"
+fs2 = "0.4"
+unicode-normalization = "0.1"
+rbl-audio = { path = "../rbl-audio" }
+tempfile = "3"
+rbl-core = { path = "../rbl-core" }
+rbl-pdb = { path = "../rbl-pdb" }
+rbl-onelibrary = { path = "../rbl-onelibrary" }
+rbl-anlz = { path = "../rbl-anlz" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+thiserror = "2"
+tracing = "0.1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl"] }
+
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rustix = { version = "1", features = ["fs"] }

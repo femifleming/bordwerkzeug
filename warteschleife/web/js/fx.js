@@ -104,25 +104,6 @@ export function pop(node, { ms = 220 } = {}) {
   if (!motion()) return;
   for (const n of many(node)) n.animate([{ opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1 }], { duration: ms, easing: 'ease-out' });
 }
-// the area is uncovered block by block, each block one module wide, left to right
-let wipes = new WeakMap();
-export function blockwipe(node, { ms = 260 } = {}) {
-  const old = node && wipes.get(node);
-  if (old) old.remove();
-  if (!motion() || !node) return;
-  const r = node.getBoundingClientRect();
-  if (!r.width || !r.height) return;
-  const w = el('div.wipe', { 'aria-hidden': 'true', style: `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px` });
-  const n = Math.ceil(r.width / 102);
-  for (let i = 0; i < n; i++) {
-    const b = el('i');
-    w.append(b);
-    b.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1, delay: (i / n) * ms, fill: 'both', easing: 'steps(1, end)' });
-  }
-  document.body.append(w);
-  wipes.set(node, w);
-  setTimeout(() => w.remove(), ms + 40);
-}
 // a figure runs up (or down) to its value
 export function countTo(node, n, { ms = 500, from = 0, format = spaced } = {}) {
   cancelAnimationFrame(node._count || 0);

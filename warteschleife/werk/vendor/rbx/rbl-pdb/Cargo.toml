@@ -1,0 +1,11 @@
+[package]
+name = "rbl-pdb"
+version = "1.14.1"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "Reader for the DeviceSQL database rekordbox writes to USB media."
+
+
+[dependencies]
+thiserror = "2"
+tracing = "0.1"

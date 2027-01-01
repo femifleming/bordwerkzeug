@@ -4,24 +4,34 @@ import iTunesLibrary
 
 struct Song {
     let id: String, title: String, artist: String, album: String, albumArtist: String, genre: String, path: String
-    let year: Int, bpm: Int, ms: Int, added: Int, plays: Int
+    let year: Int, bpm: Int, ms: Int, added: Int, plays: Int, last: Int, skips: Int
     var json: [String: Any] {
-        ["id": id, "t": title, "a": artist, "al": album, "aa": albumArtist, "g": genre, "y": year, "b": bpm, "ms": ms, "ad": added, "p": plays]
+        ["id": id, "t": title, "a": artist, "al": album, "aa": albumArtist, "g": genre, "y": year, "b": bpm, "ms": ms, "ad": added, "p": plays, "lp": last, "sk": skips, "path": path]
     }
 }
 
 enum Library {
     static let audio: Set<String> = ["mp3", "m4a", "wav", "aif", "aiff", "flac"]
 
-    static func read() throws -> (songs: [Song], playlists: [[String: Any]]) {
-        let lib = try ITLibrary(apiVersion: "1.1")
+    /// by persistent id; read and used on the same queue
+    private static var held: ITLibrary?   // without it the items answer, but their artwork is nil
+    private static var items: [String: ITLibMediaItem] = [:]
+    static func artwork(_ id: String) -> Data? { items[id]?.artwork?.imageData }
+
+    /// Music takes 4 s to say where 20,000 songs are. `places` holds what it said last time, used while the file is still there;
+    /// `check` asks again afterwards. `told` hears how many songs are read.
+    static func read(_ places: [String: String] = [:], _ told: (Int) -> Void = { _ in }) throws -> (songs: [Song], playlists: [[String: Any]]) {
+        let lib = try ITLibrary(apiVersion: "1.1"); held = lib
         let hex = { (n: NSNumber) in String(format: "%016llX", n.uint64Value) }
-        var songs: [Song] = []
+        var songs: [Song] = []; items = [:]
         for m in lib.allMediaItems where m.mediaKind == .kindSong {
-            guard let u = m.location, u.isFileURL, audio.contains(u.pathExtension.lowercased()) else { continue }
-            songs.append(Song(id: hex(m.persistentID), title: m.title, artist: m.artist?.name ?? "", album: m.album.title ?? "",
+            let id = hex(m.persistentID), was = places[id]
+            guard let u = was.flatMap({ FileManager.default.fileExists(atPath: $0) ? URL(fileURLWithPath: $0) : nil }) ?? m.location, u.isFileURL, audio.contains(u.pathExtension.lowercased()) else { continue }
+            items[id] = m; if songs.count % 500 == 499 { told(songs.count + 1) }
+            songs.append(Song(id: id, title: m.title, artist: m.artist?.name ?? "", album: m.album.title ?? "",
                               albumArtist: m.album.albumArtist ?? "", genre: m.genre, path: u.path, year: m.year,
-                              bpm: m.beatsPerMinute, ms: m.totalTime, added: Int(m.addedDate?.timeIntervalSince1970 ?? 0), plays: m.playCount))
+                              bpm: m.beatsPerMinute, ms: m.totalTime, added: Int(m.addedDate?.timeIntervalSince1970 ?? 0), plays: m.playCount,
+                              last: Int(m.lastPlayedDate?.timeIntervalSince1970 ?? 0), skips: m.skipCount))
         }
         let known = Set(songs.map(\.id))
         let lists: [[String: Any]] = lib.allPlaylists.compactMap { p in
@@ -30,6 +40,10 @@ enum Library {
             return ids.isEmpty ? nil : ["id": hex(p.persistentID), "name": p.name, "ids": ids]
         }
         return (songs, lists)
+    }
+    /// where Music says these songs are now, for those that are somewhere else than thought
+    static func moved(_ songs: ArraySlice<Song>) -> [String: String] {
+        songs.reduce(into: [:]) { r, s in if let p = items[s.id]?.location?.path, p != s.path { r[s.id] = p } }
     }
 }
 

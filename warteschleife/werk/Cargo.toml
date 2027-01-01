@@ -1,0 +1,28 @@
+[package]
+name = "werk"
+version = "2.9.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+[workspace]
+exclude = ["vendor"]
+members = ["grund", "stamm", "lade"]
+
+[dependencies]
+grund = { path = "grund" }
+stamm = { path = "stamm", features = ["dj"] }
+lade = { path = "lade" }
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["io"] }
+serde_json = "1"
+anyhow = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json", "gzip"] }
+futures-util = "0.3"
+getrandom = "0.3"
+lofty = "0.22"
+
+[profile.release]
+strip = true
+[profile.dev.package."*"]
+opt-level = 2

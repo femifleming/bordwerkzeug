@@ -1,0 +1,10 @@
+/* the pictures fill the page; the controls slide in under them and the picture makes room (--k) */
+#pg-visuals { display: none; } #pg-visuals.on { display: block; overflow: hidden; }
+#canvas, #vis-html { position: absolute; inset: 0; width: 100%; height: 100%; transform: scale(var(--k, 1)); transform-origin: 50% 0; transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); }
+#vis-html:empty { display: none; }
+#pg-visuals #vis-tabs { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 3px; padding: 6px 12px; background: var(--c); transition: opacity 0.45s, transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); }
+#pg-visuals.rest #vis-tabs { opacity: 0; transform: translateY(100%); pointer-events: none; } #pg-visuals.rest, #pg-visuals.rest * { cursor: none; }
+#vis-tabs :is(.vg, .vp, .vm) { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; } #vis-tabs .tab { padding: 4px 9px; white-space: nowrap; }
+#vis-tabs .vg .tab.on { background: var(--ink); color: var(--c); } #vis-tabs .tab.fav:not(.on) { box-shadow: inset 0 -1px 0 var(--orange); }
+#vis-tabs .vl { display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; align-items: center; } #vis-tabs .vl > div { display: flex; gap: 2px; justify-content: flex-start; } #vis-tabs .vl > div:last-child { justify-content: flex-end; }
+#vis-tabs .hint { padding: 4px 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; } #vis-tabs .hint.on { background: var(--orange); color: var(--on-orange); }

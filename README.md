@@ -11,7 +11,7 @@ Luftlinie (three flat fields, ink type, one orange; Inter and IBM Plex Mono); th
 | [`putz/`](putz) | a cleaner: caches, leftovers, duplicates, startup items (Mac; Windows and Linux in `putz/cross`) | Swift / SwiftUI; C++ / JUCE |
 | [`tongval/`](tongval) | a Dutch course that speaks, A0 to B1 | Swift + WKWebView |
 | [`wirewood/`](wirewood) | learning to code for sound, hardware and small languages (Mac; Windows and Linux in `wirewood/desktop`) | Swift + WKWebView; Rust / Tauri |
-| [`warteschleife/`](warteschleife) | music player that sorts the Music library by bpm, genre, label and vibe, and sends playlists back to it (Mac only) | Swift + WKWebView |
+| [`warteschleife/`](warteschleife) | music player that sorts the Music library by bpm, genre, label and vibe, sends playlists back to it, and plays radio (Mac only) | Swift + WKWebView, Rust |
 | [`kit/`](kit) | the look: brief, fonts, reference screenshots | |
 
 Each app builds on its own from its folder (see its README): no shared build, no shared code beyond the fonts.

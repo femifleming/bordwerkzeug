@@ -1,0 +1,43 @@
+/* films, downloads and discs: a column on each side, the work in the middle, mirrored */
+#pg-films.on, #pg-discs.on, #pg-downloads.on { display: flex; }
+#pg-films .side, #pg-discs .side, #pg-downloads .side { width: 232px; }
+.fl-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fl-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--fc); container-type: size; }
+.fl-box { position: relative; overflow: hidden; flex: none; } .fl-box video { position: absolute; object-fit: fill; pointer-events: auto; }
+.fl-box > div { position: absolute; inset: 0; pointer-events: none; }
+.fl-stage.none .fl-box { display: none; }
+.fl-empty, .fl-busy { position: absolute; left: 0; right: 0; text-align: center; font: 400 12px var(--mono); color: var(--dimink); pointer-events: none; display: none; }
+.fl-stage.none .fl-empty, .fl-stage.busy .fl-busy { display: block; } .fl-busy { color: var(--ink); }
+.fl-lines { position: absolute; left: 6%; right: 6%; text-align: center; pointer-events: none; font: 500 calc(5cqh * var(--sz, 1))/1.3 var(--sf); color: var(--sc); text-shadow: var(--se); }
+.fl-lines span { background: var(--sb); padding: 0 0.3em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.fl-bar { flex: none; background: var(--fa); padding: 4px 10px 6px; }
+.fl-name { text-align: center; font: 400 12px var(--mono); color: var(--dimink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; }
+.fl-time { display: grid; grid-template-columns: 8ch 1fr 8ch; gap: 10px; align-items: center; font: 400 11px var(--mono); } .fl-time span:first-child { text-align: right; }
+.fl-seek { position: relative; height: 12px; background: var(--fc); } .fl-seek i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--orange); width: 0; } .fl-seek b { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink); }
+.fl-keys { display: flex; justify-content: center; gap: 2px; padding-top: 4px; } .fl-keys button { font: 400 12px var(--mono); width: 100px; padding: 5px 0; text-align: center; white-space: nowrap; overflow: hidden; } .fl-keys button:hover { background: var(--orange); color: var(--on-orange); }
+.fl-keys button:nth-child(4) { background: var(--ink); color: var(--c); }
+.fl-info { position: absolute; inset: 8% 12%; overflow-y: auto; background: var(--fa); z-index: 3; padding: 8px; backdrop-filter: blur(8px); } .fl-info .row > .v { max-width: 80%; white-space: normal; }
+.fl-ask { position: absolute; left: 15%; right: 15%; top: 35%; z-index: 4; background: var(--fa); padding: 0 8px 10px; backdrop-filter: blur(8px); text-align: center; }
+.fl-ask .cap { cursor: grab; position: relative; user-select: none; }
+.fl-x { position: absolute; right: 0; top: 0; background: none; color: var(--ink); font: 400 14px var(--mono); padding: 2px 6px; cursor: pointer; }
+.fl-ask input, .fl-in { width: 100%; font: 400 13px var(--mono); background: var(--fc); color: var(--ink); text-align: center; padding: 6px; }
+.fl-slide { display: grid; grid-template-columns: 1fr 10ch; align-items: center; gap: 8px; padding: 0 8px; font: 400 12px var(--mono); min-height: 24px; } .fl-slide span { text-align: right; }
+
+body.full :is(#pg-films .side, #pg-films .fl-bar) { display: none; }
+body.full #pg-films.moving .fl-bar { display: block; position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; }
+body.full #pg-films .fl-stage { background: #000; } body.full #pg-films:not(.moving) .fl-stage.playing { cursor: none; }
+.dl-extra { flex: none; max-height: 55%; display: flex; flex-direction: column; min-height: 0; text-align: center; } .dl-files, .dl-found { overflow-y: auto; min-height: 0; flex: 1; } .dl-found { height: 320px; text-align: left; }
+.dl-pick { display: flex; justify-content: center; gap: 2px; padding: 5px; } .dl-pick button { font: 400 12px var(--mono); padding: 5px 14px; background: var(--fb); } .dl-pick button:hover { background: var(--orange); color: var(--on-orange); }
+.dl-table { flex: 1; min-height: 0; overflow: auto; } .fl-note { text-align: center; font: 400 12px var(--mono); color: var(--dimink); padding: 6px; }
+.fl-discs { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12%; text-align: center; } .fl-title { margin-bottom: 12px; }
+.fl-track { display: grid; grid-template-columns: 24px 1fr 8ch; gap: 8px; align-items: center; margin-top: 2px; font: 400 12px var(--mono); }
+.fl-queue { flex: none; max-height: 30%; overflow-y: auto; }
+/* the film collection */
+#pg-filmlib.on { display: flex; } #pg-filmlib .side { width: 232px; }
+.fb-grid { flex: 1; min-width: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 10px; padding: 10px; align-content: start; } .fb-grid .empty { grid-column: 1 / -1; padding-top: 30vh; text-align: center; white-space: pre-line; }
+.fb-tile { display: flex; flex-direction: column; text-align: center; min-width: 0; } .fb-tile:hover .fb-face, .fb-tile:focus-visible .fb-face { outline: 2px solid var(--orange); }
+.fb-face { position: relative; aspect-ratio: 2 / 3; background: var(--fb); display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; } .fb-face b { font: 500 15px var(--sans); padding: 10px; overflow-wrap: anywhere; } .fb-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fb-t { font: 500 12px var(--sans); padding-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fb-y { font: 400 11px var(--mono); color: var(--dimink); min-height: 1.4em; }
+.fb-one { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(140px, 260px) 1fr; gap: 20px; } .fb-one > div:first-child { align-self: start; } .fb-one h2 { font: 500 26px var(--sans); margin: 0 0 4px; } .fb-one p { font: 400 13px/1.55 var(--sans); max-width: 70ch; margin: 0 0 12px; }
+.fb-keys, .fb-tags { display: flex; flex-wrap: wrap; gap: 2px; margin-bottom: 12px; } .fb-keys button, .fb-tags button { font: 400 12px var(--mono); padding: 5px 12px; background: var(--fb); } .fb-keys button:first-child { background: var(--orange); color: var(--c); } .fb-tags button { padding: 3px 8px; } .fb-tags button:hover { background: var(--orange); color: var(--c); } .fb-tags span { width: 7ch; font: 400 12px var(--mono); color: var(--dimink); padding: 3px 0; }
+.fb-again { margin-top: 24px; font: 400 11px var(--mono); color: var(--dimink); max-width: 420px; } .fb-again input { margin-top: 4px; }

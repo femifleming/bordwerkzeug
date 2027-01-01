@@ -1,0 +1,14 @@
+[package]
+name = "rbl-anlz"
+version = "1.14.1"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "Reader for rekordbox ANLZ analysis files (.DAT/.EXT/.2EX)."
+
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+rbl-core = { path = "../rbl-core" }
+thiserror = "2"
+tracing = "0.1"
+

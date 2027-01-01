@@ -1,0 +1,17 @@
+const V=await import('/js/visuals.js'), gl=await import('/js/gl.js');const key=k=>dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true}));
+A.playList(S.songs.filter(x=>x.ms>120000).slice(400,410).map(x=>x.id),'t');await w(1200);await ask('seek',{t:60});await w(500);
+Object.assign(D.set.visuals,{tour:'off',morph:false,favs:[],way:'by itself',partners:'all'});D.set.palette='alchemy';await go('visuals');const P=await import('/js/pg-visuals.js'),v=P.engine();
+await step('groups',()=>$$('.vg .tab').map(t=>t.textContent).join('|'));
+click('.vg .tab','alchemy');click('.vp .tab','cover glass');await w(1800);out.song=v.song?.t;await pic('u1');
+await step('keys',async()=>{const a=D.set.visual;key('ArrowRight');const b=D.set.visual;key('ArrowLeft');const c=D.set.visual;key('ArrowDown');const d=D.set.visual;key('ArrowUp');return [a,b,c,d,D.set.visual];});
+await step('heart',()=>{click('.vl .tab','♥');click('.vg .tab','favourites');return $$('.vp .tab').map(t=>t.textContent);});
+click('.vg .tab','zoom');click('.vp .tab','pearls');key('m');await w(2500);await step('morph',()=>v.pair);
+v.M.x=.5;await pic('u2');
+await step('swap',async()=>{const p=v.pair;v.M.x=.99;v.M.end=true;await w(600);return [p,v.pair];});key('m');
+await step('full',async()=>{key('f');await w(3600);const r=[document.body.className,$('#canvas').clientHeight,innerHeight];await pic('u3');key('Escape');await w(200);return [...r,document.body.className];});
+await step('html',async()=>{const log=[];const d=()=>{};d.enter=h=>{log.push('in');h.append(document.createElement('i'));};d.leave=()=>{log.push('out');$('#vis-html').textContent='';};V.register('htmltest','x',d,'test');D.set.visual='htmltest';P.draw();await go('library');await go('visuals');D.set.visual='pearls';P.draw();log.push(V.canMix('htmltest'));return log;});
+await step('lost',async()=>{gl.lose();await w(300);const a=errs.length;gl.lose(true);await w(700);const d=v.ctx.getImageData(300,300,200,200).data;let n=0;for(let i=0;i<d.length;i+=4)n+=d[i]+d[i+1]+d[i+2];return {lit:n>1000,new:errs.length-a};});
+await step('tour',async()=>{Object.assign(D.set.visuals,{tour:'group',every:1});P.draw();const a=D.set.visual;await w(7500);const b=D.set.visual;D.set.visuals.tour='off';return [a,b];});
+await step('outside',async()=>{const l=await Promise.race([snd.live.list(),w(1500)]);snd.live.on=true;snd.live.name='test input';snd.live.stream={getTracks:()=>[]};P.draw();const t=$$('.vm').map(x=>x.textContent);await pic('u4');click('.vm .tab','stop');return [l?.length,t,snd.live.on];});
+await step('hits',async()=>{let n=0,k=0,a=0,s=[];for(;k<250;k++){if(v.hit>a+.05)n++;a=v.hit;s.push(v.level);await w(16);}return {per10s:n*2.5,low:v.low,max:Math.max(...s),min:Math.min(...s)};});
+out.errs2=errs.filter(e=>!/Importing|clip/.test(e));errs.length=0;

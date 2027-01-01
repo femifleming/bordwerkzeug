@@ -1,20 +1,41 @@
+import { shader, kit } from './gl.js';
 // canvas visualizers. The canvas must get its size from CSS; the backing store follows it times devicePixelRatio.
-export const VISUALS = ['spectrogram', 'bars', 'meters', 'scope', 'tunnel', 'board', 'ridges', 'flow'];
+export const VISUALS = ['spectrogram', 'bars', 'tunnel', 'board', 'ridges', 'flow',
+  'alchemy', 'battery', 'ambience', 'plenoptic', 'spikes', 'particles', 'kaleidoscope'];
 
 const INFO = {
   spectrogram: 'a scrolling waterfall of pitch over time, with the live spectrum at its edge.',
   bars: 'ninety-six columns of square cells with falling peak caps and a dim reflection.',
-  meters: 'stereo level, peak hold, clipping, stereo correlation and the last minute of loudness.',
-  scope: 'the left and right waveforms beside a vectorscope that shows the stereo width.',
   tunnel: 'rectangles born in the centre carry the spectrum outwards.',
   board: 'a departure board whose flaps grow denser with the energy of each band.',
   ridges: 'the recent spectrum stacked line behind line.',
   flow: 'a field of squares that breathes with the bands and ripples on the beat.',
+  alchemy: 'the waveform bent into rosettes that leave a trail as they grow.',
+  battery: 'rings charged by the bands, stirred towards the middle line from both sides.',
+  ambience: 'slow veils, one for each part of the spectrum, above and below the horizon.',
+  plenoptic: 'every band is a ray from the centre, and older rays keep flying outwards.',
+  spikes: 'a star whose points are the loudest bands.',
+  particles: 'sparks thrown up by the bass, falling the same way on both sides.',
+  kaleidoscope: 'twelve mirrored sectors of the same moving shapes.',
 };
 
-const BG = '#0d0d0c', FB = '#1a1917', FA = '#252321', INK = '#e9e5dc', DIM = '#716c66', ORANGE = '#f2a71d', RED = '#e5484d';
-const HAIR = 'rgba(233,229,220,.13)';
-const HUES = ['#a95a49', '#c4813d', '#c2a24d', '#7e9266', '#5b8787', '#7b7f9d'];
+// ground, two raised grounds, quiet text, accent, text; then one hue per sixth of the spectrum if the bands are told apart by colour
+const GROUND = ['#0d0d0c', '#1a1917', '#252321', '#716c66', '#f2a71d', '#e9e5dc'];
+const COLOURS = {
+  orange: GROUND, signal: [...GROUND, ['#a95a49', '#c4813d', '#c2a24d', '#7e9266', '#5b8787', '#7b7f9d']],
+  ember: ['#0f0807', '#20100d', '#3a1712', '#8f6a5e', '#ee5a2a', '#ffe3bd'], ocean: ['#060c12', '#0e1a24', '#12303f', '#5f7f8f', '#2fb3c9', '#e2f6f2'],
+  neon: ['#0a0812', '#17132a', '#241d42', '#7d74a3', '#ff4fa3', '#f4f0ff', ['#ff3f7f', '#ff8a3c', '#e8e04a', '#3fe08a', '#39b8ff', '#a66bff']],
+  ice: ['#0b0e12', '#171c23', '#242d38', '#74808f', '#a9cdf2', '#ffffff'], forest: ['#090d09', '#141c14', '#1f3021', '#6d8168', '#8fc25a', '#eff3d8'],
+  spectrum: ['#08070c', '#14121f', '#221d38', '#7a7396', '#ff8a3c', '#fff6ec', ['#e0245e', '#ff6b2c', '#ffc62e', '#22c58b', '#1e9bff', '#8a4dff']],
+  patina: ['#0a0907', '#1d150f', '#3a2a20', '#7d6a55', '#a7a583', '#e6e3c4', ['#3b2418', '#6d5a3c', '#8d8a5e', '#b08a86', '#86a19a', '#c9c39a']],
+  alchemy: ['#050812', '#0c1530', '#17275a', '#6b7fa8', '#37d6c8', '#f3fbff', ['#2440d8', '#1f8fff', '#22d6c9', '#5fe08a', '#d9c34a', '#c04be0']],
+  oil: ['#0a080c', '#1b1420', '#33223a', '#86738a', '#d6a24a', '#fff3dc', ['#3b1f6e', '#8c2a7c', '#d8495a', '#e8a13c', '#6fae6a', '#1f7f8c']],
+  dusk: ['#0a0710', '#1c1026', '#38194a', '#8f6f93', '#ff7a59', '#ffeadb', ['#4a1e78', '#a02c86', '#e8456b', '#ff7a4d', '#ffb45c', '#6f7fe0']],
+  mono: ['#0c0c0c', '#1a1a1a', '#272727', '#767676', '#c4c4c4', '#ffffff'],
+};
+export const PALETTES = Object.keys(COLOURS);
+let [BG, FB, FA, DIM, ORANGE, INK, HUES] = GROUND;
+const RED = '#e5484d', HAIR = 'rgba(233,229,220,.13)';
 const FREQS = [[50, '50'], [100, '100'], [200, '200'], [500, '500'], [1000, '1k'], [2000, '2k'], [5000, '5k'], [10000, '10k']];
 const fpos = hz => Math.log(hz / 30) / Math.log(16000 / 30);
 
@@ -27,11 +48,13 @@ function ramp(stops, e) {
   const [a, ca] = stops[i - 1], [b, cb] = stops[i];
   return mix(ca, cb, clamp((e - a) / (b - a)));
 }
-// table[hue 0..5][level 0..31]; in 'orange' every hue row is the same ramp.
+// table[hue 0..5][level 0..31]; without hues every row is the same ramp.
+// shortcut: the colours belong to the module, so two pictures on one page share a palette; move them into the class when that has to differ
 function makeTable(name) {
-  return HUES.map(h => {
+  [BG, FB, FA, DIM, ORANGE, INK, HUES] = COLOURS[name];
+  return (HUES || Array(6).fill(ORANGE)).map(h => {
     const hue = rgb(h), bg = rgb(BG);
-    const stops = name === 'signal'
+    const stops = HUES
       ? [[0, bg], [.18, rgb(FA)], [.55, mix(bg, hue, .7)], [.82, hue], [1, mix(hue, rgb(INK), .65)]]
       : [[0, bg], [.18, rgb(FA)], [.42, rgb(DIM)], [.72, rgb(ORANGE)], [1, rgb(INK)]];
     return Array.from({ length: 32 }, (_, i) => {
@@ -41,12 +64,15 @@ function makeTable(name) {
   });
 }
 
+const mixHex = (a, b) => mix(rgb(a), rgb(b), .5);
 function canvas(w, h) {
   const c = document.createElement('canvas');
   c.width = Math.max(1, w); c.height = Math.max(1, h);
   return [c, c.getContext('2d')];
 }
 
+/** bass to 150 Hz, low mids to 800, high mids to 4000, highs: of the 96 bands. KICKS: how fast a kick falls, the least time between two */
+const FOUR = [[0, 24], [24, 50], [50, 75], [75, 96]], KICKS = [[.16, .24], [.14, .18], [.1, .14], [.06, .09]], EXACT = new Set(['spectrogram', 'bars']);
 export class Visuals {
   constructor(el) {
     this.el = el;
@@ -59,6 +85,7 @@ export class Visuals {
     this.wl = new Float32Array(256); this.wr = new Float32Array(256);
     this.l = this.r = this.pl = this.pr = -60;
     this.beat = this.t = this.quiet = 0;
+    this.low = this.mid = this.high = this.level = this.hit = 0; this.top = [.3, .3, .3, .3, .4]; this.floor = [0, 0, 0, 0, 0]; this.was = new Float32Array(96); this.flux = .02; this.gap = 9; this.four = [0, 0, 0, 0]; this.kick = [0, 0, 0, 0]; this.walk = [0, 0, 0, 0]; this.rise = [.02, .02, .02, .02]; this.since = [9, 9, 9, 9]; this.morph = { on: false, way: 'by itself', length: 20, pool: null }; this.M = null; this.song = null; this.host = null;
     this.frame = null; this.fedAt = -1e9; this.last = 0; this.raf = 0; this.running = false;
     this.tick = this.tick.bind(this);
     this.ro = new ResizeObserver(() => this.resize());
@@ -67,9 +94,11 @@ export class Visuals {
     document.fonts?.load('10px Plex').then(() => this.redraw(), () => {});
   }
 
-  set(name) { if (VISUALS.includes(name)) { this.name = name; this.redraw(); } }
-  palette(name) { this.pal = name === 'signal' ? 'signal' : 'orange'; this.table = makeTable(this.pal); this.redraw(); }
-  calm(on) { this.isCalm = !!on; this.redraw(); }
+  set(name) { if (!DRAW[name]) name = VISUALS[0]; if (name === this.name && this.s && this.shown === name) return; this.name = name; this.M = null; this.enter(); this.redraw(); }
+  /** a picture may bring HTML of its own: draw.enter(host) when it is shown, draw.leave() when it goes */
+  enter(on = true) { const next = on && this.running ? this.name : null; if (next === this.shown) return; if (this.shown) try { DRAW[this.shown]?.leave?.(); } catch (e) { console.error(e); } this.shown = next; if (next && this.host) try { DRAW[next].enter?.(this.host); } catch (e) { console.error(e); } }
+  palette(name) { name = COLOURS[name] ? name : 'orange'; if (name === this.pal && this.dressed) return; this.pal = name; this.dressed = true; this.table = makeTable(this.pal); this.redraw(); }
+  calm(on) { if (this.isCalm === !!on) return; this.isCalm = !!on; this.redraw(); }
   info(name) { return INFO[name] || ''; }
 
   feed(f) {
@@ -77,8 +106,8 @@ export class Visuals {
     this.fedAt = performance.now();
     if (f.l > -59 || f.r > -59 || f.bands.some(x => x > 5)) this.wake();
   }
-  start() { this.running = true; this.wake(); }
-  stop() { this.running = false; cancelAnimationFrame(this.raf); this.raf = 0; }
+  start() { this.running = true; this.enter(); this.wake(); }
+  stop() { this.running = false; this.enter(false); cancelAnimationFrame(this.raf); this.raf = 0; }
   destroy() { this.stop(); this.ro.disconnect(); }
 
   wake() {
@@ -87,7 +116,7 @@ export class Visuals {
   }
   // forget the picture's own state (caches, trails) and paint once, even while stopped or at rest.
   redraw() {
-    this.s = {};
+    this.s = {}; this.M = null; this.bad = '';
     this.paint(0);
     this.wake();
   }
@@ -126,17 +155,65 @@ export class Visuals {
       this.wr[i] += ((f ? f.wr[i] / 127 : 0) - this.wr[i]) * w;
     }
     if (f) { this.beat = f.beat; this.t = f.t; }
+    this.hear(dt, f);
   }
+
+  // four bands, each by itself: four (0..1 against its own loudest of the last half minute), kick (1 when that band alone gains energy, then falls), walk (time that only
+  // passes while the band sounds). low, mid, high, level and hit are made of these; hit is the bass, and any band when there has been no bass drum for three seconds
+  hear(dt, f) {
+    const of = (a, b) => { let n = 0; for (let i = a; i < b; i++) n += this.b[i]; return n / (b - a); }, now = [...FOUR.map(([a, b]) => of(a, b)), of(0, 96)];
+    now.forEach((x, i) => { this.top[i] = Math.max(x, .22, this.top[i] * Math.exp(-dt / 25)); this.floor[i] = Math.min(x, this.floor[i] + (x - this.floor[i]) * dt / 6); });
+    // loud music hardly moves on a dB scale, so most of the value is where it stands between its own quiet and loud
+    const y = now.map((x, i) => { const t = this.top[i], f = this.floor[i]; return clamp(x / t * .35 + (x - f) / Math.max(.12, t - f) * .65 * Math.min(1, x * 5)); });
+    for (let i = 0; i < 4; i++) { this.four[i] = y[i]; this.kick[i] *= Math.exp(-dt / KICKS[i][0]); this.since[i] += dt; this.walk[i] = (this.walk[i] + dt * y[i] * (this.isCalm ? .3 : 1)) % 4000; }
+    this.low = y[0]; this.mid = (y[1] + y[2]) / 2; this.high = y[3]; this.level = y[4];
+    this.hit *= Math.exp(-dt / .12); if (!f) return;
+    const up = FOUR.map(([a, b]) => { let n = 0; for (let i = a; i < b; i++) { const x = f.bands[i] / 255; n += Math.max(0, x - this.was[i]); this.was[i] = x; } return n / (b - a); }); if (!up.some((n) => n)) return;   // the same reading as last time
+    up.forEach((n, i) => {
+      if (n > this.rise[i] * 2.8 + .03 && this.since[i] > KICKS[i][1]) { const k = clamp(.5 + (n - this.rise[i] * 2.8) * 4); this.kick[i] = Math.max(this.kick[i], k); if (!i || this.since[0] > 3) this.hit = Math.max(this.hit, k); this.since[i] = 0; }
+      this.rise[i] += (n - this.rise[i]) * .06;
+    });
+  }
+  /** the palette as 256 pixels, dark to light, for the shaders */
+  strip() {
+    const stops = (HUES ? [BG, FA, ...HUES, INK] : [BG, FA, DIM, ORANGE, mixHex(ORANGE, INK), INK]).map((c) => typeof c === 'string' ? rgb(c) : c), out = new Uint8Array(1024).fill(255), n = stops.length - 1;
+    for (let i = 0; i < 256; i++) { const x = i / 255 * n, k = Math.min(n - 1, x | 0); mix(stops[k], stops[k + 1], x - k).forEach((c, j) => { out[i * 4 + j] = c; }); } return out;
+  }
+  /** two pictures at once, each on its own canvas, put together by MERGE. Every way shows only the first at 0 and only the second at 1,
+   *  so nothing jumps when the way or the partner changes; it lingers in between and waits for a hit to finish. */
+  merge(dt) {
+    const o = this.morph, all = (o.pool?.length ? o.pool : everything()).filter(mixes), any = (not) => { const l = all.filter((n) => !not.includes(n)); return l.length ? l[Math.random() * l.length | 0] : VISUALS.find((n) => mixes(n) && !not.includes(n)); };
+    const k = Math.min(1, 1000 / this.w), W = Math.max(2, Math.round(this.w * k)), H = Math.max(2, Math.round(this.h * k)), side = (name) => { const [c, g] = canvas(W, H), v = Object.create(this); return Object.assign(v, { direct: !!DRAW[name].error, tex: null, el: c, ctx: g, w: W, h: H, d: this.d * k, name, s: {} }); };
+    let m = this.M; if (!m || m.w !== W || m.h !== H) m = this.M = { w: W, h: H, a: side(mixes(this.name) ? this.name : any([])), x: 0, s: {}, n: 0 };
+    const way = () => WAYS.includes(o.way) ? o.way : ((l) => l[Math.random() * l.length | 0])(WAYS.filter((w) => w !== m.way && !PLAIN.includes(w)));
+    if (!m.b) { m.b = side(any([m.a.name])); m.way = way(); this.onmorph?.(); }
+    // the first and last fifth pass quickly, the middle slowly
+    const go = dt / Math.max(4, o.length), wait = m.x >= .8 && !m.end; if (wait) { m.n += dt; if (this.hit > .7 || m.n > 5) m.end = true; } else m.x += m.end ? dt / 1.6 * .2 : m.x < .2 ? dt / 2 * .2 : go * .6;
+    if (this.isCalm) m.x = Math.min(m.x, .8);
+    if (m.x >= 1) { m.a = m.b; m.a.shown = false; m.b = side(any([m.a.name])); m.x = m.n = 0; m.end = false; m.way = way(); this.onmorph?.(); }
+    const x = m.x < .2 ? m.x * 1.75 : m.x < .8 ? .35 + (m.x - .2) * .5 : .65 + (m.x - .8) * 1.75;
+    const slow = !m.a.direct && !m.b.direct, turn = m.turn = !m.turn;   // a 2D canvas is slow to hand to the shader: two of them take turns
+    for (const v of [m.a, m.b]) { v.due = (v.due || 0) + dt; v.skip = slow && v.shown && turn === (v === m.a); if (v.skip) continue; v.shown = !v.direct; v.dt = v.due; v.due = 0; v.rest = this.rest; v.ctx.imageSmoothingEnabled = false; v.ctx.globalAlpha = 1; DRAW[v.name](v, v.s, v.ctx); }
+    MERGE(this, m.s, this.ctx, { A: m.a.tex ? m.a : m.a.skip ? { still: 1 } : m.a.el, B: m.b.tex ? m.b : m.b.skip ? { still: 1 } : m.b.el, M: clamp(x), WAY: WAYS.indexOf(m.way) });
+  }
+  /** what is morphing now: {a, b, way} */
+  get pair() { return this.M?.b ? { a: this.M.a.name, b: this.M.b.name, way: this.M.way } : null; }
 
   paint(dt, rest = false) {
     if (!this.w || !this.h) return;
     this.dt = dt; this.rest = rest;
     this.ctx.imageSmoothingEnabled = false;
-    DRAW[this.name](this, this.s, this.ctx);
+    try { this.morph.on && mixes(this.name) ? this.merge(dt) : DRAW[this.name](this, this.s, this.ctx); this.lean(); }
+    catch (e) { if (this.bad !== this.name) console.error(this.name, e); this.bad = this.name; this.clear(); this.text(`${this.name}: ${e.message}`, this.w / 2, this.h / 2, DIM, 'center', 12); }
   }
 
+  /** a picture without a shader gets its size from the bass and its light from the highs here; the measuring ones stay exact */
+  lean() {
+    const st = this.el.style, on = !this.morph.on && !DRAW[this.name].error && !DRAW[this.name].enter && !EXACT.has(this.name) && !this.rest, k = this.isCalm ? .3 : 1;
+    st.scale = on ? (1 + k * (.03 * this.four[0] + .04 * this.kick[0])).toFixed(4) : ''; st.filter = on ? `brightness(${(1 + k * (.12 * this.four[3] + .3 * this.kick[3])).toFixed(3)})` : '';
+  }
   // f: position on the frequency axis 0..1, e: energy 0..1
-  cell(f, e) { return this.table[clamp(f * 6 | 0, 0, 5)][clamp(e * 31 | 0, 0, 31)]; }
+  cell(f, e) { return this.table[EXACT.has(this.name) ? clamp(f * 6 | 0, 0, 5) : (clamp(f * 6 | 0, 0, 5) + (this.walk[2] * .6 + this.kick[2] | 0)) % 6][clamp(e * 31 | 0, 0, 31)]; }
   col(f, e) { return this.cell(f, e).css; }
   band(f) { // interpolated band value at frequency position f
     const x = clamp(f) * 95, i = x | 0, j = Math.min(95, i + 1);
@@ -150,6 +227,26 @@ export class Visuals {
     g.fillText(s, Math.round(x), Math.round(y));
   }
 }
+
+// The older pictures live on in a feedback loop: each frame is the last one, a little larger, turned and fainter, with something new on top.
+// Only the right half is computed; the left is its reflection. Returns the context to draw into, origin in the middle, one unit = half the height.
+function trail(v, s, zoom, fade, turn = 0) {
+  const W = Math.min(900, v.w), H = Math.max(1, Math.round(W * v.h / Math.max(1, v.w)));
+  if (!s.c) { [s.c, s.g] = canvas(W, H); [s.c2, s.g2] = canvas(W, H); s.g.fillStyle = BG; s.g.fillRect(0, 0, W, H); }
+  [s.c, s.c2, s.g, s.g2] = [s.c2, s.c, s.g2, s.g];
+  const q = s.g, n = v.dt * 60;
+  q.setTransform(1, 0, 0, 1, 0, 0); q.globalAlpha = 1; q.fillStyle = BG; q.fillRect(0, 0, W, H);
+  if (!v.isCalm && !v.rest) for (const side of [1, -1]) {
+    q.save(); q.translate(W / 2, H / 2); q.scale(side, 1); q.beginPath(); q.rect(-.5, -H, W, H * 2); q.clip();
+    q.rotate(turn * n); q.scale(zoom ** n, zoom ** n); q.globalAlpha = fade ** n; q.drawImage(s.c2, -W / 2, -H / 2); q.restore();
+  }
+  q.translate(W / 2, H / 2); q.scale(H / 2, H / 2); q.lineJoin = q.lineCap = 'round';
+  return q;
+}
+const show = (v, s, g) => g.drawImage(s.c, 0, 0, v.w, v.h);
+const both = (q, fn) => { for (const side of [1, -1]) { q.save(); q.scale(side, 1); fn(); q.restore(); } };
+const bassOf = v => { let n = 0; for (let i = 0; i < 16; i++) n += v.b[i] / 16; return n; };
+const clockOf = (v, s, speed = 1) => s.time = (s.time || 0) + (v.isCalm || v.rest ? 0 : v.dt * speed * (.45 + 1.1 * v.four[1]));
 
 const DRAW = {
   spectrogram(v, s, g) {
@@ -197,7 +294,7 @@ const DRAW = {
     for (let i = 0; i < 96; i++) {
       s.peak[i] = Math.max(v.b[i], s.peak[i] - v.dt * .3);
       const y = Math.round(ph - (i + 1) * row), rh = Math.max(1, Math.round(ph - i * row) - y - (row > 3 ? d : 0));
-      v.box(x0, y, v.b[i] * side, rh, v.col(i / 96, .3 + v.b[i] * .65));
+      v.box(x0, y, v.b[i] * side, rh, v.col(i / 96, .15 + v.b[i] * .25));
       if (s.peak[i] > .02) v.box(x0 + s.peak[i] * (side - 2 * d), y, 2 * d, rh, INK);
     }
   },
@@ -236,123 +333,6 @@ const DRAW = {
     if (label) {
       for (const [hz, t] of FREQS) v.text(t, x0 + fpos(hz) * cw * 96, mid + label / 2 - d, DIM, 'center');
       for (const db of [0, -12, -24, -36]) v.text(String(db), x0 + 2 * d, mid - (1 + db / 60) * rows * cw + 6 * d, DIM);
-    }
-  },
-
-  meters(v, s) {
-    const { w, h, d } = v;
-    if (!s.hist) Object.assign(s, { hist: [], acc: 0, hold: [-60, -60], age: [0, 0], clip: [0, 0], corr: 0 });
-    const small = h < 220 * d, pad = (small ? 5 : 16) * d, lab = 14 * d;
-    const big = w > 560 * d && !small, read = big ? 150 * d : 0;
-    const bx = pad + lab, bw = w - bx - pad - read - 14 * d, top = h * (small ? .56 : .5);
-    const bh = (top - pad - (small ? 10 * d : 26 * d)) / 2;
-    const N = clamp(Math.floor(bw / (5 * d)), 20, 120), step = bw / N, seg = Math.max(1, step - Math.max(1, d * 1.5));
-    const colour = db => db > -3 ? RED : v.pal === 'signal' ? v.col((db + 60) / 60, .82) : db > -18 ? ORANGE : '#8e8982';
-    v.clear();
-    [[v.l, v.pl, 'l'], [v.r, v.pr, 'r']].forEach(([rms, peak, name], c) => {
-      if (peak >= s.hold[c]) { s.hold[c] = peak; s.age[c] = 0; }
-      else if ((s.age[c] += v.dt) > 1.5 || v.rest) s.hold[c] = v.rest ? -60 : Math.max(-60, s.hold[c] - v.dt * 24);
-      s.clip[c] = v.rest ? 0 : peak > -.4 ? 2 : Math.max(0, s.clip[c] - v.dt);
-      const y = pad + c * (bh + (small ? 10 : 26) * d);
-      for (let i = 0; i < N; i++) {
-        const db = -60 + 60 * (i + .5) / N, x = bx + i * step;
-        v.box(x, y, seg, bh * .68, db <= rms ? colour(db) : db > -3 ? '#2b1718' : FB);
-        v.box(x, y + bh * .76, seg, bh * .24, db <= peak ? (db > -3 ? RED : DIM) : FB);
-      }
-      if (s.hold[c] > -59) v.box(bx + (s.hold[c] + 60) / 60 * (bw - 3 * d), y, 3 * d, bh, s.hold[c] > -3 ? RED : INK);
-      v.box(bx + bw + 4 * d, y, 9 * d, bh, s.clip[c] ? RED : FA);
-      v.text(name, pad, y + bh / 2, DIM, 'left', 11);
-      if (big) {
-        v.text(rms > -59.5 ? rms.toFixed(1) : '−∞', w - pad - 44 * d, y + bh / 2, INK, 'right', Math.min(30, bh / d * .7), 300);
-        v.text(s.hold[c] > -59.5 ? s.hold[c].toFixed(1) : '−∞', w - pad, y + bh / 2, s.hold[c] > -3 ? RED : DIM, 'right', 11);
-      }
-    });
-    if (!small) {
-      for (const db of [-60, -48, -36, -24, -18, -12, -6, -3, 0]) {
-        const x = bx + (db + 60) / 60 * bw;
-        v.box(Math.min(x, bx + bw - d), pad + bh + 3 * d, d, 4 * d, DIM);
-        v.text(String(db), x, pad + bh + 14 * d, db > -3 ? RED : DIM, db === -60 ? 'left' : db === 0 ? 'right' : 'center');
-      }
-      v.text('clip', bx + bw + 4 * d, pad + bh + 14 * d, DIM, 'left', 8);
-      if (big) { v.text('rms', w - pad - 44 * d, pad + bh + 14 * d, DIM, 'right'); v.text('peak db', w - pad, pad + bh + 14 * d, DIM, 'right'); }
-    }
-    // correlation of the current window: +1 mono, 0 wide, -1 out of phase
-    let lr = 0, ll = 0, rr = 0;
-    for (let i = 0; i < 256; i++) { lr += v.wl[i] * v.wr[i]; ll += v.wl[i] ** 2; rr += v.wr[i] ** 2; }
-    const now = ll * rr > 1e-4 ? lr / Math.sqrt(ll * rr) : 0;
-    s.corr = v.rest ? 0 : s.corr + (now - s.corr) * Math.min(1, v.dt * 8);
-    const cy = top + (small ? 3 : 8) * d, ch = (small ? 4 : 10) * d;
-    const M = N % 2 ? N : N + 1, mid = M >> 1, at = Math.round(mid + s.corr * mid);
-    for (let i = 0; i < M; i++) {
-      const on = i >= Math.min(at, mid) && i <= Math.max(at, mid);
-      v.box(bx + i * bw / M, cy, Math.max(1, bw / M - 1.5 * d), ch, i === at ? INK : on ? (s.corr < 0 ? RED : ORANGE) : FB);
-    }
-    if (!small) {
-      v.text('-1 out', bx, cy + ch + 9 * d); v.text('correlation ' + s.corr.toFixed(2), bx + bw / 2, cy + ch + 9 * d, DIM, 'center');
-      v.text('mono +1', bx + bw, cy + ch + 9 * d, DIM, 'right');
-    }
-    // loudness over the last minute, ten samples a second
-    s.acc += v.live ? v.dt : 0;
-    if (s.acc >= .1) { s.acc %= .1; s.hist.push([Math.max(v.l, v.r), Math.max(v.pl, v.pr)]); if (s.hist.length > 600) s.hist.shift(); }
-    const hy = cy + ch + (small ? 4 : 22) * d, hx = bx, hw = w - hx - pad, hh = h - hy - (small ? 3 : 18) * d;
-    if (hh < 4 * d) return;
-    v.box(hx, hy, hw, hh, FB);
-    for (const db of [-12, -24, -36, -48]) {
-      const y = hy - db / 60 * hh;
-      v.box(hx, y, hw, 1, HAIR);
-      if (hh > 90 * d) v.text(String(db), hx - 3 * d, y, DIM, 'right', 8);
-    }
-    s.hist.forEach(([rms, peak], i) => {
-      const x = hx + hw - (s.hist.length - i) * hw / 600, y = hy + hh * -rms / 60;
-      v.box(x, y, Math.max(1, hw / 600 - (hw > 1200 * d ? d : 0)), hy + hh - y, colour(rms));
-      v.box(x, hy + hh * -peak / 60, Math.max(1, hw / 600), d, peak > -.4 ? RED : DIM);
-    });
-    if (!small) [['-60s', 0, 'left'], ['-30s', .5, 'center'], ['loudness  now', 1, 'right']].forEach(([t, p, a]) => v.text(t, hx + p * hw, h - 9 * d, DIM, a));
-  },
-
-  scope(v, s, g) {
-    const { w, h, d } = v, small = h < 200 * d, pad = (small ? 3 : 14) * d;
-    const side = Math.round(Math.min(h - pad * 2, w * .42)), sx = w - side - pad, sy = Math.round((h - side) / 2);
-    const ww = sx - pad * 2;
-    if (!s.c) { [s.c, s.g] = canvas(side, side); s.g.fillStyle = BG; s.g.fillRect(0, 0, side, side); s.old = []; s.acc = 0; }
-    v.clear();
-    s.acc += v.dt;
-    if (s.acc > .06) { s.acc = 0; s.old.unshift([v.wl.slice(), v.wr.slice()]); s.old.length = Math.min(s.old.length, 3); }
-    if (v.rest) { s.old = []; s.g.fillStyle = BG; s.g.fillRect(0, 0, side, side); }
-    const trace = (a, mid, amp, colour, thick) => {
-      let prev = mid - a[0] * amp;
-      for (let i = 0; i < 256; i++) {
-        const x = pad + Math.round(i * ww / 256), x2 = pad + Math.round((i + 1) * ww / 256), y = mid - a[i] * amp;
-        v.box(x, Math.min(prev, y), Math.max(1, x2 - x), Math.abs(y - prev) + thick, colour);
-        prev = y;
-      }
-    };
-    [v.wl, v.wr].forEach((a, c) => {
-      const mid = Math.round(h * (c ? .74 : .26)), amp = h * .22;
-      for (let i = 0; i <= 20; i++) v.box(pad + i * ww / 20, mid - amp, 1, amp * 2, FB);
-      v.box(pad, mid, ww, 1, HAIR);
-      // energy of the trace itself as a dim body behind the line
-      for (let i = 0; i < 256; i += 2) v.box(pad + i * ww / 256, mid - Math.abs(a[i]) * amp, Math.max(1, ww / 128 - d), Math.abs(a[i]) * amp * 2, FA);
-      for (let k = s.old.length - 1; k >= 0; k--) trace(s.old[k][c], mid, amp, v.col(c * .5 + .1, .45 - k * .1), d);
-      trace(a, mid, amp, v.col(c * .5 + .1, c ? 1 : .75), 2 * d);
-      v.text(c ? 'right' : 'left', pad + 2 * d, mid - amp + 5 * d);
-    });
-    const q = s.g, half = side / 2, dot = Math.max(1, Math.round((small ? 1.5 : 2.5) * d));
-    q.fillStyle = `rgba(13,13,12,${Math.min(1, v.dt * 9)})`; q.fillRect(0, 0, side, side);
-    if (!v.rest) for (let i = 0; i < 255; i++) for (let k = 0; k < 1; k += .25) {
-      const l = v.wl[i] + (v.wl[i + 1] - v.wl[i]) * k, r = v.wr[i] + (v.wr[i + 1] - v.wr[i]) * k;
-      const x = (r - l) * .5, y = (l + r) * .5, e = Math.hypot(x, y);
-      q.fillStyle = v.col(Math.abs(x) * 3, .55 + e * .7);
-      q.fillRect(Math.round(half + x * side * .66), Math.round(half - y * side * .48), dot, dot);
-    }
-    g.drawImage(s.c, sx, sy);
-    for (let i = 0; i <= side; i += 7 * d) { v.box(sx + i, sy + half, d, d, DIM); v.box(sx + half, sy + i, d, d, DIM); }
-    for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-      v.box(sx + x * (side - 8 * d), sy + y * (side - d), 8 * d, d, DIM);
-      v.box(sx + x * (side - d), sy + y * (side - 8 * d), d, 8 * d, DIM);
-    }
-    if (!small) {
-      v.text('mono', sx + half + 5 * d, sy + 7 * d); v.text('l', sx + 3 * d, sy + half - 8 * d); v.text('r', sx + side - 3 * d, sy + half - 8 * d, DIM, 'right');
     }
   },
 
@@ -532,4 +512,158 @@ const DRAW = {
       for (let i = 0; i < l.length; i += 4) g.fillRect(l[i], l[i + 1], l[i + 2], l[i + 3]);
     }
   },
+
+  alchemy(v, s, g) {
+    const bass = bassOf(v), t = clockOf(v, s, .3 + bass), q = trail(v, s, 1.022 + bass * .02, .95, .003);
+    for (let k = 0; k < 3; k++) {
+      const petals = [3, 5, 8][k], base = [.2, .42, .66][k] * (.8 + bass * .5), wave = k % 2 ? v.wr : v.wl;
+      q.strokeStyle = v.col(k / 3 + .1, .55 + v.band(k / 3 + .1) * .45); q.lineWidth = .008 + bass * .014;
+      both(q, () => {
+        q.beginPath();
+        for (let i = 0; i <= 128; i++) {
+          const a = i / 128 * Math.PI, ends = Math.sin(a);   // the sample fades out at the seam, so both halves meet
+          const rad = base * (1 + .28 * Math.cos(a * petals + Math.sin(t + k) * 2) * ends + wave[i] * .9 * ends);
+          q.lineTo(Math.sin(a) * rad, -Math.cos(a) * rad);
+        }
+        q.stroke();
+      });
+    }
+    show(v, s, g);
+  },
+
+  battery(v, s, g) {
+    const bass = bassOf(v), t = clockOf(v, s, .4 + bass), q = trail(v, s, 1.008, .93, .012 + bass * .02);
+    both(q, () => {
+      for (let k = 0; k < 9; k++) {
+        const f = k / 9, e = v.band(f + .05), rad = .12 + f * .85, a = t * (k % 2 ? 1 : -1) * (1.2 - f) + k;
+        q.strokeStyle = v.col(f, .35 + e * .65); q.lineWidth = .012 + e * .06;
+        q.beginPath(); q.arc(0, 0, rad * (.9 + bass * .2), a, a + .25 + e * 1.6); q.stroke();
+        if (e > .45) { q.fillStyle = v.col(f, 1); q.beginPath(); q.arc(Math.cos(a) * rad, Math.sin(a) * rad, e * .035, 0, 7); q.fill(); }
+      }
+    });
+    q.fillStyle = v.col(0, .5 + bass * .5); q.beginPath(); q.arc(0, 0, .03 + bass * .12, 0, 7); q.fill();
+    show(v, s, g);
+  },
+
+  ambience(v, s, g) {
+    const { w, h } = v, t = clockOf(v, s, .35); v.clear();
+    g.save(); g.translate(w / 2, h / 2); g.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 6; k++) {
+      const f = k / 6, e = v.band(f + .08), top = [];
+      for (let i = 0; i <= 48; i++) { const x = i / 48; top.push([x * w / 2, h * .5 * (.05 + e * .8) * (1 - x * x * .75) * (.62 + .38 * Math.sin(x * (4 + k * 1.7) + t * (1 + k * .23) + k))]); }
+      g.globalAlpha = .2 + e * .22; g.fillStyle = v.col(f, .45 + e * .5); g.beginPath();
+      for (const [sx, sy] of [[1, -1], [-1, 1]]) {   // round the outline once: right above, right below, left below, left above
+        const a = top.map(([x, y]) => [x * sx, y * sy]), b = top.map(([x, y]) => [x * sx, -y * sy]);
+        for (const p of a) g.lineTo(...p); for (const p of b.reverse()) g.lineTo(...p);
+      }
+      g.fill();
+    }
+    g.restore();
+  },
+
+  plenoptic(v, s, g) {
+    const bass = bassOf(v), t = clockOf(v, s, .12 + bass * .2), q = trail(v, s, 1.045 + bass * .03, .94), n = 48;
+    both(q, () => {
+      for (let i = 0; i < n; i++) {
+        const f = i / n, e = v.band(f), a = f * Math.PI + Math.sin(t) * .5 * Math.sin(f * Math.PI), from = .05 + bass * .06, to = from + e * e * .42;
+        q.strokeStyle = v.col(f, .3 + e * .7); q.lineWidth = .006 + e * .018;
+        q.beginPath(); q.moveTo(Math.sin(a) * from, Math.cos(a) * from); q.lineTo(Math.sin(a) * to, Math.cos(a) * to); q.stroke();
+      }
+    });
+    show(v, s, g);
+  },
+
+  spikes(v, s, g) {
+    const bass = bassOf(v), q = trail(v, s, .975, .86), n = 40;
+    for (const [size, lvl] of [[1, .4], [.72, .68], [.4, .95]]) {
+      q.fillStyle = v.col(.1, lvl); q.beginPath();
+      for (let i = 0; i <= n * 4; i++) {
+        const k = i <= n * 2 ? i : n * 4 - i, a = i / (n * 2) * Math.PI, e = v.band(k / (n * 2));
+        const rad = size * (i % 2 ? .12 + bass * .14 : .14 + bass * .12 + e * 1.15);
+        q.lineTo(Math.sin(a) * rad, Math.cos(a) * rad);
+      }
+      q.fill();
+    }
+    show(v, s, g);
+  },
+
+  particles(v, s, g) {
+    const bass = bassOf(v), q = trail(v, s, 1.002, .9), live = !v.isCalm && !v.rest; s.p ||= [];
+    s.slow = (s.slow || 0) + (bass - (s.slow || 0)) * Math.min(1, v.dt * 3);
+    if (live) for (let i = 0; i < 2 + (bass > s.slow + .06 ? 14 : 0); i++) {
+      const f = Math.random(), e = v.band(f); if (s.p.length < 420 && e > .12) s.p.push({ x: f * .06, y: .75, vx: f * 1.1 + Math.random() * .25, vy: -(.7 + e * 1.7) * (.6 + Math.random() * .5), f, e, n: 1 });
+    }
+    for (const p of s.p) { p.x += p.vx * v.dt; p.y += p.vy * v.dt; p.vy += 1.5 * v.dt; p.n -= v.dt * .45; } s.p = live ? s.p.filter(p => p.n > 0 && p.y < 1.1) : [];
+    both(q, () => {
+      for (const p of s.p) { q.fillStyle = v.col(p.f, .35 + p.n * .65); q.beginPath(); q.arc(p.x, p.y, .005 + p.e * .02 * p.n, 0, 7); q.fill(); }
+      for (let i = 0; i < 48; i++) { const e = v.b[i * 2]; q.fillStyle = v.col(i / 48, .25 + e * .7); q.fillRect(i / 48 * v.w / v.h, .96 - e * .22, v.w / v.h / 60, .005 + e * .22); }
+    });
+    show(v, s, g);
+  },
+
+  kaleidoscope(v, s, g) {
+    const { w, h } = v, t = clockOf(v, s, .25 + bassOf(v) * .6), R = Math.hypot(w, h) / 2, A = Math.PI / 6; v.clear();
+    const [c, q] = s.c ? [s.c, s.g] : [s.c, s.g] = canvas(Math.min(640, R), Math.min(640, R) * Math.sin(A)); const k = c.width;
+    q.fillStyle = BG; q.fillRect(0, 0, k, c.height);
+    for (let i = 0; i < 16; i++) {
+      const f = i / 16, e = v.band(f), x = k * (((f + t * .05 * (i % 3 + 1)) % 1)), y = c.height * (.5 + .5 * Math.sin(t * (1 + f) + i * 2)), size = k * (.03 + e * .2);
+      q.fillStyle = v.col(f, .25 + e * .75); q.strokeStyle = v.col(f, .5 + e * .5); q.lineWidth = k * .006; q.beginPath();
+      if (i % 3 === 0) q.arc(x, y, size, 0, 7); else { const n = 3 + i % 3; for (let j = 0; j < n; j++) q.lineTo(x + Math.cos(j / n * 6.283 + t) * size, y + Math.sin(j / n * 6.283 + t) * size); q.closePath(); }
+      i % 2 ? q.fill() : q.stroke();
+    }
+    for (let i = 0; i < 12; i++) {
+      g.save(); g.translate(w / 2, h / 2); g.rotate((i >> 1) * A * 2 - Math.PI / 2); if (i % 2) g.scale(1, -1);
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(R * 1.2, -R * .002); g.lineTo(R * 1.2, R * 1.2 * Math.tan(A) + R * .002); g.closePath(); g.clip();
+      g.drawImage(c, 0, 0, R * 1.001, R * 1.001 * c.height / k); g.restore();
+    }
+  },
+
 };
+
+// ---- pictures from other files join here: register('chrome', 'one line about it', (v, s, ctx) => {...}, 'album covers')
+/** kaleidoscopes and mirrors live in one group, wherever they were made, so they can morph among themselves */
+const MIRRORS = new Set(['kaleidoscope', 'cover glass', 'rose window', 'anemone', 'peacock acid', 'mirror howl']);
+export const GROUPS = Object.fromEntries(VISUALS.map((n) => [n, MIRRORS.has(n) ? 'mirrors' : 'classic']));
+/** what "all" means: every picture but the lyrics, which come only when chosen */
+export const everything = () => VISUALS.filter((n) => GROUPS[n] !== 'lyrics');
+export function register(name, info, draw, group = 'more') { if (!DRAW[name]) VISUALS.push(name); DRAW[name] = draw; INFO[name] = info; GROUPS[name] = MIRRORS.has(name) ? 'mirrors' : group; }
+/** the colours of the chosen palette, as css colours, darkest first; HUES is a list */
+export const tones = () => ({ BG, FB, FA, DIM, ORANGE, INK, HUES });
+
+// ---- two pictures as one
+export const WAYS = ['bend', 'light', 'bands', 'mirrors', 'melt', 'slices', 'trails', 'swap', 'difference', 'cells', 'swallow', 'lens', 'howlround', 'mirror howl', 'ooze', 'fever'];
+/** still there to choose, but not taken by itself */
+const PLAIN = ['slices', 'swap'];
+const mixes = (n) => DRAW[n] && !DRAW[n].enter && !DRAW[n].solo && GROUPS[n] !== 'hydra';
+/** can this picture take part in a morph */
+export const canMix = (n) => !!mixes(n);
+const MERGE = shader(kit + `
+uniform sampler2D A, B; uniform float M; uniform int WAY;
+vec3 a(vec2 u){ return clamp(texture(A, abs(mod(u + 1., 2.) - 1.)).rgb, 0., 1.); }
+vec3 b(vec2 u){ return clamp(texture(B, abs(mod(u + 1., 2.) - 1.)).rgb, 0., 1.); }
+vec2 at(vec2 p){ return vec2(p.x * R.y / R.x, p.y) * .5 + .5; }
+vec3 back(vec2 p){ return texture(BEFORE, abs(mod(at(p) + 1., 2.) - 1.)).rgb; }
+vec4 pic(vec2 p, vec2 uv){
+  float k = sin(3.14159 * M), S = R.x / R.y, h = HIT * k; vec2 q = vec2(abs(p.x), p.y), p0 = p; float side = p.x < 0. ? -1. : 1.;
+  // everything is poured first: no way of changing keeps a straight edge (the feedback ways, from 12, and slices do this for themselves or not at all)
+  if (WAY < 12 && WAY != 5) { vec2 w = q; for (float i = 1.; i < 5.; i++) w += k * (.2 + .12 * LOW) / i * vec2(sin(i * 2.3 * w.y + T * .45 + i * 1.7), cos(i * 1.9 * w.x - T * .37 + i)); w += k * .16 * (vec2(fbm(q * 2.2 + T * .08), fbm(q * 2.2 + 7. - T * .07)) - .47); w.x = mix(q.x, w.x, smoothstep(0., .35, q.x)); q = vec2(abs(w.x), w.y); p = vec2(w.x * side, w.y); uv = at(p); }
+  vec3 A0 = a(uv), B0 = b(uv), c;
+  if (WAY == 0) { vec2 da = (B0.rg - B0.b) * .5 + .12 * lum(B0), db = (A0.rg - A0.b) * .5 + .12 * lum(A0); da.x *= side; db.x *= side; vec3 x = a(uv + da * k * (.5 + LOW)), y = b(uv - db * k * (.5 + MID)); c = mix(x, y, M) + x * y * k; }
+  else if (WAY == 1) { float l = lum(a(uv + (B0.rg - .5) * .04 * k)); float w = smoothstep(0., .22, M * 1.22 - l + h * .12); c = mix(A0, B0, w) + tone(l + T * .1) * w * (1. - w) * 2. * k; }
+  else if (WAY == 2) { float e = band(q.x / S), z = clamp(.25 + abs(p.y) * .75 + (.3 - e * .8) * k, 0., 1.); float w = smoothstep(0., .4, M * 1.4 - z); c = mix(a(uv + vec2(0, e * .15 * k * sign(p.y))), b(uv), w); }
+  else if (WAY == 3) { float n = 5. + floor(mod(T * .1, 3.)); vec2 f = fold(turn(T * .1 * k) * q, n); f.x *= 1.; float g = abs(atan(f.x, f.y)) / (3.14159 / n), w = smoothstep(0., .45, M * 1.45 - .5 + .5 * cos(6.2832 * (g + length(p) * .7 * k))); vec2 z = mix(p, f * (1. - .3 * h), k); c = mix(a(at(z)), b(at(mix(p, f.yx, k))), w); }
+  else if (WAY == 4) { float n = fbm(vec2(q.x * 5., 3.)) * 1.6, off = M * M * (1. + n * 1.5) + k * .06 * sin(q.x * 14. + T * 2.) * (.4 + LOW), y = uv.y + max(0., off); float w = smoothstep(.72, 1., y - (1. - M) * .03); c = mix(a(vec2(uv.x, min(y, 1.))), b(uv + vec2(0, .12 * k * n * (1. - w))), M >= 1. ? 1. : w * smoothstep(0., .2, M)); c += tone(n) * exp(-abs(y - .9) * 14.) * k * .35; }
+  else if (WAY == 5) { float i = floor(uv.y * 26.), z = hash(vec2(i, 7.)), m = smoothstep(z * .5, z * .5 + .5, M), odd = mod(i, 2.); float w = odd > .5 ? step(q.x / S, m) : step(1. - m, q.x / S); w = M <= 0. ? 0. : M >= 1. ? 1. : w; float sh = side * k * (z - .5) * (.2 + h * .5); c = mix(a(uv + vec2(sh, 0)), b(uv - vec2(sh, 0)), w); }
+  else if (WAY == 6) { vec3 n = mix(A0, B0, M); vec2 w = (B0.rg - A0.gb) * .02; w.x *= side; vec3 o = texture(BEFORE, (uv - .5) * (1. - .012 - .02 * LOW) + .5 + w).rgb; c = mix(n, max(n, o * (.97 - .03 * HIGH)), min(1., k * 1.6)); }
+  else if (WAY == 7) { float r = length(p), t = atan(q.x, p.y) / 3.14159; vec2 z = vec2(.5 + side * t * .5, fract(1. - r * .6 + GO * .05 * k)); float w = smoothstep(0., .25, M * 1.25 - r / length(vec2(S, 1.)) + h * .1); c = mix(a(mix(uv, z, k * smoothstep(.0, .5, r))), b(mix(uv, at(q * (1. - .3 * k * sin(r * 6. - T))), k)), w); }
+  else if (WAY == 8) { vec3 d = abs(a(uv) - b((uv - .5) * (1. - h * .1) + .5)); c = mix(mix(A0, B0, M), d * 1.5, min(1., k * 1.2)); }
+  else if (WAY == 9) { vec2 g = q * (3.4 + 1.6 * k), i = floor(g), z = vec2(0); float s0 = 1e-5, s2 = 0.; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++){ vec2 j = i + vec2(x, y), o = j + .5 + .42 * sin(T * .5 + 6.28 * vec2(hash(j), hash(j + 9.))); float e = exp(-dot(g - o, g - o) * 5.); s0 += e; s2 += e * e; z += e * vec2(hash(j + 3.), hash(j + 5.)); } z /= s0; float w = smoothstep(0., .5, M * 1.5 - z.x + h * .15 * k), skin = 1. - s2 / (s0 * s0); vec2 s = (z - .5) * .4 * k; s.x *= side; c = mix(a(uv + s), b(uv - s), w) + tone(z.x + T * .05) * smoothstep(.35, .7, skin) * k * (.12 + .5 * HIT); }
+  else if (WAY == 10) { vec3 x = a(uv), y = b(uv); vec2 u = vec2(.5 + side * .5 * lum(x), .5 + .5 * (y.g - x.r)); vec3 in1 = b(mix(uv, u, .55 * k)), in2 = a(mix(uv, vec2(.5 + side * .5 * lum(y), lum(in1)), .4 * k)); c = mix(in2, in1, smoothstep(0., 1., M)); }
+  else if (WAY == 12) { vec2 c0 = .35 * vec2(sin(T * .17), cos(T * .13)); vec2 z = turn((.05 + .16 * sin(T * .11) + .1 * h) * k) * (p - c0) * (1. - (.03 + .05 * LOW) * k) + c0; float s = .006 * k; vec3 o = vec3(back(z * (1. + s)).r, back(z).g, back(z * (1. - s)).b); o = max(vec3(0), o * .955 - .006); vec3 n = mix(a(mix(uv, at(p * 1.25), k)), b(mix(uv, at(p.yx * vec2(1.2, -1.2)), k)), smoothstep(.2, .8, M + (fbm(q * 2.5 + T * .1) - .47) * k)); float key = smoothstep(.12, .5, lum(n) + h * .3) * smoothstep(1.3, .3, length(p)); c = mix(mix(A0, B0, M), max(o, n * mix(1., key, k)), min(1., k * 1.6)); }
+  else if (WAY == 13) { float n = 2. + floor(mod(T * .08, 5.)); vec2 z = fold(turn(T * .07) * p, n); z = turn(.3 * sin(T * .13)) * (z - vec2(0, .3)) * (1.12 - .12 * LOW); vec3 o = back(mix(p, z, k)), x = a(mix(uv, at(fold(p, n)), k)), y = b(mix(uv, at(fold(turn(-T * .05) * p, n)), k)); vec3 m = mix(x, y, smoothstep(.3, .7, M + (lum(o) - .5) * .5 * k)); m = mix(mix(A0, B0, M), m, min(1., k * 1.6)); c = mix(m, max(m * smoothstep(.15, .6, lum(m)), o * .94 - .004), .85 * min(1., k * 1.3)); }
+  else if (WAY == 14) { float e = .02; vec2 g = vec2(lum(back(p + vec2(e, 0))) - lum(back(p - vec2(e, 0))), lum(back(p + vec2(0, e))) - lum(back(p - vec2(0, e)))); vec2 fl = vec2(-g.y, g.x) * .05 - g * .035 + (vec2(fbm(q * 2.5 + T * .1), fbm(q * 2.5 + 9. - T * .1)) - .47) * vec2(side, 1.) * (.03 + .04 * LOW); vec3 o = back(p * (1. - .006 * k) + fl * k), n = mix(a(uv + fl * k * 2.), b(uv - fl * k * 2.), smoothstep(.35, .65, M + (fbm(q * 3. + fl * 8.) - .47) * 1.2 * k)); n = mix(mix(A0, B0, M), n, min(1., k * 1.5)); c = mix(n, o * 1.004, (.88 - .5 * h) * min(1., k * 1.3)); }
+  else if (WAY == 15) { vec2 w = q; for (float i = 1.; i < 5.; i++) w += k * .4 / i * vec2(sin(i * 2. * w.y + T * .5 + i), cos(i * 1.7 * w.x - T * .4)); w.x *= side; vec3 x = a(mix(uv, at(w), k)), y = b(mix(uv, at(w.yx * vec2(side, 1.) * .9), k)); float l = lum(x) * 2. + lum(y) * 2. + length(w) * .7 - T * .25, f = abs(fract(l) * 2. - 1.); vec3 m = mix(x, y, smoothstep(.2, .8, M + (f - .5) * k)); m += tone(l * .3) * smoothstep(.12, 0., f) * k * (.3 + HIT); c = mix(mix(A0, B0, M), max(m * .85, back(p * .985) * .8 * k), min(1., k * 1.6)); }
+  else { float r = length(p), rr = M * 1.25 * length(vec2(S, 1.)), e = exp(-abs(r - rr) * 5.) * k * (1. + HIT); vec2 d = p * e * .5; c = mix(a(at(p - d)), b(at(p * mix(1., .6 + .4 * r / max(rr, .01), k) - d)), smoothstep(-.17, .17, rr - r - .03) * smoothstep(0., .12, M)); c += tone(r + T * .1) * exp(-abs(r - rr) * 9.) * k * .5; if (M <= 0.) c = A0; if (M >= 1.) c = B0; }
+  if (WAY < 12 && WAY != 5) { vec2 f = (p - p0) * .06; c = mix(c, back(p0 * (1. - .012 * k) - f), .55 * smoothstep(0., .5, k) * (1. - .5 * h)); }
+  return vec4(c, 1);
+}`, { px: 1.4e6, flat: true });

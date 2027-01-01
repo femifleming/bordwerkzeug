@@ -23,7 +23,8 @@ final class Labels: @unchecked Sendable {
     }
 
     private final class Run {
-        let group = DispatchGroup(), progress: ([String: Any]) -> Void, token: String
+        let group = DispatchGroup(), token: String
+        var progress: ([String: Any]) -> Void
         var done = 0, total = 0, found = 0, answers = 0, now = "", new: [String: Any] = [:]
         var cancelled = false, ended = false, scheduled = false, badToken = false, answered = false, broke = false
         var error: String?, emitted = Date.distantPast
@@ -59,7 +60,8 @@ final class Labels: @unchecked Sendable {
 
     func start(_ jobs: [LabelJob], progress: @escaping ([String: Any]) -> Void) {
         let started: (Run, [Unit])? = locked {
-            if run != nil { return nil }
+            // asked again while a run goes on (a second press, a reloaded page): the new asker hears the same run
+            if let r = run { r.progress = progress; r.scheduled = false; emitSoon(r); return nil }
             let r = Run(token.trimmingCharacters(in: .whitespacesAndNewlines), progress)
             var units: [String: Unit] = [:], order: [String] = [], seen = Set<String>()
             for j in jobs where seen.insert(j.id).inserted {
@@ -197,7 +199,7 @@ final class Labels: @unchecked Sendable {
 
     private func get(_ url: URL, _ lane: Lane, _ r: Run, token: String? = nil) -> Reply {
         var request = URLRequest(url: url, timeoutInterval: 20)
-        request.setValue("warteschleife/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("warteschleife/1.1", forHTTPHeaderField: "User-Agent")
         if let token { request.setValue("Discogs token=" + token, forHTTPHeaderField: "Authorization") }
         var backoff = [5.0, 15, 45]
         while true {

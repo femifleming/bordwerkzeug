@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>visuals demo</title>
-<!-- modules do not load over file://: run `python3 -m http.server` in ~/warteschleife and open /tests/visuals.html (?sheet shows all eight) -->
+<!-- modules do not load over file://: run `python3 -m http.server` in ~/warteschleife and open /tests/visuals.html (?sheet shows all sixteen) -->
 <style>
 @font-face { font-family: Plex; src: url(../web/fonts/IBMPlexMono-Light.ttf); font-weight: 300 }
 @font-face { font-family: Plex; src: url(../web/fonts/IBMPlexMono-Regular.ttf); font-weight: 400 }
@@ -13,12 +13,12 @@ button.on { background: #f2a71d; color: #131311 }
 p { margin: 0 14px 6px; color: #716c66 }
 main { flex: 1; min-height: 0 }
 canvas { display: block; width: 100%; height: 100%; min-height: 0 }
-.sheet main { display: grid; grid-template: repeat(4, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 6px; background: #716c66 }
+.sheet main { display: grid; grid-template: repeat(4, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); gap: 6px; background: #716c66 }
 .sheet nav, .sheet p { display: none }
 </style>
 <nav></nav><p></p><main></main>
 <script type="module">
-import { VISUALS, Visuals } from '../web/js/visuals.js';
+import { VISUALS, PALETTES, Visuals } from '../web/js/visuals.js';
 
 const q = new URLSearchParams(location.search), sheet = q.has('sheet');
 document.body.classList.toggle('sheet', sheet);
@@ -40,7 +40,7 @@ const buttons = (items, pick, current) => items.map(item => {
 let name = all[0].name;
 const marks = [
   ...buttons(VISUALS, n => { name = n; all[0].set(n); }, n => n === name),
-  ...buttons(['orange', 'signal'], p => { palette = p; all.forEach(v => v.palette(p)); }, p => p === palette),
+  ...buttons(PALETTES, p => { palette = p; all.forEach(v => v.palette(p)); }, p => p === palette),
   ...buttons(['calm'], () => { calm = !calm; all.forEach(v => v.calm(calm)); }, () => calm),
   ...buttons(['play / pause'], () => playing = !playing, () => playing),
 ];

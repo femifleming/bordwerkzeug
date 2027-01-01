@@ -120,6 +120,14 @@ function vibeOf(h, bpm, fam, es, cs) {
   return loud < 0.5 ? 'deep' : 'warm';
 }
 
+/** the Music app's songs have ids of sixteen hex digits; songs from elsewhere have others */
+export const inMusic = (id) => /^[0-9A-F]{16}$/i.test(id);
+/** what Music answers, with the favourites it cannot know and the changes it has not taken yet: {id: on} */
+export function mergeFavs(music, mine, unsent) {
+  const f = new Set([...music, ...[...mine].filter((i) => !inMusic(i))]);
+  for (const [i, on] of Object.entries(unsent)) on ? f.add(i) : f.delete(i);
+  return f;
+}
 export function prepare(songs, heard = {}, labels = {}, favs = new Set(), own = {}) {
   const artists = new Set();
   for (const s of songs) artists.add(fold(s.a)).add(fold(s.aa));
@@ -162,6 +170,9 @@ export function prepare(songs, heard = {}, labels = {}, favs = new Set(), own = 
 }
 
 // the rule as separate tests, so facets can leave one out
+/** two albums can have one title, so the album's artist is part of it when the file names one */
+export const albumKey = s => (s.al || '') + (s.aa ? '\n' + s.aa : '');
+
 function compile(rule = {}, now = Date.now() / 1000) {
   const tests = {};
   const list = (key, test) => { if (rule[key]?.length) tests[key] = test(new Set(rule[key])); };
@@ -175,6 +186,8 @@ function compile(rule = {}, now = Date.now() / 1000) {
   }
   list('tags', set => s => s.tags.some(t => set.has(t)));
   list('artists', set => s => set.has(s.a) || set.has(s.aa));
+  list('albums', set => s => set.has(albumKey(s)));
+  list('lands', set => s => set.has(s.land));
   if (rule.bpm) tests.bpm = s => s.bpm > 0 && s.bpm >= rule.bpm[0] && s.bpm <= rule.bpm[1];
   if (rule.years) tests.years = s => s.y > 0 && s.y >= rule.years[0] && s.y <= rule.years[1];
   if (rule.fav) tests.fav = s => s.fav;
@@ -189,7 +202,7 @@ export function match(song, rule, now) {
   return every(Object.values(compile(rule, now)))(song);
 }
 
-function rng(seed) { // mulberry32
+export function rng(seed) { // mulberry32
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6D2B79F5) >>> 0;
@@ -254,12 +267,13 @@ export function select(songs, rule = {}, seed = 1, now) {
   return order === 'mixed' ? some : arrange(some, order, rand);
 }
 
+export const NEWEST = new Date().getFullYear();
 export function facets(songs, rule = {}, now) {
   const tests = compile(rule, now);
-  const own = ['fams', 'vibes', 'labels', 'bpm', 'fav'];
+  const own = ['fams', 'vibes', 'labels', 'bpm', 'fav', 'years'];
   const rest = every(Object.keys(tests).filter(k => !own.includes(k)).map(k => tests[k]));
   const active = own.filter(k => tests[k]);
-  const fams = new Map(), vibes = new Map(), labels = new Map(), hist = new Array(65).fill(0);
+  const fams = new Map(), vibes = new Map(), labels = new Map(), hist = new Array(65).fill(0), years = new Array(65).fill(0);
   let nobpm = 0, favs = 0;
   const add = (map, k) => { if (k) map.set(k, (map.get(k) ?? 0) + 1); };
   for (const s of songs) {
@@ -275,10 +289,11 @@ export function facets(songs, rule = {}, now) {
       if (!s.bpm) nobpm++;
       else if (s.bpm >= 60 && s.bpm <= 190) hist[Math.min(64, Math.floor((s.bpm - 60) / 2))]++;
     }
+    if ((!n || failed === 'years') && s.y > 0) { const i = s.y - (NEWEST - 64); if (i >= 0 && i < 65) years[i]++; }
     if ((!n || failed === 'fav') && s.fav) favs++;
   }
   const most = map => [...map].sort((a, b) => b[1] - a[1] || text(a[0], b[0]));
-  return { fams: most(fams), vibes: most(vibes), labels: most(labels), hist, nobpm, favs };
+  return { fams: most(fams), vibes: most(vibes), labels: most(labels), hist, years, nobpm, favs };
 }
 
 export function shuffled(ids, byId, mode, seed = 1, firstId) {
@@ -338,6 +353,8 @@ export function nameFor(rule = {}) {
     rule.labels?.length ? 'label: ' + some(rule.labels.map(l => l || 'unknown')) : '',
     some(rule.tags),
     some(rule.artists),
+    some(rule.albums?.map(a => a.split('\n')[0])),
+    some(rule.lands),
     rule.years ? [...new Set(rule.years)].join('-') : '',
     rule.fav ? 'favourites' : '',
     rule.unplayed ? 'unplayed' : '',

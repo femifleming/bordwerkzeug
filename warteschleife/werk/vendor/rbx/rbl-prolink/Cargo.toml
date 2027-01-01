@@ -1,0 +1,13 @@
+[package]
+name = "rbl-prolink"
+version = "1.14.1"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "Pro DJ Link packet encoding and the device table."
+
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+tracing = "0.1"
+

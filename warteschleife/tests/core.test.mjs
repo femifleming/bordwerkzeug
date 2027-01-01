@@ -168,3 +168,15 @@ test('fast enough on 20 000 songs', () => {
   const some = lib.slice(0, 2000).map(s => s.id);
   for (const mode of ['all', 'tempo']) assert.ok(time(() => shuffled(some, byId, mode, 1)) < 200);
 });
+
+test('a scheme from a cover: fields in its commonest hue, light in its strongest; grey covers stay grey', async () => {
+  const { fromPixels, THEMES } = await import('../web/js/themes.js'), px = (n, c) => Array.from({ length: n }, () => [...c, 255]).flat();
+  const [dark] = fromPixels([...px(80, [30, 60, 120]), ...px(20, [250, 40, 20])]), rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  assert.ok(rgb(dark[0])[2] > rgb(dark[0])[0]); assert.ok(rgb(dark[5])[0] > rgb(dark[5])[2]); assert.equal(fromPixels(px(50, [90, 90, 92])), THEMES.ink);
+});
+
+test('favourites survive a slow or refusing Music', async () => {
+  const { mergeFavs } = await import('../web/js/core.js'), A = 'A'.repeat(16), B = 'B'.repeat(16), E = 'C'.repeat(16);
+  // Music says A and B. A was taken off here and not sent yet, C put on; l7 is not a song of Music
+  assert.deepEqual([...mergeFavs([A, B], new Set([A, 'l7']), { [A]: false, [E]: true })].sort(), [B, E, 'l7']);
+});

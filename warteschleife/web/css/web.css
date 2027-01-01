@@ -1,0 +1,55 @@
+/* map, covers, lyrics, about. Rectangles only, mirrored sides, the page's own colours. */
+.chips { display: flex; gap: 2px; flex-wrap: wrap; justify-content: center; }
+.chips .tab { color: var(--ink); } .chips .tab:hover { background: var(--fc); } .chips .tab.on { background: var(--orange); color: var(--on-orange); }
+.wallbar { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 16px; padding: 5px 12px; background: var(--fa); }
+.wallbar .search { width: 240px; margin: 0; }
+
+/* map */
+.mapstage { flex: 1; min-width: 0; position: relative; background: var(--fb); overflow: hidden; }
+.mapstage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mapstage canvas:last-child { touch-action: none; cursor: grab; } .mapstage canvas:focus-visible { outline: 1px solid var(--orange); outline-offset: -1px; }
+.pull { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px; min-height: 26px; font: 400 13px var(--sans); }
+.pull .cells { display: flex; gap: 2px; }
+.pull button { width: 17px; height: 15px; background: var(--fc); } .pull button.on { background: var(--orange); } .pull button:hover, .pull button:focus-visible { box-shadow: inset 0 0 0 1px var(--ink); }
+.flip .pull, .flip .pull .cells { flex-direction: row-reverse; }
+.hint.pad { padding-top: 12px; }
+
+/* covers */
+.wall { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; position: relative; } .wall::-webkit-scrollbar { display: none; }
+.wall .tall { position: relative; }
+.tile { position: absolute; display: flex; flex-direction: column; align-items: stretch; padding: 4px 4px 0; text-align: center; overflow: hidden; cursor: default; }
+.tile:hover, .tile:focus-visible { background: var(--orange); color: var(--on-orange); } .tile:hover i { color: var(--on-orange); }
+.tile.on { background: var(--fc); box-shadow: inset 0 -3px 0 var(--orange); } .tile.on:hover { color: var(--ink); }
+.tart { aspect-ratio: 1; flex: none; background: var(--fc); display: grid; place-items: center; overflow: hidden; position: relative; }
+.tart canvas, .tart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.tart span { font: 400 11px var(--mono); color: var(--dimink); padding: 8px; overflow-wrap: anywhere; }
+.tile b, .tile i { display: block; font: 400 11.5px/16px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile b { margin-top: 3px; } .tile i { font-style: normal; color: var(--dimink); font-size: 10.5px; }
+.album { position: absolute; left: 0; right: 0; display: grid; grid-template-columns: minmax(0, 1fr) 260px minmax(0, 1fr); gap: 12px; padding: 12px 8px; background: var(--fc); border-top: 3px solid var(--orange); border-bottom: 3px solid var(--orange); }
+.album .half { overflow-y: auto; scrollbar-width: none; min-height: 0; } .album .half::-webkit-scrollbar { display: none; }
+.album .half .row { min-height: 24px; font-size: 12.5px; } .album .half .row > .l { flex: 1; min-width: 0; }
+.album .half:last-child .row { flex-direction: row-reverse; text-align: right; }
+.album .mid { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; min-height: 0; }
+.album .mid b { font: 400 14px var(--sans); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .album .mid i { font: 400 10.5px var(--mono); font-style: normal; color: var(--dimink); }
+.album .acts { background: none; }
+
+/* lyrics */
+.words { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; position: relative; container-type: size; } .words::-webkit-scrollbar { display: none; }
+.lines { display: flex; flex-direction: column; align-items: center; padding: 45cqh 4cqw; gap: 6px; }
+.words.plain .lines { padding-top: 32px; padding-bottom: 32px; }
+.line { display: block; max-width: 100%; text-align: center; font: 400 clamp(15px, 2.6cqw, 24px)/1.35 var(--sans); color: var(--dimink); padding: 4px 12px; overflow-wrap: anywhere; transition: font-size 0.2s, color 0.2s; }
+button.line:hover, button.line:focus-visible { background: var(--fc); color: var(--ink); }
+.line.near { color: var(--ink); }
+.line.on { color: var(--ink); font-weight: 700; font-size: clamp(24px, 6cqw, 60px); line-height: 1.15; padding: 14px 12px; }
+.line.plain { color: var(--ink); }
+.paste { width: min(640px, 100%); height: 60cqh; padding: 10px; background: var(--fc); font: 400 13px/1.6 var(--mono); resize: none; }
+.words .paste:only-of-type { margin-top: -40cqh; } .words:not(.plain) .lines:has(.paste) { padding-top: 40cqh; }
+
+/* about */
+.reading { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 8px 24px 32px; } .reading::-webkit-scrollbar { display: none; }
+.piece { max-width: 68ch; margin: 18px auto; text-align: center; }
+.piece p { margin: 0 0 6px; font: 400 15px/1.65 var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.src { font: 400 10.5px var(--mono); color: var(--dimink); padding: 3px 8px; cursor: default; } .src:hover, .src:focus-visible { background: var(--orange); color: var(--on-orange); }
+.fact { padding: 3px 12px; font: 400 12.5px/1.45 var(--sans); } .fact .k { display: block; font: 400 10px var(--mono); color: var(--dimink); } .flip .fact { text-align: right; }
+.about-pic { display: block; width: calc(100% - 24px); margin: 4px 12px 0; }
+.side.flip > .src { display: block; margin: 0 12px 0 auto; }

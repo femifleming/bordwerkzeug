@@ -1,0 +1,37 @@
+/* the two live coding pages: a picture, and over it the code. mirror symmetrical; only the code itself starts at the left */
+.page.code { background: #0d0d0c; overflow: hidden; }
+.code > canvas:not(.code-fft) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.code-ui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; pointer-events: none; }
+.code-ui > * { pointer-events: auto; max-width: calc(100% - 16px); }
+.code.moving .code-ui > * { animation: code-in .3s steps(5) both; } .code.moving .code-ui > :nth-child(2) { animation-delay: .06s; } .code.moving .code-ui > :nth-child(3) { animation-delay: .12s; }
+@keyframes code-in { from { clip-path: inset(0 50%); } to { clip-path: inset(0); } }
+.code-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.code .code-bar .tab, .code .code-show { color: var(--ink); background: var(--fa); }
+.code .code-bar .tab.on, .code .code-bar .tab:hover, .code .code-show:hover { color: var(--on-orange); background: var(--orange); }
+.code-bar input.name { font: 12px var(--mono); text-align: center; color: var(--ink); background: var(--a); border: 1px solid var(--orange); width: 260px; }
+
+.code-ed { position: relative; flex: 1; min-height: 0; width: min(760px, 100% - 16px); }
+.code-ed pre, .code-ed textarea { position: absolute; inset: 0; margin: 0; padding: 8px 12px; border: 0; font: 14px/20px var(--mono); letter-spacing: 0; white-space: pre; tab-size: 2; font-variant-ligatures: none; text-transform: none; text-align: left; }
+.code-ed pre { overflow: hidden; color: var(--ink); pointer-events: none; }
+.code-ed textarea { overflow: auto; background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--orange); resize: none; outline: none; }
+.code-ed textarea::selection { background: color-mix(in srgb, var(--orange) 40%, transparent); }
+.code-ed i { font-style: normal; } .code-ed i.k { color: var(--orange); } .code-ed i.c { color: var(--dimink); } .code-ed i.s, .code-ed i.n { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; }
+/* a band behind the letters only, so the picture shows around them */
+.code-ed .l > span { background: color-mix(in srgb, var(--a) 80%, transparent); padding: 2px 0; }
+.code-ed .l.ran > span { animation: code-ran .6s ease-out; }
+@keyframes code-ran { from { background: var(--orange); } }
+
+.code-err, .code-status { font: 12px/18px var(--mono); padding: 0 10px; background: var(--fa); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.code-err { color: var(--orange); user-select: text; -webkit-user-select: text; } .code-err:empty, .code-status:empty { display: none; }
+.code-status b { font-weight: normal; padding: 0 6px; }
+.code .code-show { display: none; }
+.code.nocode .code-ui > :not(.code-show, .code-err) { display: none; }
+.code.nocode .code-show { display: block; margin-top: auto; opacity: .5; }
+
+/* the reference: what is written left of the middle, what it does right of it */
+.code-ref { position: absolute; inset: 0; overflow-y: auto; background: color-mix(in srgb, var(--a) 94%, transparent); color: var(--ink); font: 12px/17px var(--mono); padding: 10px 16px 30px; display: none; z-index: 2; }
+.code-ref.on { display: block; }
+.code-ref h3 { font: inherit; text-align: center; color: var(--orange); margin: 14px 0 4px; border-bottom: 1px solid var(--rule); }
+.code-ref div { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 2px 0; max-width: 940px; margin: 0 auto; }
+.code-ref code { font: inherit; text-align: right; }
+.code-ref .tab { display: block; margin: 0 auto; }

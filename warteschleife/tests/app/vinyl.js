@@ -1,0 +1,9 @@
+// the crate of records on the listener's real collection, read only: in a test the helper answers every change itself and sends nothing
+const P = (await import('/js/pg-vinyl.js')).probe, until = async (f, n = 400) => { for (let i = 0; i < n && !f(); i++) await w(100); if (!f()) throw new Error('waited for nothing: ' + f); };
+await go('vinyl');
+await step('read', async () => { await w(500); await until(() => !P.busy && P.c); D.set.vinyl.vinyl = true; return { all: P.c.all.length, vinyl: P.list.length, folders: P.c.folders.length, fields: P.c.fields.length }; });
+await step('flip', async () => { await w(1200); await pic('crate'); const n = P.list.length; P.flip(1); await w(110); await pic('flipping'); await w(400); P.flip(3); if (P.at !== Math.min(4, n - 1)) throw new Error('at ' + P.at); P.flip(1e6); if (P.at !== n - 1) throw new Error('end'); P.flip(-1e6); await w(500); });
+await step('pull', async () => { P.pull(); await w(4000); if (!P.out) throw new Error('in'); await pic('out'); return $$('#pg-vinyl .trk, #pg-vinyl .side.flip .row').length; });
+await step('edit', async () => { const x = P.list[P.at]; await P.rate(x, 4); if (x.r !== 4) throw new Error('rating'); const f = P.c.fields[0]; if (f) { await P.note(x, f, f.options?.[0] || 'test'); if (!x.n[f.id]) throw new Error('note'); } const to = P.c.folders.at(-1).id; await P.move(x, to); if (x.f !== to) throw new Error('folder'); });
+await step('add', async () => { const n = P.c.all.length; await P.look('basic channel quadrant dub'); if (!P.hits.length) throw new Error('no hits'); await w(900); await pic('found'); await P.add(P.hits[0]); if (P.c.all.length !== n + 1) throw new Error('not in'); });
+await step('drop', async () => { const n = P.c.all.length, x = P.list[P.at]; P.drop(x); if (P.c.all.length !== n) throw new Error('too fast'); await P.drop(x); await until(() => P.c.all.length === n - 1, 30); });

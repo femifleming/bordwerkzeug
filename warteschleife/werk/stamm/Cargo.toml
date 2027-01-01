@@ -1,0 +1,29 @@
+[package]
+name = "stamm"
+version = "2.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+[dependencies]
+grund = { path = "../grund" }
+tokio = { version = "1", features = ["full"] }
+serde_json = "1"
+anyhow = "1"
+base64 = "0.22"
+blake3 = "1"
+regex = "1"
+realfft = "3"
+walkdir = "2"
+lofty = "0.22"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+tempfile = "3"
+rbl-analysis = { path = "../vendor/rbx/rbl-analysis" }
+rbl-audio = { path = "../vendor/rbx/rbl-audio" }
+rbl-anlz = { path = "../vendor/rbx/rbl-anlz", optional = true }
+rbl-db = { path = "../vendor/rbx/rbl-db", optional = true }
+rbl-export = { path = "../vendor/rbx/rbl-export", optional = true }
+rbl-index = { path = "../vendor/rbx/rbl-index", optional = true }
+rbl-link = { path = "../vendor/rbx/rbl-link", optional = true }
+
+[features]
+# rekordbox: compiles openssl, sqlcipher and the player link
+dj = ["dep:rbl-anlz", "dep:rbl-db", "dep:rbl-export", "dep:rbl-index", "dep:rbl-link"]
