@@ -104,3 +104,4 @@ are green and light blue now.)
 
 ## 2027-01-02
 - "Are green for ink and light blue for cobalt right? yes": kept ink green and cobalt light blue.
+- "off by default": delayed spelling correction stays off (0 seconds) until set in Setup > Checking.
