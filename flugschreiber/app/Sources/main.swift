@@ -5,7 +5,7 @@ import Cocoa
 import UniformTypeIdentifiers
 import WebKit
 
-let kVersion = "2.0.0"
+let kVersion = "2.1.0"
 
 struct Launch {
     var selftest: URL?
