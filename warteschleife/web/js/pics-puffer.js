@@ -1,4 +1,4 @@
-// The pufferfish.
+// The pufferfish: one shader picture in the liquid group, made with paint() from pics-ink.js.
 import { paint } from './pics-ink.js';
 const G = 'liquid';
 
