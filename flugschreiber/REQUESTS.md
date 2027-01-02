@@ -101,3 +101,6 @@ pixels, and ask read all notes before it showed anything. `--selftest <folder> -
 
 (links, signs and selected text now take the signal colour of the theme. *ink* and *cobalt* had the same yellow as *flight*; they
 are green and light blue now.)
+
+## 2027-01-02
+- "Are green for ink and light blue for cobalt right? yes": kept ink green and cobalt light blue.
