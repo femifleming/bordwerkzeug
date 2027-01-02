@@ -22,7 +22,7 @@ enum Page: String, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .health: "how this mac is doing, and what to do about it"
-        case .clean: "caches, logs, browsers, developer junk — analyse first, then clean"
+        case .clean: "caches, logs, browsers, developer junk. analyse first, then clean"
         case .apps: "remove apps with everything they left in your library"
         case .startup: "what starts when you log in or boot"
         case .disk: "where the space went: folders, largest and forgotten files"

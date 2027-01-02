@@ -19,3 +19,7 @@ New pages on the Mac: drives (dr8: .DS_Store, ._ files, the drive's bin, spotlig
 (From the to-do list of this day; the user's own rules for it: "Do not pretend that a simple collection of scripts constitutes a complete antivirus system." "Avoid interfering with normal operating-system functionality." "Do not implement destructive actions without safeguards.")
 
 Mac, sc10: a watch on downloads and the startup folders (off until switched on, only while putz is open, only reports), downloads can be put aside and restored like startup items (the record is written before the move; an unreadable record stops it), a link check that reads the link on the mac only, with an optional list of bad sites the user opens. URLhaus' public list needs an account since October 2026, so none is fetched. Windows and Linux: a security page with the same link check, put aside / restore, a watch and the origin of downloads (Windows also the signature). Help in settings, a manual in README.md. Self-tests for all of it in `putz --guardtest` and `putz --selftest`.
+
+> the highlight seems to be yellow regardless of the theme, make the highlight color also change based on the theme
+
+The tabs, hover and selected rows take the accent of the chosen theme, also when it changes while putz is open or from one theme file of your own to another. Selected text and the caret in the text fields take it too. Without a theme putz keeps its own orange.

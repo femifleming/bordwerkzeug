@@ -58,7 +58,7 @@ final class Skin: ObservableObject {
     static let shared = Skin()
     @Published private(set) var name = ""        // a bundled one, "your own", or "" for putz's own look
     @Published private(set) var problem = ""
-    private(set) var text = ""
+    @Published private(set) var text = ""       // published: two files of your own have the same name
     private let js: JSValue?
     private let file: URL?
 

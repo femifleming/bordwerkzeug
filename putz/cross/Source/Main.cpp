@@ -692,6 +692,7 @@ struct SecurityPage : PageView, juce::Thread
     {
         link.setColour (juce::TextEditor::backgroundColourId, col::night); link.setColour (juce::TextEditor::outlineColourId, col::rule);
         link.setColour (juce::TextEditor::focusedOutlineColourId, col::orange); link.setColour (juce::CaretComponent::caretColourId, col::orange);
+        link.setColour (juce::TextEditor::highlightColourId, col::orange); link.setColour (juce::TextEditor::highlightedTextColourId, col::onOrange);
         link.applyColourToAllText (col::ink); link.setTextToShowWhenEmpty ("paste a link", col::dim);
     }
     void lookAndFeelChanged() override { colours(); }

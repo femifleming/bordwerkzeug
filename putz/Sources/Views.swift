@@ -69,6 +69,14 @@ struct Field: View {
         TextField("", text: $text, prompt: Text(placeholder).foregroundColor(t.dim))
             .textFieldStyle(.plain).font(.mono(12)).foregroundStyle(t.ink)
             .focused($focused)
+            .onChange(of: focused) { on in      // the window's one text editor: selection and caret in the theme's colour
+                guard on else { return }
+                DispatchQueue.main.async {
+                    guard let e = NSApp.keyWindow?.firstResponder as? NSTextView else { return }
+                    e.selectedTextAttributes = [.backgroundColor: NSColor(Theme.orange), .foregroundColor: NSColor(Theme.onOrange)]
+                    e.insertionPointColor = NSColor(Theme.orange)
+                }
+            }
             .padding(.horizontal, 8).frame(height: 26)
             .background(t.c)
             .overlay { if focused { Rectangle().strokeBorder(Theme.orange, lineWidth: 1) } }

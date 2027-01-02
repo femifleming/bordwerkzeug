@@ -281,6 +281,14 @@ enum Shots {
         snap(win, "\(dir)/flap-1-during.png")
         try? await Task.sleep(nanoseconds: 900_000_000)
         snap(win, "\(dir)/flap-2-after.png")
+        // the theme changes while the window is open: two files of one's own, so the name stays the same
+        let was = Skin.shared.text
+        for (i, accent) in ["12ab34", "c04080"].enumerated() {
+            Skin.shared.wear(##"{"background":"#101010","f_high":"#ffffff","f_med":"#bbbbbb","f_low":"#888888","f_inv":"#000000","b_high":"#333333","b_med":"#282828","b_low":"#202020","b_inv":"#\##(accent)"}"##)
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            snap(win, "\(dir)/theme-live-\(i + 1).png")
+        }
+        Skin.shared.wear(was)
         win.contentView = nil
         win.close()
     }
