@@ -38,11 +38,12 @@ function current() { const t = mixed(), m = (a, b) => (a.length === b.length ? b
 const cell = (x, y) => ((Math.floor(x / CELL) + 2048) << 12) | (Math.floor(y / CELL) + 2048);
 
 // ---- colours ---------------------------------------------------------------------------------------------------------
+const isVista = () => document.body.classList.contains('vista');
 const rgbOf = (h, s, l) => { const f = (n) => { const k = (n + h * 12) % 12; return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; };
 function colourer() {
   const dark = document.body.dataset.theme !== 'light', k = kinds.find((x) => x.id === set().colour) || kinds[0], grey = dark ? [0.55, 0.53, 0.5] : [0.35, 0.33, 0.3];
   if (!k) return { of: () => grey, hub: () => grey };
-  const tone = (i) => (i < 0 ? grey : rgbOf(k.ordered ? 0.62 - (0.62 * i) / Math.max(1, k.names.length - 1) : (0.09 + i * 0.381966) % 1, 0.62, dark ? 0.63 : 0.38));
+  const tone = (i) => (i < 0 ? grey : rgbOf(k.ordered ? 0.62 - (0.62 * i) / Math.max(1, k.names.length - 1) : (0.09 + i * 0.381966) % 1, 0.62, isVista() ? 0.5 : dark ? 0.63 : 0.38));
   return { of: (s) => tone(k.of[s]), hub: (h) => (H[h].k === k ? tone(H[h].i) : grey) };
 }
 const css = (c, a = 1) => `rgba(${c.map((v) => Math.round(v * 255))},${a})`;
@@ -54,16 +55,18 @@ function initGl(canvas) {
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
   prog = gl.createProgram();
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 a,b; attribute vec3 c; uniform float t,size; uniform vec4 v; varying vec3 col; void main(){ gl_Position=vec4(mix(a,b,t)*v.xy+v.zw,0.,1.); gl_PointSize=size; col=c; }'));
-  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float; uniform float alpha; varying vec3 col; void main(){ gl_FragColor=vec4(col*alpha,alpha); }'));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision mediump float; uniform float alpha, orb; varying vec3 col;
+    void main(){ if (orb < .5) { gl_FragColor=vec4(col*alpha,alpha); return; }
+      vec2 q=gl_PointCoord*2.-1.; float r=length(q), a=alpha*(1.-smoothstep(.8,1.,r)); vec3 c=mix(col*1.15,col*.55,smoothstep(.2,1.,r)); c=mix(c,vec3(1),.7*(1.-smoothstep(.1,.6,length(q-vec2(0,-.45))))); gl_FragColor=vec4(min(c,1.)*a,a); }`));
   ['a', 'b', 'c'].forEach((n, i) => gl.bindAttribLocation(prog, i, n)); gl.linkProgram(prog); gl.useProgram(prog);
-  for (const n of ['t', 'size', 'v', 'alpha']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['t', 'size', 'v', 'alpha', 'orb']) U[n] = gl.getUniformLocation(prog, n);
   for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); bufPts = gl.createBuffer();
   // the land: red of the picture is land, green how high; the coast and every fifth of the height get a line
   const p = gl.createProgram();
   gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 q; uniform vec4 v, box; varying vec2 uv; void main(){ uv=q; gl_Position=vec4((box.xy+q*box.zw)*v.xy+v.zw,0.,1.); }'));
   gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `precision mediump float; uniform sampler2D map; uniform vec3 ink; uniform float alpha, px; varying vec2 uv;
-    void main(){ vec4 m=texture2D(map,uv); float e=max(.012,px), land=smoothstep(.2-e,.2+e,m.r), h=m.g*land, f=fract(h*5.);
+    void main(){ vec4 m=texture2D(map,uv); float e=clamp(px,.012,.19), land=smoothstep(.2-e,.2+e,m.r), h=m.g*land, f=fract(h*5.);
       float coast=land*(1.-smoothstep(0.,e*3.,m.r-.2)), line=land*step(.2,h)*(1.-smoothstep(0.,.05,min(f,1.-f)));
       float a=(land*(.13+h*.16)+coast*.55+line*.16)*alpha; gl_FragColor=vec4(ink*a,a); }`));
   gl.bindAttribLocation(p, 0, 'q'); gl.linkProgram(p);
@@ -92,19 +95,19 @@ function paintGl(w, h, dpr) {
   if (sea.on) {
     const L = lay.land, u = sea.U; gl.useProgram(sea.p); gl.bindBuffer(gl.ARRAY_BUFFER, sea.quad); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
     gl.uniform4f(u.v, (2 * view.k) / w, (-2 * view.k) / h, (2 * view.x) / w - 1, 1 - (2 * view.y) / h); gl.uniform4f(u.box, L.x0, L.y0, L.size, L.size);
-    gl.uniform3f(u.ink, ...rgb(getComputedStyle(document.body).getPropertyValue('--ink').trim() || '#e9e5dc')); gl.uniform1f(u.alpha, mixed()); gl.uniform1f(u.px, (0.6 * L.N) / (L.size * view.k)); gl.uniform1i(u.map, 0);
+    gl.uniform3f(u.ink, ...rgb(getComputedStyle(document.body).getPropertyValue(isVista() ? '--orange' : '--ink').trim() || '#e9e5dc')); gl.uniform1f(u.alpha, mixed()); gl.uniform1f(u.px, (0.6 * L.N) / (L.size * view.k)); gl.uniform1i(u.map, 0);
     gl.bindTexture(gl.TEXTURE_2D, sea.tex); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2); gl.useProgram(prog);
   }
-  bind(bufPts); gl.uniform1f(U.alpha, 0.92); gl.drawArrays(gl.POINTS, 0, lay.x.length);
+  bind(bufPts); gl.uniform1f(U.alpha, 0.92); gl.uniform1f(U.orb, +isVista()); gl.drawArrays(gl.POINTS, 0, lay.x.length);
 }
 
 // ---- words and marks on top --------------------------------------------------------------------------------------------
 const sx = (x) => x * view.k + view.x, sy = (y) => y * view.k + view.y;
 function paintTop(g, w, h) {
   g.clearRect(0, 0, w, h); labels = []; if (!lay) return;
-  const P = dur && mixed() < 1 ? current() : lay, cs = getComputedStyle(document.body), ink = cs.getPropertyValue('--ink').trim() || '#e9e5dc', orange = cs.getPropertyValue('--orange').trim() || '#f2a71d', back = cs.getPropertyValue('--c').trim() || '#0d0d0c', mono = 'Hack, monospace', col = colourer();
+  const P = dur && mixed() < 1 ? current() : lay, cs = getComputedStyle(document.body), ink = cs.getPropertyValue('--ink').trim() || '#e9e5dc', orange = cs.getPropertyValue('--orange').trim() || '#f2a71d', back = cs.getPropertyValue('--c').trim() || '#0d0d0c', vista = isVista(), mono = vista ? cs.getPropertyValue('--sans').trim() : 'Hack, monospace', col = colourer(), pick = vista ? orange : ink, onPick = vista ? '#ffffff' : back; // the vista skin: its own font, a blue chosen song
   const on = (x, y, m = 40) => x > -m && y > -m && x < w + m && y < h + m;
-  const tag = (text, x, y, size = 11, fill = back, colour = ink, centre = true) => { g.font = `400 ${size}px ${mono}`; const tw = g.measureText(text).width + 10, r = [centre ? x - tw / 2 : x, y - size * 0.8, tw, size * 1.6]; g.globalAlpha = 0.82; g.fillStyle = fill; g.fillRect(...r); g.globalAlpha = 1; g.fillStyle = colour; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(text, r[0] + 5, y + 0.5); return r; };
+  const tag = (text, x, y, size = 11, fill = back, colour = ink, centre = true) => { g.font = `400 ${size}px ${mono}`; const tw = g.measureText(text).width + 10, r = [centre ? x - tw / 2 : x, y - size * 0.8, tw, size * 1.6]; g.globalAlpha = vista ? 1 : 0.82; g.fillStyle = fill; g.fillRect(...r); g.globalAlpha = 1; g.fillStyle = colour; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(text, r[0] + 5, y + 0.5); return r; };
   // arranged by country: the earth under the songs, fading in while they travel to it
   if (lay.earth) { const e = lay.earth / 2; g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 1; g.beginPath(); for (const r of LAND) { g.moveTo(sx(r[0] * e), sy(-r[1] * e)); for (let i = 2; i < r.length; i += 2) g.lineTo(sx(r[i] * e), sy(-r[i + 1] * e)); g.closePath(); }
     const k = dur ? mixed() : 1; g.globalAlpha = 0.05 * k; g.fill(); g.globalAlpha = 0.3 * k; g.stroke(); g.globalAlpha = 1; }
@@ -147,7 +150,7 @@ function paintTop(g, w, h) {
     const s = songs[one], size = Math.max(0, Math.min(180, view.k * lay.gap * 2.2));
     if (size > 40 && s.path) { let img = art.get(s.id); if (!img) { if (art.size > 60) art.clear(); img = artImg(s); img.onload = kick; art.set(s.id, img); } if (img.complete && img.naturalWidth) g.drawImage(img, x - size / 2, y - size - 10, size, size); }
     mark(one, point() / 2 + 3, ink);
-    if (focus >= 0) { tag(`${s.t}  ${s.a || '-'}`, x, y + point() / 2 + 14, 12, ink, back); tag([s.label, s.bpm ? Math.round(s.bpm) + ' bpm' : '', s.y || '', clock(s.ms / 1000)].filter(Boolean).join('  ').toLowerCase(), x, y + point() / 2 + 34, 10); }
+    if (focus >= 0) { tag(`${s.t}  ${s.a || '-'}`, x, y + point() / 2 + 14, 12, pick, onPick); tag([s.label, s.bpm ? Math.round(s.bpm) + ' bpm' : '', s.y || '', clock(s.ms / 1000)].filter(Boolean).join('  ').toLowerCase(), x, y + point() / 2 + 34, 10); }
   }
   if (playing !== last) { if (last >= 0 && playing !== undefined && motion() && last < songs.length) trip = { a: last, b: playing, t0: performance.now() }; last = playing ?? -1; }
   const way = trip ? (performance.now() - trip.t0) / 1400 : 1; if (way >= 1 || (trip && trip.b !== playing)) trip = null;
@@ -157,7 +160,7 @@ function paintTop(g, w, h) {
     g.strokeStyle = orange; for (let i = 0; i < 24; i++) { const p = on(way - i * 0.012), q = on(way - (i + 1) * 0.012); g.globalAlpha = 1 - i / 24; g.lineWidth = 5 * (1 - i / 24); g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); }
     const [x, y] = on(way); g.globalAlpha = 1; boat(x, y, bx >= ax ? 1 : -1);
   } else if (playing !== undefined) { corners(playing, point() / 2 + 7 + level * 9); boat(sx(P.x[playing]), sy(P.y[playing]) - point() / 2 - 12 - level * 9, 1); }
-  if (hover >= 0 && hover !== focus && songs[hover]) tag(`${songs[hover].t}  ${songs[hover].a || '-'}`, sx(P.x[hover]), sy(P.y[hover]) - point() / 2 - 14, 12, ink, back);
+  if (hover >= 0 && hover !== focus && songs[hover]) tag(`${songs[hover].t}  ${songs[hover].a || '-'}`, sx(P.x[hover]), sy(P.y[hover]) - point() / 2 - 14, 12, pick, onPick);
   if (lasso) { g.strokeStyle = orange; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath(); lasso.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](a, b)); g.closePath(); g.stroke(); g.setLineDash([]); }
 }
 

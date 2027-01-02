@@ -30,7 +30,7 @@ float map(vec3 p){ p.xy = abs(p.xy); p.z = mod(p.z + 2., 4.) - 2.; p *= 1.4; vec
 
 add('pearls', 'an apollonian lace of spheres, always one more inside the last.', MARCH(`
 float map(vec3 p){ p.xy = abs(p.xy) ; float s = 1.; trap = 9.; float k = 1.18 + .08 * sin(GO * .09) + .05 * LOW; for (int i = 0; i < 7; i++){ p = -1. + 2. * fract(.5 * p + .5); float r = dot(p, p); trap = min(trap, r); float f = k / r; p *= f; s *= f; } return .25 * abs(p.y) / s; }`,
-`o = vec3(.0, .32 + .1 * sin(GO * .2), GO * .16); d = normalize(vec3(q, .95)); d.yz = turn(.35 + .15 * sin(GO * .1)) * d.yz;`, { fog: '.9', c: 'tone(m * 1.6 + x.z * .3 + GO * .05) * (.35 + .9 * band(clamp(m, 0., 1.)))' }, 64), { px: 6e5 });
+`vec2 fw = turn(.4636) * vec2(0, 1); o = vec3(.5 + fw.x * GO * .16, 1. + .03 * sin(GO * .2), fw.y * GO * .16); d = normalize(vec3(q, .95)); d.yz = turn(.2 + .1 * sin(GO * .1)) * d.yz; d.xz = turn(.4636) * d.xz;` /* a slanted corridor at y = 1, heading (1, 0, 2): searched numerically, .16 clear of every sphere; the old straight path at y = .32 went through them */, { fog: '.9', c: 'tone(m * 1.6 + x.z * .3 + GO * .05) * (.35 + .9 * band(clamp(m, 0., 1.)))' }, 64), { px: 6e5 });
 
 // c = i: the orbit of z0 = -i falls on a repelling cycle (-1 + i, -i), so around z0 the Julia set looks the same again at a scale of
 // mu = 2(-1 + i) * 2(-i) = 4 + 4i, with escape times two higher. The zoom runs over one such step and starts again without a seam.

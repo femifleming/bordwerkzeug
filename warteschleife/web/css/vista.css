@@ -130,3 +130,15 @@ body.vista :is(.vol:hover, .vol:focus-visible)::before, body.vista :is(.vol:hove
 body.vista #d-bar b { display: block; } body.vista #d-bar:hover b { background: var(--orb); filter: brightness(1.2); }
 /* films: the play key is glass like the other picks, not a black block */
 body.vista .fl-keys button:nth-child(4) { background: var(--pick); color: #000; border: 1px solid var(--pick-edge); border-radius: 3px; }
+
+/* the map: a white pane going to pale blue like the library, not the dark page through it */
+body.vista .mapstage { background: linear-gradient(#ffffff, #eaf1f9); }
+/* the pictures' chooser: WMP 11's black glass bar, white words, blue glass on the chosen */
+body.vista #pg-visuals #vis-tabs { background: var(--black); border-top: 1px solid #000; box-shadow: inset 0 1px #5a5f68; color: #e6ecf4; }
+body.vista #vis-tabs .tab { font: 400 12px var(--sans); color: #e6ecf4; border: 1px solid transparent; border-radius: 3px; text-shadow: 0 1px 1px #000; background: none; }
+body.vista #vis-tabs .tab:hover { background: linear-gradient(#5a6270, #2b3038 50%, #15181d 51%, #2c333d); border-color: #6a7382; color: #fff; }
+body.vista #vis-tabs .tab.on, body.vista #vis-tabs .vg .tab.on { background: linear-gradient(#7cb7f4 0, #2f7fd8 48%, #0d4fb0 52%, #2a86e6 100%); border-color: #94c8ff; color: #fff; box-shadow: 0 0 8px #2e8df0, inset 0 1px #c5e3ff; }
+body.vista #vis-tabs .tab.fav:not(.on) { box-shadow: inset 0 -2px #4aa3f0; }
+body.vista #vis-tabs .hint { font: 400 12px var(--sans); color: #b9c6d6; } body.vista #vis-tabs .hint.on { background: none; color: #fff; }
+body.vista .pull .cells:not(.stars) button { background: linear-gradient(#fff, #dfe7f1); border: 1px solid #a6b6cb; border-radius: 2px; }
+body.vista .pull .cells:not(.stars) button.on { background: linear-gradient(#9fd0fb, #3b8de0 48%, #1c66c4 52%, #4aa3f0); border-color: #2f6fb8; }

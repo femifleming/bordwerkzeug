@@ -249,3 +249,7 @@ What was asked for, in the words it was typed.
 > (2027-01-02) 2.13.0: the windows vista / media player 11 skin (setup: skin: windows vista), glass films play key.
 
 > (2027-01-02) 2.13.1: word wall went black in the intro and between lines (no words there, so every new layer was black). Now the coming line, or the last one, stands there unlit in every word picture. Word sand still waits for the first sung word, as made.
+
+> (2027-01-02) for the vista theme, the choosing of the visual types doesnt match the vista theme. and the map doesnt fit the theme. / in vista mode i cant see the names of the visual modes / pearls zooms right through the solid, needs a different angle
+
+2.13.2: black glass chooser with readable names, Aero map (blue land, glass orbs, Segoe, glass meters), no square edge round the land when zoomed out (every theme), pearls flies a slanted corridor clear of the spheres.
