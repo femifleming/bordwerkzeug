@@ -302,7 +302,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 export function rekordboxXml(lists, byId) {
   const key = new Map(), tracks = [], nodes = lists.map((p) => { const ids = idsOf(p).filter((i) => byId.get(i)?.path); for (const i of ids) if (!key.has(i)) { key.set(i, key.size + 1); const x = byId.get(i); tracks.push(`<TRACK TrackID="${key.get(i)}" Name="${esc(x.t)}" Artist="${esc(x.a)}" Album="${esc(x.al)}" Genre="${esc(x.g)}" TotalTime="${Math.round((x.ms || 0) / 1000)}"${x.bpm ? ` AverageBpm="${(+x.bpm).toFixed(2)}"` : ''} Location="file://localhost${esc(encodeURI(x.path.normalize('NFC')).replace(/#/g, '%23').replace(/\?/g, '%3F'))}"/>`); }
     return `<NODE Name="${esc(p.name)}" Type="1" KeyType="0" Entries="${ids.length}">${ids.map((i) => `<TRACK Key="${key.get(i)}"/>`).join('')}</NODE>`; });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<DJ_PLAYLISTS Version="1.0.0"><PRODUCT Name="warteschleife" Version="2.11.0" Company=""/><COLLECTION Entries="${tracks.length}">${tracks.join('')}</COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT" Count="1"><NODE Type="0" Name="warteschleife" Count="${nodes.length}">${nodes.join('')}</NODE></NODE></PLAYLISTS></DJ_PLAYLISTS>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<DJ_PLAYLISTS Version="1.0.0"><PRODUCT Name="warteschleife" Version="2.12.0" Company=""/><COLLECTION Entries="${tracks.length}">${tracks.join('')}</COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT" Count="1"><NODE Type="0" Name="warteschleife" Count="${nodes.length}">${nodes.join('')}</NODE></NODE></PLAYLISTS></DJ_PLAYLISTS>\n`;
 }
 let rbSoon = 0;
 function toRekordbox() { clearTimeout(rbSoon); rbSoon = setTimeout(() => ask('rekordbox.xml', { xml: rekordboxXml(D.playlists.filter((p) => p.kind === 'fixed' || p.kind === 'smart'), S.byId) }).catch((e) => toast('rekordbox xml: ' + e.message)), 1500); }
@@ -311,9 +311,9 @@ export async function sendMany(list) {
   try {
     for (const p of list) {
       const ids = idsOf(p); say(`to Music: ${p.name}`);
-      const r = await ask('send', { name: p.name, ids: ids.map((i) => C.inMusic(i) ? i : S.byId.get(i)?.path).filter(Boolean), musicId: p.musicId || '' }); // a song only rekordbox knows goes as its file: Music adds it to the library
+      const few = C.lone(S.songs), r = await ask('send', { name: p.name, ids: ids.map((i) => C.inMusic(i) ? i : S.byId.get(i)?.path).filter(Boolean), lone: ids.filter((i) => few.has(i)).map((i) => S.byId.get(i).path), musicId: p.musicId || '' }); // a song only rekordbox knows goes as its file: Music adds it to the library
       p.musicId = r.id; p.sent = Date.now(); p.sentIds = sign(ids); save();
-      toast(r.count === ids.length ? `${p.name}: ${r.count} songs in Music` : `${p.name}: ${r.count} of ${ids.length} songs arrived in Music`);
+      toast((r.count === ids.length ? `${p.name}: ${r.count} songs in Music` : `${p.name}: ${r.count} of ${ids.length} songs arrived in Music`) + (r.compiled ? `, ${r.compiled} in the album ${p.name} (singles)` : ''));
     }
   } catch (e) { toast('Music: ' + e.message); } finally { sending = false; work(); redraw(); }
 }
@@ -420,7 +420,7 @@ function drawPlaying(fresh) {
   if (fresh) { typewriter(ply.s[0], s.t); scramble(ply.s[1], s.a || '-', { force: true }); scramble(ply.s[2], s.label || s.al || '-', { force: true }); countTo(ply.big, Math.round(s.bpm * tempo.v), { from: 60, format: (n) => (s.bpm ? n : '-') }); }
   else { if (!ply.s[0]._tw) set(0, s.t); set(1, s.a || '-'); set(2, s.label || s.al || '-'); ply.big.textContent = s.bpm ? Math.round(s.bpm * tempo.v) : '-'; }
   ply.l.textContent = [s.fam, s.vibe || s.tags?.find((t) => t !== s.fam) || '-', `played ${s.p}×`].join('\n'); ply.r.textContent = [s.al || '-', s.y || '-', 'bpm' + (s.bpm ? '' : ' unknown')].join('\n');
-  ply.cover.append(art(s));
+  ply.cover.classList.toggle('record', !!D.set.record); ply.cover.append(D.set.record ? el('div.groove', {}, art(s)) : art(s)); // the cover as the label of a record that turns while the song plays
   const line = (k) => { const x = S.byId.get(q.ids[k]); if (!x) return null; const r = row(x.t || '-', '', () => { q.i = k; start(); }); r.append(el('div.what', { text: x.a || '-' })); r.classList.add('tall'); return r; };
   const n = q.ids.length, list = (from, to, d) => { const a = []; for (let k = from; k !== to && a.length < 60; k += d) if (k >= 0 && k < n) a.push(line(k)); else break; return a.filter(Boolean); };
   ply.was.append(...list(q.i - 1, -1, -1)); ply.next.append(...list(q.i + 1, n, 1)); if (fresh) { rise(ply.was.children); rise(ply.next.children); } foot();
@@ -430,6 +430,7 @@ function drawPlaying(fresh) {
 let before = 0;
 function frame(ts) {
   requestAnimationFrame(frame); const dt = Math.min(0.1, (ts - before) / 1000 || 0.016); before = ts;
+  if (ply) ply.cover.classList.toggle('turn', S.playing && S.page === 'playing');
   const f = sounding() ? listen() : null; meters(f, dt); if (S.playing && song()) { S.t = place(); drawTime(); } if (!f) return;
   if (S.page === 'playing' && ply) { const n = [f.l, f.r].map((v) => Math.round(Math.max(0, (v + 42) / 42) * 16)); [...ply.led.children].forEach((c, i) => c.classList.toggle('f', i < 16 ? 15 - i < n[0] : i - 16 < n[1])); }
   M[S.page]?.sound?.(f, S.t);
@@ -477,7 +478,7 @@ function drawSetup(fresh) {
   el('div.col.flip', {}, el('div.head', { text: 'To the iPhone' }), el('div.hint', { text: 'send a playlist to Music and it appears there in the folder "warteschleife". then connect the phone, open it in Finder, tab music, choose selected playlists and tick that folder. from then on: send again here, sync there.' }),
     el('div.head', { text: 'Music' }), row('read the library again', `${spaced(n)} songs`, () => load(true)), row('read favourites again', S.favs.size, readFavs), flip('keep sent playlists up to date', D.set.auto ? 'on' : 'off', () => { D.set.auto = !D.set.auto; keepUp(); }),
     el('div.hint', { text: 'new songs and play counts arrive by themselves. while Music is open, smart playlists and the discover weekly that you sent before are filled anew there when they change.' }),
-    el('div.head', { text: 'Look' }), el('div.swatches', {}, ...Object.entries(THEMES).map(([n, t]) => { const c = t[D.set.theme === 'dark' ? 0 : 1]; return el('button' + (n === D.set.scheme && !B.current ? '.on' : ''), { onclick: () => { D.set.scheme = n; B.choose(''); save(); look(); drawSetup(); } }, el('div.chip', {}, ...[c[2], c[0], c[5]].map((x) => el('i', { style: 'background:' + x }))), el('span', { text: n })); })), row('theme for all bordwerkzeug apps', B.name() || 'own look', (e) => menu(e, [['own look', '', () => B.choose('')], ...B.names.map((n) => [n, '', () => B.choose(n)]), ['from a file', '', themeFile]])), flip('light or dark', D.set.theme, () => { B.choose(''); D.set.theme = D.set.theme === 'dark' ? 'light' : 'dark'; }), flip('motion', D.set.motion ? 'on' : 'off', () => { D.set.motion = !D.set.motion; }), flip('back to the pictures by itself', D.set.idle ? 'on' : 'off', () => { D.set.idle = !D.set.idle; }), D.set.idle ? row('after', D.set.idleMin + ' min without a touch', (e) => menu(e, ['after', ...[1, 5, 10, 15, 30, 60].map((n) => [n + ' min', '', () => { D.set.idleMin = n; save(); drawSetup(); }])])) : null, ...hooks.setup.flatMap((f) => f() || []),
+    el('div.head', { text: 'Look' }), el('div.swatches', {}, ...Object.entries(THEMES).map(([n, t]) => { const c = t[D.set.theme === 'dark' ? 0 : 1]; return el('button' + (n === D.set.scheme && !B.current ? '.on' : ''), { onclick: () => { D.set.scheme = n; if (n === 'mono') D.set.palette = 'mono'; B.choose(''); save(); look(); drawSetup(); } }, el('div.chip', {}, ...[c[2], c[0], c[5]].map((x) => el('i', { style: 'background:' + x }))), el('span', { text: n })); })), row('theme for all bordwerkzeug apps', B.name() || 'own look', (e) => menu(e, [['own look', '', () => B.choose('')], ...B.names.map((n) => [n, '', () => B.choose(n)]), ['from a file', '', themeFile]])), flip('light or dark', D.set.theme, () => { B.choose(''); D.set.theme = D.set.theme === 'dark' ? 'light' : 'dark'; }), flip('motion', D.set.motion ? 'on' : 'off', () => { D.set.motion = !D.set.motion; }), flip('now playing as a spinning record', D.set.record ? 'on' : 'off', () => { D.set.record = !D.set.record; }), flip('back to the pictures by itself', D.set.idle ? 'on' : 'off', () => { D.set.idle = !D.set.idle; }), D.set.idle ? row('after', D.set.idleMin + ' min without a touch', (e) => menu(e, ['after', ...[1, 5, 10, 15, 30, 60].map((n) => [n + ' min', '', () => { D.set.idleMin = n; save(); drawSetup(); }])])) : null, ...hooks.setup.flatMap((f) => f() || []),
     el('div.head', { text: 'Keys' }), ...[['play, pause', 'space'], ['next, previous', '⌘→ ⌘←'], ['full screen', '⌘F'], ['out of full screen', 'esc'], ['visuals: next, morph, picture only', '→ m f'], ['search', '⌘K or /'], ['favourite', '⌘L'], ['shuffle mode', '⇧⌘S'], ['repeat mode', '⇧⌘R'], ['pages', '⌘1 to ⌘0'], ['order of tabs', 'drag them'], ['sort a list', 'click its heading'], ['song menu', 'right click']].map(([a, b]) => row(a, b))));
   if (fresh) rise(pg.querySelectorAll('.row')); foot();
 }
@@ -509,7 +510,7 @@ function subs() {
   const t = TOP.find((x) => x.id === SUBS[S.page].top), h = clear($('#subs')); h.classList.toggle('on', t.subs.length > 1); if (t.subs.length < 2) return;
   h.append(...ordered('sub-' + t.id, t.subs).map((x) => el('button.tab' + (x.id === S.page ? '.on' : ''), { text: x.name || x.id, 'data-id': x.id, onclick: () => go(x.id) }))); sortable('sub-' + t.id, h);
 }
-export function foot() { const s = song(); $('#f-left').textContent = note || `${spaced(S.songs.length)} songs`; $('#f-mid').textContent = s ? `${S.q.i + 1} of ${spaced(S.q.ids.length)} in ${S.q.name}` : ''; $('#f-right').textContent = 'warteschleife 2.11.0'; }
+export function foot() { const s = song(); $('#f-left').textContent = note || `${spaced(S.songs.length)} songs`; $('#f-mid').textContent = s ? `${S.q.i + 1} of ${spaced(S.q.ids.length)} in ${S.q.name}` : ''; $('#f-right').textContent = 'warteschleife 2.12.0'; }
 async function readFavs() { try { await sendFavs().catch(() => {}); const said = await ask('favs'); S.favs = C.mergeFavs(said.filter((i) => S.byId.has(i)), S.favs, D.unsent); for (const s of S.byId.values()) s.fav = S.favs.has(s.id); S.ideas = C.suggest(S.songs); S.taste = T.learn(S.songs, D.log); save(); redraw(); drawDeck(); } catch (e) { toast('favourites: ' + e.message); } }
 /** rekordbox's playlists. Their songs can be played and seen without joining the library */
 function crates(r) {
@@ -545,7 +546,7 @@ export async function load(again, quiet) {
   if (again) { for (const k of ['src', 'ids']) S.q[k] = S.q[k].filter((i) => S.byId.has(i)); S.q.i = S.q.ids.indexOf(cur); }
   else if (D.queue) { S.q = { ...D.queue, src: D.queue.src.filter((i) => S.byId.has(i)), ids: D.queue.ids }; const c = S.q.ids[S.q.i]; S.q.ids = S.q.ids.filter((i) => S.byId.has(i)); S.q.i = S.q.ids.indexOf(c); S.stopped = true; }
   work(); if (quiet) { drawDeck(); if (!$('#menu.on, input.name') && !SUBS[S.page].from) redraw(); } else { drawDeck(true); go(S.page, true); }
-  opening(4);
+  opening(4); window.warte.ready = true; // from now on a film or magnet link the app was opened with may go to its page
   if (S.music || !S.favs.size) { const f = readFavs().then(keepUp); if (again) await f; else f.catch((e) => console.error(e)); } else keepUp();   // asking for the favourites would start Music
 }
 let busy = false;
@@ -562,6 +563,7 @@ window.warte = (e) => {
   else if (e.ev === 'end') { S.playing = false; S.stopped = true; S.t = 0; drawDeck(); }
   else if (e.ev === 'fail') failed();
   else if (e.ev === 'magnet') { go('downloads', true, { magnet: e.url }); }
+  else if (e.ev === 'films') { go('films', true, { open: e.paths }); }
   else if (e.ev === 'read') { const n = $('#opening .o-steps .now span + span'); if (n) { n.textContent = e.n.toLocaleString('en'); if (e.of) bar(Math.min(31, Math.floor((e.n / e.of) * 32))); } }
   else if (e.ev === 'library') refresh();
   else if (e.ev === 'music') { S.music = true; refresh(); }

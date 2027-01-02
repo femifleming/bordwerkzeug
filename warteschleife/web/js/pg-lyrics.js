@@ -64,7 +64,7 @@ async function chooseUnder(e) {
   const where = { clientX: e.clientX, clientY: e.clientY }, { VISUALS, GROUPS } = await import('./visuals.js'), { loadPictures } = await import('./pics.js'); await loadPictures();
   menu(where, ['under the words', ...VISUALS.filter((v) => GROUPS[v] !== 'lyrics').map((v) => [v, v === set().under ? '■' : '', () => { set().under = v; save(); render(); }])]);
 }
-export const PICTURES = ['lyric words', 'word tunnel', 'word kaleidoscope', 'letter particles', 'words over', 'one word', 'three lines', 'word wall', 'word wave', 'word rings', 'departure board', 'credits', 'word sand'];
+export const PICTURES = ['word sand', 'word tunnel', 'word wall', 'word wave', 'word kaleidoscope', 'words over'];
 
 function render() {
   const s = song(), n = L.now; at = -2;

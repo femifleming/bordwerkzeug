@@ -43,9 +43,10 @@ async function search(q, where) {
   extra.replaceChildren(el('div.cap', { text: 'searching' }));
   try {
     const r = await ask('load.search', { q, where });
-    const t = new Table(where === 'video' ? [{ id: 'name', name: 'name', w: '3fr' }, { id: 'by', name: 'channel', w: '1fr' }, { id: 'length', name: 'length', w: '8ch', num: true, show: (x) => (x.length ? clock(x.length) : '') }]
+    const t = new Table(where === 'films' ? [{ id: 'name', name: 'name', w: '3fr' }, { id: 'by', name: 'by', w: '1fr', show: (x) => String(x.by ?? x.year ?? '') }, { id: 'from', name: 'from', w: '14ch' }, { id: 'size', name: 'size', w: '10ch', num: true, show: (x) => x.length ? clock(x.length) : mb(x.size) }]
+      : where === 'video' ? [{ id: 'name', name: 'name', w: '3fr' }, { id: 'by', name: 'channel', w: '1fr' }, { id: 'length', name: 'length', w: '8ch', num: true, show: (x) => (x.length ? clock(x.length) : '') }]
       : [{ id: 'name', name: 'name', w: '3fr' }, { id: 'by', name: 'by', w: '1fr', show: (x) => String(x.by ?? '') }, { id: 'type', name: 'kind', w: '8ch' }, { id: 'size', name: 'size', w: '10ch', num: true, show: (x) => mb(x.size) }],
-    { key: 'found', open: (x) => where === 'video' ? add(x.url) : where === 'magnet' ? peek(x.url) : item(x) });
+    { key: 'found', open: (x) => where === 'films' ? (x.item ? item(x) : x.from === 'youtube' ? add(x.url) : run(ask('load.http', { url: x.url, dir: set().dir }))) : where === 'video' ? add(x.url) : where === 'magnet' ? peek(x.url) : item(x) });
     t.set(r); found = t;
     extra.replaceChildren(el('div.cap', { text: `${r.length} found, double click to take` }), el('div.dl-found', {}, t.node), el('div.dl-pick', {}, el('button', { text: 'close', onclick: () => clear(extra) })));
   } catch (e) { clear(extra); toast(e.message); }
@@ -79,6 +80,7 @@ function side() {
     row('save into', s.dir ? s.dir.split('/').pop() : 'Downloads/warteschleife', async () => { const p = await ask('choose', { kind: 'folder' }); if (p?.length) { s.dir = p[0]; save(); side(); } }),
     el('div.cap', { text: 'torrent limits, KB/s, 0 is none' }), num('down', 'down'), num('up', 'up'));
   clear(box).append(el('div.cap', { text: 'search' }),
+    row('films', 'all places', () => input.value.trim() && search(input.value.trim(), 'films')),
     row('internet archive', '', () => input.value.trim() && search(input.value.trim(), 'archive')),
     row('magnet search', '', () => input.value.trim() && search(input.value.trim(), 'magnet')),
     row('video sites', 'yt-dlp', () => input.value.trim() && search(input.value.trim(), 'video')),

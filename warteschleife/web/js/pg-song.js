@@ -12,8 +12,8 @@ const day = (s) => (s ? new Date(s * 1000).toLocaleDateString('en-GB', { day: 'n
 /** the wave opens from the middle to both sides; under it the spectrum, low sounds at the bottom */
 function paint(c, p, my) {
   const g = c.getContext('2d'), w = bytes(p.wave), s = bytes(p.spec), css = getComputedStyle(document.body), ink = css.getPropertyValue('--ink').trim(), hot = css.getPropertyValue('--orange').trim();
-  c.width = p.wide; c.height = 300; const pic = document.createElement('canvas'); pic.width = p.across; pic.height = p.bands; const q = pic.getContext('2d'); q.fillStyle = ink;
-  for (let x = 0; x < p.across; x++) for (let b = 0; b < p.bands; b++) { q.globalAlpha = s[x * p.bands + b] / 255; q.fillRect(x, p.bands - 1 - b, 1, 1); }
+  c.width = p.wide; c.height = 600; g.setTransform(1, 0, 0, 2, 0, 0); g.imageSmoothingQuality = 'high'; const pic = document.createElement('canvas'); pic.width = p.across; pic.height = p.bands; const q = pic.getContext('2d'); q.fillStyle = ink;
+  for (let x = 0; x < p.across; x++) for (let b = 0; b < p.bands; b++) { q.globalAlpha = (s[x * p.bands + b] / 255) ** 1.8 * .85; q.fillRect(x, p.bands - 1 - b, 1, 1); }
   const t0 = performance.now(), one = () => {
     if (my !== run) return; const k = motion() ? Math.min(1, (performance.now() - t0) / 900) : 1, e = 1 - (1 - k) ** 3, half = p.wide / 2 * e, a = Math.floor(p.wide / 2 - half), z = Math.ceil(p.wide / 2 + half); g.clearRect(0, 0, c.width, 300);
     for (let x = a; x < z; x++) { const h = [0, 1, 2].map((b) => w[x * 3 + b] / 255 * 70 * e); g.fillStyle = ink; g.globalAlpha = .35; g.fillRect(x, 75 - h[0], 1, h[0] * 2); g.globalAlpha = .8; g.fillRect(x, 75 - h[1] * .7, 1, h[1] * 1.4); g.globalAlpha = 1; g.fillStyle = hot; g.fillRect(x, 75 - h[2] * .4, 1, h[2] * .8); }

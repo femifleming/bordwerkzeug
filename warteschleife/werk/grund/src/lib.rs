@@ -23,7 +23,7 @@ const HOSTS: &[(&str, f64)] = &[
     (".bandcamp.com", 1.5), ("bandcamp.com", 1.5), ("musicbrainz.org", 1.2), ("labs.api.listenbrainz.org", 1.2), ("api.listenbrainz.org", 1.2),
     ("api.discogs.com", 1.2), ("itunes.apple.com", 1.0), ("coverartarchive.org", 1.0), ("api.acoustid.org", 0.4), (".wikipedia.org", 0.3), ("www.wikidata.org", 0.3),
     ("www.reddit.com", 2.0), ("lrclib.net", 0.5), (".api.radio-browser.info", 0.3), ("api.open-meteo.com", 0.5), ("geocoding-api.open-meteo.com", 0.5),
-    ("archive.org", 0.5), ("api.opensubtitles.com", 1.0), ("kiwisdr.com", 2.0), ("rx.skywavelinux.com", 2.0), ("services.swpc.noaa.gov", 1.0), ("www.hamqsl.com", 2.0),
+    ("archive.org", 0.5), ("commons.wikimedia.org", 1.0), ("api.opensubtitles.com", 1.0), ("kiwisdr.com", 2.0), ("rx.skywavelinux.com", 2.0), ("services.swpc.noaa.gov", 1.0), ("www.hamqsl.com", 2.0),
 ];
 
 impl Cx {

@@ -9,10 +9,10 @@ const INFO = {
   ridges: 'the recent spectrum stacked line behind line.',
   flow: 'a field of squares that breathes with the bands and ripples on the beat.',
   alchemy: 'the waveform bent into rosettes that leave a trail as they grow.',
-  battery: 'rings charged by the bands, stirred towards the middle line from both sides.',
-  ambience: 'slow veils, one for each part of the spectrum, above and below the horizon.',
-  plenoptic: 'every band is a ray from the centre, and older rays keep flying outwards.',
-  spikes: 'a star whose points are the loudest bands.',
+  battery: 'the waveform as glowing rings in mirrored sectors, in a tunnel that changes its shape every little while.',
+  ambience: 'the waveform drawn along the horizon, rising as smoke above and below it.',
+  plenoptic: 'every band is a ray from the centre, and older rays fly outwards while their colours split apart.',
+  spikes: 'stars whose points are the bands, turning against each other and sinking into the middle.',
   kaleidoscope: 'twelve mirrored sectors of the same moving shapes.',
 };
 
@@ -118,8 +118,9 @@ export class Visuals {
     this.wake();
   }
   resize() {
-    const d = this.d = window.devicePixelRatio || 1;
-    const w = Math.round(this.el.clientWidth * d), h = Math.round(this.el.clientHeight * d);
+    // res: the height in pixels the listener chose (1080 to 2160), else the screen's own
+    const d = this.d = window.devicePixelRatio || 1, k = this.res && this.el.clientHeight ? this.res / this.el.clientHeight : d;
+    const w = Math.round(this.el.clientWidth * k), h = Math.round(this.el.clientHeight * k);
     if (w === this.el.width && h === this.el.height && this.s) return;
     this.el.width = this.w = w; this.el.height = this.h = h;
     this.redraw();
@@ -242,7 +243,6 @@ function trail(v, s, zoom, fade, turn = 0) {
   return q;
 }
 const show = (v, s, g) => g.drawImage(s.c, 0, 0, v.w, v.h);
-const both = (q, fn) => { for (const side of [1, -1]) { q.save(); q.scale(side, 1); fn(); q.restore(); } };
 const bassOf = v => { let n = 0; for (let i = 0; i < 16; i++) n += v.b[i] / 16; return n; };
 const clockOf = (v, s, speed = 1) => s.time = (s.time || 0) + (v.isCalm || v.rest ? 0 : v.dt * speed * (.45 + 1.1 * v.four[1]));
 
@@ -439,61 +439,69 @@ const DRAW = {
     show(v, s, g);
   },
 
-  battery(v, s, g) {
-    const bass = bassOf(v), t = clockOf(v, s, .4 + bass), q = trail(v, s, 1.008, .93, .012 + bass * .02);
-    both(q, () => {
-      for (let k = 0; k < 9; k++) {
-        const f = k / 9, e = v.band(f + .05), rad = .12 + f * .85, a = t * (k % 2 ? 1 : -1) * (1.2 - f) + k;
-        q.strokeStyle = v.col(f, .35 + e * .65); q.lineWidth = .012 + e * .06;
-        q.beginPath(); q.arc(0, 0, rad * (.9 + bass * .2), a, a + .25 + e * 1.6); q.stroke();
-        if (e > .45) { q.fillStyle = v.col(f, 1); q.beginPath(); q.arc(Math.cos(a) * rad, Math.sin(a) * rad, e * .035, 0, 7); q.fill(); }
-      }
-    });
-    q.fillStyle = v.col(0, .5 + bass * .5); q.beginPath(); q.arc(0, 0, .03 + bass * .12, 0, 7); q.fill();
-    show(v, s, g);
-  },
+  // the four below are feedback loops on the graphics card, after the presets of the old Windows Media Player
+  battery: shader(kit + `
+vec3 B(vec2 w){ return texture(BEFORE, vec2(w.x * R.y / R.x, w.y) * .5 + .5).rgb; }
+vec4 pic(vec2 p, vec2 uv){
+  // a new preset every twenty seconds or so: how many sectors, and whether the tunnel pulls in or pushes out
+  float ph = floor(GO * .045), n = 3. + mod(ph * 5., 6.), dir = mod(ph, 2.) * 2. - 1.;
+  vec2 q = fold(turn(GO * .06 * dir) * p, n); float r = length(p) + 1e-4, x = atan(q.x, q.y) / 3.14159 * n * 2. - 1.;
+  vec2 w = turn(DT * (.3 * dir + 1.4 * LOW * sin(r * 4. - GO))) * vec2(abs(p.x), p.y) * (1. - DT * dir * (.25 + .9 * LOW + 1.2 * HIT));
+  w += DT * .2 * MID * vec2(sin(w.y * 5. + GO), cos(w.x * 5. - GO * .8)); w.x = abs(w.x);
+  vec3 o = B(w); o = max(o * exp(-DT * (3. + .8 * HIGH)) - DT * .25, 0.); o = mix(o, o.gbr, DT * .18);
+  vec3 c = vec3(0);
+  for (int i = 0; i < 3; i++){ float f = float(i), rr = .16 + .3 * f + .3 * wave(x * .9, mod(f, 2.)) * (.4 + LEVEL) + .04 * sin(GO + f * 2.), g = .006 / (abs(r - rr) + .006);
+    c += tone(f * .33 + GO * .04) * g * g * (1. + 2. * HIT) * (.35 + band(f * .3 + .05)); }
+  float edge = .004 / (abs(q.x) + .004); c += tone(GO * .05 + .6) * edge * edge * exp(-r * 2.) * HIGH;
+  c += pal(.95) * exp(-r * (9. - 4. * HIT)) * (LOW + HIT) * .8;
+  return vec4(max(o, soft(c)), 1);
+}`),
 
-  ambience(v, s, g) {
-    const { w, h } = v, t = clockOf(v, s, .35); v.clear();
-    g.save(); g.translate(w / 2, h / 2); g.globalCompositeOperation = 'lighter';
-    for (let k = 0; k < 6; k++) {
-      const f = k / 6, e = v.band(f + .08), top = [];
-      for (let i = 0; i <= 48; i++) { const x = i / 48; top.push([x * w / 2, h * .5 * (.05 + e * .8) * (1 - x * x * .75) * (.62 + .38 * Math.sin(x * (4 + k * 1.7) + t * (1 + k * .23) + k))]); }
-      g.globalAlpha = .2 + e * .22; g.fillStyle = v.col(f, .45 + e * .5); g.beginPath();
-      for (const [sx, sy] of [[1, -1], [-1, 1]]) {   // round the outline once: right above, right below, left below, left above
-        const a = top.map(([x, y]) => [x * sx, y * sy]), b = top.map(([x, y]) => [x * sx, -y * sy]);
-        for (const p of a) g.lineTo(...p); for (const p of b.reverse()) g.lineTo(...p);
-      }
-      g.fill();
-    }
-    g.restore();
-  },
+  ambience: shader(kit + `
+vec3 B(vec2 w){ return texture(BEFORE, vec2(w.x * R.y / R.x, w.y) * .5 + .5).rgb; }
+vec4 pic(vec2 p, vec2 uv){
+  float S = R.x / R.y; vec2 q = abs(p), e = vec2(1.5 / R.y, 0);
+  // smoke: the last frame rises away from the horizon above and below, curls, and blurs a little
+  vec2 fl = vec2(fbm(q * 2.3 + vec2(0, GO * .2)), fbm(q * 2.3 + 5.2 - vec2(GO * .15, 0))) - .47;
+  vec2 w = vec2(q.x * (1. - DT * .06), q.y * (1. - DT * (.3 + .9 * LOW))) + DT * .5 * (1. + MID) * vec2(fl.y, -fl.x);
+  w = abs(w); vec3 o = (B(w + e) + B(w - e) + B(w + e.yx) + B(w - e.yx)) * .25;
+  o = max(o * exp(-DT * (1.6 + .4 * HIGH)) - DT * .1, 0.); o = mix(o, o.brg, DT * .06);
+  vec3 c = vec3(0);
+  for (int i = 0; i < 4; i++){ float f = float(i) / 4., y = abs(wave(q.x / S * .8 + f * .1, mod(float(i), 2.))) * (.12 + .7 * band(f * .8 + .05)) + f * .03, g = .004 / (abs(q.y - y) + .004);
+    c += tone(f * .45 + GO * .03) * g * g * (.15 + .6 * LEVEL) * (1. - .7 * q.x / S); }
+  c += tone(GO * .05 + .3) * exp(-q.y * 14.) * (LOW * .5 + HIT * .4);
+  return vec4(max(o, soft(c)), 1);
+}`),
 
-  plenoptic(v, s, g) {
-    const bass = bassOf(v), t = clockOf(v, s, .12 + bass * .2), q = trail(v, s, 1.045 + bass * .03, .94), n = 48;
-    both(q, () => {
-      for (let i = 0; i < n; i++) {
-        const f = i / n, e = v.band(f), a = f * Math.PI + Math.sin(t) * .5 * Math.sin(f * Math.PI), from = .05 + bass * .06, to = from + e * e * .42;
-        q.strokeStyle = v.col(f, .3 + e * .7); q.lineWidth = .006 + e * .018;
-        q.beginPath(); q.moveTo(Math.sin(a) * from, Math.cos(a) * from); q.lineTo(Math.sin(a) * to, Math.cos(a) * to); q.stroke();
-      }
-    });
-    show(v, s, g);
-  },
+  plenoptic: shader(kit + `
+vec3 B(vec2 w){ return texture(BEFORE, vec2(w.x * R.y / R.x, w.y) * .5 + .5).rgb; }
+vec4 pic(vec2 p, vec2 uv){
+  vec2 q = vec2(abs(p.x), p.y); float r = length(q) + 1e-4, a = atan(q.x, q.y), r0 = .07 + .06 * LOW;
+  // the last frame flies outward along its rays, each colour at its own speed, like light split by a lens
+  vec2 w = turn(DT * .25 * sin(GO * .3 + r * 3.)) * q * (1. - DT * (.45 + 1.5 * LOW + 2. * HIT)), s = w * DT * (.1 + .25 * HIGH);
+  vec3 o = vec3(B(w - s).r, B(w).g, B(w + s).b); o = max(o * exp(-DT * 1.4) - DT * .1, 0.);
+  o *= 1. - DT * 2.5 * MID * (.5 + .5 * sin(a * 24. + r * 30. - GO * 2.));
+  float f = (a + .5 * sin(GO * .2) * sin(a)) / 3.14159, n = 48., i = floor(f * n), e = band((i + .5) / n);
+  vec3 c = tone(f * .8 + GO * .05) * e * e * 2.5 * smoothstep(.5, .1, abs(fract(f * n) - .5)) * smoothstep(r0, r0 + .02, r) * smoothstep(r0 + .04 + e * .3, r0, r);
+  c += pal(.95) * HIT * .6 * exp(-abs(r - r0) * 60.);
+  float eye = smoothstep(r0 * .5, r0, r); return vec4(max(o * eye, soft(c)), 1);
+}`),
 
-  spikes(v, s, g) {
-    const bass = bassOf(v), q = trail(v, s, .975, .86), n = 40;
-    for (const [size, lvl] of [[1, .4], [.72, .68], [.4, .95]]) {
-      q.fillStyle = v.col(.1, lvl); q.beginPath();
-      for (let i = 0; i <= n * 4; i++) {
-        const k = i <= n * 2 ? i : n * 4 - i, a = i / (n * 2) * Math.PI, e = v.band(k / (n * 2));
-        const rad = size * (i % 2 ? .12 + bass * .14 : .14 + bass * .12 + e * 1.15);
-        q.lineTo(Math.sin(a) * rad, Math.cos(a) * rad);
-      }
-      q.fill();
-    }
-    show(v, s, g);
-  },
+  spikes: shader(kit + `
+vec3 B(vec2 w){ return texture(BEFORE, vec2(w.x * R.y / R.x, w.y) * .5 + .5).rgb; }
+vec4 pic(vec2 p, vec2 uv){
+  vec2 q = vec2(abs(p.x), p.y); float r = length(p) + 1e-4;
+  // old stars sink into the middle; a hit throws them out again
+  vec2 w = turn(DT * .5 * sin(GO * .17)) * q * (1. + DT * (.5 - 1.6 * HIT)); vec3 o = B(w);
+  o = max(o * exp(-DT * 3.2) - DT * .25, 0.); o = mix(o, o.brg, DT * .35);
+  vec3 c = vec3(0);
+  for (int k = 0; k < 3; k++){ float fk = float(k), n = 18. + 10. * fk; vec2 u = turn(GO * (.08 + .06 * fk) * (mod(fk, 2.) * 2. - 1.)) * p; u.x = abs(u.x);
+    float a = atan(u.x, u.y) / 3.14159, i = floor(a * n), fr = fract(a * n), e = band((i + .5) / n), base = (.09 + .05 * LOW) * (1. - .25 * fk);
+    float rad = base + (e * e * (1.1 - .3 * fk) + .02) * pow(1. - abs(fr - .5) * 2., 3.), d = r - rad;
+    vec3 t = tone(fk * .3 + i / n * .5 + GO * .04); c = mix(c, t * (.25 + .5 * e), smoothstep(.004, 0., d) * .8); float g = .004 / (abs(d) + .004); c += t * g * g * (.5 + e); }
+  c += pal(.95) * exp(-r * 14.) * (LOW + HIT);
+  return vec4(max(o, soft(c)), 1);
+}`),
 
   kaleidoscope(v, s, g) {
     const { w, h } = v, t = clockOf(v, s, .25 + bassOf(v) * .6), R = Math.hypot(w, h) / 2, A = Math.PI / 6; v.clear();

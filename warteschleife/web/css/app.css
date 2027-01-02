@@ -109,3 +109,10 @@ body.full :is(#header, #deck, #footer, #vis-tabs) { display: none; }
 #opening .squares .now { background: var(--orange); box-shadow: none; animation: opening 0.9s steps(2, jump-none) infinite alternate; } #opening button { font: 400 12px var(--mono); padding: 5px 14px; background: var(--orange); color: #0d0d0c; }
 @keyframes opening { from { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { #opening .squares .now { animation: none; } #opening { transition: none; } }
+.slab.s4 .cover.record { border-radius: 50%; background: #111; display: grid; place-items: center; }
+.cover.record .groove { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; background: repeating-radial-gradient(circle, transparent 0 2px, #fff1 2px 3px), conic-gradient(#fff0 0 8%, #fff2 12%, #fff0 17% 58%, #fff2 62%, #fff0 67%), #111; animation: spin 1.8s linear infinite paused; }
+.cover.record.turn .groove { animation-play-state: running; }
+.slab.s4 .cover.record img, .cover.record .groove > :only-child { width: 36%; height: 36%; border-radius: 50%; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cover.record .groove { animation: none; } }
+body.mono img, body.mono video, body.mono canvas:not(#canvas) { filter: grayscale(1); } /* the mono theme: covers and films without colour too; the visuals get the mono palette instead, a filter there leaves tiles */

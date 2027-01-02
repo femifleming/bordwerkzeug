@@ -9,11 +9,12 @@ import { live, listen, ctx } from './sound.js';
 let vis = null, host = null, bar = null, since = Date.now(), seen = 0, hide = 0;
 const FAV = 'favourites', ALL = 'all';
 /** what this page remembers; the picture and the palette are in D().set.visual and .palette */
-const START = { group: '', favs: [], tour: 'off', every: 45, morph: false, way: 'by itself', length: 20, partners: 'random', input: 1 };
+const START = { group: '', favs: [], tour: 'off', every: 45, morph: false, way: 'by itself', length: 20, partners: 'random', input: 1, res: 0 };
 const my = () => { const m = D().set.visuals ||= {}; for (const k in START) m[k] ??= Array.isArray(START[k]) ? [] : START[k]; return m; };
 const groups = () => [FAV, ...new Set(VISUALS.map((n) => GROUPS[n])), ALL];
 const inside = (g) => g === ALL ? ordered('visuals-all', everything()) : g === FAV ? ordered('visuals-fav', my().favs.filter((n) => VISUALS.includes(n))) : ordered('visuals-' + g, VISUALS.filter((n) => GROUPS[n] === g));
 const show = (n) => { if (!n) return; since = Date.now(); D().set.visual = n; save(); draw(); };
+const RES = [[0, 'screen'], [1080, '1080p'], [1440, '1440p'], [2160, '4K']];
 const put = (k, v) => { my()[k] = v; save(); draw(); };
 /** the list that "by itself" and random partners choose from */
 const pool = (w = my().tour) => { const l = inside(w === FAV ? FAV : w === ALL ? ALL : my().group); return l.length ? l : everything(); };
@@ -21,7 +22,7 @@ const other = (l) => { const k = l.filter((n) => n !== D().set.visual); return k
 
 function make() {
   my().morph = false; // morph is asked for each time: a stray m left it on for good, and pictures changed without being asked
-  style('visuals'); vis = new Visuals($('#canvas')); const pg = $('#pg-visuals'); host = el('div', { id: 'vis-html' }); $('#canvas').after(host); vis.host = host; vis.song = song(); vis.onmorph = () => name(); bar = $('#vis-tabs');
+  style('visuals'); vis = new Visuals($('#canvas')); vis.res = my().res;  vis.resize(); const pg = $('#pg-visuals'); host = el('div', { id: 'vis-html' }); $('#canvas').after(host); vis.host = host; vis.song = song(); vis.onmorph = () => name(); bar = $('#vis-tabs');
   const only = () => { document.body.classList.toggle('full'); fit(); }; for (const n of [$('#canvas'), host]) n.ondblclick = only; make.only = only;
   // the controls go when the mouse rests, and the picture takes their place
   addEventListener('pointermove', wakeBar, { passive: true }); addEventListener('pointerdown', wakeBar, { passive: true }); new ResizeObserver(fit).observe(bar); new ResizeObserver(fit).observe(pg); setInterval(turn, 1000);
@@ -54,6 +55,7 @@ export function draw() {
   P.append(...list.map((n) => { const b = tab(n, () => show(n), n === now, vis.info(n)); b.dataset.id = n; if (m.favs.includes(n)) b.classList.add('fav'); b.oncontextmenu = (e) => { e.preventDefault(); menu(e, [n, [m.favs.includes(n) ? 'no longer a favourite' : 'favourite', '♥', () => heart(n)], canMix(n) && n !== now ? ['morph with this one', '', () => { m.partners = [now, n]; put('morph', true); }] : null].filter(Boolean)); }; return b; })); if (!list.length) P.append(el('span.hint', { text: 'no favourites yet: right click a picture, or the heart below' })); sortable(key, P);
   const every = (s) => s < 60 ? s + ' s' : s / 60 + ' min', on = (e, head, items) => menu(e, [head, ...items]);
   const L = el('div.vl', {}, el('div', {},
+    tab('size: ' + (m.res ? RES.find((r) => r[0] === m.res)[1] : 'screen'), choose('how many pixels', RES, m.res, (r) => { vis.res = r; put('res', r); vis.resize(); })),
     tab('colours: ' + set.palette, choose('colours', PALETTES, set.palette, (p) => { set.palette = p; save(); draw(); })),
     tab(m.tour === 'off' ? 'change by itself' : `${m.tour}, ${every(m.every)}`, (e) => on(e, 'change by itself', [...['off', 'group', FAV, ALL].map((x) => [x === 'group' ? 'within the group' : x, x === m.tour ? '•' : '', () => put('tour', x)]), ...[15, 30, 45, 90, 180, 300].map((s) => ['every ' + every(s), s === m.every ? '•' : '', () => put('every', s)])]), m.tour !== 'off'),
     tab('♥', () => heart(now), m.favs.includes(now), 'favourite')),

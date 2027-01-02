@@ -49,3 +49,8 @@ test('network: learns from plays which song follows, on pairs it has never seen'
   assert.ok(after > 0.85 && after > before + 0.05, `${before} -> ${after}`);
   const c = choose(net, reader, songs.filter((s) => s.g === 'jazz').slice(0, 4), songs, { rand: rng(1) }); assert.ok(c.list.filter((x) => x.song.g === 'jazz').length >= 9); assert.ok(Math.abs(c.list.reduce((n, x) => n + x.p, 0) - 1) < 1e-6);
 });
+test('network: a skip after a play becomes a lesson against that song', () => {
+  const [a, b, c] = songs, { yes, no } = examples(songs, byId, [], [[a.id, NOW, 1], [b.id, NOW + 200, -1], [c.id, NOW + 400, 1]]);
+  assert.ok(no.some(([before, s]) => s.id === b.id && before[0].id === a.id), 'the skipped song is a no');
+  assert.ok(yes.some(([, s]) => s.id === c.id) && !yes.some(([, s]) => s.id === b.id));
+});

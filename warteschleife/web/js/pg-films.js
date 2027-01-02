@@ -183,8 +183,11 @@ function draw_lines() {
   clear(lines).append(...now.map((t) => { const s = el('span'); sub.words(s, t); return el('div', {}, s); }));
 }
 const EDGES = { outline: '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000', shadow: '2px 2px 2px #000', none: 'none' };
+const OWN = "'wsub-own', serif";
+let own = null; // the listener's own font file, loaded once
 function dress() {
   const l = set().look;
+  if (l.file && !own) own = fetch(mediaUrl(l.file)).then((r) => r.arrayBuffer()).then((b) => new FontFace('wsub-own', b).load()).then((f) => { for (const x of [...document.fonts]) if (x.family.replace(/['"]/g, '') === 'wsub-own') document.fonts.delete(x); document.fonts.add(f); }).catch(() => toast('the font file could not be read'));
   lines.style.cssText = `--sf:${l.font};--sz:${l.size};--sc:${l.colour};--se:${EDGES[l.edge]};--sb:${l.back};bottom:${l.pos}%`;
 }
 const look = (k, v) => { set().look[k] = v; save(); dress(); shown = null; if (k === 'own' && film?.sub >= 0) chooseSub(film.sub); side(); };
@@ -271,7 +274,8 @@ function side() {
     row('languages', s.lang, () => ask1('languages, like en,de,nl', s.lang, (v) => { s.lang = v.toLowerCase().replace(/[^a-z,-]/g, '') || 'en'; save(); side(); })),
     row('look-up key', s.key ? 'set' : 'none', () => ask1('your own OpenSubtitles api key', s.key, (v) => { s.key = v; save(); side(); })),
     row('get a key', 'site', () => ask('open', { url: 'https://www.opensubtitles.com/en/consumers' }).catch(() => {})),
-    l('font', 'font', [['sans', 'var(--sans)'], ['mono', 'var(--mono)'], ['serif', 'Georgia, serif'], ['rounded', 'ui-rounded, sans-serif']]),
+    l('font', 'font', [['sans', 'var(--sans)'], ['mono', 'var(--mono)'], ['serif', 'Georgia, serif'], ['times', '"Times New Roman", Times, serif'], ['rounded', 'ui-rounded, sans-serif'], ...(L.file ? [[L.file.split('/').pop().replace(/\.\w+$/, '').toLowerCase(), OWN]] : [])]),
+    row('font file', L.file ? 'chosen' : 'none', async () => { const p = (await ask('choose', { kind: 'file', text: 'a font for the subtitles: ttf, otf, woff' }))?.[0]; if (!p) return; if (!/\.(ttf|otf|woff2?)$/i.test(p)) return toast('not a font file'); L.file = p; own = null; look('font', OWN); }),
     l('size', 'size', [['small', 0.75], ['normal', 1], ['large', 1.35], ['huge', 1.8]]),
     l('colour', 'colour', [['white', '#ffffff'], ['yellow', '#ffe93b'], ['orange', '#ffa31a'], ['green', '#6dff7a'], ['blue', '#7fd0ff']]),
     l('edge', 'edge', [['outline', 'outline'], ['shadow', 'shadow'], ['none', 'none']]),

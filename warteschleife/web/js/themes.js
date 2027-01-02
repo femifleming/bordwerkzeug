@@ -10,6 +10,7 @@ export const THEMES = {
   signal: [['#221c1b', '#181413', '#0d0a0a', '#f1e9e7', '#978c89', '#ff4530', '#0d0a0a', '#0d0a0a', '#f1e9e7'], ['#e0dad8', '#ebe7e5', '#f6f3f2', '#140d0c', '#615653', '#ff4530', '#0d0a0a', '#0d0a0a', '#f1e9e7']],
   corona: [['#14261a', '#0d1b12', '#050d08', '#d9f7df', '#7da588', '#5cf08a', '#05140a', '#050d08', '#d9f7df'], ['#c5dcc9', '#d8e9da', '#eef7ee', '#07180c', '#40604a', '#2fc765', '#04120a', '#07180c', '#d9f7df']],
   media: [['#1f3a5c', '#152a45', '#0a1729', '#e8f1fb', '#93aecb', '#7fc4ff', '#06101d', '#0a1729', '#e8f1fb'], ['#b9cbe0', '#d0dded', '#ebf1f8', '#0a1a2e', '#3b5473', '#3f9be8', '#04101e', '#17385f', '#e8f1fb']],
+  mono: [['#141414', '#0b0b0b', '#000000', '#f4f4f4', '#9a9a9a', '#f4f4f4', '#000000', '#000000', '#f4f4f4'], ['#e8e8e8', '#f4f4f4', '#ffffff', '#000000', '#555555', '#000000', '#ffffff', '#000000', '#f4f4f4']],
   plum: [['#37203f', '#28162f', '#170b1c', '#f6e6fa', '#b598bd', '#ff8ad1', '#1c0a1c', '#170b1c', '#f6e6fa'], ['#dcc7e2', '#e9daee', '#f7eff9', '#210d28', '#664a6e', '#e85fb3', '#1c0a1c', '#210d28', '#f6e6fa']],
 };
 // Two schemes are made from the sound: `pulse` turns its colour with the balance of low and high and breathes with the level,
@@ -48,5 +49,5 @@ const NAMES = ['a', 'b', 'c', 'ink', 'dimink', 'orange', 'on-orange', 'head', 'h
 export function wear(name, dark) {
   const r = B.current && B.roles(B.current); if (r) dark = r.dark;
   const t = r ? [r.a, r.b, r.c, r.ink, r.soft, r.accent, r.onAccent, r.c, r.ink] : (THEMES[name] || THEMES.flight)[dark ? 0 : 1];
-  NAMES.forEach((n, i) => document.body.style.setProperty('--' + n, t[i])); document.body.dataset.theme = dark ? 'dark' : 'light'; return t;
+  NAMES.forEach((n, i) => document.body.style.setProperty('--' + n, t[i])); document.body.dataset.theme = dark ? 'dark' : 'light'; document.body.classList.toggle('mono', !r && name === 'mono'); return t;
 }

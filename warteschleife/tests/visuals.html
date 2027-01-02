@@ -17,11 +17,23 @@ canvas { display: block; width: 100%; height: 100%; min-height: 0 }
 .sheet nav, .sheet p { display: none }
 </style>
 <nav></nav><p></p><main></main>
+<script>if (/[?&]words/.test(location.search)) document.currentScript.after(Object.assign(document.createElement('script'), { type: 'importmap', textContent: JSON.stringify({ imports: { [new URL('../web/js/app.js', location).href]: new URL('visuals-app.js', location).href } }) }));</script>
 <script type="module">
 import { VISUALS, PALETTES, Visuals } from '../web/js/visuals.js';
 
 const q = new URLSearchParams(location.search), sheet = q.has('sheet');
 document.body.classList.toggle('sheet', sheet);
+// ?words: every picture file loads and a made-up song sings timed lines, so the lyric pictures can be seen (?v=word%20sand&words&at=20 starts 20 s in)
+if (q.has('words')) {
+  const [{ loadPictures }, { S }, L, { cur }] = await Promise.all(['../web/js/pics.js', './visuals-app.js', '../web/js/lyrics.js', '../web/js/sound.js'].map(f => import(f)));
+  await loadPictures();
+  const text = ['the ground hums under the floor', 'a room keeps the shape of a voice', 'low water in the walls', 'we stand where the signal breaks', 'every echo is a door', 'hold the note until it turns to air'];
+  S.byId.set('demo', { id: 'demo', t: 'ground hum', a: 'demo', ms: 240000 }); S.q = { ids: ['demo'], i: 0, name: 'demo' };
+  Object.assign(L.now, { id: 'demo', synced: true, offset: 0, lines: Array.from({ length: 60 }, (_, i) => ({ t: i * 4.5, text: text[i % text.length] })) });
+  const t0 = performance.now() / 1000 - (+q.get('at') || 0); Object.defineProperty(cur(), 't', { get: () => performance.now() / 1000 - t0 });
+}
+// ?ms puts the mean time of a frame, waited for on the graphics card, in the title
+if (q.has('ms')) { const { wait } = await import('../web/js/gl.js'), P = Visuals.prototype.paint; let n = 0, sum = 0; Visuals.prototype.paint = function (...a) { const t = performance.now(); P.apply(this, a); wait(); if (a[0]) { sum += performance.now() - t; n++; document.title = (sum / n).toFixed(2) + ' ms over ' + n; } }; }
 const main = document.querySelector('main'), nav = document.querySelector('nav'), line = document.querySelector('p');
 const all = (sheet ? VISUALS : [q.get('v') || VISUALS[0]]).map(name => {
   const c = main.appendChild(document.createElement('canvas')), v = new Visuals(c);

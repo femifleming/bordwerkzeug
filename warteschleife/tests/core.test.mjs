@@ -180,3 +180,10 @@ test('favourites survive a slow or refusing Music', async () => {
   // Music says A and B. A was taken off here and not sent yet, C put on; l7 is not a song of Music
   assert.deepEqual([...mergeFavs([A, B], new Set([A, 'l7']), { [A]: false, [E]: true })].sort(), [B, E, 'l7']);
 });
+
+test('rekordbox songs from albums under three tracks, or with no album, go into a compilation', async () => {
+  const { lone } = await import('../web/js/core.js');
+  const s = (id, al) => ({ id, al, path: '/x/' + id });
+  const few = lone([s('a1', 'Whole'), s('a2', 'whole '), s('a3', 'Whole'), s('b1', 'Half'), s('b2', 'Half'), s('c1', ''), s('0123456789ABCDEF', 'Half')]);
+  assert.deepEqual([...few].sort(), ['b1', 'b2', 'c1']);
+});

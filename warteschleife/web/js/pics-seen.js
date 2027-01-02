@@ -1,6 +1,5 @@
-// Four pictures after things that were seen on a screen: cut stones, a wall of events, a drifting grid, a machine in pieces.
-import { paint, pulse } from './pics-ink.js';
-import { register, tones } from './visuals.js';
+// Pictures after things that were seen on a screen: cut stones and a machine in pieces.
+import { paint } from './pics-ink.js';
 const G = 'seen';
 
 // a stone is a ball cut by the 73 planes of a brilliant; CUT of them have arrived
@@ -46,44 +45,6 @@ vec3 img(vec2 p,vec2 uv){vec3 c=vec3(.862,.845,.832);float ar=R.x/R.y,sx=min(1.4
     // bottom desk elements removed for cleaner visualization
   } });
 
-const NOTES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
-paint('events', 'rings of small events around the middle, red ones on every hit, over a desk of measurements.', G, `
-vec3 img(vec2 p,vec2 uv){
-  p.y-=.24;p.x=abs(p.x);float r=length(p)*1.12,a=atan(p.x,p.y)/PI;vec3 c=vec3(.018,.022,.04)+vec3(.03,.02,.07)*exp(-r*2.5);
-  for(int k=0;k<4;k++){float f=float(k),r0=k==0?.13:k==1?.3:k==2?.56:.86,w=k==0?.09:k==1?.055:k==2?.1:.075,n=k==0?26.:k==1?44.:k==2?70.:104.,sg=mod(f,2.)*2.-1.;
-    vec3 col=k==0?vec3(.62,.45,1.):k==1?vec3(.5,.42,.95):k==2?vec3(.25,.55,.95):vec3(.22,.8,.72);
-    float u=a*n,id=floor(u),fr=fract(u),b=bd(fract(id/n*(.5+.5*mod(f+1.,2.))+f*.13)),h=h2(vec2(id,f*7.+floor(nRun*2.5+h1(id+f)*4.)));
-    float t=(r-r0)/w,cell=step(.0,t)*step(t,1.)*smoothstep(.06,.12,fr)*smoothstep(.94,.88,fr);
-    float sub=step(.18,fract(t*(k==2?3.:4.))),e=.09+.16*h+step(.8-.5*b,h)*(.25+1.1*b)*step(.12,b);
-    vec3 z=col*e;float red=step(.72,h2(vec2(id+f*31.,nN)))*nHit*(k==2||k==1?1.:.35);z=mix(z,vec3(1.,.26,.27),red);z+=vec3(.7,.8,.9)*step(.93,h)*b*step(.5,t);c+=cell*mix(.6,1.,sub)*z;
-    c+=col*.32*(on(abs(r-r0+.008),.0012)+on(abs(r-r0-w-.008),.0012));c+=col*.5*step(abs(r-r0-w-.022),.007)*step(fract(a*n*(k==3?1.:2.)),.12);
-    float L=(k==3?.75:.2)*b*(.35+h1(id*1.7+f)),q=(r-r0-w-.035)/max(L,.01);if(q>0.&&q<1.){float ls=abs(fract(u*3.)-.5),da=vn(vec2(r*34.-nRun*7.,floor(u*3.)*3.7+f));c+=mix(col,vec3(1.,.3,.3),red*.7)*smoothstep(.34,.1,ls)*smoothstep(.3,.62,da)*(1.-q)*(.35+1.5*b);}
-    float gl=exp(-abs(r-r0-w*.5)*16.);c+=col*gl*.09*(.4+3.*b*b);}
-  float fl=fb(vec2(a*14.+nRun*.2,r*9.-nRun*.9));c+=vec3(.45,.3,.9)*smoothstep(.55,.8,fl)*exp(-r*3.2)*(.5+1.6*LOW);
-  float hub=smoothstep(.1,.02,r);c+=vec3(.7,.55,1.)*hub*(.08+.9*LOW*LOW+.4*nHit)*step(.3,fract(r*70.-nRun*2.));
-  c+=vec3(.12,.16,.25)*on(abs(fract(a*6.+.5)-.5)*r*.5,.0008)*step(.2,r)*.6;return c*(.4+.6*smoothstep(-1.24,-.75,p.y));}`, {
-  after(v, s, g, k) {
-    const { w, h, d } = v, P = s.desk ||= { l: new Float32Array(180), r: new Float32Array(180), e: new Float32Array(180), i: 0, acc: 0, hits: new Float32Array(96), n: 0, at: [], top: -60 }, q = tones(), own = v.pal === 'orange';
-    const [LINE, SOFT, LIT, RED, PAN, TWO] = own ? ['rgba(140,160,210,.16)', '#5d6784', '#cfd8ee', '#ec4a4c', 'rgba(9,11,20,.82)', '#56c9b4'] : [q.FB, q.DIM, q.INK, q.ORANGE, q.BG, q.ORANGE];
-    if (v.dt) { P.acc += v.dt * 30; while (P.acc >= 1) { P.acc--; P.i = (P.i + 1) % 180; P.l[P.i] = 1 + v.l / 60; P.r[P.i] = 1 + v.r / 60; P.e[P.i] = k.level; } }
-    if (k.n !== P.n) { P.n = k.n; P.hits[k.n % 96] = .35 + Math.min(.65, k.level * 1.4); P.at.push(performance.now()); if (P.at.length > 40) P.at.shift(); }
-    const now = performance.now(), ph = Math.min(h * .27, 170 * d), top = h - ph - 8 * d, gap = 6 * d, n = 6, pw = Math.min((w - gap * (n + 1)) / n, 230 * d), x0 = (w - pw * n - gap * (n - 1)) / 2;
-    let hi = 0; for (let i = 1; i < 96; i++) if (v.b[i] > v.b[hi]) hi = i; const hz = 30 * (16000 / 30) ** (hi / 95), midi = Math.round(69 + 12 * Math.log2(hz / 440)); P.top = Math.max(P.top, v.pl, v.pr);
-    const box = (i, name, val) => { const x = x0 + i * (pw + gap); v.box(x, top, pw, ph, PAN); g.strokeStyle = LINE; g.lineWidth = d; g.strokeRect(Math.round(x) + .5, Math.round(top) + .5, Math.round(pw), Math.round(ph)); v.text(name, x + 7 * d, top + 10 * d, SOFT, 'left', 8); v.text(val, x + pw - 7 * d, top + 10 * d, LIT, 'right', 8); return x + 7 * d; };
-    const iw = pw - 14 * d, y0 = top + 20 * d, ih = ph - 28 * d, db = (x) => x <= -59.5 ? '-inf' : x.toFixed(1);
-    const curve = (x, a, c) => { g.strokeStyle = c; g.lineWidth = d; g.beginPath(); for (let i = 0; i < 180; i++) { const y = y0 + ih * (1 - Math.min(1, a[(P.i + 1 + i) % 180])); i ? g.lineTo(x + i / 179 * iw, y) : g.moveTo(x, y); } g.stroke(); };
-    let x = box(0, 'level, 6 s', db(Math.max(v.l, v.r)) + ' dB'); curve(x, P.l, LIT); curve(x, P.r, TWO);
-    x = box(1, 'spectrum', Math.round(hz) + ' Hz'); for (let i = 0; i < 48; i++) { const e = Math.max(v.b[i * 2], v.b[i * 2 + 1]); v.box(x + i * iw / 48, y0 + ih * (1 - e), iw / 48 - d, ih * e, Math.abs(i - hi / 2) < 1 ? RED : LIT); }
-    x = box(2, 'hits', String(k.n)); for (let i = 0; i < 96; i++) { const e = P.hits[i], a = (k.n - i + 960000) % 96; g.globalAlpha = e ? Math.max(.12, e * (1 - a / 110)) : 1; v.box(x + (i % 16) * iw / 16, y0 + (i / 16 | 0) * ih / 6, iw / 16 - d, ih / 6 - d, e ? RED : LINE); } g.globalAlpha = 1;
-    x = box(3, 'bands over time', Math.round(k.level * 100) + '%');
-    if (!P.map) { P.map = document.createElement('canvas'); P.map.width = 90; P.map.height = 24; P.mg = P.map.getContext('2d'); P.mx = 0; P.ma = 0; }
-    P.ma += v.dt * 15; if (P.ma >= 1) { P.ma = 0; P.mx = (P.mx + 1) % 90; P.mg.clearRect(P.mx, 0, 1, 24); for (let i = 0; i < 24; i++) { P.mg.globalAlpha = Math.min(1, Math.max(v.b[i * 4], v.b[i * 4 + 2]) ** 1.5 * 1.3); P.mg.fillStyle = LIT; P.mg.fillRect(P.mx, 23 - i, 1, 1); } }
-    { const m = P.mx + 1, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; if (m < 90) g.drawImage(P.map, m, 0, 90 - m, 24, x, y0, iw * (90 - m) / 90, ih); g.drawImage(P.map, 0, 0, m, 24, x + iw * (90 - m) / 90, y0, iw * m / 90, ih); g.imageSmoothingEnabled = sm; }
-    let cor = 0, ll = 1e-6, rr = 1e-6; for (let i = 0; i < 256; i++) { cor += v.wl[i] * v.wr[i]; ll += v.wl[i] ** 2; rr += v.wr[i] ** 2; } cor /= Math.sqrt(ll * rr);
-    x = box(4, 'left and right', cor.toFixed(2)); for (const [a, c] of [[v.wl, LIT], [v.wr, TWO]]) { g.strokeStyle = c; g.beginPath(); for (let i = 0; i < 256; i += 2) { const y = y0 + ih / 2 - a[i] * ih / 2; i ? g.lineTo(x + i / 255 * iw, y) : g.moveTo(x, y); } g.stroke(); }
-    x = box(5, 'numbers', ''); const last = P.at.filter((t) => now - t < 5000).length; [['highest', db(P.top) + ' dB'], ['hits per second', (last / 5).toFixed(1)], ['strongest note', midi > 0 ? NOTES[midi % 12] + (Math.floor(midi / 12) - 1) : 'none'], ['tempo', v.beat ? Math.round(v.beat) + ' bpm' : 'unknown'], ['at', `${v.t / 60 | 0}:${String(Math.floor(v.t % 60)).padStart(2, '0')}`]].forEach(([a, b], i) => { const y = y0 + (i + .5) * ih / 5; v.text(a, x, y, SOFT, 'left', 9); v.text(b, x + iw, y, LIT, 'right', 10, 500); });
-  } });
-
 // ---- a grid that simplex noise pulls apart, more the longer it runs
 const F2 = (Math.sqrt(3) - 1) / 2, G2 = (3 - Math.sqrt(3)) / 6, DIR = Float32Array.from({ length: 512 }, (_, i) => { const a = ((i & 255) * 97 % 256) / 256 * 6.28318; return i < 256 ? Math.cos(a) : Math.sin(a); }), MIXED = new Uint8Array(512);
 { let r = 7; const a = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { r = (r * 16807) % 2147483647; const j = r % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } for (let i = 0; i < 512; i++) MIXED[i] = a[i & 255]; }
@@ -92,25 +53,6 @@ export function simplex(x, y) {
   for (let c = 0; c < 3; c++) { const di = c === 0 ? 0 : c === 1 ? a : 1, dj = c === 0 ? 0 : c === 1 ? 1 - a : 1, X = x0 - di + c * G2, Y = y0 - dj + c * G2; let t = .5 - X * X - Y * Y; if (t > 0) { const g = MIXED[((i + di) & 255) + MIXED[(j + dj) & 255]]; t *= t; n += t * t * (DIR[g] * X + DIR[g + 256] * Y); } }
   return 99 * n;
 }
-register('dots', 'a grid of points, large in the middle, pulled apart by noise that grows until a loud moment.', (v, s, g) => {
-  const k = pulse(v, s), { w, h, d } = v, q = tones();
-  if (!s.c) { s.scale = Math.min(1, 1200 / w); s.c = document.createElement('canvas'); s.c.width = Math.ceil(w * s.scale); s.c.height = Math.ceil(h * s.scale); s.g = s.c.getContext('2d', { alpha: false }); s.g.fillStyle = q.BG; s.g.fillRect(0, 0, s.c.width, s.c.height); s.T = 0; s.grow = 0; }
-  s.T += v.dt * (v.isCalm ? 6 : 22 + 90 * k.level + 60 * k.hit); s.grow = Math.min(200, s.grow + v.dt * (10 + 70 * k.level)); if (s.grow > 90 && k.hit > .97 && k.level > k.soft * 1.15) s.grow = 0;
-  const c = s.g, f = d * s.scale, W = w / d, H = h / d; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = v.dt ? 1 - Math.pow(.12, v.dt * 4) : 1; c.fillStyle = q.BG; c.fillRect(0, 0, s.c.width, s.c.height); c.globalAlpha = 1; c.setTransform(f, 0, 0, f, s.c.width / 2, s.c.height / 2);
-  const layers = 2, amp = 2 + s.grow / 10, far = Math.hypot(W, H) / 2, reach = Math.max(500, far / 2.4);
-  for (let L = layers - 1; L >= 0; L--) {
-    const rows = Array.from({ length: 12 }, () => []), t = s.T / 50 + L * 40;
-    for (let x = 7; x < W / 2 + 20; x += 20) for (let y = 7 - Math.ceil(H / 28) * 14; y < H / 2 + 20; y += 20) {
-      const m = Math.hypot(x, y), e = v.band(Math.min(1, m / far)), r = (4 - m / reach) * (.45 + 1.15 * e + .3 * k.hit) * (L ? .7 : 1); if (r < .35) continue;
-      const a = simplex(x / 30 / (1 + L) + t, y / 30 / (1 + L)) * amp * (1 + L * .8), b = simplex(y / 30 / (1 + L) - t, x / 30 / (1 + L) + 9) * amp * (1 + L * .8);
-      rows[Math.max(0, Math.min(11, (1 - m / far) * (.35 + .9 * e) * 14 | 0))].push(x + a, y + b, r);
-    }
-    rows.forEach((p, i) => { c.fillStyle = v.col(L / 4 + .1, .2 + i / 14 * (L ? .55 : .8)); c.beginPath(); for (let j = 0; j < p.length; j += 3) { const r = p[j + 2], X = p[j], Y = p[j + 1]; if (r < 1.9) c.rect(X - r * .9, Y - r * .9, r * 1.8, r * 1.8); else { c.moveTo(X + r, Y); c.arc(X, Y, r, 0, 6.2832); } } c.fill(); });
-  }
-  const cw = s.c.width / 2, ch = s.c.height; g.imageSmoothingEnabled = true; g.drawImage(s.c, cw, 0, cw, ch, w / 2, 0, w / 2, h);
-  g.save(); g.scale(-1, 1); g.drawImage(s.c, cw, 0, cw, ch, -w / 2, 0, w / 2, h); g.restore(); g.imageSmoothingEnabled = false;
-}, G);
-
 paint('graf', 'a machine of plates, rods and ribs that folds, breaks and shakes on every hit and with single bands.', G, `
 float A1,A2,A3,O1,O2,O3,B1,B2,B3,B4;
 float bo(vec3 q,vec3 b){q=abs(q)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}

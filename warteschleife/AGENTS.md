@@ -11,7 +11,7 @@ Three parts:
 - `web/`: the interface. Plain ES modules and css, no build step, no framework.
 
 ## rules: never break these
-- Never change or delete the user's Music library. Songs are never removed. Only playlists inside the Music folder "warteschleife" and favourites are written, and only when the user does it. In a test (`testScript != nil` in Swift) nothing goes to Music.
+- Never change or delete the user's Music library. Songs are never removed. Only playlists inside the Music folder "warteschleife" and favourites are written, and only when the user does it. One exception, in `MusicApp.swift`: a send puts songs Music took in during that send, from albums of fewer than three, into "<playlist> (singles)"; their old album is logged in `compiled.tsv`. In a test (`testScript != nil` in Swift) nothing goes to Music.
 - Never write the rekordbox database. `master.db` is read only from a copy in the app's data folder (`werk/stamm/src/dj.rs`, `open_at`). Keep it that way.
 - Never overwrite the user's files. Music files change only in the tag workshop, through `werk/stamm/src/tags.rs`, which keeps the old values and writes a copy first. Do not add other writes to music files.
 - Tests only on copies of the data: always pass `--data <a copy>`. The real data is `~/Library/Application Support/warteschleife`; never point a test at it.
@@ -32,7 +32,7 @@ Three parts:
 ## map: app/ (swift, the Mac shell)
 | file | lines | what it does |
 |---|---|---|
-| `app/Sources/main.swift` | 273 | window, web view, starts `werk`, the bridge: `switch op` with `case "load"`, `"send"`, `"fav"`, `"theme"` and so on. Also the menu bar and `--test` mode |
+| `app/Sources/main.swift` | 286 | window, web view, starts `werk`, the bridge: `switch op` with `case "load"`, `"send"`, `"fav"`, `"theme"` and so on. Also the menu bar and `--test` mode |
 | `app/Sources/MusicApp.swift` | 81 | talks to Music through osascript: favourites, and `send` puts a playlist in the folder "warteschleife" |
 | `app/Sources/Library.swift` | 105 | reads the Music library (iTunesLibrary, read only), covers Music keeps, and `enum ID3` that reads a few mp3 tags |
 | `app/Sources/Labels.swift` | 418 | looks up labels and genres at Bandcamp, MusicBrainz, Discogs; cache in `labels.json` |
@@ -59,7 +59,7 @@ Three parts:
 | `werk/lade/src/film.rs` | 188 | films: what is in a file, sound in short pieces |
 | `werk/lade/src/sub.rs` | 138 | subtitles |
 | `werk/lade/src/disc.rs` | 298 | DVD and CD: read, rip, burn |
-| `werk/lade/src/load.rs` | 266 | downloads: torrents, web addresses, yt-dlp |
+| `werk/lade/src/load.rs` | 292 | downloads: torrents, web addresses, yt-dlp; `films()` searches the Internet Archive, Wikimedia Commons and YouTube at once (`where: 'films'`) |
 | `werk/lade/src/jobs.rs` | 38 | long jobs that can stop and start again |
 | `werk/lade/src/clip.rs` | 54 | the music video of a song |
 | `werk/Cargo.toml` | 28 | workspace: grund, stamm, lade; `vendor/` excluded |
@@ -69,13 +69,13 @@ Three parts:
 Core and shared:
 | file | lines | what it does |
 |---|---|---|
-| `web/js/app.js` | 584 | the interface: `ask`, state `S` and saved `D`, library board, playlists, deck, setup page, `go(page)`, events (`window.warte`, `on`) |
-| `web/js/core.js` | 393 | pure logic, no DOM: genre families, tempo, vibes, smart playlist rules (`compile`, `match`, `select`, `facets`, `nameFor`), shuffle |
+| `web/js/app.js` | 586 | the interface: `ask`, state `S` and saved `D`, library board, playlists, deck, setup page, `go(page)`, events (`window.warte`, `on`) |
+| `web/js/core.js` | 400 | pure logic, no DOM: genre families, tempo, vibes, smart playlist rules (`compile`, `match`, `select`, `facets`, `nameFor`), shuffle |
 | `web/js/pages.js` | 19 | every page and tab (`TOP`), modules loaded at start (`BOOT`), `hooks` |
 | `web/js/fx.js` | 131 | DOM helpers `$ el row clear toast` and all motion |
 | `web/js/ui.js` | 65 | tabs that can be reordered, sortable tables, `style('name')` loads `css/name.css` |
 | `web/js/sound.js` | 148 | all sound: decks, bus, master, `listen()` for meters and pictures, `claim` |
-| `web/js/themes.js` | 52 | colour schemes `THEMES`, `wear`, the cover scheme, the live schemes |
+| `web/js/themes.js` | 53 | colour schemes `THEMES`, `wear`, the cover scheme, the live schemes |
 | `web/js/bord-themes.js` | 172 | the themes shared by all Bordwerkzeug apps; a copy, do not edit here |
 | `web/js/ambient.js` | 26 | the drifting ground behind pages, and the two sound schemes |
 | `web/js/meters.js` | 18 | the two level meters |
@@ -87,21 +87,21 @@ Pages (each exports `draw(node, fresh)`):
 | `pg-covers.js` 142, `pg-vinyl.js` 115, `pg-files.js` 22 | | library: covers, vinyl (Discogs), sources |
 | `pg-words.js` 38 | | playlists from words |
 | `pg-map.js` 273 | | the map |
-| `discover.js` 58, `finds.js` 57, `pg-downloads.js` 114 | | discover and downloads |
+| `discover.js` 58, `finds.js` 57, `pg-downloads.js` 116 | | discover and downloads |
 | `radio.js` 122, `pg-neural.js` 58, `pg-shortwave.js` 317, `pg-world.js` 108, `skies.js` 50, `net.js` 142, `netview.js` 47, `stream.js` 102, `waterfall.js` 35 | | radio pages and their parts |
 | `pg-song.js` 55, `pg-lyrics.js` 96, `pg-about.js` 75 | | playing: deep, lyrics, about |
-| `pg-visuals.js` 84, `pg-hydra.js` 211, `input.js` 99 | | visuals page and hydra |
+| `pg-visuals.js` 86, `pg-hydra.js` 211, `input.js` 99 | | visuals page and hydra |
 | `pg-films.js` 352, `pg-filmlib.js` 82, `pg-discs.js` 73 | | films |
 | `pg-tags.js` 94 | | workshop: tags |
 | `pg-eq.js` 70, `eq.js` 38, `pg-mix.js` 48, `mix.js` 151, `mix-worklet.js` 100 | | setup: sound and transitions |
 Pictures (visuals):
 | file | lines | what it does |
 |---|---|---|
-| `visuals.js` | 563 | the picture registry (`VISUALS`, `register`, `GROUPS`, `PALETTES`), the first ten pictures, morphs between two |
+| `visuals.js` | 571 | the picture registry (`VISUALS`, `register`, `GROUPS`, `PALETTES`), the first ten pictures, morphs between two |
 | `gl.js` | 120 | `shader(source)`: WebGL2 pictures, `kit` helpers, `cover` |
 | `pics.js` | 3 | the list of files with pictures, `FILES`; a new picture file goes here |
 | `pics-ink.js` | 53 | `paint(name, info, group, glsl)`: the easy way to make a shader picture; `pulse` onsets |
-| `pics-deep.js` 99, `pics-zoom.js` 53, `pics-covers.js` 152, `pics-seen.js` 135, `pics-liquid.js` 124, `pics-sand.js` 89, `pics-lyrics.js` 145, `pics-sung.js` 88, `clip.js` 63 | | picture groups, all listed in `pics.js` |
+| `pics-deep.js` 99, `pics-zoom.js` 53, `pics-covers.js` 133 (also `pour()` for drop pictures), `pics-seen.js` 77, `pics-bloom.js` 33, `pics-liquid.js` 124, `pics-sand.js` 89, `pics-lyrics.js` 39 (helpers), `pics-sung.js` 122 (the six lyric pictures), `clip.js` 63 | | picture groups, all listed in `pics.js` |
 Other:
 - `web/css/look.css` (82) the look; `app.css` (111) the player; page css loaded by `style()`: `code films radio sound vinyl visuals web workshop`.
 - `web/vendor/` hydra and jassub, not ours. `web/fonts/words/` private fonts (see rules). `web/js/earth.js` is data only (3 very long lines): never open it.
@@ -154,6 +154,7 @@ Files: `web/js/themes.js` lines 1 to 14 only.
 3. Contrast: ink and faint ink on fields a, b and c, header ink on header field, and ink on accent on the accent should be 4.5 or more. Check with node (prints the pairs that fall short, or `contrast ok`):
    `node --input-type=module -e "const {THEMES,B}=await import('./web/js/themes.js');const bad=[];for(const t of THEMES['<name>']){for(const g of [0,1,2])for(const i of [3,4])if(B.contrast(t[i],t[g])<4.5)bad.push(i+' on '+g);if(B.contrast(t[8],t[7])<4.5)bad.push('head');if(B.contrast(t[6],t[5])<4.5)bad.push('accent');}console.log(bad.join(', ')||'contrast ok')"`
    Every theme keeps faint ink on field a at 4.5 or more; `tests/themes.test.mjs` checks it.
+   The `mono` theme is special: `wear()` also puts class `mono` on the body (covers and films go grey) and choosing it sets the picture palette to `mono`.
 4. Do not edit `bord-themes.js`: the shared Bordwerkzeug themes come from the kit and are copied in. They go over the app's own schemes while one is chosen (`wear` in `themes.js`).
 5. Check: `./check.sh`; in the app `tests/app/themes.js`.
 

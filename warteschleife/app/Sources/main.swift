@@ -75,12 +75,14 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRepl
         do { try werk.run() } catch { let a = NSAlert(error: error); a.runModal(); NSApp.terminate(nil) }
     }
     // closing the window keeps the music on; the dock icon brings it back
-    /// a magnet link from a browser (or another app): open it on the downloads page, where its files are chosen before anything is fetched
+    /// a magnet link from a browser (or another app), or a film from the Finder: open it on the downloads page, where its files are chosen before anything is fetched
     func application(_ application: NSApplication, open urls: [URL]) {
         for u in urls where u.scheme == "magnet" || (u.scheme == "warteschleife" && u.host == "magnet") {
             let m = u.scheme == "magnet" ? u.absoluteString : "magnet:" + (u.query ?? "")
-            if testScript == nil { tell(["ev": "magnet", "url": m]) }
+            if testScript == nil { tellSoon(["ev": "magnet", "url": m]) }
         }
+        let films = urls.filter { $0.isFileURL && ["mov", "mp4", "m4v", "mkv", "webm", "avi"].contains($0.pathExtension.lowercased()) }.map(\.path)
+        if !films.isEmpty { tellSoon(["ev": "films", "paths": films]) } // a film opened from the Finder plays on the films page
         window.makeKeyAndOrderFront(nil); if testScript == nil { NSApp.activate(ignoringOtherApps: true) }
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
@@ -110,6 +112,12 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRepl
         work.async { let some = rest.prefix(200), m = Library.moved(some); self.checkPlaces(rest.dropFirst(200), found || !m.isEmpty) }
     }
     func tell(_ x: [String: Any]) { web.evaluateJavaScript("window.warte&&window.warte(\(jsonString(x)))") }
+    /// for what arrives while the page may still be loading (a film or magnet link that started the app): tries again until the page takes it
+    func tellSoon(_ x: [String: Any], _ tries: Int = 60) {
+        web.evaluateJavaScript("window.warte && window.warte.ready ? (window.warte(\(jsonString(x))), true) : false") { r, _ in
+            if (r as? Bool) != true, tries > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.tellSoon(x, tries - 1) } }
+        }
+    }
 
     // ---- the bridge
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler reply: @escaping (Any?, String?) -> Void) {
@@ -187,10 +195,15 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRepl
             let on = a["on"] as? Bool ?? true
             later(musicQueue) { if testScript == nil { try MusicApp.favourite(id, on) }; return ["ok": true] }
         case "send":
-            let name = a["name"] as? String ?? "", ids = a["ids"] as? [String] ?? [], known = a["musicId"] as? String ?? ""
+            let name = a["name"] as? String ?? "", ids = a["ids"] as? [String] ?? [], lone = a["lone"] as? [String] ?? [], known = a["musicId"] as? String ?? ""
             later(musicQueue) {
                 if testScript != nil { return ["id": "0123456789ABCDEF", "count": ids.count] }
-                let r = try MusicApp.send(name: name, ids: ids, known: known); return ["id": r.id, "count": r.count]
+                let r = try MusicApp.send(name: name, ids: ids, lone: lone, known: known)
+                if !r.was.isEmpty { // what those tracks were called before they went into the compilation: persistent id, album, album artist, compilation
+                    let u = dataDir.appendingPathComponent("compiled.tsv"), line = Data((r.was.joined(separator: "\n") + "\n").utf8)
+                    if let h = try? FileHandle(forWritingTo: u) { h.seekToEndOfFile(); h.write(line); try? h.close() } else { try? line.write(to: u) }
+                }
+                return ["id": r.id, "count": r.count, "compiled": r.was.count]
             }
         case "reveal": if let p = songs[id]?.path ?? a["path"] as? String { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p)]) }; reply("1", nil)
         case "picture" where testScript != nil:

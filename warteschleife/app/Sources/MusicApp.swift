@@ -34,10 +34,11 @@ enum MusicApp {
         _ = try osa("tell application \"Music\" to set favorited of (first track of library playlist 1 whose persistent ID is \"\(id)\") to \(on)")
     }
     /// Makes the playlist, or fills the one made earlier anew, so that a phone set to sync it keeps doing so.
-    static func send(name: String, ids: [String], known: String) throws -> (id: String, count: Int) {
+    static func send(name: String, ids: [String], lone: [String] = [], known: String) throws -> (id: String, count: Int, was: [String]) {
         // a Music persistent ID, or the path of a file Music does not have yet (from rekordbox): that one is added to the library
         let list = ids.filter { isID($0) || $0.hasPrefix("/") }.map(quote).joined(separator: ",")
-        let old = isID(known) ? known : ""
+        let old = isID(known) ? known : "", few = lone.filter { $0.hasPrefix("/") }.map(quote).joined(separator: ",")
+        let album = quote(name + " (singles)")
         let r = try osa("""
         with timeout of 1800 seconds
         tell application "Music"
@@ -62,20 +63,29 @@ enum MusicApp {
             if name of p is not \(quote(name)) then set name of p to \(quote(name))
             if (count of tracks of p) > 0 then delete every track of p
           end if
+          set was to ""
+          set few to {\(few)}
           repeat with i in {\(list)}
             try
               if (contents of i) starts with "/" then
-                add (POSIX file (contents of i)) to p
+                set t to add (POSIX file (contents of i)) to p
+                -- an album of fewer than three songs goes into one compilation; only a track Music took in just now, its old album kept in the log
+                if (few contains (contents of i)) and ((date added of t) > ((current date) - 900)) then
+                  set was to was & (persistent ID of t) & tab & (album of t) & tab & (album artist of t) & tab & (compilation of t) & linefeed
+                  set album of t to \(album)
+                  set album artist of t to "various"
+                  set compilation of t to true
+                end if
               else
                 duplicate (first track of library playlist 1 whose persistent ID is (contents of i)) to p
               end if
             end try
           end repeat
-          return (persistent ID of p) & "," & (count of tracks of p)
+          return (persistent ID of p) & "," & (count of tracks of p) & "," & was
         end tell
         end timeout
-        """).split(separator: ",")
-        guard r.count == 2, let n = Int(r[1]) else { throw Failure(text: "Music gave no answer") }
-        return (String(r[0]), n)
+        """).split(separator: ",", maxSplits: 2, omittingEmptySubsequences: false)
+        guard r.count >= 2, let n = Int(r[1]) else { throw Failure(text: "Music gave no answer") }
+        return (String(r[0]), n, r.count > 2 ? r[2].split(separator: "\n").map(String.init) : [])
     }
 }

@@ -92,7 +92,7 @@ export function shader(src, opts = {}) {
     // too slow for two thirds of a second: fewer pixels; fine for ten seconds: a few more, but not again and again
     const now = performance.now(), gap = now - last; last = now;
     if (gap < 200) { if (gap > 24) { good = 0; if (++slow > 28 && scale > .4) { if (now - raised < 4000) tries += 2; scale *= .82; slow = 0; } } else { slow = Math.max(0, slow - .5); if (scale < 1 && tries < 4 && (good += gap) > 1e4) { scale = Math.min(1, scale * 1.12); raised = now; tries++; good = 0; } } }
-    const k = Math.min(1, Math.sqrt((opts.px || 1.7e6) / (v.w * v.h))) * scale * (v.isCalm ? .8 : 1), w = Math.max(2, Math.round(v.w * k)), h = Math.max(2, Math.round(v.h * k));
+    const k = (v.res ? 1 : Math.min(1, Math.sqrt((opts.px || 1.7e6) / (v.w * v.h)))) * scale * (v.isCalm ? .8 : 1), w = Math.max(2, Math.round(v.w * k)), h = Math.max(2, Math.round(v.h * k));
     if (C.width < w || C.height < h || C.width > w * 3) { C.width = Math.max(w, C.width > w * 3 ? 0 : C.width); C.height = Math.max(h, C.height > h * 3 ? 0 : C.height); }
     const calm = v.isCalm ? .3 : 1; s.T = (s.T || 0) + (v.rest ? 0 : v.dt * calm); s.GO = (s.GO || 0) + (v.rest ? 0 : v.dt * calm * (.2 + v.four[1] * 1.7 + v.kick[0] * 1.2));
     gl.disable(gl.BLEND); data(v); let A = null, B = null;

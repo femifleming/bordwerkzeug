@@ -122,6 +122,13 @@ function vibeOf(h, bpm, fam, es, cs) {
 
 /** the Music app's songs have ids of sixteen hex digits; songs from elsewhere have others */
 export const inMusic = (id) => /^[0-9A-F]{16}$/i.test(id);
+/** songs only rekordbox knows whose album has fewer than three such songs, or none: sent to Music, they go into one compilation instead of many broken albums */
+export function lone(songs) {
+  const key = (s) => (s.al || '').trim().toLowerCase(), n = new Map(), out = new Set(), rb = songs.filter((s) => !inMusic(s.id) && s.path);
+  for (const s of rb) n.set(key(s), (n.get(key(s)) || 0) + 1);
+  for (const s of rb) if (!key(s) || n.get(key(s)) < 3) out.add(s.id);
+  return out;
+}
 /** what Music answers, with the favourites it cannot know and the changes it has not taken yet: {id: on} */
 export function mergeFavs(music, mine, unsent) {
   const f = new Set([...music, ...[...mine].filter((i) => !inMusic(i))]);

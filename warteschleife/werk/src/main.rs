@@ -95,7 +95,7 @@ fn range(r: &str, n: u64) -> Option<(u64, u64)> {
     (a <= b).then_some((a, b))
 }
 
-const MEDIA: &[&str] = &["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "ogg", "opus", "mp4", "m4v", "mov", "webm", "mkv", "m3u8", "ts", "vtt", "jpg", "jpeg", "png", "webp"];
+const MEDIA: &[&str] = &["mp3", "m4a", "aac", "wav", "aif", "aiff", "flac", "ogg", "opus", "mp4", "m4v", "mov", "webm", "mkv", "m3u8", "ts", "vtt", "jpg", "jpeg", "png", "webp", "ttf", "otf", "woff", "woff2"];
 /// sound and pictures from the listener's own folders; no other kind of file leaves here
 /// pictures are only given out under the names that film collections use for posters
 fn poster(p: &std::path::Path) -> bool {

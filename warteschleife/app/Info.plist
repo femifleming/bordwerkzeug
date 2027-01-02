@@ -6,7 +6,7 @@
 	<key>CFBundleIdentifier</key><string>local.warteschleife</string>
 	<key>CFBundleExecutable</key><string>warteschleife</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>2.11.0</string>
+	<key>CFBundleShortVersionString</key><string>2.12.0</string>
 	<key>CFBundleVersion</key><string>4</string>
 	<key>CFBundleIconFile</key><string>AppIcon.icns</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
@@ -17,5 +17,6 @@
 	<key>NSAppleEventsUsageDescription</key><string>warteschleife reads and sets favourites in Music and puts your playlists there. It never deletes songs.</string>
 	<key>NSMicrophoneUsageDescription</key><string>so that the pictures can follow an audio input you choose. nothing is recorded.</string>
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/><key>NSAllowsLocalNetworking</key><true/></dict>
+	<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>film</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>com.apple.quicktime-movie</string><string>public.mpeg-4</string><string>com.apple.m4v-video</string><string>org.matroska.mkv</string><string>org.webmproject.webm</string><string>public.avi</string></array><key>CFBundleTypeExtensions</key><array><string>mkv</string><string>mov</string><string>mp4</string><string>m4v</string><string>webm</string><string>avi</string></array></dict></array>
 	<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>local.warteschleife</string><key>CFBundleURLSchemes</key><array><string>warteschleife</string><string>magnet</string></array></dict></array>
 </dict></plist>

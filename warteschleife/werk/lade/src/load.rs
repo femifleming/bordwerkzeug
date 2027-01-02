@@ -84,6 +84,31 @@ async fn archive(cx: &Cx, url: &str) -> Result<Value> {
     match cx.web(url, None, &[]).await? { (200, b) => Ok(serde_json::from_str(&b)?), (0, _) => bail!("the Internet Archive did not answer"), (c, _) => bail!("the Internet Archive answered {c}") }
 }
 
+/// One search for films over places that give them away: the Internet Archive's moving pictures, Wikimedia Commons, YouTube.
+/// A place that does not answer is left out; only when none answers is it an error.
+async fn films(cx: &Cx, q: &str) -> Result<Value> {
+    let ia = async {
+        let v = archive(cx, &format!("https://archive.org/advancedsearch.php?q=({})+AND+mediatype%3Amovies&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&fl%5B%5D=item_size&fl%5B%5D=year&sort%5B%5D=downloads+desc&rows=40&output=json", url_part(q))).await?;
+        anyhow::Ok(v["response"]["docs"].as_array().into_iter().flatten().map(|d| json!({ "name": d["title"], "by": d["creator"], "year": d["year"], "size": d["item_size"], "from": "internet archive", "item": d["identifier"] })).collect::<Vec<_>>())
+    };
+    let commons = async {
+        let u = format!("https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=30&gsrsearch={}+filetype%3Avideo&prop=imageinfo&iiprop=url%7Csize", url_part(q));
+        let (c, b) = cx.web(&u, None, &[]).await?; if c != 200 { bail!("Wikimedia Commons answered {c}") }
+        let v: Value = serde_json::from_str(&b)?;
+        if let Some(e) = v["error"]["info"].as_str() { bail!("Wikimedia Commons: {e}") }
+        anyhow::Ok(v["query"]["pages"].as_object().into_iter().flatten().filter_map(|(_, p)| { let i = &p["imageinfo"][0]; Some(json!({ "name": p["title"].as_str()?.trim_start_matches("File:"), "size": i["size"], "from": "wikimedia commons", "url": i["url"].as_str()? })) }).collect::<Vec<_>>())
+    };
+    let tube = async {
+        let o = run("yt-dlp", ["--flat-playlist", "--dump-json", "--", &format!("ytsearch15:{q} full film")]).await?;
+        anyhow::Ok(String::from_utf8_lossy(&o).lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).map(|v| json!({ "name": v["title"], "by": v["channel"], "length": v["duration"], "from": "youtube", "url": v["url"] })).collect::<Vec<_>>())
+    };
+    let (a, b, c) = tokio::join!(ia, commons, tube);
+    let (mut out, mut why) = (vec![], vec![]);
+    for r in [a, b, c] { match r { Ok(l) => out.extend(l), Err(e) => why.push(e.to_string()) } }
+    if out.is_empty() && !why.is_empty() { bail!("{}", why.join("; ")) }
+    Ok(json!(out))
+}
+
 pub async fn op(cx: Ctx, name: &str, a: Value) -> Result<Value> {
     let ok = || Ok(json!({ "ok": true }));
     let torrent_id = text(&a, "id").strip_prefix('t').and_then(|n| n.parse::<usize>().ok());
@@ -171,6 +196,7 @@ pub async fn op(cx: Ctx, name: &str, a: Value) -> Result<Value> {
                 let o = run("yt-dlp", ["--flat-playlist", "--dump-json", "--", &format!("ytsearch15:{q}")]).await?;
                 return Ok(json!(String::from_utf8_lossy(&o).lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()).map(|v| json!({ "name": v["title"], "by": v["channel"], "length": v["duration"], "url": v["url"] })).collect::<Vec<_>>()))
             }
+            if text(&a, "where") == "films" { return films(&cx, &q).await }
             if text(&a, "where") == "magnet" {
                 // a braver search tries several magnet sources in parallel; from this network most are blocked by Cloudflare
                 // so we only use archive.org which does answer and may have torrent links inside items
