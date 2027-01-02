@@ -45,10 +45,17 @@ jobs:
     needs: mac
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      # a release made by hand already has its zip, and its sha256 is in the cask: leave that one alone
+      - id: there
+        run: echo "zip=$(gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' 2>/dev/null | grep -ic '^warteschleife-macos.zip$')" >> "$GITHUB_OUTPUT"
+        env: { GH_TOKEN: '${{ github.token }}' }
+      - if: steps.there.outputs.zip == '0'
+        uses: actions/download-artifact@v4
         with: { name: warteschleife-macos }
-      - run: sha256sum *.zip > SHA256SUMS.txt && echo "V=${GITHUB_REF_NAME#warteschleife-v}" >> "$GITHUB_ENV"
-      - uses: softprops/action-gh-release@v2
+      - if: steps.there.outputs.zip == '0'
+        run: sha256sum *.zip > SHA256SUMS.txt && echo "V=${GITHUB_REF_NAME#warteschleife-v}" >> "$GITHUB_ENV"
+      - if: steps.there.outputs.zip == '0'
+        uses: softprops/action-gh-release@v2
         with:
           name: warteschleife ${{ env.V }}
           files: |

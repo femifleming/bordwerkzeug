@@ -6,6 +6,7 @@ import { ask, D, S, save, menu, foot, song, toggle } from './app.js';
 import { $, el, clear, toast, motion } from './fx.js';
 import { ordered, sortable, tabs, style } from './ui.js';
 import { live, listen, ctx } from './sound.js';
+import { nudge, offset } from './clip.js';
 let vis = null, host = null, bar = null, since = Date.now(), seen = 0, hide = 0;
 const FAV = 'favourites', ALL = 'all';
 /** what this page remembers; the picture and the palette are in D().set.visual and .palette */
@@ -31,7 +32,7 @@ function make() {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key], leap = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (step) { const l = pool('group'), i = l.indexOf(D().set.visual); show(l[(i + step + l.length) % l.length]); }
     else if (leap) { const g = ordered('visuals-groups', groups()).filter((x) => inside(x).length); my().group = g[(g.indexOf(my().group) + leap + g.length) % g.length]; show(inside(my().group)[0]); }
-    else if (e.key === 'm') { put('morph', !my().morph); toast(my().morph ? 'morph on: two pictures as one (m turns it off)' : 'morph off'); } else if (e.key === 'f') only(); else if (e.key === 'Escape') setTimeout(fit); else if (e.key === ' ' && bar.contains(document.activeElement)) toggle(); else return;
+    else if (e.key === 'm') { put('morph', !my().morph); toast(my().morph ? 'morph on: two pictures as one (m turns it off)' : 'morph off'); } else if (e.key === 'f') only(); else if ((e.key === '.' || e.key === ',') && GROUPS[D().set.visual] === 'video') { nudge(e.key === '.' ? .25 : -.25); draw(); } else if (e.key === 'Escape') setTimeout(fit); else if (e.key === ' ' && bar.contains(document.activeElement)) toggle(); else return;
     e.preventDefault(); wakeBar();
   });
 }
@@ -64,7 +65,7 @@ export function draw() {
     tab('way: ' + m.way, choose('how they come together', ['by itself', ...WAYS], m.way, (w) => put('way', w))), tab('length: ' + every(m.length), choose('how long', [6, 10, 20, 40, 60, 120].map((s) => [s, every(s)]), m.length, (s) => put('length', s))),
     tab('with: ' + (Array.isArray(m.partners) ? m.partners.join(' and ') : m.partners === 'random' ? 'this group' : m.partners), (e) => on(e, 'partners', [...[['random', 'any of this group'], [FAV, 'any favourite'], [ALL, 'any picture']].map(([v, t]) => [t, v === m.partners ? '•' : '', () => put('partners', v)]), ...list.filter((n) => n !== now && canMix(n)).map((n) => ['always ' + n, m.partners.includes?.(n) && Array.isArray(m.partners) ? '•' : '', () => put('partners', [now, n])])])));
   if (m.morph && !canMix(now)) more.append(el('span.hint', { text: 'this picture cannot be mixed; it stays as it is' }));
-  const out = el('div.vm'); if (live.on) out.append(tab('quieter', () => gain(-3)), el('span.hint.on', { text: `the pictures listen to ${live.name}, ${(20 * Math.log10(m.input)).toFixed(0)} dB` }), tab('louder', () => gain(3)), tab('stop', () => { live.close(); draw(); }));
+  const out = el('div.vm'); if (GROUPS[now] === 'video') { const at = offset(), move = (d) => () => { nudge(d); draw(); }; out.append(tab('video is late', move(.25), false, 'the video jumps a quarter of a second ahead: key .'), tab(`video ${at > 0 ? '+' : ''}${at} s`, (e) => on(e, 'for a video with an intro; kept for this song', [...[30, 10, 5, 1, -1, -5, -10, -30].map((d) => [`${d > 0 ? 'ahead' : 'back'} ${Math.abs(d)} s`, '', move(d)]), ['as it came', at ? '' : '•', move(0)]]), !!at), tab('video is early', move(-.25), false, 'the video goes a quarter of a second back: key ,')); } if (live.on) out.append(tab('quieter', () => gain(-3)), el('span.hint.on', { text: `the pictures listen to ${live.name}, ${(20 * Math.log10(m.input)).toFixed(0)} dB` }), tab('louder', () => gain(3)), tab('stop', () => { live.close(); draw(); }));
   clear(bar).append(G, P, L, ...[more, out].filter((x) => x.children.length)); name(); foot(); wakeBar(); if (live.on) hear();
 }
 const gain = (db) => { const m = my(); m.input = Math.max(.1, Math.min(16, m.input * 10 ** (db / 20))); live.gain = m.input; if (live.node) live.node.gain.value = m.input; save(); draw(); };
@@ -80,7 +81,7 @@ async function inputs(e) {
 let fed = -1e9;
 function feed(f, t) { fed = performance.now(); vis?.feed({ ...f, bands: Uint8Array.from(f.bands), wl: Int8Array.from(f.wl), wr: Int8Array.from(f.wr), beat: live.on ? 0 : song()?.bpm || 0, t }); }
 export const leave = () => { ask('awake', { on: false }).catch(() => {}); vis?.stop(); clearTimeout(hide); $('#pg-visuals').classList.remove('rest'); };
-export const onSong = (s) => { if (vis) vis.song = s || song(); };
+export const onSong = (s) => { if (vis) vis.song = s || song(); if (vis && S.page === 'visuals' && GROUPS[D().set.visual] === 'video') draw(); };
 export const sound = feed;
 /** for tests */
 export const engine = () => vis;

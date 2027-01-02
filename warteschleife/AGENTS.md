@@ -94,6 +94,7 @@ Pages (each exports `draw(node, fresh)`):
 | `pg-films.js` 352, `pg-filmlib.js` 82, `pg-discs.js` 73 | | films |
 | `pg-tags.js` 94 | | workshop: tags |
 | `pg-eq.js` 70, `eq.js` 38, `pg-mix.js` 48, `mix.js` 151, `mix-worklet.js` 100 | | setup: sound and transitions |
+| `pg-help.js` 39 | | setup: help. Every page and key is explained there; change it when a control changes |
 Pictures (visuals):
 | file | lines | what it does |
 |---|---|---|

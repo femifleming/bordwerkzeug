@@ -253,3 +253,7 @@ What was asked for, in the words it was typed.
 > (2027-01-02) for the vista theme, the choosing of the visual types doesnt match the vista theme. and the map doesnt fit the theme. / in vista mode i cant see the names of the visual modes / pearls zooms right through the solid, needs a different angle
 
 2.13.2: black glass chooser with readable names, Aero map (blue land, glass orbs, Segoe, glass meters), no square edge round the land when zoomed out (every theme), pearls flies a slanted corridor clear of the spheres.
+
+> (2027-01-02) "music video needs to sync up with the song correctly" / "i dont need a psf manual just the help section is fine."
+
+2.14.0: the music video follows what is heard (within 0.04 s) and has an offset per song (video is late / early, keys . and ,); setup: help explains every page and key. Finding the offset by itself is not made: it would need the sound of the video.

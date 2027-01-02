@@ -10,7 +10,7 @@ export const TOP = [
   { id: 'visuals', subs: [{ id: 'visuals', name: 'pictures', from: './pg-visuals.js' }, { id: 'hydra', from: './pg-hydra.js' }] },
   { id: 'films', subs: [{ id: 'films', name: 'player', from: './pg-films.js' }, { id: 'filmlib', name: 'library', from: './pg-filmlib.js' }, { id: 'discs', from: './pg-discs.js' }] },
   { id: 'workshop', subs: [{ id: 'tags', from: './pg-tags.js' }] },
-  { id: 'setup', subs: [{ id: 'setup', name: 'app' }, { id: 'eq', name: 'sound', from: './pg-eq.js' }, { id: 'mix', name: 'transitions', from: './pg-mix.js' }] },
+  { id: 'setup', subs: [{ id: 'setup', name: 'app' }, { id: 'eq', name: 'sound', from: './pg-eq.js' }, { id: 'mix', name: 'transitions', from: './pg-mix.js' }, { id: 'help', from: './pg-help.js' }] },
 ];
 export const SUBS = Object.fromEntries(TOP.flatMap((t) => t.subs.map((s) => [s.id, { ...s, top: t.id }])));
 /** modules that take part from the start; each may export boot() */

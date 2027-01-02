@@ -7,9 +7,9 @@ A music player for macOS that sorts the songs of the Music app by bpm, genre, la
 - **playlists**: smart ones follow their rules, fixed ones stay as they are. Send to Music puts them in a folder there named "warteschleife"; rekordbox gets an xml file to import.
 - **radio**: stations of the world with the song on air and its cover, shortwave, recording.
 - **playing, visuals**: crossfader with tempo and key, equaliser, lyrics, a vinyl page, a map that follows the song, visualizers and screensaver.
-- **setup**: listen to the songs for bpm and vibe (on this computer), look up labels at Bandcamp, MusicBrainz and, with a token, Discogs. Colour themes are shared with the other bordwerkzeug apps.
+- **setup**: listen to the songs for bpm and vibe (on this computer), look up labels at Bandcamp, MusicBrainz and, with a token, Discogs. Colour themes are shared with the other bordwerkzeug apps. **help** there explains every page and the keys.
 
-The music files are never changed. Everything the app learns is in `~/Library/Application Support/warteschleife`.
+The music files are never changed, except by the tags page when you press save. Everything the app learns is in `~/Library/Application Support/warteschleife`.
 
 Build with `./build.sh`, build and install with `./build.sh install`. Needs the Xcode command line tools, Rust with both Mac targets (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`) and macOS 14 or later. Tests: `./check.sh`; `tests/*.swift` say at the top how to run them.
 

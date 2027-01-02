@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FAMILIES, VIBES, prepare, match, select, facets, shuffled, suggest, nameFor, normLabel } from '../web/js/core.js';
+import { FAMILIES, VIBES, prepare, match, select, facets, shuffled, suggest, nameFor, normLabel, clipSpot } from '../web/js/core.js';
 
 const NOW = 1_800_000_000;
 let n = 0;
@@ -186,4 +186,12 @@ test('rekordbox songs from albums under three tracks, or with no album, go into 
   const s = (id, al) => ({ id, al, path: '/x/' + id });
   const few = lone([s('a1', 'Whole'), s('a2', 'whole '), s('a3', 'Whole'), s('b1', 'Half'), s('b2', 'Half'), s('c1', ''), s('0123456789ABCDEF', 'Half')]);
   assert.deepEqual([...few].sort(), ['b1', 'b2', 'c1']);
+});
+
+test('the place in a music video', () => {
+  assert.equal(clipSpot(10, 0, 200, false), 10);
+  assert.equal(clipSpot(10, 12.5, 200, false), 22.5);   // an intro of 12.5 s is jumped over
+  assert.equal(clipSpot(3, -5, 200, true), null);       // the song began before the video
+  assert.equal(clipSpot(199, 5, 200, false), null);     // the video is over
+  assert.equal(clipSpot(199, 5, 200, true), 4);         // a short one goes round
 });

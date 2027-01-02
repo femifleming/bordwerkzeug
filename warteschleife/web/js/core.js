@@ -398,3 +398,6 @@ export function suggest(songs) {
   const spare = groups.flatMap(([list, quota]) => list.slice(quota)).sort((a, b) => b.n - a.n);
   return [...out, ...spare].slice(0, 40);
 }
+
+/** the place in a music video for a place in the song; null: the video has not begun, or is over and does not go round */
+export const clipSpot = (t, offset, length, round) => { const p = t + offset; return p < 0 || (!round && p >= length) ? null : p % length; };

@@ -302,7 +302,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 export function rekordboxXml(lists, byId) {
   const key = new Map(), tracks = [], nodes = lists.map((p) => { const ids = idsOf(p).filter((i) => byId.get(i)?.path); for (const i of ids) if (!key.has(i)) { key.set(i, key.size + 1); const x = byId.get(i); tracks.push(`<TRACK TrackID="${key.get(i)}" Name="${esc(x.t)}" Artist="${esc(x.a)}" Album="${esc(x.al)}" Genre="${esc(x.g)}" TotalTime="${Math.round((x.ms || 0) / 1000)}"${x.bpm ? ` AverageBpm="${(+x.bpm).toFixed(2)}"` : ''} Location="file://localhost${esc(encodeURI(x.path.normalize('NFC')).replace(/#/g, '%23').replace(/\?/g, '%3F'))}"/>`); }
     return `<NODE Name="${esc(p.name)}" Type="1" KeyType="0" Entries="${ids.length}">${ids.map((i) => `<TRACK Key="${key.get(i)}"/>`).join('')}</NODE>`; });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<DJ_PLAYLISTS Version="1.0.0"><PRODUCT Name="warteschleife" Version="2.13.2" Company=""/><COLLECTION Entries="${tracks.length}">${tracks.join('')}</COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT" Count="1"><NODE Type="0" Name="warteschleife" Count="${nodes.length}">${nodes.join('')}</NODE></NODE></PLAYLISTS></DJ_PLAYLISTS>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<DJ_PLAYLISTS Version="1.0.0"><PRODUCT Name="warteschleife" Version="2.14.0" Company=""/><COLLECTION Entries="${tracks.length}">${tracks.join('')}</COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT" Count="1"><NODE Type="0" Name="warteschleife" Count="${nodes.length}">${nodes.join('')}</NODE></NODE></PLAYLISTS></DJ_PLAYLISTS>\n`;
 }
 let rbSoon = 0;
 function toRekordbox() { clearTimeout(rbSoon); rbSoon = setTimeout(() => ask('rekordbox.xml', { xml: rekordboxXml(D.playlists.filter((p) => p.kind === 'fixed' || p.kind === 'smart'), S.byId) }).catch((e) => toast('rekordbox xml: ' + e.message)), 1500); }
@@ -510,7 +510,7 @@ function subs() {
   const t = TOP.find((x) => x.id === SUBS[S.page].top), h = clear($('#subs')); h.classList.toggle('on', t.subs.length > 1); if (t.subs.length < 2) return;
   h.append(...ordered('sub-' + t.id, t.subs).map((x) => el('button.tab' + (x.id === S.page ? '.on' : ''), { text: x.name || x.id, 'data-id': x.id, onclick: () => go(x.id) }))); sortable('sub-' + t.id, h);
 }
-export function foot() { const s = song(); $('#f-left').textContent = note || `${spaced(S.songs.length)} songs`; $('#f-mid').textContent = s ? `${S.q.i + 1} of ${spaced(S.q.ids.length)} in ${S.q.name}` : ''; $('#f-right').textContent = 'warteschleife 2.13.2'; }
+export function foot() { const s = song(); $('#f-left').textContent = note || `${spaced(S.songs.length)} songs`; $('#f-mid').textContent = s ? `${S.q.i + 1} of ${spaced(S.q.ids.length)} in ${S.q.name}` : ''; $('#f-right').textContent = 'warteschleife 2.14.0'; }
 async function readFavs() { try { await sendFavs().catch(() => {}); const said = await ask('favs'); S.favs = C.mergeFavs(said.filter((i) => S.byId.has(i)), S.favs, D.unsent); for (const s of S.byId.values()) s.fav = S.favs.has(s.id); S.ideas = C.suggest(S.songs); S.taste = T.learn(S.songs, D.log); save(); redraw(); drawDeck(); } catch (e) { toast('favourites: ' + e.message); } }
 /** rekordbox's playlists. Their songs can be played and seen without joining the library */
 function crates(r) {
