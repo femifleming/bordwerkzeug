@@ -233,3 +233,17 @@ What was asked for, in the words it was typed.
 > (2027-01-02) "forget about the video patching/ analog feedback mode or patches comepltely, thats the stuff i asked you yo work on after the windows vista theme, forget about it." (the video feedback playground and modular playground are dropped for good.)
 
 > (2027-01-02) "i dont need a psf manual just the help section is fine." (no PDF manual; the in-app help section only.)
+
+> (2027-01-02) "i should be able to play albums from the vinyl view" (the sleeve plays on double click, and a "play the record" row.)
+
+> (2027-01-02) "covers section should be renamed to "albums""
+
+> (2027-01-02) "rating box needs to in shapes of stars not boxes" (the vinyl rating is five stars now; the map's strength cells stay boxes.)
+
+> (2027-01-02) "music video needs to sync up with the song correctly, and some of the visual modes are brokem so check thet they all work correctly" (then: "wait sorry i think i opened the wrong app")
+
+> (2027-01-02) "some visual modes are still bouncing in and out, can you make sure this is the lastest version?" (it was 2.12.0: every picture without a shader was zoomed up to 7% on each kick. 2.13.0 drops that zoom; motion stays inside each picture.)
+
+> (2027-01-02) "word wall is broekn too, finish the vista stuff first and install it"
+
+> (2027-01-02) 2.13.0: the windows vista / media player 11 skin (setup: skin: windows vista), glass films play key.

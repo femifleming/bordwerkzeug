@@ -1,7 +1,7 @@
 // Every page of the app. The five on the left and the five on the right are the tabs; what is inside them opens under them.
 // A page with `from` lives in its own module: export draw(node, fresh), and leave() if something has to stop when it closes.
 export const TOP = [
-  { id: 'library', subs: [{ id: 'library', name: 'songs' }, { id: 'favourites' }, { id: 'covers', from: './pg-covers.js' }, { id: 'vinyl', from: './pg-vinyl.js' }, { id: 'files', name: 'sources', from: './pg-files.js' }] },
+  { id: 'library', subs: [{ id: 'library', name: 'songs' }, { id: 'favourites' }, { id: 'covers', name: 'albums', from: './pg-covers.js' }, { id: 'vinyl', from: './pg-vinyl.js' }, { id: 'files', name: 'sources', from: './pg-files.js' }] },
   { id: 'playlists', subs: [{ id: 'playlists', name: 'playlists' }, { id: 'words', name: 'from words', from: './pg-words.js' }] },
   { id: 'map', subs: [{ id: 'map', from: './pg-map.js' }] },
   { id: 'discover', subs: [{ id: 'discover', name: 'finds' }, { id: 'downloads', from: './pg-downloads.js' }] },

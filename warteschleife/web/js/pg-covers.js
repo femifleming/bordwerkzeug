@@ -29,7 +29,7 @@ function choose(fresh) {
   const s = set(), words = q.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').split(/\s+/).filter(Boolean);
   const list = sorted(words.length ? all.filter((a) => words.every((w) => a.hay.includes(w))) : all, GET.artist, 1);
   shown = s.by === 'artist' && s.dir > 0 ? list : sorted(list, GET[s.by], s.dir);
-  V.num.textContent = spaced(shown.length) + ' albums'; V.name.textContent = 'covers'; V.sub.textContent = s.by + (s.dir > 0 ? ' ▲' : ' ▼');
+  V.num.textContent = spaced(shown.length) + ' albums'; V.name.textContent = 'albums'; V.sub.textContent = s.by + (s.dir > 0 ? ' ▲' : ' ▼');
   if (fresh) V.scroll.scrollTop = 0;
   V.none.textContent = shown.length ? '' : 'nothing fits this.';
   layout(true); if (fresh) rise([...V.pool.values()].map((t) => t.node), { by: 16, step: 26 });

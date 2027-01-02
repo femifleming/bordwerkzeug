@@ -104,6 +104,7 @@ Pictures (visuals):
 | `pics-deep.js` 99, `pics-zoom.js` 53, `pics-covers.js` 133 (also `pour()` for drop pictures), `pics-seen.js` 77, `pics-bloom.js` 33, `pics-liquid.js` 124, `pics-sand.js` 89, `pics-lyrics.js` 39 (helpers), `pics-sung.js` 122 (the six lyric pictures), `clip.js` 63 | | picture groups, all listed in `pics.js` |
 Other:
 - `web/css/look.css` (82) the look; `app.css` (111) the player; page css loaded by `style()`: `code films radio sound vinyl visuals web workshop`.
+- `web/css/vista.css` the windows vista / media player 11 skin: `look()` in app.js adds `body.vista` and loads it when `D.set.skin === 'vista'`; it overrides the colour variables with `!important`, and the deck keys carry `data-k` for it. The only place rounded shapes and gradients are allowed.
 - `web/vendor/` hydra and jassub, not ours. `web/fonts/words/` private fonts (see rules). `web/js/earth.js` is data only (3 very long lines): never open it.
 
 ## map: tests and scripts

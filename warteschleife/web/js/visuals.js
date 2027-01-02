@@ -201,14 +201,11 @@ export class Visuals {
     if (!this.w || !this.h) return;
     this.dt = dt; this.rest = rest;
     this.ctx.imageSmoothingEnabled = false;
-    try { const z = this.zoom(); if (z) this.ctx.setTransform(1 + z, 0, 0, 1 + z, -this.w * z / 2, -this.h * z / 2); this.morph.on && mixes(this.name) ? this.merge(dt) : DRAW[this.name](this, this.s, this.ctx); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.lean(); }
+    try { this.morph.on && mixes(this.name) ? this.merge(dt) : DRAW[this.name](this, this.s, this.ctx); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.lean(); }
     catch (e) { if (this.bad !== this.name) console.error(this.name, e); this.bad = this.name; this.clear(); this.text(`${this.name}: ${e.message}`, this.w / 2, this.h / 2, DIM, 'center', 12); }
   }
 
-  /** a picture without a shader gets its size from the bass and its no light of its own now, inside the picture: the window
-   *  itself never moves (a CSS scale pushed the frame in and out, and a CSS filter on every frame left square tiles) */
-  leans() { return !this.morph.on && !DRAW[this.name].error && !DRAW[this.name].enter && !EXACT.has(this.name) && !this.rest; }
-  zoom() { const z = this.leans() ? (this.isCalm ? .3 : 1) * (.03 * this.four[0] + .04 * this.kick[0]) : 0; return z > .002 ? z : 0; }
+  // no whole-picture zoom on the beat: it pumped every picture in and out; motion stays inside each picture
   // shortcut: no beat light any more (a fill on pictures that never clear would build up to white); add per picture if missed
   lean() { const st = this.el.style; if (st.scale || st.filter) st.scale = st.filter = ''; }
   // f: position on the frequency axis 0..1, e: energy 0..1

@@ -1,0 +1,132 @@
+/* The windows vista skin: Windows Media Player 11 on Aero. Black glass for the tabs and the deck, a round blue play button,
+   light blue glass for hover and selection, white lists. Loaded only when the skin is on; everything hangs on body.vista.
+   The colours beat the theme's (set inline by themes.js) through !important. Rounded and glossy on purpose: the house
+   rule of nothing rounded does not hold for this skin. */
+body.vista {
+  --a: #eef3fa !important; --b: #ffffff !important; --c: #f7f9fc !important; --ink: #000000 !important; --dimink: #6a7483 !important;
+  --orange: #3b8de0 !important; --on-orange: #ffffff !important; --head: #000000 !important; --head-ink: #ffffff !important;
+  --sans: 'Segoe UI', Tahoma, 'Lucida Grande', sans-serif; --mono: 'Segoe UI', Tahoma, 'Lucida Grande', sans-serif;
+  --glass: linear-gradient(#fafdff, #e6f3fc 45%, #d6ebfa 55%, #e3f1fb); --glass-edge: #a9d4f5;
+  --pick: linear-gradient(#e0eefc, #c9e0f9 45%, #b8d6f7 55%, #cde3fa); --pick-edge: #7da2ce;
+  --black: linear-gradient(#3c4047 0, #1d1f23 47%, #050506 50%, #0b0c0e 100%);
+  --orb: radial-gradient(circle at 50% 30%, #b8e2ff 0, #4aa3f0 28%, #0b57c4 62%, #0a3d91 100%);
+  font-variant-numeric: tabular-nums; letter-spacing: 0;
+}
+body.vista * { letter-spacing: 0 !important; }
+
+/* header: the WMP tab strip */
+body.vista #header { height: 46px; background: var(--black); border-bottom: 1px solid #000; box-shadow: inset 0 1px #5a5f68; }
+body.vista #brand { font: 400 17px var(--sans); text-shadow: 0 0 8px #6cb8ff, 0 0 2px #000; }
+body.vista #header .tab { font: 400 13px var(--sans); color: #e6ecf4; padding: 6px 14px; border: 1px solid transparent; border-radius: 3px; text-shadow: 0 1px 1px #000; }
+body.vista #header .tab:hover { background: linear-gradient(#5a6270, #2b3038 50%, #15181d 51%, #2c333d); border-color: #6a7382; }
+body.vista #header .tab.on { background: linear-gradient(#7cb7f4 0, #2f7fd8 48%, #0d4fb0 52%, #2a86e6 100%); border-color: #94c8ff; color: #fff; box-shadow: 0 0 10px #2e8df0, inset 0 1px #c5e3ff; }
+body.vista #hline { display: none; }
+
+/* sub tabs: the light address bar under the strip */
+body.vista #subs { background: linear-gradient(#fdfeff, #e4ecf6); border-bottom: 1px solid #a6b6cb; padding: 4px 12px; }
+body.vista #subs .tab, body.vista .picks3 .tab { font: 400 12px var(--sans); color: #1e395b; border: 1px solid transparent; border-radius: 3px; padding: 3px 14px; }
+body.vista #subs .tab:hover, body.vista .picks3 .tab:hover { background: var(--glass); border-color: var(--glass-edge); }
+body.vista #subs .tab.on, body.vista .picks3 .tab.on { background: var(--pick); border-color: var(--pick-edge); color: #000; box-shadow: inset 0 1px 2px #0002; }
+
+/* lists and rows: light blue glass under the pointer, a deeper one for what is chosen */
+body.vista .side { background: linear-gradient(90deg, #f2f6fb, #e9f0f8); border-right: 1px solid #c5d2e3; }
+body.vista .flip.side, body.vista .side.flip { border-right: 0; border-left: 1px solid #c5d2e3; }
+body.vista .cap { color: #1e395b; font-size: 11px; }
+body.vista .head { color: #1e395b; font-weight: 400; font-size: 16px; }
+body.vista .row { border: 1px solid transparent; border-radius: 3px; }
+body.vista :is(.row.act:hover, .row.hot, .brow:hover, .trow:hover, .find:hover, #menu .row:hover) { background: var(--glass) !important; color: #000 !important; border-color: var(--glass-edge); }
+body.vista :is(.brow:hover, .trow:hover) :is(.d, .f) { color: var(--dimink) !important; }
+body.vista :is(.row.act:active, .row.down) { background: var(--pick); color: #000; border-color: var(--pick-edge); }
+body.vista :is(.row.on, .brow.sel, .trow.sel) { background: var(--pick); border-color: var(--pick-edge); box-shadow: none; }
+body.vista :is(.row.on, .brow.sel)::before, body.vista .brow.sel::after { display: none; }
+body.vista :is(.brow.now, .trow.now) { background: linear-gradient(#d6e8fc, #b5d3f6); color: #000; box-shadow: inset 0 0 0 1px #6f9fd8; border-radius: 3px; }
+body.vista :is(.brow.now, .trow.now) .d { color: #26476f; }
+body.vista :is(.bhead, .thead) { background: linear-gradient(#ffffff, #f1f4f8); border-bottom: 1px solid #d5dde8; color: #4c607a; padding-top: 6px; padding-bottom: 5px; }
+body.vista :is(.bhead, .thead) span { font-size: 11px; }
+body.vista :is(.bhead, .thead) :is(.act:hover, .on) { color: #000; }
+body.vista .top { background: linear-gradient(#ffffff, #eef3f9); border-bottom: 1px solid #d5dde8; }
+body.vista .name { font-weight: 300; color: #1e395b; }
+body.vista .acts { background: #f4f7fb; border-bottom: 1px solid #dde4ee; }
+body.vista .tag { background: linear-gradient(#5aa8f0, #1f6fd0); border-radius: 8px; padding: 1px 6px; }
+body.vista .hint { color: #5b6676; }
+
+/* text boxes: the Vista search box */
+body.vista :is(.search, .row input.edit, input[type=text], input:not([type]), textarea) { background: #fff; border: 1px solid #abadb3; border-top-color: #9ea3ab; border-radius: 2px; box-shadow: none; color: #000; }
+body.vista :is(.search, input, textarea):is(:hover, :focus) { border-color: #3d7bad; }
+body.vista .search::placeholder, body.vista input::placeholder { color: #8d8d8d; font-style: italic; }
+
+/* menus and the toast: a Vista context menu and a tooltip */
+body.vista #menu { background: #f0f0f0; color: #000; border: 1px solid #979797; box-shadow: 3px 3px 4px #0005; padding: 2px; background-image: linear-gradient(90deg, transparent 27px, #e2e3e3 27px 28px, #fff 28px 29px, transparent 29px); }
+body.vista #menu .row { font: 400 12px var(--sans); padding-left: 34px; }
+body.vista #menu .cap { color: #6d6d6d; padding-left: 34px; }
+body.vista #toast { background: linear-gradient(#ffffff, #e4e5f0); color: #000; border: 1px solid #767676; border-radius: 3px; box-shadow: 2px 2px 3px #0004; font: 400 12px var(--sans); }
+
+/* scroll bars: glass thumbs on a pale track */
+body.vista ::-webkit-scrollbar { width: 17px; height: 17px; }
+body.vista ::-webkit-scrollbar-track { background: linear-gradient(90deg, #e9e9e9, #f5f5f5); }
+body.vista ::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #f4f4f4, #dcdcdc 50%, #cfcfcf 51%, #e3e3e3); border: 1px solid #9a9ca0; border-radius: 3px; }
+body.vista ::-webkit-scrollbar-thumb:hover { background: linear-gradient(90deg, #eaf6fd, #bee6fd 50%, #a7d9f5 51%, #d9f0fc); border-color: #3c7fb1; }
+
+/* sliders: a Vista track bar, a sunken groove and a glass thumb */
+body.vista :is(.slide, .fl-slide) input::-webkit-slider-runnable-track { height: 4px; -webkit-mask: none; background: #e7eaea; border: 1px solid #b0b0b0; border-radius: 1px; overflow: visible; }
+body.vista :is(.slide, .fl-slide) input:is(:hover, :focus-visible)::-webkit-slider-runnable-track { height: 4px; }
+body.vista :is(.slide, .fl-slide) input::-webkit-slider-thumb { width: 11px; height: 19px; margin-top: -8px; border-radius: 2px; border: 1px solid #707070; background: linear-gradient(#fdfdfd, #ececec 50%, #d8d8d8 51%, #e6e6e6); box-shadow: none; }
+body.vista :is(.slide, .fl-slide) input:hover::-webkit-slider-thumb { border-color: #3c7fb1; background: linear-gradient(#eaf6fd, #bee6fd 50%, #a7d9f5 51%, #d9f0fc); }
+
+/* playing: the WMP now playing view, black glass around the cover */
+body.vista #pg-playing #slabs { background: #fff; }
+body.vista .slab.s2, body.vista .slab.s3 { background: linear-gradient(#fafcfe, #edf2f8); border: 1px solid #d5dde8; border-top: 0; color: #1e395b; font-weight: 300; }
+body.vista .slab.s4 { background: linear-gradient(#2a2d33, #0a0a0c 40%, #000); color: #fff; border-radius: 4px 4px 0 0; box-shadow: inset 0 1px #5a5f68; }
+body.vista .slab.s4 .cover { background: #000; box-shadow: 0 8px 18px #000, 0 0 0 1px #333; }
+body.vista .slab.s4 .led i { box-shadow: inset 0 0 0 1px #3b8de0; border-radius: 1px; } body.vista .slab.s4 .led i.f { background: linear-gradient(#9fd3ff, #2b7fd8); }
+body.vista .slab.s4 .big { font-weight: 200; text-shadow: 0 0 12px #2e8df0; }
+
+/* setup, radio, discover: white pages with the nav pane colour on the side */
+body.vista #pg-setup { background: #fff; } body.vista #pg-setup .col + .col { background: #f6f9fc; border-left: 1px solid #d5dde8; }
+body.vista .swatches button { border: 1px solid #c5d2e3; border-radius: 3px; padding: 2px; } body.vista .swatches button.on { background: var(--pick); border-color: var(--pick-edge); }
+body.vista .squares i { border-radius: 1px; } body.vista .squares i.f { background: linear-gradient(#8ee07c, #2fa21c); } /* the Vista progress bar is green */
+body.vista .dial { background: linear-gradient(#ffffff, #eaf0f7); border-bottom: 1px solid #d5dde8; }
+
+/* the deck: WMP 11's control bar, black glass, the keys in one capsule around the round play button */
+body.vista #deck { background: var(--black); color: #fff; border-top: 1px solid #000; box-shadow: inset 0 1px #5a5f68; padding-top: 4px; }
+body.vista #d-title, body.vista #d-artist { font: 400 14px var(--sans); color: #e6ecf4; }
+body.vista #d-art { border-radius: 2px; box-shadow: 0 0 0 1px #444, 0 2px 6px #000; background: #111; }
+body.vista #d-t0, body.vista #d-t1 { font: 400 13px var(--sans); color: #cfe3f7; }
+body.vista #d-bar { grid-row: 2; height: 16px; }
+body.vista #d-row { grid-row: 3; margin: 2px 0 6px; }
+body.vista #d-bar::before { top: 7px; height: 3px; background: #2a2d33; border-radius: 2px; box-shadow: inset 0 1px #000, 0 1px #4a4f57; }
+body.vista #d-bar i { top: 7px; height: 3px; border-radius: 2px; background: linear-gradient(#a9dbff, #2d8ae8); box-shadow: 0 0 6px #2e8df0; }
+body.vista #d-bar b { top: 3px; width: 11px; height: 11px; border-radius: 50%; background: var(--orb); box-shadow: 0 0 4px #2e8df0; margin-left: -4px; }
+body.vista #deck .d-keys { gap: 0; align-items: center; }
+body.vista #deck :is(#d-keys-l, #d-keys-r) { height: 34px; background: linear-gradient(#4a4f57, #22252a 48%, #0e0f11 52%, #1c1f23); border: 1px solid #5c626c; box-shadow: inset 0 1px #6e747e; }
+body.vista #deck #d-keys-l { border-radius: 17px 0 0 17px; border-right: 0; padding-left: 8px; margin-right: -14px; padding-right: 14px; }
+body.vista #deck #d-keys-r { border-radius: 0 17px 17px 0; border-left: 0; padding-right: 8px; margin-left: -14px; padding-left: 14px; }
+body.vista #deck .d-keys button { width: 40px; height: 32px; padding: 0; font-size: 0; color: #cfe3f7; background: none; border-radius: 3px; position: relative; }
+body.vista #deck .d-keys button::before { font: 400 16px/32px 'Segoe UI Symbol', 'Apple Symbols', sans-serif; text-shadow: 0 0 6px #2e8df0; }
+body.vista #deck .d-keys button:hover { background: radial-gradient(closest-side, #5bb0ff88, transparent); color: #fff; }
+body.vista #deck .d-keys button.on { color: #7fd0ff; }
+body.vista #deck [data-k=fav]::before { content: '\2606'; } body.vista #deck [data-k=fav].on::before { content: '\2605'; color: #ffd24a; text-shadow: 0 0 6px #e0a000; }
+body.vista #deck [data-k=shuffle]::before { content: '\292E'; } body.vista #deck [data-k=repeat]::before { content: '\27F2'; }
+body.vista #deck [data-k=prev]::before { content: '\23EE'; } body.vista #deck [data-k=next]::before { content: '\23ED'; }
+body.vista #deck [data-k=radio]::before { content: '\25CE'; }
+body.vista #deck #d-keys-m { position: relative; z-index: 1; }
+body.vista #deck #d-keys-m button { width: 50px; height: 50px; border-radius: 50%; background: var(--orb); border: 1px solid #0a2c66; box-shadow: 0 0 12px #2e8df0aa, inset 0 1px 2px #e6f4ff, inset 0 -6px 10px #0a3d91; color: #fff; }
+body.vista #deck #d-keys-m button:hover { box-shadow: 0 0 18px #4aa8ff, inset 0 1px 2px #e6f4ff, inset 0 -6px 10px #0a3d91; filter: brightness(1.12); }
+body.vista #deck #d-keys-m button::before { content: '\25B6'; font-size: 20px; line-height: 50px; padding-left: 3px; text-shadow: 0 1px 2px #0a2c66; }
+body.vista #deck #d-keys-m button[data-on='1']::before { content: '\275A\275A'; font-size: 13px; padding-left: 0; letter-spacing: 1px !important; }
+
+/* volume: the WMP slider, a thin groove and a blue fill instead of the cells */
+body.vista .vol::before, body.vista .vol::after { -webkit-mask: none; inset: 8px 0; border-radius: 2px; }
+body.vista .vol::before { background: #2a2d33; box-shadow: inset 0 1px #000, 0 1px #4a4f57; }
+body.vista .vol::after { background: linear-gradient(#a9dbff, #2d8ae8); clip-path: inset(0 calc(100% - 100% * var(--v, 0)) 0 0); }
+body.vista #d-vol::after { clip-path: inset(0 0 0 calc(100% - 100% * var(--v, 0))); }
+
+/* footer: a status bar under the black glass */
+body.vista #footer { background: linear-gradient(#1a1c20, #000); color: #aab6c6; font: 400 11px var(--sans); border-top: 1px solid #2c2f35; }
+body.vista #footer b { color: #7fc4ff; }
+body.vista :focus-visible { box-shadow: 0 0 0 1px #3d7bad, 0 0 4px #7fc4ff; }
+body.vista #opening { background: #000; color: #fff; }
+body.vista :is(.vol:hover, .vol:focus-visible)::before, body.vista :is(.vol:hover, .vol:focus-visible)::after { inset: 7px 0; }
+body.vista #d-bar b { display: block; } body.vista #d-bar:hover b { background: var(--orb); filter: brightness(1.2); }
+/* films: the play key is glass like the other picks, not a black block */
+body.vista .fl-keys button:nth-child(4) { background: var(--pick); color: #000; border: 1px solid var(--pick-edge); border-radius: 3px; }

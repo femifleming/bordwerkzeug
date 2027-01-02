@@ -7,7 +7,7 @@ import { drawDiscover, goLook, stale } from './discover.js';
 import { player, place, listen, sounding, artImg, artUrl, noArt, live, ctx, tempo } from './sound.js';
 import * as L from './lands.js';
 import { cover, links } from './onair.js';
-import { sortable, ordered, sorted } from './ui.js';
+import { sortable, ordered, sorted, style } from './ui.js';
 import { TOP, SUBS, BOOT, hooks } from './pages.js';
 import { meters } from './meters.js';
 import { setScheme } from './ambient.js';
@@ -302,7 +302,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 export function rekordboxXml(lists, byId) {
   const key = new Map(), tracks = [], nodes = lists.map((p) => { const ids = idsOf(p).filter((i) => byId.get(i)?.path); for (const i of ids) if (!key.has(i)) { key.set(i, key.size + 1); const x = byId.get(i); tracks.push(`<TRACK TrackID="${key.get(i)}" Name="${esc(x.t)}" Artist="${esc(x.a)}" Album="${esc(x.al)}" Genre="${esc(x.g)}" TotalTime="${Math.round((x.ms || 0) / 1000)}"${x.bpm ? ` AverageBpm="${(+x.bpm).toFixed(2)}"` : ''} Location="file://localhost${esc(encodeURI(x.path.normalize('NFC')).replace(/#/g, '%23').replace(/\?/g, '%3F'))}"/>`); }
     return `<NODE Name="${esc(p.name)}" Type="1" KeyType="0" Entries="${ids.length}">${ids.map((i) => `<TRACK Key="${key.get(i)}"/>`).join('')}</NODE>`; });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<DJ_PLAYLISTS Version="1.0.0"><PRODUCT Name="warteschleife" Version="2.12.0" Company=""/><COLLECTION Entries="${tracks.length}">${tracks.join('')}</COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT" Count="1"><NODE Type="0" Name="warteschleife" Count="${nodes.length}">${nodes.join('')}</NODE></NODE></PLAYLISTS></DJ_PLAYLISTS>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<DJ_PLAYLISTS Version="1.0.0"><PRODUCT Name="warteschleife" Version="2.13.0" Company=""/><COLLECTION Entries="${tracks.length}">${tracks.join('')}</COLLECTION><PLAYLISTS><NODE Type="0" Name="ROOT" Count="1"><NODE Type="0" Name="warteschleife" Count="${nodes.length}">${nodes.join('')}</NODE></NODE></PLAYLISTS></DJ_PLAYLISTS>\n`;
 }
 let rbSoon = 0;
 function toRekordbox() { clearTimeout(rbSoon); rbSoon = setTimeout(() => ask('rekordbox.xml', { xml: rekordboxXml(D.playlists.filter((p) => p.kind === 'fixed' || p.kind === 'smart'), S.byId) }).catch((e) => toast('rekordbox xml: ' + e.message)), 1500); }
@@ -365,7 +365,7 @@ function onSong() { S.stopped = false; S.noted = false; feedRadio(); ahead(); fo
 
 const keys = {};
 function buildDeck() {
-  const k = (side, id, label, fn) => { keys[id] = el('button', { text: label, onclick: fn }); $('#d-keys-' + side).append(keys[id]); };
+  const k = (side, id, label, fn) => { keys[id] = el('button', { text: label, onclick: fn }); keys[id].dataset.k = id; $('#d-keys-' + side).append(keys[id]); };
   k('l', 'fav', 'favourite', favNow); k('l', 'shuffle', '', () => shuffleMode()); k('l', 'prev', 'previous', () => step(-1)); k('m', 'play', 'play', toggle); k('r', 'next', 'next', () => step(1)); k('r', 'repeat', '', repeatMode); k('r', 'radio', 'radio', () => { if (S.q.radio) go('radio'); else if (song()) tune('song:' + song().id); else go('radio'); });
   // both sliders run from the middle outwards, on both sides at once
   const slide = (box, at, keyStep) => {
@@ -394,7 +394,7 @@ function drawDeck(fresh) {
   const s = song();
   scramble($('#d-artist'), s ? s.a || '-' : 'nothing playing'); scramble($('#d-title'), s ? s.t : 'choose a song');
   if (fresh || !s) { const a = clear($('#d-art')); if (s) { const i = art(s); i.onload = () => { readCover(i); if (D.set.scheme === 'cover' && song()?.id === s.id) wear('cover', D.set.theme === 'dark'); }; a.append(i); } }
-  keys.play.textContent = S.playing ? 'pause' : 'play'; keys.shuffle.textContent = 'shuffle ' + D.set.shuffle; keys.shuffle.classList.toggle('on', D.set.shuffle !== 'off');
+  keys.play.textContent = S.playing ? 'pause' : 'play'; keys.play.dataset.on = S.playing ? '1' : ''; keys.shuffle.textContent = 'shuffle ' + D.set.shuffle; keys.shuffle.classList.toggle('on', D.set.shuffle !== 'off');
   keys.repeat.textContent = 'repeat ' + D.set.repeat; keys.repeat.classList.toggle('on', D.set.repeat !== 'off'); keys.fav.classList.toggle('on', !!s && S.favs.has(s.id)); keys.radio.classList.toggle('on', !!S.q.radio);
   drawTime();
 }
@@ -478,12 +478,12 @@ function drawSetup(fresh) {
   el('div.col.flip', {}, el('div.head', { text: 'To the iPhone' }), el('div.hint', { text: 'send a playlist to Music and it appears there in the folder "warteschleife". then connect the phone, open it in Finder, tab music, choose selected playlists and tick that folder. from then on: send again here, sync there.' }),
     el('div.head', { text: 'Music' }), row('read the library again', `${spaced(n)} songs`, () => load(true)), row('read favourites again', S.favs.size, readFavs), flip('keep sent playlists up to date', D.set.auto ? 'on' : 'off', () => { D.set.auto = !D.set.auto; keepUp(); }),
     el('div.hint', { text: 'new songs and play counts arrive by themselves. while Music is open, smart playlists and the discover weekly that you sent before are filled anew there when they change.' }),
-    el('div.head', { text: 'Look' }), el('div.swatches', {}, ...Object.entries(THEMES).map(([n, t]) => { const c = t[D.set.theme === 'dark' ? 0 : 1]; return el('button' + (n === D.set.scheme && !B.current ? '.on' : ''), { onclick: () => { D.set.scheme = n; if (n === 'mono') D.set.palette = 'mono'; B.choose(''); save(); look(); drawSetup(); } }, el('div.chip', {}, ...[c[2], c[0], c[5]].map((x) => el('i', { style: 'background:' + x }))), el('span', { text: n })); })), row('theme for all bordwerkzeug apps', B.name() || 'own look', (e) => menu(e, [['own look', '', () => B.choose('')], ...B.names.map((n) => [n, '', () => B.choose(n)]), ['from a file', '', themeFile]])), flip('light or dark', D.set.theme, () => { B.choose(''); D.set.theme = D.set.theme === 'dark' ? 'light' : 'dark'; }), flip('motion', D.set.motion ? 'on' : 'off', () => { D.set.motion = !D.set.motion; }), flip('now playing as a spinning record', D.set.record ? 'on' : 'off', () => { D.set.record = !D.set.record; }), flip('back to the pictures by itself', D.set.idle ? 'on' : 'off', () => { D.set.idle = !D.set.idle; }), D.set.idle ? row('after', D.set.idleMin + ' min without a touch', (e) => menu(e, ['after', ...[1, 5, 10, 15, 30, 60].map((n) => [n + ' min', '', () => { D.set.idleMin = n; save(); drawSetup(); }])])) : null, ...hooks.setup.flatMap((f) => f() || []),
+    el('div.head', { text: 'Look' }), el('div.swatches', {}, ...Object.entries(THEMES).map(([n, t]) => { const c = t[D.set.theme === 'dark' ? 0 : 1]; return el('button' + (n === D.set.scheme && !B.current ? '.on' : ''), { onclick: () => { D.set.scheme = n; if (n === 'mono') D.set.palette = 'mono'; B.choose(''); save(); look(); drawSetup(); } }, el('div.chip', {}, ...[c[2], c[0], c[5]].map((x) => el('i', { style: 'background:' + x }))), el('span', { text: n })); })), row('theme for all bordwerkzeug apps', B.name() || 'own look', (e) => menu(e, [['own look', '', () => B.choose('')], ...B.names.map((n) => [n, '', () => B.choose(n)]), ['from a file', '', themeFile]])), flip('light or dark', D.set.theme, () => { B.choose(''); D.set.theme = D.set.theme === 'dark' ? 'light' : 'dark'; }), flip('motion', D.set.motion ? 'on' : 'off', () => { D.set.motion = !D.set.motion; }), flip('skin: windows vista', D.set.skin === 'vista' ? 'on' : 'off', () => { D.set.skin = D.set.skin === 'vista' ? '' : 'vista'; }), flip('now playing as a spinning record', D.set.record ? 'on' : 'off', () => { D.set.record = !D.set.record; }), flip('back to the pictures by itself', D.set.idle ? 'on' : 'off', () => { D.set.idle = !D.set.idle; }), D.set.idle ? row('after', D.set.idleMin + ' min without a touch', (e) => menu(e, ['after', ...[1, 5, 10, 15, 30, 60].map((n) => [n + ' min', '', () => { D.set.idleMin = n; save(); drawSetup(); }])])) : null, ...hooks.setup.flatMap((f) => f() || []),
     el('div.head', { text: 'Keys' }), ...[['play, pause', 'space'], ['next, previous', '⌘→ ⌘←'], ['full screen', '⌘F'], ['out of full screen', 'esc'], ['visuals: next, morph, picture only', '→ m f'], ['search', '⌘K or /'], ['favourite', '⌘L'], ['shuffle mode', '⇧⌘S'], ['repeat mode', '⇧⌘R'], ['pages', '⌘1 to ⌘0'], ['order of tabs', 'drag them'], ['sort a list', 'click its heading'], ['song menu', 'right click']].map(([a, b]) => row(a, b))));
   if (fresh) rise(pg.querySelectorAll('.row')); foot();
 }
 const themeFile = () => { const i = el('input', { type: 'file', accept: '.svg,.json', onchange: () => { if (i.files[0]) B.read(i.files[0]); } }); i.click(); };
-const look = () => { wear(D.set.scheme, D.set.theme === 'dark'); setScheme(D.set.scheme); setMotion(D.set.motion); };
+const look = () => { if (D.set.skin === 'vista') style('vista'); document.body.classList.toggle('vista', D.set.skin === 'vista'); wear(D.set.scheme, D.set.theme === 'dark'); setScheme(D.set.scheme); setMotion(D.set.motion); };
 
 async function sharedTheme() {
   const text = () => ask('theme').then((r) => r.text || '', () => '');
@@ -510,7 +510,7 @@ function subs() {
   const t = TOP.find((x) => x.id === SUBS[S.page].top), h = clear($('#subs')); h.classList.toggle('on', t.subs.length > 1); if (t.subs.length < 2) return;
   h.append(...ordered('sub-' + t.id, t.subs).map((x) => el('button.tab' + (x.id === S.page ? '.on' : ''), { text: x.name || x.id, 'data-id': x.id, onclick: () => go(x.id) }))); sortable('sub-' + t.id, h);
 }
-export function foot() { const s = song(); $('#f-left').textContent = note || `${spaced(S.songs.length)} songs`; $('#f-mid').textContent = s ? `${S.q.i + 1} of ${spaced(S.q.ids.length)} in ${S.q.name}` : ''; $('#f-right').textContent = 'warteschleife 2.12.0'; }
+export function foot() { const s = song(); $('#f-left').textContent = note || `${spaced(S.songs.length)} songs`; $('#f-mid').textContent = s ? `${S.q.i + 1} of ${spaced(S.q.ids.length)} in ${S.q.name}` : ''; $('#f-right').textContent = 'warteschleife 2.13.0'; }
 async function readFavs() { try { await sendFavs().catch(() => {}); const said = await ask('favs'); S.favs = C.mergeFavs(said.filter((i) => S.byId.has(i)), S.favs, D.unsent); for (const s of S.byId.values()) s.fav = S.favs.has(s.id); S.ideas = C.suggest(S.songs); S.taste = T.learn(S.songs, D.log); save(); redraw(); drawDeck(); } catch (e) { toast('favourites: ' + e.message); } }
 /** rekordbox's playlists. Their songs can be played and seen without joining the library */
 function crates(r) {

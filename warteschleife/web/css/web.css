@@ -53,3 +53,6 @@ button.line:hover, button.line:focus-visible { background: var(--fc); color: var
 .fact { padding: 3px 12px; font: 400 12.5px/1.45 var(--sans); } .fact .k { display: block; font: 400 10px var(--mono); color: var(--dimink); } .flip .fact { text-align: right; }
 .about-pic { display: block; width: calc(100% - 24px); margin: 4px 12px 0; }
 .side.flip > .src { display: block; margin: 0 12px 0 auto; }
+/* vinyl rating: five stars, not boxes */
+.pull .stars button { width: 17px; height: 16px; box-shadow: none; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+.pull .stars button:hover, .pull .stars button:focus-visible { box-shadow: none; background: var(--dimink); } .pull .stars button.on:hover, .pull .stars button.on:focus-visible { background: var(--ink); }

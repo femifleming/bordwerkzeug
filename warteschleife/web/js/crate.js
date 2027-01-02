@@ -24,6 +24,11 @@ export function owned(x, tracks, songs) {
   const by = new Map(); for (const s of songs) { const k = plain(s.t); by.has(k) ? by.get(k).push(s) : by.set(k, [s]); }
   return tracks.map((t) => { const a = plain(who(t.artists) || x.a), l = by.get(plain(t.title)) || []; return (l.find((s) => plain(s.al) === plain(x.t)) || l.find((s) => a && plain(s.a) && (a.includes(plain(s.a)) || plain(s.a).includes(a))))?.id; });
 }
+/** when the track list finds nothing: the songs of this library on an album of that name by that artist */
+export function albumSongs(x, songs) {
+  const t = plain(x.t), a = plain(x.a);
+  return songs.filter((s) => plain(s.al) === t && (!a || [s.aa, s.a].some((n) => { n = plain(n); return n && (a.includes(n) || n.includes(a)); }))).map((s) => s.id);
+}
 const COLOURS = { red: '#b3202a', orange: '#d8691d', yellow: '#dcb92c', gold: '#b8923a', green: '#2d7a48', turquoise: '#2c9a98', blue: '#2a5599', purple: '#6a3d8f', violet: '#6a3d8f', pink: '#d77a9d', white: '#e6e3da', clear: '#c9cfd0', transparent: '#c9cfd0', silver: '#a5a8aa', grey: '#85888a', gray: '#85888a', brown: '#6b4630' };
 /** what colour the record is pressed in, as far as discogs says; black otherwise */
 export const pressed = (x) => COLOURS[x.col.match(/\p{L}+/gu)?.find((w) => Object.hasOwn(COLOURS, w))] || '#141414';
