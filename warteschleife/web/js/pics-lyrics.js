@@ -18,6 +18,9 @@ export const big = (text, f) => (CURSIVE.has(+f.match(/^words(\d+)/)?.[1]) ? tex
 export function words(v, lead = 0.06) {
   const s = song(); if (s && L.now.id !== s.id) L.follow(s, ask);
   const m = s && L.now.id === s.id ? L.moment(L.now, ear() + lead, s.ms / 1000) : null;
+  // in the intro and between lines there are no words: the line to come (or the last one) stands there unlit, so no picture goes black
+  const gap = m && !m.words.length && (m.next || m.prev);
+  if (gap) return { ...m, text: gap, words: gap.split(' ').filter(Boolean), shown: 0, key: 'gap' + m.i + gap, own: true, guess: !L.now.synced };
   if (m) return { ...m, key: m.i + m.text, own: true, guess: !L.now.synced };
   const text = s ? `${s.t} ${s.a || ''}`.trim() : 'nothing is playing', list = text.split(/\s+/), b = Math.floor((v.t * (v.beat || 120)) / 60);
   return { i: -1, text, words: list, shown: 1 + (b % list.length), prev: '', next: '', key: text, own: false, none: s && !L.now.loading };
