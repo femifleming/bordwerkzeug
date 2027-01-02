@@ -278,6 +278,19 @@ void EqPage::resized()
 // =====================================================================================================================
 namespace
 {
+// installing or removing the driver restarts coreaudiod; the HAL then sends its device notices to the main queue,
+// so the job must not run on the message thread (it froze there: the main thread waited on the HAL, the HAL on it)
+std::atomic<bool> driverBusy { false };
+void driverJob (std::function<bool (juce::String&)> job, std::function<void (bool, juce::String)> done)
+{
+    if (driverBusy.exchange (true)) return;
+    juce::Thread::launch ([job, done]
+    {
+        juce::String e; const bool ok = job (e);
+        juce::MessageManager::callAsync ([done, ok, e] { driverBusy = false; done (ok, e); });
+    });
+}
+
 // the board of devices: where its rows begin, how tall one is, how wide the board (the same for drawing and clicking)
 constexpr int kDevTop = PageBase::kTop + 62, kDevRow = 34, kDevW = 500;
 // the boards of recordings and plug-ins
@@ -302,7 +315,14 @@ DevicesPage::DevicesPage (Ctx& c) : PageBase (c, Devices), install ("install the
         juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, installed ? "update the driver?" : "install the driver?",
             "umleitung's virtual devices need its audio driver in /library/audio/plug-ins/hal. the mac asks for an administrator password, and every app's sound stops for a moment while the audio system restarts.",
             installed ? "update" : "install", "not now", nullptr,
-            juce::ModalCallbackFunction::create ([this] (int r) { if (r != 1) return; juce::String err; if (DriverControl::install (err)) message = "the driver is installed"; else message = err; reload(); }));
+            juce::ModalCallbackFunction::create ([this] (int r)
+            {
+                if (r != 1) return;
+                message = "installing: the password box, then the audio system restarts..."; repaint();
+                driverJob ([] (juce::String& e) { return DriverControl::install (e); },
+                           [sp = juce::Component::SafePointer<DevicesPage> (this)] (bool ok, juce::String e)
+                           { if (sp) { sp->message = ok ? juce::String ("the driver is installed") : e; sp->reload(); } });
+            }));
     };
     addDev.onClick = [this] { VirtualDevice d; d.name = "umleitung " + juce::String ((int) devs.size() + 1); d.channels = 2; devs.push_back (d); sel = (int) devs.size() - 1; apply(); };
     removeDev.onClick = [this] { if (sel >= 0 && sel < (int) devs.size()) { devs.erase (devs.begin() + sel); sel = -1; apply(); } };
@@ -654,7 +674,12 @@ void SettingsPage::build()
     {
         { auto l = std::make_unique<TextLink> ("allow capturing other apps' sound (system settings)..."); l->onClick = [] { juce::URL ("x-apple.systempreferences:com.apple.preference.security?Privacy_AudioCapture").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
         { auto l = std::make_unique<TextLink> ("allow the microphone (system settings)..."); l->onClick = [] { juce::URL ("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone").launchInDefaultBrowser(); }; addRow (std::move (l), 24); }
-        { auto l = std::make_unique<TextLink> ("remove the driver (virtual devices)..."); l->onClick = [this] { juce::String e; if (DriverControl::uninstall (e)) ctx.status ("the driver is removed"); else ctx.status (e); }; addRow (std::move (l), 24); }
+        { auto l = std::make_unique<TextLink> ("remove the driver (virtual devices)..."); l->onClick = [this]
+            {
+                driverJob ([] (juce::String& e) { return DriverControl::uninstall (e); },
+                           [sp = juce::Component::SafePointer<SettingsPage> (this)] (bool ok, juce::String e)
+                           { if (sp) sp->ctx.status (ok ? juce::String ("the driver is removed") : e); });
+            }; addRow (std::move (l), 24); }
     }
     if (os::kWindows)
     {
