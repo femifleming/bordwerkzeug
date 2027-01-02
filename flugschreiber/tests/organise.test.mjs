@@ -482,6 +482,9 @@ eq('but not when you said so', O.retally({ section: 'heard', sure: 'high', by: '
   ok('a bare name may be asked about', O.askable(mk('a', 'the tin parade'))); ok('a password may not', !O.askable(mk('b', 'wifi password: Bluefern-2291')));
   ok('nor what you put in private yourself', !O.askable(mk('c', 'the tin parade', { sorted: { section: 'private', by: 'you' } })));
   ok('nor a stale guess on a text that has become private', !O.askable({ id: 'd', title: '', body: 'pin 0000 blue bike lock', sorted: { section: 'unsorted' } }));
+  const turns = mk('e', 'the tin parade'), was = O.askable(turns); turns.body = 'wifi password: Bluefern-2291';
+  eq('the answer that is kept goes with the text', [was, O.askable(turns)], [true, false]);
+  ok('a very long word hides nothing', O.secret('x'.repeat(5000) + ' wifi password: Bluefern-2291') && !O.secret('the tin parade ' + 'x'.repeat(5000)));
   eq('a name for the lookup', O.lookupName(mk('e', 'the glass orchard (1974)')), 'the glass orchard');
   for (const [t, why] of [['you cannot be angry at a river', 'a sentence'], ['i was in a boat and then the sea was gone and suddenly i woke up', 'a dream'], ['ada example 0555-010-0200', 'a number'], ['meeting thursday 14:00', 'work'], ['one\ntwo\nthree', 'several lines']]) eq('never looked up: ' + why, O.lookupName(mk('f', t)), '');
   eq('nor a name in dreams', O.lookupName(mk('g', 'the tin parade', { sorted: { section: 'dreams', by: 'you' } })), '');

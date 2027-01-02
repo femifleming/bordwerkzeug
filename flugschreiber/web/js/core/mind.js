@@ -332,11 +332,12 @@ export function openDays(notes, lib, { today = todayIso(), skip = [], limit = 40
     let at = 0;
     const lines = [...(n.title && !n.backupOf && !String(n.body).trimStart().startsWith(n.title) ? [[n.title, -1]] : []), ...String(n.body).split('\n').map((l) => { const x = [l, at]; at += l.length + 1; return x; })];
     for (const [line, start] of lines) {
-      if (line.length < 6 || line.length > 400 || secret(line)) continue;
+      if (line.length < 6 || line.length > 400) continue;
       // something that is told, not something to come
       if (/\b(?:was|were|had|went|made|recorded|played|performed|released)\b/i.test(line) && !/\b(?:will|due|deadline|tomorrow|must|need|don['’]t\s+forget|remember)\b/i.test(line) && !daysIn(line, new Date(made)).some((d) => d.sure && /\b20\d\d\b/.test(line.slice(d.index, d.end)))) continue;
       for (const d of daysIn(line, new Date(made))) {
         if (d.date < today || d.date > plus(today, 760)) continue;
+        if (secret(line)) break;                                                                      // asked last: it is the slow one, and few lines name a day to come
         const bare = (line.slice(0, d.index) + ' ' + line.slice(d.end)).replace(reTime, ' ');
         const title = bare.replace(/^[\s\-*•\d.)[\]]+(?=\p{L})/u, '').replace(/\b(?:on|at|by|until|before|from|the|due)\s*(?=[\s,.;:]*$)/i, '').replace(/^\s*(?:on|at|by)\b/i, '').replace(/\s*[,;:–—-]\s*(?=[,;:–—-]|$)/g, '').replace(/\s+(?=[,;:])/g, '').replace(/\s+/g, ' ').replace(/^[\s,;:.–—-]+|[\s,;:–—-]+$/g, '').trim();
         const w = terms(title);
@@ -352,12 +353,21 @@ export function openDays(notes, lib, { today = todayIso(), skip = [], limit = 40
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key)).slice(0, limit);
 }
 
+// the different words of a note, kept until its text changes
+const wordSets = new WeakMap();
+function wordsOf(n) {
+  const text = `${n.title}\n${n.body}`, had = wordSets.get(n);
+  if (had && had.text === text) return had.set;
+  const set = new Set(terms(text));
+  wordSets.set(n, { text, set });
+  return set;
+}
 // ---- what comes back ----------------------------------------------------------------------------------------------------
 // Words that stand in several dreams and are rarer in the other notes: [{ word, ids, first, last }]
 export function motifs(dreams, others = [], { min = 3, limit = 24 } = {}) {
-  const set = (n) => new Set(terms(`${n.title}\n${n.body}`)), dull = new Set(terms('dream dreams dreamt dreamed dreaming night last woke wake sleep slept asleep suddenly remember were was then there people person time room big small old new day today good left right look looking looked felt feel start started tell told come came trying try kind part around long short few lot many much ended end began begin walked walking walk went going grab grabbed took taken put turned turn saw seen made make thing next away inside outside behind front whole little finally able another everyone someone something somewhere lit full always never even still really'));
-  const by = new Map(), text = new Map();
-  for (const d of dreams) for (const t of set(d)) if (!dull.has(t) && t.length > 2 && !/^\d/.test(t)) { if (!by.has(t)) by.set(t, []); by.get(t).push(d); if (!text.has(t)) text.set(t, asWritten(`${d.title} ${d.body}`, t)); }
+  const set = wordsOf, dull = new Set(terms('dream dreams dreamt dreamed dreaming night last woke wake sleep slept asleep suddenly remember were was then there people person time room big small old new day today good left right look looking looked felt feel start started tell told come came trying try kind part around long short few lot many much ended end began begin walked walking walk went going grab grabbed took taken put turned turn saw seen made make thing next away inside outside behind front whole little finally able another everyone someone something somewhere lit full always never even still really'));
+  const by = new Map();
+  for (const d of dreams) for (const t of set(d)) if (!dull.has(t) && t.length > 2 && !/^\d/.test(t)) { if (!by.has(t)) by.set(t, []); by.get(t).push(d) }
   const out = new Map(), need = Math.min(min, Math.max(2, Math.ceil(dreams.length / 3)));
   for (const [t, l] of by) if (l.length >= need) out.set(t, 0);
   for (const o of others) for (const t of set(o)) if (out.has(t)) out.set(t, out.get(t) + 1);
@@ -366,7 +376,7 @@ export function motifs(dreams, others = [], { min = 3, limit = 24 } = {}) {
     const l = by.get(t), here = l.length / dreams.length, there = n / Math.max(1, others.length);
     if (here < there * 1.5) continue;
     const days = l.map((d) => d.created || d.modified || 0).sort((a, b) => a - b);
-    res.push({ word: text.get(t), ids: l.map((d) => d.id), first: days[0], last: days[days.length - 1], weight: l.length * Math.log(1 + here / (there + 0.02)) });
+    res.push({ word: asWritten(`${l[0].title} ${l[0].body}`, t), ids: l.map((d) => d.id), first: days[0], last: days[days.length - 1], weight: l.length * Math.log(1 + here / (there + 0.02)) });
   }
   return res.sort((a, b) => b.weight - a.weight).slice(0, limit);
 }

@@ -5,6 +5,7 @@ import { S, on, emit, note, set, saveNote, saveUi, saveLib, call, saveVersion, h
 import { el, $, clear, row, fmtWhen, fmtTime, spaced, toast, rise } from './fx.js';
 import { backlinks } from '../core/model.js';
 import { fmtDuration, wordAt, frequency, clean, countFor } from '../core/text.js';
+import { stateOf } from '../core/correct.js';
 import * as E from './editor.js';
 import * as C from './check.js';
 import { selectNote, askLimit, togglePin, duplicateNote, copyClean, exportNote, trashNote, setPage } from './shell.js';
@@ -98,6 +99,29 @@ function marks(body, n) {
     body.append(d);
   }
   if ((n.ignored || []).length) body.append(el('div.cap', { text: ' ' }), row('Bring back what you ignored', String(n.ignored.length), () => { n.ignored = []; saveNote(n, { touch: false }); C.runCheck({ announce: false }); }, { id: 'in-unignore' }));
+  corrections(body, n);
+}
+
+// every word that was corrected, by you or by itself, newest first; each can be taken back and put right again
+function corrections(body, n) {
+  const list = n.corrections || [];
+  if (!list.length) return;
+  const text = E.ed.text;
+  body.append(el('div.head', { text: `${list.length} corrected` }));
+  for (const c of [...list].reverse()) {
+    const st = stateOf(c, text), line = text.slice(0, c.at).split('\n').length;
+    const r = row(`${c.was} → ${c.now}`, { there: 'take back', back: 'put right', changed: 'changed since' }[st],
+      () => { E.focus(); E.setSel(c.at + (st === 'back' ? c.was : st === 'there' ? c.now : '').length, undefined, { center: true }); },
+      { cls: 'corr', title: `line ${line}, ${fmtWhen(c.ts)} ${fmtTime(c.ts)}, ${c.auto ? 'by itself' : 'by you'}` });
+    r.append(el('span.where', { text: `line ${line}, ${c.auto ? 'by itself' : 'by you'}` }));
+    if (st !== 'changed') r.querySelector('.v').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const [from, to] = st === 'there' ? [c.now, c.was] : [c.was, c.now];
+      if (stateOf(c, E.ed.text) === st) E.replace(c.at, c.at + from.length, to);
+      render();
+    });
+    body.append(r);
+  }
 }
 
 // ---- versions -----------------------------------------------------------------------------------------------------

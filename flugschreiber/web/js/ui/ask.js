@@ -17,6 +17,12 @@ import * as E from './editor.js';
 
 const index = new M.Index();
 export function look() { index.update(liveNotes().filter((n) => n.mode !== 'code')); return index; }
+// reading every note for the first time takes a fifth of a second: done a few at a time after the start, so the page opens at once
+export function warm() {
+  const todo = liveNotes().filter((n) => n.mode !== 'code');
+  const some = () => { for (const end = performance.now() + 6; todo.length && performance.now() < end;) { const n = todo.pop(); if (!index.docs.has(n.id)) index.add(n); } if (todo.length) setTimeout(some, 40); };
+  some();
+}
 let ui = null, run = 0, now = null;
 export const last = () => now;
 
@@ -54,7 +60,9 @@ function draw(first = false) {
   ui.side.append(el('div.hint', { text: b.mac ? 'Answers are put into words by the Mac\'s own model. Nothing is sent anywhere.' : b.local ? `Answers are put into words by the model at ${b.name}, if one is running.` : `Answers can be put into words by ${b.name}. That is another computer: you are asked first.` }));
   const old = (S.ui.asked || []).slice(0, 6);
   if (old.length) ui.side.append(el('div.ask-lab', { text: 'asked before' }), ...old.map((t) => row(t, null, () => go(t), { cls: 'ask-old', title: t })));
-  drawMid(first); drawRight(first);
+  drawMid(first);
+  // the page is there first; what the notes say by themselves comes right after it
+  if (first) requestAnimationFrame(() => setTimeout(() => { if (S.ui.page === 'ask') drawRight(true); })); else drawRight();
 }
 
 // ---- opening what was found ------------------------------------------------------------------------------------------

@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flugschreiber Manual</title>
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+
+<div class="cover">
+  <img class="icon" src="../app/icon.png">
+  <h1>Flugschreiber</h1>
+  <div class="sub">notes, and everything you apply for · version 2.0</div>
+  <img class="shot" src="img/03-typing-marks.jpg">
+  <div class="foot"><span>MACOS 11+ · WINDOWS · LINUX</span><span>GITHUB.COM/FEMIFLEMING/BORDWERKZEUG</span></div>
+</div>
+
+<section>
+  <h2><span class="n">00</span>contents</h2>
+  <div class="toc">
+    <div><span>01</span>what it is</div>
+    <div><span>02</span>the first ten minutes</div>
+    <div><span>03</span>writing</div>
+    <div><span>04</span>checking</div>
+    <div><span>05</span>spelling that corrects itself</div>
+    <div><span>06</span>review</div>
+    <div><span>07</span>the inspector</div>
+    <div><span>08</span>applications</div>
+    <div><span>09</span>the planner</div>
+    <div><span>10</span>the organiser</div>
+    <div><span>11</span>asking your notes</div>
+    <div><span>12</span>setup</div>
+    <div><span>13</span>bringing notes in, taking them out</div>
+    <div><span>14</span>your data and its copies</div>
+    <div><span>15</span>every key</div>
+    <div><span>16</span>windows and linux</div>
+    <div><span>17</span>when something is not right</div>
+  </div>
+  <p class="small">Keys are written as on a Mac. On Windows and Linux press ctrl for cmd and alt for opt; chapter 16 lists what else differs.
+  The same facts in short are in the app under <b>Help</b>, with a line to search them.</p>
+</section>
+
+<section class="break">
+  <h2><span class="n">01</span>what it is</h2>
+  <p class="lead">Flugschreiber (German for <i>flight recorder</i>) is a notes app built around applying: residencies, grants, open calls, fellowships.
+  It keeps your notes and every application with its deadline, its documents and the texts you wrote for it.</p>
+  <p>While you write it reads along for spelling, grammar and worn phrases. Everything is stored as plain files on your computer. There is no account.</p>
+  <table>
+    <tr><th>page</th><th>key</th><th>what is there</th></tr>
+    <tr><td>write</td><td class="r" style="white-space: nowrap">cmd-1</td><td>notebooks at the left, the list of notes, the note itself</td></tr>
+    <tr><td>planner</td><td class="r" style="white-space: nowrap">cmd-2</td><td>the next deadline and the steps towards it; all dates as a timeline, a month or an agenda, and the sky</td></tr>
+    <tr><td>board</td><td class="r" style="white-space: nowrap">cmd-3</td><td>every application as a row: deadline, countdown, phase, documents, words</td></tr>
+    <tr><td>dossier</td><td class="r" style="white-space: nowrap">cmd-4</td><td>one application: its facts, its checklist, the note behind each document</td></tr>
+    <tr><td>review</td><td class="r" style="white-space: nowrap">cmd-5</td><td>the marks of the open note one by one</td></tr>
+    <tr><td>setup</td><td class="r" style="white-space: nowrap">cmd-6</td><td>colours, type, what is checked, reminders, your data</td></tr>
+    <tr><td>organise</td><td class="r" style="white-space: nowrap">cmd-7</td><td>your ordinary notes sorted into kinds</td></tr>
+    <tr><td>ask</td><td class="r" style="white-space: nowrap">cmd-8</td><td>a question in plain words, answered from your notes and dates</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="n">02</span>the first ten minutes</h2>
+  <ol>
+    <li>Press <span class="kbd">cmd-N</span> and write. The first line becomes the title if you give none.</li>
+    <li>Marks appear under words. Rest the mouse on one and click the correction you want.</li>
+    <li>Press <span class="kbd">shift-cmd-L</span> and paste the link of an open call. Look through what was found and confirm it. The application is now in the board, the planner and the reminders.</li>
+    <li>Press <span class="kbd">cmd-K</span> and type a few letters of anything: a note, an application, a command.</li>
+    <li>Old notes come in through <b>File &gt; Import a Folder of Documents</b>, or on a Mac from the Notes app.</li>
+  </ol>
+  <p>The app reopens where you left it: the page, the note, the cursor, the scroll position.</p>
+</section>
+
+<section class="break">
+  <h2><span class="n">03</span>writing</h2>
+  <table>
+    <tr><th>write this</th><th>and it is</th></tr>
+    <tr><td><code># at the start of a line</code></td><td>a section. Sections are listed in their own column (<span class="kbd">shift-cmd-M</span>) and can be moved up and down.</td></tr>
+    <tr><td><code>-- at the start of a line</code></td><td>a line to yourself. It is never counted, copied or exported.</td></tr>
+    <tr><td><code>- [ ]</code></td><td>a box to tick, with a click or <span class="kbd">cmd-return</span>.</td></tr>
+    <tr><td><code>- or 1.</code></td><td>a list, which continues by itself.</td></tr>
+  </table>
+  <h3>Finding</h3>
+  <p><span class="kbd">cmd-F</span> finds and replaces in the open note. <span class="kbd">shift-cmd-F</span> searches every note and also takes <code>tag:name</code>.</p>
+  <h3>Limits</h3>
+  <p>A note can carry the prompt it answers and a limit, such as <code>300 w</code> for words or <code>1500 c</code> for characters. The footer counts words, characters, lines
+  and reading time; select something and it counts the selection. The meter turns red when you are over the limit.</p>
+  <h3>Copying into a form</h3>
+  <p><span class="kbd">shift-cmd-C</span> copies clean text: no heading signs, no lines to yourself.</p>
+  <h3>Undo and versions</h3>
+  <p><span class="kbd">cmd-Z</span> goes back one step at a time, also through corrections the app made; <span class="kbd">shift-cmd-Z</span> goes forward. A version is kept when you start
+  editing after a pause and whenever you press <span class="kbd">cmd-S</span>. Any version can be put back from the inspector.</p>
+  <h3>Patches</h3>
+  <p>Code or an Orca grid pasted into an empty note is kept as a patch: exact text, fixed columns, no wrapping, no checking. <span class="kbd">shift-cmd-P</span> turns any note into a patch and back.</p>
+</section>
+
+<section class="break">
+  <h2><span class="n">04</span>checking</h2>
+  <img class="shot" src="img/04-popover.jpg">
+  <p>Marks appear as you write, never on the word you are still typing. Spelling and grammar come from the Mac's own checker. The app adds its own rules for doubled words,
+  a and an, its and it's, sentence capitals, spacing and quotes, filler, worn application phrases, a word used three times in fifty, and very long sentences.</p>
+  <ul>
+    <li>Rest the mouse on a mark: the corrections, <i>learn this word</i> and <i>ignore</i>.</li>
+    <li><span class="kbd">cmd-.</span> opens the same menu at the cursor. <span class="kbd">cmd-;</span> checks the whole note.</li>
+    <li><span class="kbd">cmd-L</span> is the lens: parts of speech in colour. <span class="kbd">shift-cmd-Y</span> shows nearby words.</li>
+    <li><span class="kbd">shift-cmd-R</span> reads the text back to you word by word.</li>
+  </ul>
+  <p>Setup decides which kinds are checked. Links and selected text take the signal colour of the theme. In the colours called <i>mono</i> the kinds are told apart by the line under the word: wavy for spelling, plain for grammar, dotted for punctuation,
+  double for repeats, dashed for style.</p>
+</section>
+
+<section class="break">
+  <h2><span class="n">05</span>spelling that corrects itself</h2>
+  <p>In <b>setup</b>, under <i>Checking</i>, the row <b>Correct spelling after</b> takes a number of seconds. At 0, which it is to begin with, nothing is corrected by itself.</p>
+  <p>With a number there, a misspelt word is put right that long after you typed it. It needs <i>While typing</i> and <i>Spelling</i> switched on. The rules are narrow on purpose:</p>
+  <ul>
+    <li>Only spelling. Grammar, style and wording are never changed by themselves, and one word stays one word.</li>
+    <li>Only words you typed since the note was opened. Pasted and older text is left alone.</li>
+    <li>Only words in small letters with one clearly nearest spelling. Names, words with capitals and doubtful cases keep their mark and wait for you.</li>
+    <li>Never while something is selected or while the cursor is at the word.</li>
+  </ul>
+  <h3>The history of corrections</h3>
+  <img class="shot" src="img/05b-corrected.jpg">
+  <p>Open the inspector (<span class="kbd">cmd-I</span>) and choose <b>marks</b>. Under the marks stands every word that was corrected in this note, by itself or by you: the word before and after, its line, and the time
+  when you rest the mouse on it. A click on the row goes to the word. A click on <b>take back</b> brings the old spelling back, and <b>put right</b> corrects it again.</p>
+  <p>A word you took back is not corrected by itself again. The history is read against the text, so it stays right after undo and redo; where you have since written something else it says <i>changed since</i>.
+  The last 300 corrections of a note are kept with it.</p>
+</section>
+
+<section class="break">
+  <h2><span class="n">06</span>review</h2>
+  <img class="shot" src="img/14b-review-undo.jpg">
+  <p><span class="kbd">shift-cmd-;</span> goes through the marks of the open note one by one. The word stands large between the text before it and after it, the corrections are listed at the right.</p>
+  <table>
+    <tr><th>key</th><th>what it does</th></tr>
+    <tr><td>up, down</td><td>choose a correction</td></tr>
+    <tr><td>return</td><td>take it; <span class="kbd">1</span> to <span class="kbd">6</span> take one directly</td></tr>
+    <tr><td>right or space</td><td>leave the word as it is</td></tr>
+    <tr><td>left</td><td>the mark before</td></tr>
+    <tr><td>z</td><td>undo the last step. Steps are corrections, words you left, ignored or learned</td></tr>
+    <tr><td>shift z</td><td>redo it</td></tr>
+    <tr><td>n, l, i</td><td>nearby words, learn this word, ignore in this note</td></tr>
+    <tr><td>e</td><td>go to the word in the note</td></tr>
+    <tr><td>esc</td><td>back to writing</td></tr>
+  </table>
+  <p>At the end it says how many were fixed, left and ignored. <span class="kbd">z</span> still works there.</p>
+</section>
+
+<section class="break">
+  <h2><span class="n">07</span>the inspector</h2>
+  <p><span class="kbd">cmd-I</span> opens a column beside the note.</p>
+  <table>
+    <tr><th>tab</th><th>what is there</th></tr>
+    <tr><td>info</td><td>the prompt, the limit, tags, dates, links to and from other notes</td></tr>
+    <tr><td>marks</td><td>every mark in the note, what you ignored, and the history of corrections</td></tr>
+    <tr><td>versions</td><td>older versions, to look at or put back</td></tr>
+    <tr><td>words</td><td>nearby words for the one at the cursor, and the words you use most</td></tr>
+    <tr><td>related</td><td>notes that speak of the same things, with the words they share</td></tr>
+    <tr><td>assist</td><td>the assistant: tighten, shorten to the limit, read it as a panel would, draft from your earlier texts. It needs a model, see chapter 11</td></tr>
+  </table>
+</section>
+
+<section class="break">
+  <h2><span class="n">08</span>applications</h2>
+  <p><span class="kbd">shift-cmd-L</span>, or the line at the top of the planner, takes the address of an open call. The page is fetched and read, and what was found is laid out before anything is written:
+  the name, the deadline with its time, the fee, the amount, what is asked for and how long it may be. Each field stands beside the sentence it came from and can be changed there.</p>
+  <ul>
+    <li>Some sites do not let a program read them. Copy the text of the page and paste that into the same place.</li>
+    <li>The same link again compares. Only what you tick is changed.</li>
+    <li>Calls without a deadline are listed as rolling.</li>
+  </ul>
+  <p><b>The dossier</b> holds one application: its facts, a checklist and the note behind each document. The phases are idea, research, drafting, review, ready, sent, accepted and declined.
+  <b>The board</b> shows all of them as rows.</p>
+  <p><span class="kbd">shift-cmd-T</span> lists templates for the parts that keep being asked for. Texts in the notebook <b>Materials</b> can be inserted into any note from <span class="kbd">cmd-K</span>.</p>
+</section>
+
+<section class="break">
+  <h2><span class="n">09</span>the planner</h2>
+  <p>The line at the top understands a link, a long text, or something like <code>show at X, 14 mar 8pm, providence</code>, <code>every tuesday</code> or <code>12-20 june</code>. What it understood stands beside it while you type.
+  At the left are the days to the next deadline, the steps towards it, and what is late or coming.</p>
+  <h3>Timeline</h3>
+  <img class="shot" src="img/67-timeline-close.jpg">
+  <p><span class="kbd">+</span> and <span class="kbd">-</span> go closer and further, from eight weeks to half a day between two lines. From <i>half a week</i> on every day has its line and its number. At <i>1 day</i> and closer the hours are marked too,
+  and an entry with a time stands at its hour and is as wide as it takes.</p>
+  <h3>Month</h3>
+  <img class="shot" src="img/66-month-full.jpg">
+  <p>A day shows up to eight entries with their times. A week is as high as its fullest day needs, and the month scrolls when it does not fit. Where there is room to spare, an entry has a second line with its end, its place and its kind.
+  Mondays carry the number of the week. <span class="kbd">space</span> lists everything on the chosen day.</p>
+  <h3>Agenda and sky</h3>
+  <p>The agenda is a plain list of what comes. The sky shows when planets turn retrograde, worked out in the app without the internet. Setup chooses the planets or switches them off.</p>
+  <h3>Changing things</h3>
+  <p>Drag an entry to another day. <span class="kbd">n</span> makes a new one, <span class="kbd">u</span> takes back the last change, <span class="kbd">0</span> goes to today, <span class="kbd">/</span> goes to the line at the top.</p>
+  <h3>Reminders and calendars</h3>
+  <p>Reminders come 14, 7 and 2 days before a deadline and on the day, unless you choose other days in setup. <i>calendar file</i> writes everything as <code>.ics</code>. On a Mac the app can show the calendars the Mac already knows, Google
+  among them: add the account in System Settings, then switch it on in setup under calendar. It only reads until you choose a calendar to send to.</p>
+</section>
+
+<section class="break">
+  <h2><span class="n">10</span>the organiser</h2>
+  <p>It reads your ordinary notes, never the applications, and sorts them into sections such as dreams, films, music, people and ideas. Beside each guess stands why, and whether it is sure.</p>
+  <ul>
+    <li>The sections are only a view. <i>Put them in a notebook</i> moves the ticked notes, and <span class="kbd">z</span> takes that back until the app closes.</li>
+    <li>A letter puts the chosen note into another section, and what you decide stays.</li>
+    <li>Loose lines can be collected into one note per kind. The notes they come from stay as they were.</li>
+    <li><i>Look names up</i> asks Wikidata about a bare name. That sends the name there and is off until you switch it on.</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="n">11</span>asking your notes</h2>
+  <p>Type a question into the line at the top of <b>ask</b>. Questions about dates (<i>when is my next show?</i>) are answered from the planner without a model. For the rest the app looks for passages in your notes, and a number behind each sentence of the answer leads to
+  the passage it came from.</p>
+  <p>On a Mac with Apple Intelligence (macOS 26 or later) the Mac's own model writes the answer and nothing leaves the computer. Setup can name a server instead, for example a local LM Studio. Notes with codes, logins or bank details are never shown to a model on this page or in
+  the organiser. Without any model you still get the passages.</p>
+  <div class="box"><b>read the passages</b>The model is small and can misread. The passages under the answer are your own words; trust those.</div>
+</section>
+
+<section class="break">
+  <h2><span class="n">12</span>setup</h2>
+  <img class="shot" src="img/26-setup.jpg">
+  <p>Click a row to change it; where there is a number, type it and press return.</p>
+  <table>
+    <tr><th>row</th><th>what it does</th></tr>
+    <tr><td>Colours</td><td>six to choose from: flight, ink, sand, cobalt, signal, mono. Mono is greys only. <span class="kbd">cmd-alt-C</span> goes to the next</td></tr>
+    <tr><td>Light or dark</td><td>dark, light, or auto, which follows the computer. <span class="kbd">shift-cmd-D</span></td></tr>
+    <tr><td>Theme for all apps</td><td>a theme shared with the other apps of bordwerkzeug; choosing own colours takes it off again</td></tr>
+    <tr><td>Writing type</td><td>mono, sans or serif, for the note itself</td></tr>
+    <tr><td>Type size, Line length</td><td>of the note. <span class="kbd">cmd-plus</span> and <span class="kbd">cmd-minus</span> change the size</td></tr>
+    <tr><td>Motion</td><td>off: nothing moves</td></tr>
+    <tr><td>Finish words</td><td>offers the rest of a word; tab takes it</td></tr>
+    <tr><td>Keep a version every</td><td>minutes of writing between versions; 0 keeps one only when you start editing and when you press <span class="kbd">cmd-S</span></td></tr>
+    <tr><td>While typing</td><td>off: the note is only checked when you ask</td></tr>
+    <tr><td>Spelling to Repeated words</td><td>each kind of mark on or off</td></tr>
+    <tr><td>Correct spelling after</td><td>chapter 05</td></tr>
+    <tr><td>Your dictionary</td><td>the words you taught the app</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="n">13</span>bringing notes in, taking them out</h2>
+  <p><b>File &gt; Import a Folder of Documents</b> reads PDF, Pages, Word, RTF, text, Markdown, HTML and code files. Printed submission forms are taken apart into one note per answer, with the question kept as the prompt.
+  <b>File &gt; Import from the Notes App</b> brings in the Mac's notes; it leaves locked ones alone and changes nothing there. Importing again adds only what is new.</p>
+  <p><span class="kbd">cmd-E</span> exports the open note. <b>Export everything</b> writes all notes as Markdown.</p>
+</section>
+
+<section>
+  <h2><span class="n">14</span>your data and its copies</h2>
+  <table>
+    <tr><th>on</th><th>the folder is</th></tr>
+    <tr><td>macOS</td><td class="r">~/Library/Application Support/Flugschreiber</td></tr>
+    <tr><td>Windows</td><td class="r">%APPDATA%\Flugschreiber</td></tr>
+    <tr><td>Linux</td><td class="r">~/.local/share/flugschreiber</td></tr>
+  </table>
+  <p>A copy of everything is made each day the app opens and before every restore. Setup can put each day's copy in a second folder as well, for example on another drive.</p>
+  <p><b>File &gt; Restore</b> opens a backup and compares it with what you have, notebook by notebook. <i>Add</i> brings back what is missing and puts a differing note beside yours as a copy. <i>Replace</i> takes the text of the backup and keeps yours as a version. No restore deletes a note.</p>
+</section>
+
+<section class="break">
+  <h2><span class="n">15</span>every key</h2>
+  <div class="cols">
+  <table>
+    <tr><th>key</th><th>file and edit</th></tr>
+    <tr><td>cmd-N</td><td>new note</td></tr>
+    <tr><td>shift-cmd-N</td><td>quick thought</td></tr>
+    <tr><td>opt-cmd-N</td><td>new application</td></tr>
+    <tr><td>shift-cmd-L</td><td>read an open call link</td></tr>
+    <tr><td>shift-cmd-E</td><td>new event</td></tr>
+    <tr><td>shift-cmd-T</td><td>new from template</td></tr>
+    <tr><td>cmd-S</td><td>save a version</td></tr>
+    <tr><td>shift-cmd-C</td><td>copy clean text</td></tr>
+    <tr><td>shift-cmd-P</td><td>keep as a patch</td></tr>
+    <tr><td>cmd-E</td><td>export the note</td></tr>
+    <tr><td>shift-cmd-V</td><td>paste as a new note</td></tr>
+    <tr><td>cmd-Z</td><td>undo</td></tr>
+    <tr><td>shift-cmd-Z</td><td>redo</td></tr>
+    <tr><td>cmd-F</td><td>find in the note</td></tr>
+    <tr><td>shift-cmd-F</td><td>search all notes</td></tr>
+    <tr><td>cmd-K</td><td>go to anything</td></tr>
+  </table>
+  <table>
+    <tr><th>key</th><th>write and view</th></tr>
+    <tr><td>cmd-;</td><td>check spelling</td></tr>
+    <tr><td>shift-cmd-;</td><td>review one by one</td></tr>
+    <tr><td>cmd-.</td><td>fix at the cursor</td></tr>
+    <tr><td>cmd-L</td><td>lens</td></tr>
+    <tr><td>shift-cmd-Y</td><td>nearby words</td></tr>
+    <tr><td>shift-cmd-R</td><td>read back</td></tr>
+    <tr><td>opt-cmd-up, down</td><td>previous, next section</td></tr>
+    <tr><td>ctrl-cmd-up, down</td><td>move the section</td></tr>
+    <tr><td>cmd-1 to cmd-8</td><td>the pages</td></tr>
+    <tr><td>cmd-,</td><td>setup</td></tr>
+    <tr><td>cmd-\</td><td>focus</td></tr>
+    <tr><td>cmd-I</td><td>inspector</td></tr>
+    <tr><td>shift-cmd-M</td><td>sections</td></tr>
+    <tr><td>shift-cmd-D</td><td>dark or light</td></tr>
+    <tr><td>opt-cmd-C</td><td>next colours</td></tr>
+    <tr><td>cmd-plus, minus</td><td>bigger, smaller text</td></tr>
+  </table>
+  </div>
+  <p>The keys of the review are in chapter 06. In the planner: <span class="kbd">1</span> to <span class="kbd">4</span> for timeline, month, agenda and sky, <span class="kbd">/</span> <span class="kbd">n</span> <span class="kbd">u</span> <span class="kbd">0</span> <span class="kbd">+</span> <span class="kbd">-</span> as in
+  chapter 09, and the arrow keys.</p>
+</section>
+
+<section class="break">
+  <h2><span class="n">16</span>windows and linux</h2>
+  <ul>
+    <li>Press ctrl for cmd and alt for opt. Sections move with ctrl-shift-up and ctrl-shift-down.</li>
+    <li>Spelling is there for English, Dutch, French, Spanish, Portuguese, Swedish and Danish, on Linux also for German and Italian when the system has their dictionaries. There is no grammar from the system; the app's own rules are the same.</li>
+    <li>Answers in words need a server such as LM Studio.</li>
+    <li>The calendars of the system and the Notes app can only be read on a Mac.</li>
+    <li>Reminders come while the app is running.</li>
+    <li>Windows warns before the first start because the installer is not signed: <i>More info</i>, then <i>Run anyway</i>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="n">17</span>when something is not right</h2>
+  <table>
+    <tr><th>what you see</th><th>what to do</th></tr>
+    <tr><td>a word of yours keeps being marked</td><td>rest the mouse on it, <i>learn this word</i></td></tr>
+    <tr><td>a word was changed and you did not want it</td><td><span class="kbd">cmd-Z</span>, or inspector, marks, <i>take back</i></td></tr>
+    <tr><td>spelling does not correct itself</td><td>it is off at 0; otherwise see the rules in chapter 05</td></tr>
+    <tr><td>no reminders on a Mac</td><td>System Settings, Notifications, Flugschreiber</td></tr>
+    <tr><td>an open call cannot be read</td><td>paste the text of the page instead of its link</td></tr>
+    <tr><td>a note is not as it was</td><td>inspector, versions; or File &gt; Restore</td></tr>
+  </table>
+</section>
+
+</body>
+</html>

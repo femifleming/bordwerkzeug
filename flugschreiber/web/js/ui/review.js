@@ -2,7 +2,7 @@
 // big monospace, the line in question in its colour under a pill that names the problem, the others dimmed; and
 // when a correction is taken, the letters the two words share slide to their new places while the rest arrive
 // and leave as outlines.
-import { S, on, emit, note, set, hue } from './state.js';
+import { S, on, emit, note, saveNote, saveLib, hue } from './state.js';
 import { el, $, clear, sleep, frame, toast, motion } from './fx.js';
 import { morphPlan } from '../core/model.js';
 import * as E from './editor.js';
@@ -11,6 +11,7 @@ import { setPage } from './shell.js';
 
 let list = [], idx = 0, hot = 0, busy = false, fixes = [], counts = { fixed: 0, skipped: 0, ignored: 0 };
 let cw = 38, shownText = '';
+let steps = [], undone = [];       // what was done in this review, to go back through and forward again: { undo, redo, before, after }
 
 export function init() {
   on('page', (p) => { if (p === 'review') enter(); });
@@ -18,10 +19,10 @@ export function init() {
   window.addEventListener('resize', () => { if (S.ui.page === 'review' && !busy) render(); });
 }
 
-export const state = () => ({ idx, total: list.length, hot, busy, fixes, counts, issue: list[idx] || null, shownText });
+export const state = () => ({ steps: steps.length, undone: undone.length, idx, total: list.length, hot, busy, fixes, counts, issue: list[idx] || null, shownText });
 
 async function enter() {
-  idx = 0; hot = 0; busy = false; counts = { fixed: 0, skipped: 0, ignored: 0 };
+  idx = 0; hot = 0; busy = false; counts = { fixed: 0, skipped: 0, ignored: 0 }; steps = []; undone = [];
   clear($('#page-review')).append(el('div', { id: 'rv-done' }, 'Reading', el('small', { text: 'checking the note' })));
   await C.runCheck({ announce: false });
   list = [...C.allIssues()];
@@ -56,6 +57,7 @@ export function render() {
     const total = counts.fixed + counts.skipped + counts.ignored;
     page.append(el('div', { id: 'rv-done' }, !n ? 'No note' : list.length === 0 && total === 0 ? 'Clean' : 'Done',
       el('small', { text: !n ? 'open a note first' : total === 0 ? 'nothing to mark in this note  ·  esc goes back' : `${counts.fixed} fixed  ${counts.skipped} left as they are  ${counts.ignored} ignored  ·  esc goes back` })));
+    if (n && steps.length) $('#rv-done').append(el('small', { id: 'rv-undo', text: 'z takes the last step back', style: 'cursor:pointer', onclick: undo }));
     $('#hline').style.width = '100%'; $('#hline').style.left = '0';
     return;
   }
@@ -95,6 +97,8 @@ export function render() {
   const small = (label, key, fn, id) => { const r = el('div.rrow.small', { id }, el('span', { text: label }), el('span.k', { text: key })); r.addEventListener('click', fn); side.append(r); };
   small(fixes.length ? 'leave it as it is' : 'next', 'right', skip, 'rv-skip');
   if (idx > 0) small('previous', 'left', back, 'rv-back');
+  if (steps.length) small('undo', 'z', undo, 'rv-undo');
+  if (undone.length) small('redo', 'shift z', redo, 'rv-redo');
   if (/^[\p{L}'’-]+$/u.test(issue.text)) small('nearby words', 'n', nearby, 'rv-near');
   if (issue.kind === 'spelling') small('learn this word', 'l', learn, 'rv-learn');
   small('ignore in this note', 'i', ignore, 'rv-ignore');
@@ -145,36 +149,63 @@ async function morph(from, to) {
   await sleep(150);
 }
 
+// ---- back and forward through what was done ------------------------------------------------------------------------
+const place = () => ({ idx, counts: { ...counts } });
+function did(before, back, again) { steps.push({ before, after: place(), undo: back, redo: again }); undone = []; }
+async function travel(from, to, which) {
+  if (busy) return false;
+  const s = from.pop();
+  if (!s) { toast('nothing to ' + which); return false; }
+  busy = true;
+  if (s[which]) s[which]();
+  to.push(s);
+  await C.runCheck({ announce: false });
+  list = [...C.allIssues()];
+  const at = which === 'undo' ? s.before : s.after;
+  idx = at.idx; counts = { ...at.counts };
+  hot = 0; busy = false; render(); emit('review-step');
+  return true;
+}
+export const undo = () => travel(steps, undone, 'undo');
+export const redo = () => travel(undone, steps, 'redo');
+
 export async function apply(fixStr) {
   if (busy || idx >= list.length) return false;
   busy = true;
+  const was = place();
   const issue = list[idx];
   if (motion() && fixStr.trim() && shownText === issue.text) await morph(issue.text, fixStr);
   const ok = C.fix(issue, fixStr, { quiet: true });
   if (ok) counts.fixed++;
   await C.runCheck({ announce: false });
   list = [...C.allIssues()];
-  if (!ok) idx++;
+  if (!ok) idx++; else did(was, E.undo, E.redo);
   hot = 0; busy = false;
   render();
   emit('review-step');
   return ok;
 }
-export function skip() { if (busy) return; counts.skipped++; idx++; hot = 0; render(); emit('review-step'); }
+export function skip() { if (busy || idx >= list.length) return; const was = place(); counts.skipped++; idx++; did(was); hot = 0; render(); emit('review-step'); }
 export function back() { if (busy || idx === 0) return; idx--; hot = 0; render(); emit('review-step'); }
 export async function ignore() {
   if (busy || idx >= list.length) return;
   busy = true;
+  const n = note(), was = place(), old = n.ignored || [];
   await C.ignore(list[idx]);
   counts.ignored++;
+  const now = n.ignored, put = (l) => () => { n.ignored = l; saveNote(n, { touch: false }); };
+  did(was, put(old), put(now));
   list = [...C.allIssues()];
   hot = 0; busy = false; render(); emit('review-step');
 }
 export async function learn() {
   if (busy || idx >= list.length) return;
   busy = true;
+  const was = place(), w = list[idx].text.toLowerCase(), known = S.lib.dictionary.includes(w);
   await C.learn(list[idx]);
   counts.ignored++;
+  const put = (there) => () => { if (known) return; S.lib.dictionary = S.lib.dictionary.filter((x) => x !== w).concat(there ? [w] : []).sort(); saveLib(); emit('settings'); };
+  did(was, put(false), put(true));
   list = [...C.allIssues()];
   hot = 0; busy = false; render(); emit('review-step');
 }
@@ -200,6 +231,7 @@ function onKey(e) {
   else if (k === 'ArrowRight' || k === ' ') { stop(); skip(); }
   else if (k === 'ArrowLeft') { stop(); back(); }
   else if (/^[1-6]$/.test(k) && fixes[+k - 1] !== undefined) { stop(); apply(fixes[+k - 1]); }
+  else if (k === 'z' || k === 'Z') { stop(); if (e.shiftKey) redo(); else undo(); }
   else if (k === 'i') { stop(); ignore(); }
   else if (k === 'l' && list[idx] && list[idx].kind === 'spelling') { stop(); learn(); }
   else if (k === 'n') { stop(); nearby(); }

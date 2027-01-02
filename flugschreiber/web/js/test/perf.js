@@ -100,3 +100,46 @@ export async function perf({ S, E, C, Shell, command, call, flush }, { ok, secti
   ok('typing stays under a frame or two (p95 < 50 ms)', p95 < 50, `p95 ${p95.toFixed(1)}`);
   ok('the pause check never holds the shell for long (< 150 ms)', pauseShell < 150 && checkShell < 150, `${pauseShell.toFixed(0)} / ${checkShell.toFixed(0)} ms`);
 }
+
+// Phase 8: the everyday steps in a library of many notes. Each step is timed from the call to the next painted frame,
+// and the page is watched for a second after it, because what was put off is felt there. Uses the notes of the data
+// folder (a copy of real data), and makes up 1200 when there are few.
+export async function steps({ S, E, Shell, Planner, command, call }, { ok, $, setInput }) {
+  const words = 'the residency offers time and space for artists who work with sound near water and a modest fee each month'.split(' ');
+  if (S.notes.size < 300) {
+    const nb = S.lib.notebooks.find((n) => n.kind === 'notebook') || S.lib.notebooks[0];
+    for (let k = 0; k < 1200; k++) {
+      const body = Array.from({ length: k % 40 === 0 ? 6000 : 500 }, (_, w) => words[(k * 7 + w * 3) % words.length] + (w % 12 === 11 ? '.\n' : '')).join(' ');
+      S.notes.set('made' + k, { ...[...S.notes.values()][0], id: 'made' + k, notebookId: nb.id, title: 'note ' + k, body, modified: Date.now() - k * 6e7, tags: [] });
+    }
+  }
+  command('page:write'); Shell.select('all'); await sleep(1500);
+  let last = performance.now(), stall = 0;
+  const beat = setInterval(() => { const t = performance.now(); stall = Math.max(stall, t - last - 10); last = t; }, 10);
+  const out = {};
+  const time = async (name, fn, settle = 1000) => {
+    stall = 0; last = performance.now();
+    const t = performance.now(); fn(); const script = performance.now() - t;
+    await frame(); const shown = performance.now() - t;
+    stall = 0; last = performance.now(); await sleep(settle);
+    (out[name] ||= []).push([script, shown, stall]);
+  };
+  const ids = Shell.visibleNotes().filter((n) => n.mode !== 'code').map((n) => n.id);
+  for (let k = 1; k <= 12; k++) await time('switch note', () => Shell.selectNote(ids[k * 3]));
+  for (const q of ['r', 're', 'res', 'resi', 'resid', '']) await time('search', () => setInput($('#search'), q), 400);
+  for (const p of ['planner', 'board', 'dossier', 'review', 'setup', 'organise', 'ask', 'write']) for (let k = 0; k < 3; k++) { await time('page ' + p, () => command('page:' + p), 900); command('page:write'); await sleep(300); }
+  command('page:planner'); await sleep(900);
+  for (const v of ['month', 'agenda', 'sky', 'timeline']) await time('planner ' + v, () => Planner.showView(v));
+  for (let k = 0; k < 6; k++) await time('planner zoom', () => $('#pl-zoomin').click(), 400);
+  command('page:write');
+  Shell.selectNote(ids[0]); await sleep(1500); E.focus(); E.setSel(E.ed.text.length);
+  for (const ch of 'and a new sentence here ') await time('type', () => document.execCommand('insertText', false, ch), 120);
+  await time('pause after typing', () => {}, 4000);
+  await time('undo all', () => { while (E.undo()); }, 1500);
+  clearInterval(beat);
+  const top = (n, i) => Math.max(...out[n].map((x) => x[i])), mid = (n, i) => out[n].map((x) => x[i]).sort((a, b) => a - b)[out[n].length >> 1];
+  for (const n of Object.keys(out)) ok(`STEP ${n}: script ${mid(n, 0).toFixed(0)} (most ${top(n, 0).toFixed(0)}), shown ${mid(n, 1).toFixed(0)} (most ${top(n, 1).toFixed(0)}), stall after ${mid(n, 2).toFixed(0)} (most ${top(n, 2).toFixed(0)}) ms`, true);
+  // wide enough for an old or busy Mac; the worst this is here to catch took 1700 ms
+  for (const n of Object.keys(out)) ok(`${n} is on the screen within a second`, mid(n, 1) < 1000, mid(n, 1).toFixed(0) + ' ms');
+  return { mid, top };
+}

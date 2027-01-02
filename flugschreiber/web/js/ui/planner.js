@@ -35,8 +35,8 @@ const kindName = (k) => KIND_NAMES[k] || k || 'event';
 const VIEWS = ['timeline', 'month', 'agenda', 'sky'];
 const LANES = [['applications', 'applications'], ['stays', 'stays and travel'], ['shows', 'shows, workshops, talks'], ['own', 'your own'], ['cal', 'calendar']];
 const laneOf = (k) => (['stay', 'residency', 'exhibition', 'travel'].includes(k) ? 'stays' : ['show', 'workshop', 'talk'].includes(k) ? 'shows' : 'own');
-// days per module of 102 px, from half a week to eight weeks
-const ZOOM = [[3.5, 'half a week'], [7, '1 week'], [14, '2 weeks'], [28, '4 weeks'], [56, '8 weeks']];
+// days per module of 102 px, from half a day to eight weeks
+const ZOOM = [[0.5, 'half a day'], [1, '1 day'], [3.5, 'half a week'], [7, '1 week'], [14, '2 weeks'], [28, '4 weeks'], [56, '8 weeks']];
 const MOD = 102;
 
 // ---- the data --------------------------------------------------------------------------------------------------
@@ -53,6 +53,7 @@ function shown(from, to) {
   return other.length ? [...own, ...other].sort((x, y) => x.date.localeCompare(y.date) || (TOP[x.kind] ?? 1) - (TOP[y.kind] ?? 1) || (x.time || '99').localeCompare(y.time || '99')) : own;
 }
 const spanEnd = (i) => (isIso(i.end) && i.end > i.date ? i.end : i.date);
+const endTime = (i) => (i.time && ((i.outside || (i.source === 'event' && eventBy(i.eventId || i.id)) || {}).endTime)) || '';
 const movable = (i) => (i.source === 'cal' ? i.writable : i.source === 'event' ? !!eventBy(i.eventId || i.id) : i.kind === 'step');
 const stepId = (i) => i.stepId || i.id;
 
@@ -67,7 +68,8 @@ let lastDay = '';
 
 export function init() {
   S.ui.planView = VIEWS.includes(S.ui.planView) ? S.ui.planView : 'timeline';
-  if (!(S.ui.planZoom >= 0 && S.ui.planZoom < ZOOM.length)) S.ui.planZoom = 2;
+  if (!S.ui.planFine) { S.ui.planZoom += 2; S.ui.planFine = true; }       // the two closest steps came later
+  if (!(S.ui.planZoom >= 0 && S.ui.planZoom < ZOOM.length)) S.ui.planZoom = 4;
   build();
   import('./intake.js').then((m) => { intake = m; }).catch(() => {});
   on('page', (p) => { if (p === 'planner') renderPlanner(true); });
@@ -469,6 +471,7 @@ function drawTimeline(flap) {
   const [per, perName] = ZOOM[S.ui.planZoom], ppd = MOD / per;
   const [d0, d1] = rangeOf(), W = Math.ceil((d1 - d0) * ppd), T = dayNo(today());
   const X = (n) => Math.round((n - d0) * ppd);
+  const days = ppd >= 20, hours = ppd >= 100, clock = (s) => (hours && /^\d\d:\d\d/.test(s || '') ? (+s.slice(0, 2) + s.slice(3, 5) / 60) / 24 : 0);   // what there is room to show
   const all = shown(isoOf(d0), isoOf(d1));
   if (tlAt === null) tlAt = T - per;
   ui.tools.append(
@@ -481,9 +484,10 @@ function drawTimeline(flap) {
   const sheet = el('div.pl-sheet', { style: `width:${W}px` });
   // the head: months, a tick for every day (or week), the date at every module
   const head = el('div.pl-head');
-  let ticks = '', months = '';
+  let ticks = '', months = '', lines = '';
   for (let n = d0; n <= d1; n++) {
     const iso = isoOf(n), x = X(n) + 0.5, monday = wdOf(n) === 1;
+    if (days) lines += `M${x} ${H0}V9999`;
     if (iso.endsWith('-01')) months += `M${x} 0V9999`;
     if (ppd >= 3) ticks += `M${x} ${H0}v${monday ? -9 : -4}`; else if (monday) ticks += `M${x} ${H0}v-6`;
   }
@@ -493,9 +497,17 @@ function drawTimeline(flap) {
     head.append(el('div.pl-mon', { style: `left:${X(n)}px;width:${Math.round(w)}px` }, el('b.lbl', {}, MON[m - 1], m === 1 || n === d0 ? el('i', { text: ' ' + y }) : null)));
     n = next;
   }
-  const stepD = Math.max(7, Math.round(per / 7) * 7);
-  for (let n = d0; n < d1; n += stepD) head.append(el('span.pl-day', { style: `left:${X(n)}px`, text: String(+isoOf(n).slice(8)) }));
-  head.append(svg('svg.pl-ticks', { width: W, height: H0, 'aria-hidden': 'true' }, svg('path', { d: ticks })));
+  const stepD = days ? 1 : Math.max(7, Math.round(per / 7) * 7);
+  for (let n = d0; n < d1; n += stepD) head.append(el('span.pl-day', { style: `left:${X(n)}px`, text: (hours ? WD[wdOf(n)] + ' ' : '') + +isoOf(n).slice(8) }));
+  const clockface = svg('svg.pl-ticks', { width: W, height: H0, 'aria-hidden': 'true' });
+  if (hours) {                             // one day of hours, repeated by the pattern
+    const by = ppd >= 200 ? 2 : 4, at = ppd >= 200 ? [6, 12, 18] : [12], px = (h) => (h * ppd) / 24;
+    let d = '';
+    for (let h = by; h < 24; h += by) d += `M${px(h) + 0.5} ${H0}v${at.includes(h) ? -7 : -4}`;
+    clockface.append(svg('pattern', { id: 'pl-hours', width: ppd, height: H0, patternUnits: 'userSpaceOnUse' }, svg('path', { d }), at.map((h) => svg('text', { x: px(h) + 3, y: 25, text: `${h}:00`.padStart(5, '0') }))), svg('rect', { width: W, height: H0, fill: 'url(#pl-hours)' }));
+  }
+  clockface.append(svg('path', { d: ticks }));
+  head.append(clockface);
   sheet.append(head);
 
   const where = new Map();                 // item key -> its place on the sheet, for the wires between clashes
@@ -515,14 +527,17 @@ function drawTimeline(flap) {
     A.forEach((a, r) => L.l.append(...drawApp(a, L.at(r), X, T, d1)));
   }
   // the other lanes: packed, each in the first row where its line and its name have room
+  const label = (i) => (days && i.time && spanEnd(i) === i.date ? i.time + '  ' : '') + i.title;
+  const wideOf = (i) => Math.max(9, i.time ? Math.round((clock(endTime(i)) - clock(i.time)) * ppd) : 0);      // as wide as it takes, where the hours show
   const rest = { stays: [], shows: [], own: [], cal: [] }, row = (i) => (i.repeat ? i.eventId : i.source === 'cal' && i.outside.repeats ? `${i.outside.calendarId} ${i.outside.ext || i.outside.id}` : '');
   for (const i of all) if (i.source === 'cal') rest.cal.push(i); else if (i.source === 'event' || i.kind === 'stay') rest[laneOf(i.kind)].push(i);
   for (const [id, name] of LANES.slice(1)) {
     const ends = [], put = [], series = new Map();
     for (const i of rest[id]) if (row(i) && !series.has(row(i))) { series.set(row(i), series.size); ends.push(Infinity); }
     for (const i of rest[id]) {
-      if (row(i)) { put.push([i, series.get(row(i)), X(dayNo(i.date)), X(dayNo(spanEnd(i)) + 1)]); continue; }
-      const a = X(dayNo(i.date)), b = X(dayNo(spanEnd(i)) + 1), need = Math.max(b, a + 18 + i.title.length * 6.3) + 8;
+      const one = spanEnd(i) === i.date, a = X(dayNo(i.date) + (one ? clock(i.time) : 0)), b = X(dayNo(spanEnd(i)) + 1);
+      if (row(i)) { put.push([i, series.get(row(i)), a, b]); continue; }
+      const need = Math.max(one && hours ? a : b, a + 9 + wideOf(i) + label(i).length * 6.3) + 8;
       let r = ends.findIndex((e) => e <= a);
       if (r < 0) { r = ends.length; ends.push(0); }
       ends[r] = need;
@@ -532,9 +547,9 @@ function drawTimeline(flap) {
     const L = lane(id, name, ends.length, ROW);
     for (const [ev, r] of series) L.l.append(el('div.pl-series', { style: `top:${L.at(r)}px` }, el('span', { text: (rest[id].find((i) => row(i) === ev) || {}).title })));
     for (const [i, r, a, b] of put) {
-      const span = spanEnd(i) !== i.date, w = span ? Math.max(6, b - a) : 9;
+      const span = spanEnd(i) !== i.date, wide = wideOf(i), w = span ? Math.max(6, b - a) : wide;
       const node = wire(el('div.pl-item' + (span ? '.span' : '.pt'), { style: `left:${a}px;top:${L.at(r)}px;width:${w}px`, title: `${i.title}  ${long(i.date)}${span ? ' to ' + long(i.end) : ''}${i.time ? '  ' + i.time : ''}${i.source === 'cal' ? '  ' + i.calendar : ''}` },
-        span ? el('i.hatch') : el('i.sq'), row(i) ? null : el('span.pl-lab', { text: i.title })), i, 'tl');
+        span ? el('i.hatch') : el('i.sq', { style: `width:${wide}px` }), row(i) ? null : el('span.pl-lab', { text: label(i), style: span ? '' : `left:${wide + 5}px` })), i, 'tl');
       if (movable(i)) dragX(node, i, ppd);
       where.set(i.key, { top: L.top + L.at(r), h: ROW - 4 });
       L.l.append(node);
@@ -558,7 +573,7 @@ function drawTimeline(flap) {
     sheet.append(el('b.tag.red.pl-ctag', { style: `left:${mid + 4}px;top:${u.top + u.h + 1}px`, text: days === 1 ? 'same day' : `${days} days shared` }));
   }
   sheet.append(over);
-  sheet.prepend(svg('svg.pl-over.pl-under', { width: W, height: y, 'aria-hidden': 'true' }, svg('path.mline', { d: months.replaceAll('9999', String(y)) })));
+  sheet.prepend(svg('svg.pl-over.pl-under', { width: W, height: y, 'aria-hidden': 'true' }, svg('path.dline', { d: lines.replaceAll('9999', String(y)) }), svg('path.mline', { d: months.replaceAll('9999', String(y)) })));
   scroller.append(sheet);
   host.append(scroller);
   tl = { scroller, d0, ppd, per };
@@ -569,9 +584,10 @@ function drawTimeline(flap) {
   pan(scroller);
   crosshair(scroller, (x, yy, e) => {
     const n = d0 + Math.floor(x / ppd), hit = e.target.closest && e.target.closest('.pl-item,.pl-app,.pl-step');
-    return { x: `${long(isoOf(n))}  ${left(isoOf(n))}`, y: hit ? hit.dataset.kind || '' : '' };
+    return { x: `${long(isoOf(n))}  ${hours ? String(Math.floor((x / ppd % 1) * 24)).padStart(2, '0') + ':00' : left(isoOf(n))}`, y: hit ? hit.dataset.kind || '' : '' };
   });
-  if (flap) { grow(sheet); rise(sheet.querySelectorAll('.pl-app, .pl-item'), { by: 5, step: 12 }); }
+  // the frame grows, not the sheet: from close by that is a hundred thousand pixels wide, and took up to a second to show
+  if (flap) { grow(scroller); rise(sheet.querySelectorAll('.pl-app, .pl-item'), { by: 5, step: 12 }); }
 }
 
 // which applications have a line, and what is on it
@@ -685,13 +701,26 @@ function stepMonth(by) {
   dayAt = monthAt === today().slice(0, 7) ? today() : monthAt + '-01';
   drawView(true);
 }
+const FULL = 8;
+const more = (i) => [endTime(i) ? 'to ' + endTime(i) : '', i.place, i.source === 'cal' ? i.calendar : kindName(i.kind)].filter(Boolean).join('  ');
+const weekNo = (monday) => Math.floor((monday + 3 - dayNo(isoOf(monday + 3).slice(0, 4) + '-01-01')) / 7) + 1;
+// how high the browser makes rows of minmax(need, 1fr) in a height
+function rowsOf(need, height) {
+  const full = new Set();
+  for (;;) {
+    const share = (height - [...full].reduce((s, k) => s + need[k], 0)) / (need.length - full.size);
+    const k = need.findIndex((h, j) => !full.has(j) && h > share);
+    if (k >= 0) full.add(k);
+    if (k < 0 || full.size === need.length) return need.map((h, j) => (full.has(j) ? h : share));
+  }
+}
 function drawMonth(flap) {
   if (!monthAt) { monthAt = today().slice(0, 7); dayAt = today(); }
   const first = dayNo(monthAt + '-01'), y = +monthAt.slice(0, 4), m = +monthAt.slice(5, 7) - 1, last = dayNo(m === 11 ? `${y + 1}-01-01` : `${y}-${String(m + 2).padStart(2, '0')}-01`) - 1;
   const a = mondayOf(first), weeks = Math.ceil((last - a + 1) / 7), b = a + weeks * 7 - 1;
   ui.tools.append(tool('←', 'the month before', () => stepMonth(-1), 'pl-prev'), tool('today', 'this month (0)', () => { monthAt = ''; drawView(true); }, 'pl-today'), tool('→', 'the month after', () => stepMonth(1), 'pl-next-month'));
   const name = el('span', { text: `${MON[m]} ${y}` });
-  const host = clear(ui.view);
+  const was = $('#pl-month') ? $('#pl-month').scrollTop : 0, host = clear(ui.view);
   host.append(el('div.pl-mhead', {}, el('div.pl-mname', {}, name), el('div.pl-wds', {}, [1, 2, 3, 4, 5, 6, 0].map((d) => el('span.lbl', { text: WD[d] })))));
   // a stay reaches over many days: ask from well before the first one on show
   const byDay = new Map(), add = (n, i, part) => { if (n < a || n > b) return; if (!byDay.has(n)) byDay.set(n, []); byDay.get(n).push([i, part]); };
@@ -701,22 +730,28 @@ function drawMonth(flap) {
   }
   const hot = new Set();
   for (const c of clashList()) for (let n = Math.max(a, dayNo(c.from)); n <= Math.min(b, dayNo(c.to)); n++) hot.add(n);
-  const grid = el('div', { id: 'pl-month', role: 'grid', style: `grid-template-rows:repeat(${weeks}, minmax(0, 1fr))` });
+  // a week is as high as its fullest day, up to FULL entries; where there is room over, each entry gets a second line
+  const need = Array.from({ length: weeks }, (_, w) => 26 + 18 * Math.min(FULL, Math.max(1, ...[0, 1, 2, 3, 4, 5, 6].map((d) => (byDay.get(a + w * 7 + d) || []).length))));
+  const grid = el('div', { id: 'pl-month', role: 'grid', style: `grid-template-rows:${need.map((h) => `minmax(${h}px, 1fr)`).join(' ')}` });
   host.append(grid);
+  const high = rowsOf(need, grid.clientHeight || 500);
   const sky = Sky.month(isoOf(a), isoOf(b));
-  const room = Math.max(1, Math.floor(((grid.clientHeight || 500) / weeks - 24) / 18)), T = dayNo(today());
+  const T = dayNo(today());
   for (let n = a; n <= b; n++) {
     const iso = isoOf(n), list = (byDay.get(n) || []).sort((p, q) => (q[1] ? 1 : 0) - (p[1] ? 1 : 0));
     const cell = el('div.pl-cell', { role: 'gridcell', tabindex: iso === dayAt ? 0 : -1, data: { day: iso, fk: 'day:' + iso }, 'aria-label': `${long(iso)}, ${list.length} ${list.length === 1 ? 'entry' : 'entries'}` },
-      el('span.n', { text: String(+iso.slice(8)) }), n === T ? el('b.tag', { text: 'today' }) : hot.has(n) ? el('b.tag.red', { text: 'collides' }) : null);
+      el('span.n', { text: String(+iso.slice(8)) }), wdOf(n) === 1 ? el('span.wk', { text: 'week ' + weekNo(n) }) : null, n === T ? el('b.tag', { text: 'today' }) : hot.has(n) ? el('b.tag.red', { text: 'collides' }) : null);
     cell.classList.toggle('out', n < first || n > last);
     cell.classList.toggle('past', n < T);
     cell.classList.toggle('now', n === T);
     sky.mark(cell, iso, openSky);
+    const rowH = high[Math.floor((n - a) / 7)], room = Math.max(1, Math.floor((rowH - 24) / 18));
+    const two = 24 + list.length * 18 + list.filter(([, part]) => !part).length * 13 <= rowH;
     const show = list.length > room ? list.slice(0, Math.max(1, room - 1)) : list;
     for (const [i, part] of show) {
       const named = !part || part === 'from' || wdOf(n) === 1;
-      const c = wire(el('div.pl-chip' + (part ? '.long.' + part : '') + (named ? '' : '.bare'), { title: `${i.source === 'cal' ? i.calendar : kindName(i.kind)}: ${i.title}${i.time ? '  ' + i.time : ''}` }, el('span', { text: named ? (i.time ? i.time + ' ' : '') + i.title : '\u00a0' })), i, 'm' + n);
+      const c = wire(el('div.pl-chip' + (part ? '.long.' + part : '') + (named ? '' : '.bare'), { title: `${i.source === 'cal' ? i.calendar : kindName(i.kind)}: ${i.title}${i.time ? '  ' + i.time : ''}` }, el('span', { text: named ? (i.time ? i.time + ' ' : '') + i.title : '\u00a0' }), two && !part ? el('i', { text: more(i) }) : null), i, 'm' + n);
+      if (two && !part) c.classList.add('two');
       if (movable(i)) dragDay(c, i, n - dayNo(i.date));
       cell.append(c);
     }
@@ -725,6 +760,8 @@ function drawMonth(flap) {
     cell.addEventListener('keydown', (e) => { if (e.target === cell) cellKeys(e, iso, list); });
     grid.append(cell);
   }
+  if (!flap) grid.scrollTop = was;
+  ui.view.querySelector('.pl-wds').style.paddingRight = grid.offsetWidth - grid.clientWidth + 'px';
   if (flap) scramble(name, `${MON[m]} ${y}`, { force: true });
   if (flap) pop(grid.querySelectorAll('.pl-chip'));
 }

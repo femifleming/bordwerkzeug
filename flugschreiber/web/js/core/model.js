@@ -26,6 +26,7 @@ export const DEFAULT_SETTINGS = {
   size: 15,
   measure: 72,              // line length in characters
   live: true,               // check while typing
+  correctAfter: 0,          // seconds after which a misspelt word you typed is put right by itself; 0 = never
   spelling: true, grammar: true, punctuation: true, style: true, jargon: true, repeat: true,
   long: 40,                 // words in a sentence before it is marked; 0 = never
   language: 'auto',

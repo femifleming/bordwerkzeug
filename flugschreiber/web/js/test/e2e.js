@@ -75,6 +75,7 @@ export async function run(app) {
     else if (phase === 3) await phase3(app);
     else if (phase === 4) await phase4(app);
     else if (phase === 7) await (await import('./perf.js')).perf({ ...app, call, flush }, { ok, section: (n) => { section = n; } });
+    else if (phase === 8) await (await import('./perf.js')).steps({ ...app, call, flush }, { ok, $, setInput });
     else if (phase === 6) await flows(app, { ok, eq, until, sleep, snap, $, $$, key, setInput, contrastOk, section: (n) => { section = n; } });
     else await phase5(app);
   } catch (e) {
@@ -411,6 +412,39 @@ async function phase1({ S, E, C, Shell, Apps, Review, Insp, Setup, command, comm
   command('redo');
   eq('redo', E.ed.text, whole);
 
+  // spelling put right by itself, and the record of it
+  {
+    Setup.change('correctAfter', 1);
+    n1.corrections = [];
+    E.setText('A pasted wierd word.\n');
+    E.setSel(E.ed.text.length);
+    type('on teh pier i saw Jhon ');
+    await sleep(300);
+    ok('not at once', E.ed.text.includes('teh'));
+    await until(() => E.ed.text.includes('on the pier'), 6000);
+    eq('a typed slip is put right, pasted words and names are not', E.ed.text, 'A pasted wierd word.\non the pier i saw Jhon ');
+    eq('the cursor stays where you type', E.sel(), [E.ed.text.length, E.ed.text.length]);
+    eq('it is written down', n1.corrections.map((c) => [c.was, c.now, c.auto]), [['teh', 'the', true]]);
+    Insp.toggle(true); Insp.show('marks');
+    await sleep(100);
+    const row = () => ($('.row.corr') || { textContent: '' }).textContent;
+    ok('the record says which word and where', /teh → the/.test(row()) && /line 2/.test(row()) && /by itself/.test(row()), row());
+    await sleep(900); await snap('05b-corrected');
+    command('undo');
+    await until(() => /put right/.test(row()), 2000);
+    ok('cmd-Z takes it back and the record knows', E.ed.text.includes('on teh pier') && /put right/.test(row()), row());
+    $('.row.corr .v').click();
+    ok('put right from the record', E.ed.text.includes('on the pier'));
+    await until(() => /take back/.test(row()), 2000);
+    $('.row.corr .v').click();
+    await sleep(3200);
+    ok('a word you took back stays as you want it', E.ed.text.includes('on teh pier'), E.ed.text);
+    Setup.change('correctAfter', 0);
+    Insp.toggle(false);
+    n1.corrections = [];
+    E.setText(whole);
+  }
+
   // cmd-. with the keyboard
   await checked();
   E.setSel(E.ed.text.indexOf('alot') + 2);
@@ -622,6 +656,21 @@ async function phase1({ S, E, C, Shell, Apps, Review, Insp, Setup, command, comm
   await until(() => $('#rv-done'), 3000);
   ok('at the end it says Done with the tally', $('#rv-done') && $('#rv-done').textContent.startsWith('Done') && $('#rv-done').textContent.includes('3 fixed'), $('#rv-done') && $('#rv-done').textContent);
   await snap('14-review-done');
+  {
+    const end = E.ed.text, calm = (f) => until(() => !Review.state().busy && f(), 4000), done = Review.state().steps;
+    eq('every step is remembered', done, 6);
+    key(document, 'z');
+    await calm(() => Review.state().steps === done - 1);
+    eq('z: the learned word is unlearned and marked again', [S.lib.dictionary.includes('zzyzxq'), Review.state().issue && Review.state().issue.text], [false, 'Zzyzxq']);
+    await sleep(900); await snap('14b-review-undo');
+    command('undo');
+    await calm(() => Review.state().steps === done - 2);
+    ok('cmd-Z goes on through the corrections', E.ed.text.includes('a hour') && Review.state().issue.text === 'a' && Review.state().counts.fixed === 2, E.ed.text);
+    for (let k = done - 3; k >= 0; k--) { key(document, 'z'); await calm(() => Review.state().steps === k); }
+    eq('back to the start', [E.ed.text, Review.state().issue.text, Review.state().counts, n1.ignored.includes('spelling:alot')], ['I recieve alot of mail. Their is a hour left. The Zzyzxq fund opens soon.', 'recieve', { fixed: 0, skipped: 0, ignored: 0 }, false]);
+    for (let k = 1; k <= done; k++) { key(document, 'z', { shiftKey: true }); await calm(() => Review.state().steps === k); }
+    ok('shift z does it all again', E.ed.text === end && S.lib.dictionary.includes('zzyzxq') && n1.ignored.includes('spelling:alot') && $('#rv-done') && $('#rv-done').textContent.includes('3 fixed'), E.ed.text);
+  }
   key(document, 'Escape');
   eq('escape goes back to writing', S.ui.page, 'write');
   E.setText('The studio is quiet.');
@@ -892,6 +941,7 @@ async function phase1({ S, E, C, Shell, Apps, Review, Insp, Setup, command, comm
   section = 'setup and look';
   command('page:setup');
   ok('setup shows three columns of rows', $$('#page-setup .col').length === 3 && $$('#page-setup .row').length > 20);
+  await sleep(600);                                                     // the page change is over
   await snap('26-setup');
   rowByKey('theme').click();
   ok('theme: light', set().theme === 'light' && document.body.dataset.theme === 'light' && contrastOk($('#hl-style').textContent));

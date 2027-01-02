@@ -52,7 +52,8 @@ export function hash(text) {
 }
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u201c\u201d\u201e\u00ab\u00bb]/g, '"').toLowerCase();
 // a pasted block without a single space would keep some patterns busy for a minute
-const chop = (s) => String(s || '').replace(/\S{240}/g, '$& ');
+// word by word: looking for 240 letters in a row from every letter took a third of a second over a whole library
+const chop = (s) => String(s || '').replace(/\S+/g, (w) => (w.length < 240 ? w : w.replace(/\S{240}/g, '$& ')));
 const wordsOf = (s) => s.match(/[a-z0-9]+(?:'[a-z]+)?/g) || [];
 const bare = (s) => String(s || '').replace(/^\s*(?:[-*\u2022\u2013\u2014>]\s*)?(?:\[[ xX]?\]\s*)?(?:\d{1,2}[.)]\s+)?/, '').replace(/^#{1,3}\s+/, '').trim();
 export const BULLET = /^\s*(?:[-*\u2022]\s|\[[ xX]?\]|\d{1,2}[.)]\s)/;
@@ -102,7 +103,7 @@ export function secret(text) {
   }
   if (/\b(?:code|codes|zahlencode)\b\W{0,3}(?:is\s+|for\s+\w+\s+)?[#*]?\d{4,}|\b\d{4,8}[#*]?\s+(?:is the\s+)?code\b|\bcode\b[^\n]{0,30}\b\d{4,8}\b/.test(noUrl)) return 'a code';
   if (/\b[a-z0-9]{4,6}(?:-[a-z0-9]{4,6}){3,}\b/.test(noUrl) && /\d/.test(noUrl)) return 'a licence key';
-  if (/[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b/.test(t)) return 'an e-mail address';
+  if (t.includes('@') && /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b/.test(t)) return 'an e-mail address';
   for (const p of noUrl.matchAll(/(?:\+|\b00|\()?\d[\d\s().\/-]{7,18}\d\b/g)) {
     const d = p[0].replace(/\D/g, '');
     if (d.length < 9 || d.length > 15) continue;
@@ -494,7 +495,14 @@ const cut = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '\u2026' : s
 export function askable(note, text = null) {
   const s = note.sorted;
   if (!s || s.closed || s.section === 'private') return false;
-  return !closed(textOf(note)) && !closed(text === null ? textOf(note) : text);
+  return !shut(note) && (text === null || !closed(text));
+}
+// the organiser asks this of every note each time it draws, so the answer is kept until the note changes
+const shuts = new WeakMap();
+function shut(note) {
+  let k = shuts.get(note);
+  if (!k || k.title !== note.title || k.body !== note.body) shuts.set(note, k = { title: note.title, body: note.body, is: closed(textOf(note)) });
+  return k.is;
 }
 // batch: [{ id, text, title? }]. Answers { messages, batch }: batch is what is really asked, without anything private.
 export function prompt(batch, { sections = null } = {}) {

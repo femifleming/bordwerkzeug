@@ -41,7 +41,7 @@ mod tests {
         // when the interface changes, this says which of the words above no longer fit
         let web = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../web");
         let mut all = std::fs::read_to_string(web.join("js/core/model.js")).unwrap();
-        for f in crate::store::list(&web.join("js/ui")) { all += &std::fs::read_to_string(f).unwrap(); }
+        for f in crate::store::list(&web.join("js/ui")).into_iter().filter(|f| f.extension().map_or(false, |x| x == "js")) { all += &std::fs::read_to_string(f).unwrap(); }
         for (a, _) in HERE { if !all.contains(a) { println!("not in the interface any more: {a}"); } }
         let after = change(&all);
         for l in after.lines().filter(|l| !l.trim_start().starts_with("//") && (l.contains("macOS") || re!(r"\bcmd[- ][A-Za-z;.]").is_match(l))) { println!("still speaks of a Mac: {}", l.trim().chars().take(260).collect::<String>()); }

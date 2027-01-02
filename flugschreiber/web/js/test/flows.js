@@ -128,20 +128,58 @@ export async function flows({ S, Shell, Apps, Setup, Planner, Intake, Backup, Sh
   ok('it writes nothing into your data', JSON.stringify([S.lib.calendar, S.lib.notebooks]) === before);
 
   section('colours');
-  const boxes = {}, layout = () => ['#sidebar', '#list', 'header', 'footer'].map((q) => { const r = $(q)?.getBoundingClientRect(); return r ? [r.width, r.height].map(Math.round) : 0; });
+  const boxes = {}, tints = {}, layout = () => ['#sidebar', '#list', 'header', 'footer'].map((q) => { const r = $(q)?.getBoundingClientRect(); return r ? [r.width, r.height].map(Math.round) : 0; });
   eq('the first colours are the default', S.lib.settings.scheme, 'flight');
   command('page:write');
   for (const s of SCHEMES) for (const th of ['dark', 'light']) {
     Setup.change('scheme', s.id); Setup.change('theme', th); await sleep(60);
     boxes[JSON.stringify(layout())] = 1;
     ok(`${s.id} ${th}: marks can be read`, document.body.dataset.scheme === s.id && document.body.dataset.theme === th && contrastOk($('#hl-style').textContent), contrastOk.bad);
+    for (const [what, v] of [['link', /md-link\) \{ color: ([^;]+)/.exec($('#hl-style').textContent)[1]], ['selection', getComputedStyle(document.body).getPropertyValue('--sel').trim()]]) (tints[`${what} ${th}`] ||= new Set()).add(v);
     await snap(`63-${s.id}-${th}`);
   }
+  for (const [k, v] of Object.entries(tints)) eq(`${k}: every scheme has its own highlight`, v.size, SCHEMES.length);
   eq('only the colours differ', Object.keys(boxes).length, 1);
   command('colours'); await sleep(50);
   ok('the menu goes to the next colours', set().scheme === SCHEMES[0].id && typeof set().scheme === 'string', String(set().scheme));
   Setup.change('theme', 'dark');
   if (layerOpen()) closeLayer();
+
+  section('the planner from close by');
+  {
+    const iso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), kept = S.lib.calendar.events, zoom = S.ui.planZoom;
+    const made = [['10:00', '12:30', 'sound check'], ['14:00', '', 'lunch with the crew'], ['15:30', '17:00', 'rehearsal'], ['18:00', '', 'doors'], ['20:00', '21:30', 'concert'], ['22:00', '', 'load out']]
+      .map(([time, endTime, title], k) => ({ id: 'evt-close-' + k, title, date: iso, time, endTime, kind: 'show', place: 'Tide Hall' }));
+    S.lib.calendar.events = [...kept, ...made];
+    command('page:planner'); Planner.showView('month'); await sleep(150);
+    const cell = $(`.pl-cell[data-day="${iso}"]`);
+    ok('a full day shows its entries with their times', made.every((e) => cell.textContent.includes(`${e.time} ${e.title}`)), cell.textContent);
+    ok('and none is cut off at the bottom', [...cell.querySelectorAll('.pl-chip')].every((c) => c.getBoundingClientRect().bottom <= cell.getBoundingClientRect().bottom + 1));
+    await sleep(3000);   // the page has come in and the message is gone: this picture is in the manual
+    await snap('66-month-full');
+    S.ui.planZoom = 2; Planner.showView('timeline');
+    const t0 = performance.now();
+    for (let k = 0; k < 2; k++) key(document, '+');
+    const took = performance.now() - t0;
+    await sleep(150);
+    eq('+ goes down to half a day', S.ui.planZoom, 0);
+    ok('drawn fast enough', took < 1500, Math.round(took) + ' ms');
+    const box = (n) => $(`.pl-item[data-event="evt-close-${n}"]`).getBoundingClientRect();
+    eq('entries stand at their hour and are as long as they take', [Math.round((box(4).left - box(0).left) / 5), Math.round(box(0).width / 5)], [Math.round(204 * 10 / 24 / 5), Math.round(204 * 2.5 / 24 / 5)]);
+    ok('hours and days are in the head', !!$('#pl-hours text') && /^[a-z]{3} \d+$/i.test($('.pl-day').textContent), $('.pl-day').textContent);
+    await snap('67-timeline-close');
+    S.lib.calendar.events = kept; S.ui.planZoom = zoom; Planner.showView('timeline');
+  }
+
+  section('help');
+  command('help'); await sleep(100);
+  const all = $$('.row.help').length;
+  ok('the sheet lists the keys', all > 30 && document.activeElement === $('#help-q'), String(all));
+  await snap('68-help');
+  setInput($('#help-q'), 'undo review');
+  ok('the line at the top searches it', $$('.row.help').length >= 1 && $$('.row.help').length < 6 && /shift z/.test($('#help-list').textContent), $('#help-list').textContent);
+  key($('#help-q'), 'Escape'); await sleep(50);
+  ok('esc closes it', !layerOpen());
 
   section('ask');
   const box = S.lib.notebooks.find((n) => n.kind === 'notebook') || Shell.createNotebook('Loose'), mats = S.lib.notebooks.find((n) => n.kind === 'materials') || Shell.createNotebook('Texts', 'materials');

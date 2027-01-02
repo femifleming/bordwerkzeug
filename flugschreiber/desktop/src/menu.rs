@@ -5,7 +5,7 @@ use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
 
 // title, command, key, more keys besides ctrl; "-" is a line
 pub type Item = (&'static str, &'static str, &'static str, &'static str);
-pub const MENUS: [(&str, &[Item]); 6] = [
+pub const MENUS: [(&str, &[Item]); 7] = [
     ("Flugschreiber", &[
         ("About Flugschreiber", "app:about", "", ""), ("-", "", "", ""), ("Setup…", "page:setup", ",", ""), ("-", "", "", ""), ("Quit", "app:quit", "q", ""),
     ]),
@@ -33,6 +33,7 @@ pub const MENUS: [(&str, &[Item]); 6] = [
         ("Dark / Light", "theme", "d", "shift"), ("Next Colours", "colours", "c", "alt"), ("Bigger Text", "bigger", "+", ""), ("Smaller Text", "smaller", "-", ""),
     ]),
     ("Window", &[("Minimize", "win:min", "", ""), ("Maximize", "win:max", "", "")]),
+    ("Help", &[("Flugschreiber Help", "help", "", "")]),
 ];
 
 fn all() -> impl Iterator<Item = &'static Item> { MENUS.iter().flat_map(|m| m.1.iter()).filter(|i| !i.1.is_empty()) }

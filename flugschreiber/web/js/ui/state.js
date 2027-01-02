@@ -156,7 +156,9 @@ export async function saveVersion(n, { auto = false, label = '', body = null } =
 // ---- colours: the fields and the type come from CSS (data-scheme and data-theme on the body), the proofreading hues
 // are set here so that the highlight rules, which cannot read CSS variables everywhere, and the pills use the same
 // numbers ----
-export const SCHEMES = [{ id: 'flight', name: 'flight' }, { id: 'ink', name: 'ink' }, { id: 'sand', name: 'sand' }, { id: 'cobalt', name: 'cobalt' }, { id: 'signal', name: 'signal' }];
+export const SCHEMES = [{ id: 'flight', name: 'flight' }, { id: 'ink', name: 'ink' }, { id: 'sand', name: 'sand' }, { id: 'cobalt', name: 'cobalt' }, { id: 'signal', name: 'signal' }, { id: 'mono', name: 'mono' }];
+// without colour the kinds of marks are told apart by the line under them
+const MONO_LINE = { spelling: 'wavy', grammar: 'solid', punctuation: 'dotted', repeat: 'double', style: 'dashed', jargon: 'dashed', long: '' };
 export const HUES = {
   dark: { spelling: '#f0503a', grammar: '#5b74ff', punctuation: '#b7dd4f', repeat: '#a66bf0', style: '#f0b929', jargon: '#ee5fa7', long: '#8e8982',
     noun: '#5b74ff', verb: '#f0503a', adjective: '#f0b929', adverb: '#4fc47a', pronoun: '#a66bf0', preposition: '#3fb8b0', conjunction: '#ee5fa7', determiner: '#9a958e', number: '#f2a71d', other: '#b7dd4f',
@@ -207,6 +209,7 @@ const lighter = (c, by) => {                                 // the same hue and
   return [0, 8, 4].map((n) => { const q = (n + h * 2) % 12; return Math.round(255 * (L - k * Math.max(-1, Math.min(q - 3, 9 - q, 1)))); });
 };
 const fitted = {};
+const isMono = () => !B.current && schemeName() === 'mono';
 function hues() {
   const t = themeName(), id = B.current ? JSON.stringify(B.current) : `${schemeName()} ${t}`;
   if (fitted[id]) return fitted[id];
@@ -214,12 +217,12 @@ function hues() {
   if (!/^#/.test(read('--a'))) return HUES[t];           // the stylesheet is not there yet
   const ground = chan(read('--a')), label = chan(read('--on-hue')), out = {};
   for (const [k, hex] of Object.entries(HUES[t])) {
-    const from = chan(hex);
+    const from = isMono() ? chan(hex).fill(Math.round(chan(hex).reduce((s, v) => s + v, 0) / 3)) : chan(hex);
     let c = from;
     for (let i = 1; i <= 90 && Math.min(contrast(c, ground), contrast(c, mix(ground, c, TINT[t])), contrast(c, label)) < 4.55; i++) c = lighter(from, t === 'dark' ? i : -i);
     out[k] = '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
   }
-  return (fitted[id] = Object.assign(out, { ink: read('--ink'), dim: out.dim, orange: out.orange, signal: read('--orange'), onSignal: read('--on-orange') }));
+  return (fitted[id] = Object.assign(out, { ink: read('--ink'), dim: out.dim, orange: read('--signal'), signal: read('--orange'), onSignal: read('--on-orange') }));
 }
 export const hue = (name) => hues()[name] || hues().other;
 
@@ -245,7 +248,7 @@ export function applyTheme() {
   for (const k of KIND_NAMES) {
     css += k === 'long'
       ? `::highlight(k-long) { background-color: ${rgba(H.long, t === 'dark' ? 0.16 : 0.2)}; }\n`
-      : `::highlight(k-${k}) { color: ${H[k]}; background-color: ${rgba(H[k], TINT[t])}; }\n`;
+      : `::highlight(k-${k}) { color: ${H[k]}; background-color: ${rgba(H[k], TINT[t])};${isMono() ? ` text-decoration: underline ${MONO_LINE[k]};` : ''} }\n`;
   }
   for (const p of POS_NAMES) css += `::highlight(pos-${p}) { color: ${H[p]}; text-shadow: ${bold}; }\n`;
   css += `::highlight(md-h) { text-shadow: ${bold}; }\n`;

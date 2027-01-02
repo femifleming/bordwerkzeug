@@ -610,6 +610,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             { let f = NSMenuItem(title: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f"); f.keyEquivalentModifierMask = [.command, .control]; return f }(),
             NSMenuItem(title: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: ""),
         ])
+        add("Help", [item("Flugschreiber Help", "help", "")])
         NSApp.mainMenu = main
     }
 }

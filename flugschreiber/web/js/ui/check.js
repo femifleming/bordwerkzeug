@@ -6,6 +6,7 @@ import { S, on, emit, note, set, saveNote, saveLib, saveUi, call, hue } from './
 import { el, $, sleep, toast, motion } from './fx.js';
 import * as E from './editor.js';
 import { lint, merge, issueKey, applyFix, skipRanges, FIELD } from '../core/rules.js';
+import { KEEP, safeFix, typedWords, shiftRecord } from '../core/correct.js';
 import * as T from '../core/text.js';
 
 let raw = [];                 // every issue in the note
@@ -18,13 +19,17 @@ let sweepToken = 0;
 let overPop = false;
 let hoverTimer = 0, hideTimer = 0, pop = null, popIssue = null, popKeys = false, popHot = 0, popRows = [];
 const pills = [];
+let typedNow = [], laterTimer = 0, composing = false;      // the words typed in this sitting, for spelling that is put right by itself
 let moveQueued = false, lastMove = null;
 
 export const allIssues = () => raw;
 export const shownIssues = () => shown;
 
 export function init() {
-  on('text', ({ at, removed, inserted, typed }) => {
+  on('text', (change) => {
+    const { at, removed, inserted, typed } = change, n = note();
+    if (n.corrections) shiftRecord(n.corrections, change, E.ed.text);
+    typedNow = set().correctAfter > 0 && n.mode !== 'code' ? typedWords(typedNow, change, E.ed.text, Date.now()) : [];
     lastTyped = typed;
     sweepToken++;
     const delta = inserted.length - removed;
@@ -42,7 +47,7 @@ export function init() {
     schedule(set().live ? 1500 : -1);
   });
   on('caret', () => { if (lastTyped) { lastTyped = false; paint(true); } if (popKeys) hidePop(); });
-  on('editor-load', () => { token++; raw = []; seen = new Set(); revealFrom = Infinity; hidePop(); clearPills(); paint(false); posFor = null; boxes = null; runCheck({ announce: false }); });
+  on('editor-load', () => { token++; raw = []; typedNow = []; clearTimeout(laterTimer); seen = new Set(); revealFrom = Infinity; hidePop(); clearPills(); paint(false); posFor = null; boxes = null; runCheck({ announce: false }); });
   on('scroll', () => { boxes = null; if (!overPop) hidePop(true); });
   on('layout', () => { boxes = null; });
   on('escape', () => hidePop());
@@ -52,6 +57,8 @@ export function init() {
   ta.addEventListener('mousemove', (e) => { lastMove = e; if (!moveQueued) { moveQueued = true; requestAnimationFrame(() => { moveQueued = false; onMove(lastMove); }); } });
   ta.addEventListener('mouseleave', () => { clearTimeout(hoverTimer); leavePop(); hideLens(); });
   ta.addEventListener('keydown', onPopKey, true);
+  ta.addEventListener('compositionstart', () => { composing = true; });
+  ta.addEventListener('compositionend', () => { composing = false; });
   window.addEventListener('keyup', (e) => { if (e.key === 'Alt' && tempLens) { tempLens = false; hideLens(); } });
 }
 
@@ -98,7 +105,27 @@ export async function runCheck({ announce = true } = {}) {
   for (const i of raw) { i.key = issueKey(text, i); i.text = text.substr(i.start, i.len); }
   paint(announce);
   if (!announce) for (const i of raw) seen.add(i.key);
+  correctTyped(true);
   return raw;
+}
+
+// Spelling that is put right by itself: only words typed in this sitting, once they have been left alone for the time set
+// in Setup. checked = the marks belong to the text as it is now, so a word that is due and has no mark needs no more looking at.
+function correctTyped(checked = false) {
+  clearTimeout(laterTimer);
+  const n = note(), wait = set().correctAfter * 1000;
+  if (!(wait > 0) || !set().live || !set().spelling || !n || !typedNow.length || S.ui.page !== 'write' || E.historyDepth()[1]) return;
+  const [a, b] = E.sel(), now = Date.now();
+  if (!composing && !pop && a === b) {
+    for (const w of [...typedNow]) {
+      if (now - w.t < wait || (a >= w.start && a <= w.start + w.len)) continue;
+      const issue = raw.find((i) => i.start === w.start && i.len === w.len);
+      const f = issue && safeFix(issue, E.ed.text, n.corrections);
+      if (f) fix(issue, f, { auto: true });
+      if (f || checked) typedNow = typedNow.filter((x) => x !== w);
+    }
+  }
+  if (typedNow.length) laterTimer = setTimeout(correctTyped, Math.max(500, Math.min(...typedNow.map((w) => w.t)) + wait - now));
 }
 
 function distance(a, b) {
@@ -277,7 +304,7 @@ export async function nearby(word) {
 }
 
 // ---- acting on an issue ----------------------------------------------------------------------------------------
-export function fix(issue, fixStr, { quiet = false } = {}) {
+export function fix(issue, fixStr, { quiet = false, auto = false } = {}) {
   hidePop();
   const text = E.ed.text;
   if (!raw.includes(issue) || text.substr(issue.start, issue.len) !== issue.text) return false;
@@ -289,13 +316,20 @@ export function fix(issue, fixStr, { quiet = false } = {}) {
   let tail = 0;
   while (tail < max - a && text[text.length - 1 - tail] === res.text[res.text.length - 1 - tail]) tail++;
   const [s0, s1] = E.sel();
-  const delta = res.text.length - text.length;
+  const delta = res.text.length - text.length, top = E.ed.scroller.scrollTop, typing = lastTyped;
   E.replace(a, text.length - tail, res.text.slice(a, res.text.length - tail));
+  if (auto) { lastTyped = typing; requestAnimationFrame(() => { E.ed.scroller.scrollTop = top; }); }      // you may be reading or typing elsewhere
   if (s0 >= issue.start + issue.len) E.ed.ta.setSelectionRange(s0 + delta, s1 + delta);
+  else if (auto) E.ed.ta.setSelectionRange(s0, s1);
   else E.ed.ta.setSelectionRange(res.end, res.end);
   raw = raw.filter((x) => x !== issue);
   if (!quiet && motion() && fixStr.trim() && old) retype(res.start, fixStr, issue.kind, old.w);
-  schedule(260);
+  schedule(auto ? 1500 : 260);
+  if (/\p{L}/u.test(issue.text) && /\p{L}/u.test(fixStr)) {
+    const n = note(), same = (c) => c.at === res.start && c.was === issue.text && c.now === fixStr;
+    n.corrections = [...(n.corrections || []).filter((c) => !same(c)), { at: res.start, was: issue.text, now: fixStr, ts: Date.now(), auto }].slice(-KEEP);
+    saveNote(n, { touch: false });
+  }
   emit('fixed', issue, fixStr);
   return true;
 }

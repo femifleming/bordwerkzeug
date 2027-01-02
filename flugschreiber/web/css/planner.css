@@ -92,7 +92,9 @@
 .pl-day { position: absolute; top: 17px; font: 400 9.5px/10px var(--mono); color: var(--dim); padding-left: 3px; }
 .pl-ticks { position: absolute; left: 0; top: 0; pointer-events: none; }
 .pl-ticks path { stroke: var(--line2); stroke-width: 1; fill: none; }
+.pl-ticks text { font: 400 8.5px var(--mono); fill: var(--faint); }
 .pl-over { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 3; overflow: visible; }
+.pl-over .dline { stroke: var(--line); stroke-width: 1; opacity: 0.6; }
 .pl-over .mline { stroke: var(--line); stroke-width: 1; }
 .pl-over .red { stroke: var(--red); fill: none; stroke-width: 1; }
 .pl-over rect.red { stroke-width: 2; }
@@ -150,9 +152,10 @@
 .pl-mname { font: 400 44px/1 var(--sans); letter-spacing: -1.6px; padding: 10px var(--pad) 8px; }
 .pl-wds { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line2); }
 .pl-wds span { padding: 0 6px 4px; }
-#pl-month { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+#pl-month { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .pl-cell { position: relative; min-width: 0; overflow: hidden; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0; }
 .pl-cell > .n { font: 400 11px/22px var(--mono); padding-left: 6px; }
+.pl-cell > .wk { font: 400 9.5px var(--mono); color: var(--faint); padding-left: 7px; }
 .pl-cell > .tag { position: absolute; right: 4px; top: 5px; }
 .pl-cell.past > .n { color: var(--faint); }
 .pl-cell.out { background: var(--b); --bg: var(--b); }
@@ -160,6 +163,8 @@
 .pl-cell:hover { box-shadow: inset 0 0 0 1px var(--line2); }
 .pl-cell.over { box-shadow: inset 0 0 0 2px var(--orange); }
 .pl-chip { height: 17px; margin: 0 4px 1px; padding: 0 5px; font: 400 11px/17px var(--sans); background: var(--ink); color: var(--c); white-space: nowrap; overflow: hidden; }
+.pl-chip.two { height: 30px; }
+.pl-chip i { display: block; font: 400 10px/11px var(--mono); opacity: 0.8; overflow: hidden; text-overflow: ellipsis; }
 .pl-chip span { display: block; overflow: hidden; text-overflow: ellipsis; }
 .pl-chip[data-kind="step"], .pl-chip[data-kind="task"], .pl-chip[data-kind="reminder"], .pl-chip[data-kind="opens"], .pl-chip[data-kind="notify"] { background: none; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line2); }
 .pl-chip.long { background: var(--hatch); color: var(--ink); margin-left: 0; margin-right: 0; box-shadow: inset 0 1px 0 var(--line2), inset 0 -1px 0 var(--line2); }

@@ -73,3 +73,31 @@ and the Notes app were read on this computer only, and nothing from them is in t
 > linux, then push.
 
 (typing slips corrected; paths and file names left out; the three screen recordings were design references)
+
+## 2027-01-01 — review, spelling, planner, manual
+
+> Add the ability to go backward and redo actions in Review. Keep the faster word animations. Improve the quality and accuracy
+> of the correction system. Add delayed automatic correction after a configurable period. Delayed correction must only correct
+> spelling. It must never rewrite sentences, restructure wording, or change my writing style. Create a dedicated correction
+> history showing exactly which words were corrected and where. Allow individual corrections to be reversed. Ensure editing
+> and correction history remain synchronized.
+
+> Add a completely monochrome theme. Add a serif font option. Add a monospace font option. Make the interface slightly more
+> technical and detailed. Maintain intuitive navigation. Improve visual hierarchy without unnecessary complexity.
+
+> Increase the resolution of the calendar day grid so individual days can display more detail.
+
+> Create: A complete PDF manual. An integrated Help section. Documentation must reflect actual functionality and controls.
+
+(from a longer list for several apps; the serif and monospace fonts were already in setup under *Writing type*)
+
+> sometimes flugschreiber is still laggy
+
+(measured on a copy of a library of 1147 notes. organise went over every note with the privacy check at each redraw, review kept
+a hidden note list that cost a quarter of a second a frame, the timeline from close by animated a sheet of a hundred thousand
+pixels, and ask read all notes before it showed anything. `--selftest <folder> --phase 8` measures every step again.)
+
+> the highlight seems to be yellow regardless of the theme, make the highlight color also change based on the theme
+
+(links, signs and selected text now take the signal colour of the theme. *ink* and *cobalt* had the same yellow as *flight*; they
+are green and light blue now.)

@@ -4,6 +4,7 @@ import * as R from '../web/js/core/rules.js';
 import * as C from '../web/js/core/call.js';
 import * as M from '../web/js/core/model.js';
 import * as I from '../web/js/core/importer.js';
+import * as K from '../web/js/core/correct.js';
 import * as Pg from '../web/js/core/page.js';
 import { readFileSync } from 'node:fs';
 
@@ -330,5 +331,33 @@ eq('vocabulary: words that keep coming back', I.vocabulary(['The afrosonic field
 
 eq('leftover codes read as signs', T.plain('&quotA ballad&quot was &lt3 &amp; &gt; &ampere'), '"A ballad" was <3 & > &ampere');
 eq('a title without codes', M.noteTitle({ title: '', body: 'his &quotUnequal Pay&quot case' }), 'his "Unequal Pay" case');
+// ---- spelling put right by itself, and its record
+const mark = (text, w, fixes, kind = 'spelling') => ({ kind, start: text.indexOf(w), len: w.length, text: w, fixes });
+const safe = (text, w, fixes, kind, past) => K.safeFix(mark(text, w, fixes, kind), text, past);
+eq('a clear slip', [safe('i recieve mail', 'recieve', ['receive', 'relieve']), safe('on teh pier', 'teh', ['the', 'tech', 'ten']), safe('accomodation', 'accomodation', ['accommodation'])], ['receive', 'the', 'accommodation']);
+eq('never anything else than one clear spelling', [
+  safe('the Recieve', 'Recieve', ['Receive']), safe('alot of it', 'alot', ['a lot']), safe('a grean boat', 'grean', ['green', 'great']), safe('a zzyzxq', 'zzyzxq', ['syzygy']),
+  safe('very good', 'very', ['good'], 'style'), safe('their is', 'their', ['there'], 'grammar'), safe('my_teh', 'teh', ['the']), safe('teh', 'teh', [])], ['', '', '', '', '', '', '', '']);
+const rec = { at: 3, was: 'teh', now: 'the', ts: 1, auto: true };
+eq('a word that was taken back is left alone', [safe('on teh pier', 'teh', ['the'], 'spelling', [rec]), safe('on the pier teh', 'teh', ['the'], 'spelling', [rec])], ['', 'the']);
+{
+  let text = '', list = [];
+  const put = (at, removed, inserted, typed = true) => { text = text.slice(0, at) + inserted + text.slice(at + removed); list = K.typedWords(list, { at, removed, inserted, typed }, text, 5); };
+  const words = () => list.map((w) => text.substr(w.start, w.len));
+  for (const c of 'on teh pier') put(text.length, 0, c);
+  eq('the words that were typed', words(), ['on', 'teh', 'pier']);
+  put(0, 0, 'pasted words ', false);
+  eq('pasted words are not among them, the one they touch drops out, the others move along', words(), ['teh', 'pier']);
+  put(text.indexOf('teh'), 3, 'the', false);
+  eq('a word that was replaced drops out', words(), ['pier']);
+}
+{
+  let text = 'on the pier';
+  const list = [{ ...rec }];
+  const put = (at, removed, inserted) => { text = text.slice(0, at) + inserted + text.slice(at + removed); K.shiftRecord(list, { at, removed, inserted }, text); return list[0].at + ',' + K.stateOf(list[0], text); };
+  eq('the record follows the text', [put(0, 0, 'so '), put(6, 3, 'teh'), put(6, 3, 'the'), put(0, 3, ''), put(3, 0, 'all '), put(11, 0, 's'), put(7, 3, 'x')],
+    ['6,there', '6,back', '6,there', '3,there', '7,there', '7,there', '7,changed']);
+}
+
 console.log(`unit: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

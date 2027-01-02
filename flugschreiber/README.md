@@ -7,9 +7,12 @@ reads over your shoulder for spelling, grammar and the worn phrases every jury h
 Paste the link of an open call and it becomes an application with its deadline in the planner. Plain notes work as in
 any notes app. Code and Orca patches are kept exactly as pasted. Everything stays on this computer.
 
-The colours are those of Luftlinie, the rest of the look is described in [LOOK.md](LOOK.md); the writing surface owes its calm to
+The colours are those of Luftlinie, with five other sets in setup (*mono* is greys only, there the marks differ by the line under the word). Links and selected text take the signal colour of the set or theme you choose. The rest of the look is described in [LOOK.md](LOOK.md); the writing surface owes its calm to
 [Left](https://wiki.xxiivv.com/site/left.html) (sections in a side column, a footer of counts), the organisation to
 Evernote (notebooks, tags, a search field over everything).
+
+The whole of it, page by page with every key, is in the [manual (PDF)](docs/Flugschreiber%20Manual.pdf). In the app the menu **Help** has
+the same in short, with a line to search it.
 
 ## Build
 
@@ -80,6 +83,12 @@ quotes, filler and hedging, worn application phrases, a word used three times in
 - Rest the mouse on a mark: a menu with the corrections, *learn this word* and *ignore*. It stays while the mouse
   travels to it.
 - ⌘. corrects the mark at the cursor from the keyboard. ⌘; checks the whole note. ⇧⌘; reviews one by one.
+- In the review `z` undoes the last step and `⇧z` does it again: corrections, words you left, ignored or learned. ⌘Z and ⇧⌘Z do the same.
+- **Correct spelling after** (setup) puts a misspelt word right by itself, that many seconds after you typed it. It is off at 0, as it comes.
+  It only touches spelling, in words typed since the note was opened, in small letters, with one clearly nearest answer. It never
+  changes a sentence.
+- ⌘I **marks** ends with the history of corrections: which word became which, on what line, by itself or by you. *take back* reverses
+  one of them, and a word you took back is not corrected by itself again.
 - ⌘L is the lens: parts of speech in colour. ⇧⌘Y shows nearby words. ⇧⌘R reads the text back to you word by word.
 - The words of the field (acousmatic, afrofuturism, multichannel, …) are known; your own are learned from what you
   import, and a slip in one of your own words is corrected to your word.
@@ -152,6 +161,8 @@ or `12-20 june`. What it understood stands beside it while you type.
 - **Left**: the days to the next deadline and the steps towards it (they are made from what the call asks for, counted
   back from the deadline, and can be ticked and moved), then what is late, today, this week, whom you are
   waiting to hear from, and what falls on the same days.
+- The timeline goes from eight weeks down to half a day between two lines (`+` and `-`). Close by, the hours are marked and an entry stands at
+  its time. A day in the month shows up to eight entries with their times; the month scrolls when its weeks need more height.
 - **timeline** `1`, **month** `2`, **agenda** `3`, **sky** `4`. Drag an entry to another day; the arrow keys and ↩ do the rest,
   `n` makes a new one, `u` takes back the last change, `/` goes to the line at the top.
 - **Reminders** come from the Mac 14, 7 and 2 days before a deadline and on the day, also when the window is closed. The days are in

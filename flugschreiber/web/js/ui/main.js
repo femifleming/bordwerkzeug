@@ -18,6 +18,7 @@ import * as Organise from './organise.js';
 import * as Ask from './ask.js';
 import * as Gcal from './gcal.js';
 import * as Shows from './shows.js';
+import { help } from './help.js';
 import { palette, reader, ask, menu, closeLayer, layerOpen } from './dialogs.js';
 
 function applyChrome() {
@@ -29,6 +30,7 @@ function applyChrome() {
 }
 
 export const commands = {
+  help: () => { help(); },
   undo: () => editCommand('undo'),
   redo: () => editCommand('redo'),
   newNote: () => Shell.createNote(),
@@ -89,6 +91,7 @@ export const commands = {
 function editCommand(which) {
   const a = document.activeElement;
   if (a && a !== E.ed.ta && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return document.execCommand(which);
+  if (S.ui.page === 'review') return Review[which]();
   if (S.ui.page !== 'write' || !note()) return false;
   return which === 'undo' ? E.undo() : E.redo();
 }
@@ -107,7 +110,7 @@ on('save-refused', () => toast('the list of notebooks could not be saved: the co
 const LABELS = { newNote: 'New note', ask: 'Ask your notes', quickThought: 'Quick thought', newNotebook: 'New notebook', newApplication: 'New application', readlink: 'Read an open call from its link', newevent: 'New event in the planner', backup: 'Back up notes now', restore: 'Restore notebooks from a backup', sortnotes: 'Sort the notes into sections', shows: 'Bring in shows from a web page', colours: 'Next colours', fromCall: 'New application from call text',
   templates: 'New from template', saveVersion: 'Save a version', tidycodes: 'Turn leftover codes (&quot, &amp) into signs', copyClean: 'Copy clean text', pasteNew: 'Paste as a new note', patch: 'Patch: keep this note as exact text (code, Orca)', importFolder: 'Import a folder of documents', importAppleNotes: 'Import from the Notes app', exportNote: 'Export this note', exportAll: 'Export everything',
   find: 'Find in this note', check: 'Check spelling and grammar', review: 'Review one by one', lens: 'Lens: parts of speech', nearby: 'Nearby words', reader: 'Read back',
-  focus: 'Focus: only the writing', inspector: 'Inspector', markers: 'Sections column', theme: 'Dark / light', sectionUp: 'Move section up', sectionDown: 'Move section down' };
+  focus: 'Focus: only the writing', inspector: 'Inspector', markers: 'Sections column', theme: 'Dark / light', sectionUp: 'Move section up', sectionDown: 'Move section down', help: 'Help: what it does and the keys' };
 
 function paletteItems() {
   const items = [];
@@ -174,6 +177,7 @@ async function boot() {
   if (S.damage.library) toast(S.damage.library === 'none' ? 'the list of notebooks was damaged; your notes are under Found notes' : `the list of notebooks was damaged and came back from the backup of ${S.damage.library}`);
   else if (S.damage.files.length) toast(`${S.damage.files.length} ${S.damage.files.length === 1 ? 'note file' : 'note files'} could not be read; a copy was kept in backups`);
   if (!S.info.selftest) setTimeout(() => Setup.mirrorDaily(), 4000);
+  setTimeout(Ask.warm, 6000);
   if (S.info.selftest) {
     const t = await import('../test/e2e.js');
     t.run({ S, E, C, Shell, Apps, Review, Insp, Setup, Import, Planner, Intake, Backup, Organise, Ask, Gcal, Shows, command, commands });

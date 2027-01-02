@@ -59,6 +59,7 @@ eq('where it stands', dn[0].body.slice(od[0].at, od[0].at + 9), 'on friday'); eq
 const dr = ['a whale in the stairs', 'the whale spoke dutch', 'spoons and a whale', 'a train to the sea', 'the train was a house'].map((b, i) => N('d' + i, 'dream', b, { created: at('2027-02-0' + (i + 1)) }));
 const mo = motifs(dr, [N('w', '', 'train ticket'), N('v', '', 'train times'), N('u', '', 'bread')]);
 eq('what comes back', mo.map((m) => m.word), ['whale']); eq('in which', mo[0].ids, ['d0', 'd1', 'd2']); eq('no dreams', motifs([], []), []);
+{ const own = dr.map((d) => ({ ...d })); motifs(own, []); for (const d of own) d.body = 'a lantern'; eq('the words follow the text', motifs(own, []).map((m) => m.word), ['lantern']); }
 eq('on this day', echoes([N('1', '', 'x', { created: at('2025-03-10') }), N('2', '', 'x', { created: at('2025-03-11') }), N('3', '', 'x', { created: at(T) })], T).map((e) => [e.id, e.years]), [['1', 2]]);
 eq('an import is not a memory', echoes(Array.from({ length: 9 }, (_, i) => N('i' + i, '', 'x', { created: at('2025-03-10') })), T), []);
 

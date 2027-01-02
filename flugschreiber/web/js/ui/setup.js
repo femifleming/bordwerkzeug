@@ -162,6 +162,7 @@ function render() {
   const chk = col('Checking');
   toggle(chk, 'While typing', 'live', 'off = only when you press cmd-;');
   toggle(chk, 'Spelling', 'spelling');
+  typed(chk, 'Correct spelling after', 'correctAfter', { suffix: o.correctAfter ? ' seconds' : ' = never', parse: num(0, 600), title: 'puts right a misspelt word you just typed, this long after you typed it. only spelling, never names or wording; each one is listed in inspector > marks. works with While typing on' });
   toggle(chk, 'Grammar', 'grammar');
   toggle(chk, 'Punctuation and spaces', 'punctuation');
   toggle(chk, 'Style', 'style', 'hedges, filler, passive voice, the same opener three times');
