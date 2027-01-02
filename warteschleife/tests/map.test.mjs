@@ -37,3 +37,26 @@ test('layout: tempo and year shape a group, and points keep some room', () => {
   let close = 0; for (let i = 0; i < songs.length; i++) for (let j = i + 1; j < songs.length; j++) if (Math.hypot(l.x[i] - l.x[j], l.y[i] - l.y[j]) < l.gap * 0.3) close++;
   assert.ok(close < songs.length * 0.1, String(close));
 });
+
+test('groups far apart become islands with sea between them', async () => {
+  const { landOf } = await import('../web/js/map-layout.js');
+  const px = [], py = [];
+  for (let i = 0; i < 200; i++) { const g = i % 2 ? 600 : -600; px.push(g + (i % 14) * 10); py.push(Math.floor(i / 14) * 10); }
+  const L = landOf(Float32Array.from(px), Float32Array.from(py), 10, null), red = (x, y) => L.data[(Math.floor((y - L.y0) / (L.size / L.N)) * L.N + Math.floor((x - L.x0) / (L.size / L.N))) * 4];
+  assert.ok(red(-530, 70) > 51, 'land on the left island');
+  assert.ok(red(670, 70) > 51, 'land on the right island');
+  assert.ok(red(50, 70) < 20, 'sea between them');
+  const lone = landOf(Float32Array.of(0), Float32Array.of(0), 10, null);
+  assert.ok(lone.data[((lone.N >> 1) * lone.N + (lone.N >> 1)) * 4] > 51, 'a lone song is a small island');
+});
+
+test('two groups that touch are cut apart by sea', async () => {
+  const { landOf } = await import('../web/js/map-layout.js');
+  const px = [], py = [], g = [];
+  for (let i = 0; i < 400; i++) { px.push((i % 40) * 10); py.push(Math.floor(i / 40) * 10); g.push(i % 40 < 20 ? 0 : 1); }
+  const L = landOf(Float32Array.from(px), Float32Array.from(py), 10, null, Int32Array.from(g)), c = L.size / L.N;
+  const row = Math.floor((45 - L.y0) / c), red = (x) => L.data[(row * L.N + Math.floor((x - L.x0) / c)) * 4];
+  assert.ok(red(50) > 51 && red(350) > 51, 'both halves are land');
+  let water = false; for (let x = 150; x < 250; x += c / 2) if (red(x) < 51) water = true;
+  assert.ok(water, 'a channel between them');
+});

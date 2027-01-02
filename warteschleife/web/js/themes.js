@@ -3,13 +3,13 @@ import './bord-themes.js';
 /** the theme shared by all Bordwerkzeug apps (bord-themes.js is a copy of kit/themes/themes.js); while one is chosen it goes over the schemes */
 export const B = globalThis.BordThemes;
 export const THEMES = {
-  flight: [['#252321', '#1a1917', '#0d0d0c', '#e9e5dc', '#8e8982', '#f2a71d', '#131311', '#0d0d0c', '#e9e5dc'], ['#b5aea9', '#d3cec6', '#edeae2', '#131311', '#4f4b47', '#f2a71d', '#131311', '#131311', '#e9e5dc']],
+  flight: [['#252321', '#1a1917', '#0d0d0c', '#e9e5dc', '#8e8982', '#f2a71d', '#131311', '#0d0d0c', '#e9e5dc'], ['#b5aea9', '#d3cec6', '#edeae2', '#131311', '#433f3b', '#f2a71d', '#131311', '#131311', '#e9e5dc']],
   ink: [['#141414', '#0b0b0b', '#000000', '#f4f4f4', '#8a8a8a', '#f2a71d', '#000000', '#000000', '#f4f4f4'], ['#e8e8e8', '#f4f4f4', '#ffffff', '#000000', '#5c5c5c', '#f2a71d', '#000000', '#000000', '#f4f4f4']],
   sand: [['#33291c', '#251d13', '#17120b', '#f0e4cd', '#a89a80', '#ff6b1a', '#17120b', '#17120b', '#f0e4cd'], ['#e4d8bd', '#eee5d0', '#f7f1e3', '#17120b', '#615641', '#ff6b1a', '#17120b', '#17120b', '#f0e4cd']],
   cobalt: [['#14308f', '#0e2575', '#081a59', '#eef1ff', '#aab8ee', '#ffc21a', '#081a59', '#081a59', '#eef1ff'], ['#d3dcf8', '#e2e9fc', '#f1f4ff', '#081a59', '#475a9e', '#ffc21a', '#081a59', '#081a59', '#eef1ff']],
   signal: [['#221c1b', '#181413', '#0d0a0a', '#f1e9e7', '#978c89', '#ff4530', '#0d0a0a', '#0d0a0a', '#f1e9e7'], ['#e0dad8', '#ebe7e5', '#f6f3f2', '#140d0c', '#615653', '#ff4530', '#0d0a0a', '#0d0a0a', '#f1e9e7']],
   corona: [['#14261a', '#0d1b12', '#050d08', '#d9f7df', '#7da588', '#5cf08a', '#05140a', '#050d08', '#d9f7df'], ['#c5dcc9', '#d8e9da', '#eef7ee', '#07180c', '#40604a', '#2fc765', '#04120a', '#07180c', '#d9f7df']],
-  media: [['#1f3a5c', '#152a45', '#0a1729', '#e8f1fb', '#93aecb', '#7fc4ff', '#06101d', '#0a1729', '#e8f1fb'], ['#b9cbe0', '#d0dded', '#ebf1f8', '#0a1a2e', '#3f5877', '#3f9be8', '#04101e', '#17385f', '#e8f1fb']],
+  media: [['#1f3a5c', '#152a45', '#0a1729', '#e8f1fb', '#93aecb', '#7fc4ff', '#06101d', '#0a1729', '#e8f1fb'], ['#b9cbe0', '#d0dded', '#ebf1f8', '#0a1a2e', '#3b5473', '#3f9be8', '#04101e', '#17385f', '#e8f1fb']],
   plum: [['#37203f', '#28162f', '#170b1c', '#f6e6fa', '#b598bd', '#ff8ad1', '#1c0a1c', '#170b1c', '#f6e6fa'], ['#dcc7e2', '#e9daee', '#f7eff9', '#210d28', '#664a6e', '#e85fb3', '#1c0a1c', '#210d28', '#f6e6fa']],
 };
 // Two schemes are made from the sound: `pulse` turns its colour with the balance of low and high and breathes with the level,

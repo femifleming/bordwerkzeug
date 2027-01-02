@@ -153,7 +153,7 @@ Files: `web/js/themes.js` lines 1 to 14 only.
 2. The setup page shows every entry of `THEMES` as a swatch by itself. Nothing else to add.
 3. Contrast: ink and faint ink on fields a, b and c, header ink on header field, and ink on accent on the accent should be 4.5 or more. Check with node (prints the pairs that fall short, or `contrast ok`):
    `node --input-type=module -e "const {THEMES,B}=await import('./web/js/themes.js');const bad=[];for(const t of THEMES['<name>']){for(const g of [0,1,2])for(const i of [3,4])if(B.contrast(t[i],t[g])<4.5)bad.push(i+' on '+g);if(B.contrast(t[8],t[7])<4.5)bad.push('head');if(B.contrast(t[6],t[5])<4.5)bad.push('accent');}console.log(bad.join(', ')||'contrast ok')"`
-   The light forms of `flight`, `media` and `cover` already have faint ink on field a at 3.9 to 4.4; do not make a new one worse than that.
+   Every theme keeps faint ink on field a at 4.5 or more; `tests/themes.test.mjs` checks it.
 4. Do not edit `bord-themes.js`: the shared Bordwerkzeug themes come from the kit and are copied in. They go over the app's own schemes while one is chosen (`wear` in `themes.js`).
 5. Check: `./check.sh`; in the app `tests/app/themes.js`.
 

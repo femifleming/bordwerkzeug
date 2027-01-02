@@ -64,7 +64,7 @@ async function queue() {
   clear(list).append(...jobs.map((j) => row(j.name, j.state === 'running' ? j.note || (j.total ? Math.floor((j.done / j.total) * 100) + ' %' : 'running') : j.state, () => ask('load.remove', { id: j.id }).then(queue, fail), { title: 'click to stop and remove' })));
 }
 function build(node) {
-  style('films'); style('downloads'); page = node;
+  style('films'); page = node;
   left = el('div.side'); right = el('div.side.flip'); mid = el('div.fl-discs', {}, el('div.fl-note', { text: 'choose a disc, a dvd folder or an image on the left' })); list = el('div.fl-queue');
   node.append(left, el('div.fl-mid', {}, mid, list), right);
   setInterval(queue, 1000);

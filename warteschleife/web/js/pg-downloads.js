@@ -93,7 +93,7 @@ async function make(kind) {
 }
 let input;
 function build(node) {
-  style('films'); style('downloads'); page = node;
+  style('films'); page = node;
   input = el('input.fl-in', { placeholder: 'magnet, hash, web address, or words to search', 'aria-label': 'address or search', spellcheck: 'false', onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') add(input.value); } });
   table = new Table([
     { id: 'name', name: 'name', w: '3fr' }, { id: 'kind', name: 'kind', w: '8ch' },

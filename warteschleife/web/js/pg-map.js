@@ -1,26 +1,26 @@
-// The map: every song a point, connectors are hubs. WebGL draws points and lines, a 2d canvas on top the words and marks.
+// The map: an archipelago. Every song a point, the group it lives in an island, hills where it is played most. WebGL draws land and points, a 2d canvas on top the words, the boat and the marks.
 import { S, D, save, songMenu, menu, playList, addPlaylist, clock, song } from './app.js';
 import { hooks } from './pages.js';
 import { el, clear, row, toast, spaced, motion } from './fx.js';
 import { style } from './ui.js';
 import { artImg, listen, sounding } from './sound.js';
-import { CONNECTORS, hubsOf, layout, walk, leanOf } from './map-layout.js';
+import { CONNECTORS, hubsOf, layout, walk, leanOf, heightOf } from './map-layout.js';
 import { LAND } from './earth.js';
 
 const set = () => (D().set.map ||= { w: { genre: 4, bpm: 2, label: 1 }, colour: 'genre', path: true });
 let trip = null, last = -1, V = null, kinds = [], H = [], lay = null, from = null, t0 = 0, dur = 0, job = 0, worker = null, sig = '', songs = [], at = new Map(), grid = new Map(), view = { k: 0.3, x: 0, y: 0 }, fly = null, raf = 0, dirty = true, level = 0,
-  hover = -1, focus = -1, lassoOn = false, lasso = null, picked = [], walked = [], labels = [];
+  hover = -1, focus = -1, lassoOn = false, lasso = null, picked = [], walked = [], labels = [], isle = new Uint8Array(0);
 const art = new Map(), CELL = 24;
 
 // ---- arranging ------------------------------------------------------------------------------------------------------
 function arrange(force) {
   const next = hubsOf(S.songs, set().w), key = S.songs.length + next.map((k) => k.id + k.w + k.names.length + k.of.reduce((n, v, i) => (n * 31 + v + i) | 0, 7)).join();
   if (!force && key === sig && songs === S.songs) return;
-  sig = key; const me = ++job, list = S.songs, lean = leanOf(list); V.busy.textContent = 'arranging';
+  sig = key; const me = ++job, list = S.songs, lean = leanOf(list), height = heightOf(list); V.busy.textContent = 'arranging';
   const done = (r) => {
     if (me !== job) return;
     const now = lay && songs === list ? current() : null;
-    songs = list; at = new Map(list.map((s, i) => [s.id, i])); kinds = next; H = []; next.forEach((k) => k.names.forEach((name, i) => H.push({ k, i, name, n: k.count[i] }))); lay = r; walked = []; picked = []; trip = null; last = -1; hover = -1; if (focus >= list.length) focus = -1;
+    songs = list; at = new Map(list.map((s, i) => [s.id, i])); kinds = next; H = []; next.forEach((k) => k.names.forEach((name, i) => H.push({ k, i, name, n: k.count[i] }))); lay = r; isle = new Uint8Array(H.length); for (const d of r.dom) if (d >= 0) isle[d] = 1; walked = []; picked = []; trip = null; last = -1; hover = -1; if (focus >= list.length) focus = -1;
     document.fonts.load('12px Hack').then(kick);
     grid = new Map(); for (let i = 0; i < r.x.length; i++) { const c = cell(r.x[i], r.y[i]); let a = grid.get(c); if (!a) grid.set(c, (a = [])); a.push(i); }
     from = now || { x: r.x.map((v) => v * 0.05), y: r.y.map((v) => v * 0.05), hx: r.hx.map((v) => v * 0.05), hy: r.hy.map((v) => v * 0.05) };
@@ -29,9 +29,9 @@ function arrange(force) {
   };
   try {
     if (!worker) { worker = new Worker('/js/map-layout.js', { type: 'module' }); }
-    worker.onmessage = (e) => done(e.data); worker.onerror = () => { worker = null; done(layout(list.length, next, lean)); };
-    worker.postMessage({ job: me, n: list.length, kinds: next, lean });
-  } catch { done(layout(list.length, next, lean)); }
+    worker.onmessage = (e) => done(e.data); worker.onerror = () => { worker = null; done(layout(list.length, next, lean, height)); };
+    worker.postMessage({ job: me, n: list.length, kinds: next, lean, height });
+  } catch { done(layout(list.length, next, lean, height)); }
 }
 const mixed = () => { const t = dur ? Math.min(1, (performance.now() - t0) / dur) : 1; return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2; };
 function current() { const t = mixed(), m = (a, b) => (a.length === b.length ? b.map((v, i) => a[i] + (v - a[i]) * t) : b.slice()); return { x: m(from.x, lay.x), y: m(from.y, lay.y), hx: m(from.hx, lay.hx), hy: m(from.hy, lay.hy) }; }
@@ -48,7 +48,7 @@ function colourer() {
 const css = (c, a = 1) => `rgba(${c.map((v) => Math.round(v * 255))},${a})`;
 
 // ---- webgl -----------------------------------------------------------------------------------------------------------
-let gl = null, prog, U = {}, bufPts, bufLines = [];
+let gl = null, prog, U = {}, bufPts, sea = null;
 function initGl(canvas) {
   gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true }); if (!gl) return;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
@@ -59,19 +59,28 @@ function initGl(canvas) {
   for (const n of ['t', 'size', 'v', 'alpha']) U[n] = gl.getUniformLocation(prog, n);
   for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); bufPts = gl.createBuffer();
+  // the land: red of the picture is land, green how high; the coast and every fifth of the height get a line
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 q; uniform vec4 v, box; varying vec2 uv; void main(){ uv=q; gl_Position=vec4((box.xy+q*box.zw)*v.xy+v.zw,0.,1.); }'));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `precision mediump float; uniform sampler2D map; uniform vec3 ink; uniform float alpha, px; varying vec2 uv;
+    void main(){ vec4 m=texture2D(map,uv); float e=max(.012,px), land=smoothstep(.2-e,.2+e,m.r), h=m.g*land, f=fract(h*5.);
+      float coast=land*(1.-smoothstep(0.,e*3.,m.r-.2)), line=land*step(.2,h)*(1.-smoothstep(0.,.05,min(f,1.-f)));
+      float a=(land*(.13+h*.16)+coast*.55+line*.16)*alpha; gl_FragColor=vec4(ink*a,a); }`));
+  gl.bindAttribLocation(p, 0, 'q'); gl.linkProgram(p);
+  sea = { p, U: Object.fromEntries(['v', 'box', 'map', 'ink', 'alpha', 'px'].map((n) => [n, gl.getUniformLocation(p, n)])), quad: gl.createBuffer(), tex: gl.createTexture(), on: false };
+  gl.bindBuffer(gl.ARRAY_BUFFER, sea.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.useProgram(prog);
 }
+const rgb = (hex) => { const h = hex.replace('#', ''), v = h.length === 3 ? h.split('').map((c) => c + c) : h.match(/../g) || ['cc', 'cc', 'cc']; return v.slice(0, 3).map((x) => parseInt(x, 16) / 255); };
 function upload() {
   if (!gl) return;
   const n = lay.x.length, col = colourer(), pts = new Float32Array(n * 7);
   const put = (d, o, s, c) => { d[o] = from.x[s] ?? 0; d[o + 1] = from.y[s] ?? 0; d[o + 2] = lay.x[s]; d[o + 3] = lay.y[s]; d[o + 4] = c[0]; d[o + 5] = c[1]; d[o + 6] = c[2]; };
   for (let s = 0; s < n; s++) put(pts, s * 7, s, col.of(s));
   gl.bindBuffer(gl.ARRAY_BUFFER, bufPts); gl.bufferData(gl.ARRAY_BUFFER, pts, gl.STATIC_DRAW);
-  for (const b of bufLines) gl.deleteBuffer(b.buf); let base = 0;
-  bufLines = kinds.map((k) => {
-    const d = new Float32Array(n * 14); let c = 0;
-    for (let s = 0; s < n; s++) { const i = k.of[s]; if (i < 0) continue; const h = base + i, colour = col.of(s); put(d, c, s, colour); d[c + 7] = from.hx[h] ?? 0; d[c + 8] = from.hy[h] ?? 0; d[c + 9] = lay.hx[h]; d[c + 10] = lay.hy[h]; d[c + 11] = colour[0]; d[c + 12] = colour[1]; d[c + 13] = colour[2]; c += 14; }
-    base += k.names.length; const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, c), gl.STATIC_DRAW); return { buf, n: c / 7, w: k.w };
-  });
+  sea.on = !!lay.land;
+  if (lay.land) { gl.bindTexture(gl.TEXTURE_2D, sea.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, lay.land.N, lay.land.N, 0, gl.RGBA, gl.UNSIGNED_BYTE, lay.land.data);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
   dirty = true;
 }
 const point = () => Math.max(1.6, Math.min(14, view.k * lay.gap * 0.55));
@@ -80,9 +89,12 @@ function paintGl(w, h, dpr) {
   if (!lay) return;
   gl.uniform1f(U.t, mixed()); gl.uniform4f(U.v, (2 * view.k) / w, (-2 * view.k) / h, (2 * view.x) / w - 1, 1 - (2 * view.y) / h); gl.uniform1f(U.size, point() * dpr);
   const bind = (b) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 28, 8); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 28, 16); };
-  const many = Math.max(1, Math.sqrt(lay.x.length / 2000));
-  const most = Math.max(...bufLines.map((l) => l.w));
-  for (const l of bufLines) { bind(l.buf); gl.uniform1f(U.alpha, (l.w === most ? 0.09 : 0.02 * l.w / most) / many); gl.drawArrays(gl.LINES, 0, l.n); }
+  if (sea.on) {
+    const L = lay.land, u = sea.U; gl.useProgram(sea.p); gl.bindBuffer(gl.ARRAY_BUFFER, sea.quad); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
+    gl.uniform4f(u.v, (2 * view.k) / w, (-2 * view.k) / h, (2 * view.x) / w - 1, 1 - (2 * view.y) / h); gl.uniform4f(u.box, L.x0, L.y0, L.size, L.size);
+    gl.uniform3f(u.ink, ...rgb(getComputedStyle(document.body).getPropertyValue('--ink').trim() || '#e9e5dc')); gl.uniform1f(u.alpha, mixed()); gl.uniform1f(u.px, (0.6 * L.N) / (L.size * view.k)); gl.uniform1i(u.map, 0);
+    gl.bindTexture(gl.TEXTURE_2D, sea.tex); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2); gl.useProgram(prog);
+  }
   bind(bufPts); gl.uniform1f(U.alpha, 0.92); gl.drawArrays(gl.POINTS, 0, lay.x.length);
 }
 
@@ -98,11 +110,11 @@ function paintTop(g, w, h) {
     const k = dur ? mixed() : 1; g.globalAlpha = 0.05 * k; g.fill(); g.globalAlpha = 0.3 * k; g.stroke(); g.globalAlpha = 1; }
   // the web between the hubs, fading as one gets closer
   const near = Math.min(1, view.k * lay.gap / 14);
-  if (near < 1) { g.strokeStyle = ink; g.lineWidth = 0.6; g.globalAlpha = 0.06 * (1 - near); g.beginPath(); for (const [a, b] of lay.edges) { g.moveTo(sx(P.hx[a]), sy(P.hy[a])); g.lineTo(sx(P.hx[b]), sy(P.hy[b])); } g.stroke(); g.globalAlpha = 1; }
+  if (near < 1) { g.strokeStyle = ink; g.lineWidth = 0.6; g.globalAlpha = 0.1 * (1 - near); g.setLineDash([2, 6]); g.beginPath(); for (const [a, b] of lay.edges) { g.moveTo(sx(P.hx[a]), sy(P.hy[a])); g.lineTo(sx(P.hx[b]), sy(P.hy[b])); } g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
   // hub names, the biggest first, none over another
   const taken = [];
   for (const i of [...H.keys()].sort((a, b) => H[b].k.w * H[b].n - H[a].k.w * H[a].n)) {
-    const x = sx(P.hx[i]), y = sy(P.hy[i]); if (!on(x, y)) continue;
+    const x = sx(P.hx[i]), y = sy(P.hy[i]); if (!on(x, y) || (!isle[i] && view.k * lay.gap < 9)) continue;
     const size = Math.round(Math.max(10, Math.min(20, 8 + Math.sqrt(H[i].n) * 0.16 + view.k * 2)));
     g.font = `400 ${size}px ${mono}`; const text = String(H[i].name).toLowerCase().slice(0, 28), tw = g.measureText(text).width, r = [x - tw / 2 - 8, y - size, tw + 16, size * 2];
     if (taken.some((o) => r[0] < o[0] + o[2] && o[0] < r[0] + r[2] && r[1] < o[1] + o[3] && o[1] < r[1] + r[3])) continue;
@@ -115,6 +127,8 @@ function paintTop(g, w, h) {
     g.font = `400 10px ${mono}`; g.textAlign = 'center'; g.fillStyle = ink;
     for (let cx = Math.floor(x0 / CELL); cx <= x1 / CELL && count < 220; cx++) for (let cy = Math.floor(y0 / CELL); cy <= y1 / CELL && count < 220; cy++) for (const s of grid.get(((cx + 2048) << 12) | (cy + 2048)) || []) { count++; g.fillText(songs[s].t.slice(0, Math.max(6, Math.floor(room / 6))), sx(lay.x[s]), sy(lay.y[s]) + point() / 2 + 8); }
   }
+  // the boat: where the music is, sailing to the next song
+  const boat = (x, y, d) => { g.fillStyle = ink; g.beginPath(); g.moveTo(x - 7, y); g.lineTo(x + 7, y); g.lineTo(x + 4.5, y + 3.5); g.lineTo(x - 4.5, y + 3.5); g.closePath(); g.fill(); g.beginPath(); g.moveTo(x - d, y - 1); g.lineTo(x - d, y - 13); g.lineTo(x + 6 * d, y - 1); g.closePath(); g.fillStyle = orange; g.fill(); };
   const mark = (s, r, colour, width = 1.5) => { g.strokeStyle = colour; g.lineWidth = width; g.strokeRect(sx(P.x[s]) - r, sy(P.y[s]) - r, 2 * r, 2 * r); };
   const corners = (s, r) => { const x = sx(P.x[s]), y = sy(P.y[s]), l = r * 0.45; g.strokeStyle = orange; g.lineWidth = 2; g.beginPath(); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g.moveTo(x + i * (r - l), y + j * r); g.lineTo(x + i * r, y + j * r); g.lineTo(x + i * r, y + j * (r - l)); } g.stroke(); };
   if (picked.length) { g.fillStyle = orange; const r = Math.max(1.5, point() / 2); for (const s of picked) g.fillRect(sx(P.x[s]) - r, sy(P.y[s]) - r, 2 * r, 2 * r); }
@@ -141,8 +155,8 @@ function paintTop(g, w, h) {
     const ax = sx(P.x[trip.a]), ay = sy(P.y[trip.a]), bx = sx(P.x[playing]), by = sy(P.y[playing]), mx = (ax + bx) / 2 + (ay - by) * 0.25, my = (ay + by) / 2 + (bx - ax) * 0.25;
     const on = (t) => { t = Math.max(0, t); const e = t * t * (3 - 2 * t), u = 1 - e; return [u * u * ax + 2 * u * e * mx + e * e * bx, u * u * ay + 2 * u * e * my + e * e * by]; };
     g.strokeStyle = orange; for (let i = 0; i < 24; i++) { const p = on(way - i * 0.012), q = on(way - (i + 1) * 0.012); g.globalAlpha = 1 - i / 24; g.lineWidth = 5 * (1 - i / 24); g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); }
-    const [x, y] = on(way); g.globalAlpha = 1; g.fillStyle = ink; g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill();
-  } else if (playing !== undefined) corners(playing, point() / 2 + 7 + level * 9);
+    const [x, y] = on(way); g.globalAlpha = 1; boat(x, y, bx >= ax ? 1 : -1);
+  } else if (playing !== undefined) { corners(playing, point() / 2 + 7 + level * 9); boat(sx(P.x[playing]), sy(P.y[playing]) - point() / 2 - 12 - level * 9, 1); }
   if (hover >= 0 && hover !== focus && songs[hover]) tag(`${songs[hover].t}  ${songs[hover].a || '-'}`, sx(P.x[hover]), sy(P.y[hover]) - point() / 2 - 14, 12, ink, back);
   if (lasso) { g.strokeStyle = orange; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath(); lasso.forEach(([a, b], i) => g[i ? 'lineTo' : 'moveTo'](a, b)); g.closePath(); g.stroke(); g.setLineDash([]); }
 }

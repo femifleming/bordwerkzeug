@@ -68,7 +68,7 @@ export function spread(px, py, gap, rounds = 60) {
 
 const GOLD = Math.PI * (3 - Math.sqrt(5));
 /** same input, same picture: hubs settle like a web (shared songs pull), songs sit between their hubs, the strongest connector most */
-export function layout(n, kinds, lean = new Float32Array(n * 2)) {
+export function layout(n, kinds, lean = new Float32Array(n * 2), height = null) {
   const H = [], base = [];
   kinds.forEach((k) => { base.push(H.length); k.count.forEach((c, i) => H.push({ k, i, n: c })); });
   const m = H.length, top = Math.max(0, ...kinds.map((k) => k.w));
@@ -146,7 +146,47 @@ export function layout(n, kinds, lean = new Float32Array(n * 2)) {
   // one size for every arrangement: nearly everything within 1000
   const dist = Float32Array.from(px, (v, i) => Math.hypot(v, py[i])).sort(), scale = 1000 / (dist[Math.floor(dist.length * 0.98)] || 1);
   for (let s = 0; s < n; s++) { px[s] *= scale; py[s] *= scale; }
-  return { x: px, y: py, dom, hx: Float32Array.from(x, (v) => v * scale), hy: Float32Array.from(y, (v) => v * scale), hr: Float32Array.from(rad, (v) => v * scale), edges: edges.sort((a, b) => b[2] - a[2]).slice(0, 500).map((e) => [e[0], e[1]]), gap: gap * scale, earth: geo ? Q * scale : 0 };
+  const main = kinds.reduce((a, k) => (k.w > (a?.w ?? 0) ? k : a), null), land = geo ? null : landOf(px, py, gap * scale, height, main?.of);
+  return { land, x: px, y: py, dom, hx: Float32Array.from(x, (v) => v * scale), hy: Float32Array.from(y, (v) => v * scale), hr: Float32Array.from(rad, (v) => v * scale), edges: edges.sort((a, b) => b[2] - a[2]).slice(0, 500).map((e) => [e[0], e[1]]), gap: gap * scale, earth: geo ? Q * scale : 0 };
+}
+
+/** how high a song stands: how often it was played, more for a favourite */
+export const heightOf = (songs) => Float32Array.from(songs, (s) => Math.log1p(s.p || 0) + (s.fav ? 2 : 0));
+/** a blur that costs the same for any radius: a running sum along rows, then along columns */
+function blur(v, N, r) {
+  const t = new Float32Array(N * N), w = 2 * r + 1;
+  for (const [a, b] of [[N, 1], [1, N]]) {
+    const from = a === N ? v : t, to = a === N ? t : v;
+    for (let i = 0; i < N; i++) { let sum = 0; for (let j = -r; j <= r; j++) sum += from[i * a + Math.max(0, Math.min(N - 1, j)) * b];
+      for (let j = 0; j < N; j++) { to[i * a + j * b] = sum / w; sum += from[i * a + Math.min(N - 1, j + r + 1) * b] - from[i * a + Math.max(0, j - r) * b]; } }
+  }
+}
+/** the islands as a picture: red is land (a lone song reaches 0.5, the coast is at 0.2), green how high it stands */
+export function landOf(px, py, gap, height, group = null, N = 384) {
+  const n = px.length; if (!n) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < n; i++) { x0 = Math.min(x0, px[i]); x1 = Math.max(x1, px[i]); y0 = Math.min(y0, py[i]); y1 = Math.max(y1, py[i]); }
+  const pad = gap * 4, size = Math.max(x1 - x0, y1 - y0) + 2 * pad, cell = size / N; x0 -= pad + (size - 2 * pad - (x1 - x0)) / 2; y0 -= pad + (size - 2 * pad - (y1 - y0)) / 2;
+  const at = (i) => Math.floor((py[i] - y0) / cell) * N + Math.floor((px[i] - x0) / cell);
+  const once = (weigh, r, passes) => { const v = new Float32Array(N * N); for (let i = 0; i < n; i++) v[at(i)] += weigh(i); for (let p = 0; p < passes; p++) blur(v, N, r); return v; };
+  const r = Math.max(1, Math.round((0.55 * gap) / cell)), here = once(() => 1, r, 3), high = once((i) => (height ? height[i] : 1), Math.max(2, r * 3), 3);
+  const lone = new Float32Array(N * N); lone[(N >> 1) * N + (N >> 1)] = 1; for (let p = 0; p < 3; p++) blur(lone, N, r);
+  const one = lone[(N >> 1) * N + (N >> 1)], data = new Uint8Array(N * N * 4);
+  let top = 1e-9; for (let i = 0; i < N * N; i++) if (here[i] > one * 0.4 && high[i] > top) top = high[i];
+  for (let i = 0; i < N * N; i++) { data[i * 4] = Math.min(255, (here[i] / one) * 127.5); data[i * 4 + 1] = Math.min(255, (high[i] / top) * 255); data[i * 4 + 3] = 255; }
+  if (group) sea(data, N, px.map((v, i) => at(i)), group);
+  return { x0, y0, size, N, data };
+}
+/** every land cell goes to the nearest group; where two groups meet the land is cut by a channel of sea */
+function sea(data, N, cells, group) {
+  const own = new Int32Array(N * N).fill(-1), q = [];
+  for (let i = 0; i < cells.length; i++) if (group[i] >= 0 && own[cells[i]] < 0 && data[cells[i] * 4] >= 51) { own[cells[i]] = group[i]; q.push(cells[i]); }
+  for (let h = 0; h < q.length; h++) { const j = q[h], x = j % N;
+    for (const m of [x > 0 ? j - 1 : -1, x < N - 1 ? j + 1 : -1, j - N, j + N]) if (m >= 0 && m < N * N && own[m] < 0 && data[m * 4] >= 51) { own[m] = own[j]; q.push(m); } }
+  const cut = [];
+  for (let j = 0; j < N * N; j++) { const o = own[j], x = j % N; if (o < 0) continue;
+    if ((x < N - 1 && own[j + 1] >= 0 && own[j + 1] !== o) || (j + N < N * N && own[j + N] >= 0 && own[j + N] !== o)) cut.push(j); }
+  for (const j of cut) for (const m of [j, j + 1, j + N, j + N + 1]) if (m < N * N) data[m * 4] = 0;
 }
 
 /** a walk along the connections: the next song shares as much as possible with this one and lies near it */
@@ -166,4 +206,4 @@ export function walk(kinds, x, y, who, start, len = 40) {
   return out;
 }
 
-if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) self.onmessage = (e) => { const r = layout(e.data.n, e.data.kinds, e.data.lean); self.postMessage({ ...r, job: e.data.job }, [r.x.buffer, r.y.buffer, r.dom.buffer, r.hx.buffer, r.hy.buffer, r.hr.buffer]); };
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) self.onmessage = (e) => { const r = layout(e.data.n, e.data.kinds, e.data.lean, e.data.height); self.postMessage({ ...r, job: e.data.job }, [...(r.land ? [r.land.data.buffer] : []), r.x.buffer, r.y.buffer, r.dom.buffer, r.hx.buffer, r.hy.buffer, r.hr.buffer]); };
