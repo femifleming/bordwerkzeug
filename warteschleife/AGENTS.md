@@ -102,7 +102,6 @@ Pictures (visuals):
 | `pics.js` | 3 | the list of files with pictures, `FILES`; a new picture file goes here |
 | `pics-ink.js` | 53 | `paint(name, info, group, glsl)`: the easy way to make a shader picture; `pulse` onsets |
 | `pics-deep.js` 99, `pics-zoom.js` 53, `pics-covers.js` 152, `pics-seen.js` 135, `pics-liquid.js` 124, `pics-sand.js` 89, `pics-lyrics.js` 145, `pics-sung.js` 88, `clip.js` 63 | | picture groups, all listed in `pics.js` |
-| `pics-puffer.js` | 19 | the pufferfish; not in `FILES` of `pics.js`, so it does not load now |
 Other:
 - `web/css/look.css` (82) the look; `app.css` (111) the player; page css loaded by `style()`: `code films radio sound vinyl visuals web workshop`.
 - `web/vendor/` hydra and jassub, not ours. `web/fonts/words/` private fonts (see rules). `web/js/earth.js` is data only (3 very long lines): never open it.
@@ -140,7 +139,7 @@ Files: the module that uses it, `web/js/app.js` only around `function drawSetup`
 4. Check: `./check.sh`. In the app: an app test that sets it, goes to `setup`, and takes a `pic`.
 
 ## recipe: a new picture (visual)
-Files: `web/js/pics.js` (3 lines), `web/js/pics-ink.js` lines 38 to 53 (`paint`), one small picture file as a model: `web/js/pics-puffer.js`. Do not open `visuals.js` unless you need its internals; `register` is near its end (grep `export function register`).
+Files: `web/js/pics.js` (3 lines), `web/js/pics-ink.js` lines 38 to 53 (`paint`), one `paint(` call in `web/js/pics-seen.js` as a model (grep `paint('`, read about 15 lines). Do not open `visuals.js` unless you need its internals; `register` is near its end (grep `export function register`).
 1. Pick a file: add to an existing `pics-*.js` of the same group, or make `web/js/pics-<name>.js` and add `'./pics-<name>.js'` to `FILES` in `pics.js`. A file not in `FILES` never loads.
 2. A shader picture: `paint('<name>', '<one plain line about it>', '<group>', \`vec3 img(vec2 p, vec2 uv){ ... return c; }\`)`. Uniforms you can use: `LOW MID HIGH LEVEL HIT` (0..1), `T` time, `R` size, and from `paint`: `nHit nN nStep nRun nSoft`.
 3. A canvas picture: `register('<name>', '<info>', (v, s, g) => { ... }, '<group>')` from `visuals.js`. `v.w v.h` size in pixels, `v.d` pixel ratio, `v.b` 96 bands 0..1, `v.dt` seconds since the last frame, `s` is this picture's own state object (put what you keep in it), `g` the 2d context. Colours from `tones()`.

@@ -210,3 +210,6 @@ What was asked for, in the words it was typed.
 > going to a rekordbox playlist in wartershelif and clickign add to music make the playlist but didnt put any of the music in my library so the playlist was 0 songs.
 
 (done in 2.10.0: the beat zooms inside the picture, the frame stays put; the picture fills the page; the 3 px sparkle squares are gone from every picture; spectrogram, tunnel and particles are removed; morph starts off on every launch; the mandelbox is whole and the camera flies beside it; a song only rekordbox knows is added to Music from its file, then to the playlist. Not tried: a real send to Music.)
+
+## 2027-01-02
+- "i removed pufferfish": pics-puffer.js removed (it was no longer loaded); AGENTS.md now uses a paint() call in pics-seen.js as the example.
