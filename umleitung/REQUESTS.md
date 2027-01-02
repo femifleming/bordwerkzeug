@@ -55,3 +55,5 @@ What was asked for, in the asker's words.
 > i shoulnt be able to run two sessions at the same time in umleitung also, it breaks that. i think i may have mentioned that before so if you alreadty fixed it ignore
 
 - 2027-01-01 — "theres a bug in umleitung where when i install the driver or update the audio driver the app freezes. it works and is installed after i force quit and opened the app again. but every time i hit update it freezes." → installing, updating and removing the driver now run off the main thread (the main thread waited on Core Audio while Core Audio waited on it).
+
+(2027-01-02) 1.5.0 released: loose cables, spectrogram settings, 59 presets, one session at a time, the driver installs without a freeze.

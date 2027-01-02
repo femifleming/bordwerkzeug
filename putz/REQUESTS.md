@@ -23,3 +23,5 @@ Mac, sc10: a watch on downloads and the startup folders (off until switched on, 
 > the highlight seems to be yellow regardless of the theme, make the highlight color also change based on the theme
 
 The tabs, hover and selected rows take the accent of the chosen theme, also when it changes while putz is open or from one theme file of your own to another. Selected text and the caret in the text fields take it too. Without a theme putz keeps its own orange.
+
+(2027-01-02) 1.7.0 released with the drives, backups and security pages, the watch, the link check and the theme highlight.
