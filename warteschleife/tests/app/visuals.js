@@ -2,7 +2,7 @@ const V=await import('/js/visuals.js'), gl=await import('/js/gl.js');const key=k
 A.playList(S.songs.filter(x=>x.ms>120000).slice(400,410).map(x=>x.id),'t');await w(1200);await ask('seek',{t:60});await w(500);
 Object.assign(D.set.visuals,{tour:'off',morph:false,favs:[],way:'by itself',partners:'all'});D.set.palette='alchemy';await go('visuals');const P=await import('/js/pg-visuals.js'),v=P.engine();
 await step('groups',()=>$$('.vg .tab').map(t=>t.textContent).join('|'));
-click('.vg .tab','alchemy');click('.vp .tab','cover glass');await w(1800);out.song=v.song?.t;await pic('u1');
+click('.vg .tab','mirrors');click('.vp .tab','cover glass');await w(1800);out.song=v.song?.t;await pic('u1');
 await step('keys',async()=>{const a=D.set.visual;key('ArrowRight');const b=D.set.visual;key('ArrowLeft');const c=D.set.visual;key('ArrowDown');const d=D.set.visual;key('ArrowUp');return [a,b,c,d,D.set.visual];});
 await step('heart',()=>{click('.vl .tab','♥');click('.vg .tab','favourites');return $$('.vp .tab').map(t=>t.textContent);});
 click('.vg .tab','zoom');click('.vp .tab','pearls');key('m');await w(2500);await step('morph',()=>v.pair);

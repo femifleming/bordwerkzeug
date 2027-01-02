@@ -35,7 +35,8 @@ enum MusicApp {
     }
     /// Makes the playlist, or fills the one made earlier anew, so that a phone set to sync it keeps doing so.
     static func send(name: String, ids: [String], known: String) throws -> (id: String, count: Int) {
-        let list = ids.filter(isID).map { "\"\($0)\"" }.joined(separator: ",")
+        // a Music persistent ID, or the path of a file Music does not have yet (from rekordbox): that one is added to the library
+        let list = ids.filter { isID($0) || $0.hasPrefix("/") }.map(quote).joined(separator: ",")
         let old = isID(known) ? known : ""
         let r = try osa("""
         with timeout of 1800 seconds
@@ -63,7 +64,11 @@ enum MusicApp {
           end if
           repeat with i in {\(list)}
             try
-              duplicate (first track of library playlist 1 whose persistent ID is (contents of i)) to p
+              if (contents of i) starts with "/" then
+                add (POSIX file (contents of i)) to p
+              else
+                duplicate (first track of library playlist 1 whose persistent ID is (contents of i)) to p
+              end if
             end try
           end repeat
           return (persistent ID of p) & "," & (count of tracks of p)

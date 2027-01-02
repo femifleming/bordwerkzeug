@@ -10,7 +10,7 @@ out vec4 o_;
 // every picture hears four bands apart: bass brings it closer, low mids bend it (and set its speed, below), high mids walk its colours (tone in kit), highs put light on it
 const FOURS = `
 vec2 four_(vec2 p){ p *= 1. - .1 * FOUR.x - .07 * KICK.x; return p + (.012 + .045 * FOUR.y) * FOUR.y * sin(p.yx * 2.7 + WALK.y * vec2(2.1, 1.7)); }
-vec3 glint_(vec3 c){ vec3 q = fract(vec3(floor(gl_FragCoord.xy / 3.).xyx + floor(WALK.w * 30.)) * .1031); q += dot(q, q.yzx + 33.33); float n = fract((q.x + q.y) * q.z), l = max(c.r, max(c.g, c.b)); return c * (1. + GLINT * (.3 * KICK.w + 2.2 * smoothstep(.97 - .1 * FOUR.w, 1., n) * FOUR.w * smoothstep(.12, .6, l))); }
+vec3 glint_(vec3 c){ return c * (1. + GLINT * .3 * KICK.w); }   // the sparkle of 3 px squares on the highs is gone: it read as broken pixels over every picture
 `;
 const FOOT = FOURS + 'void main(){ vec2 uv = gl_FragCoord.xy / R; vec4 c = pic(four_((gl_FragCoord.xy * 2. - R) / R.y), uv); c.rgb = glint_(c.rgb); o_ = mix(vec4(0), clamp(c, -8., 8.), equal(c, c)); }';   // a NaN would spread through the feedback
 /** band(0..1), wave(-1..1), tone(x) endless walk through the palette, shade(f, light), turn(a), hash, noise, fbm, fold(p, n) mirror sectors, art(uv) mirrored cover, soft(c) keeps bright colours from turning white */

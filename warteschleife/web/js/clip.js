@@ -6,7 +6,7 @@ import { ask, D, S, song } from './app.js';
 
 const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto' });
 const found = new Map();   // song id -> the helper's answer
-let id = null, clip = null, line = '', last = 'spectrogram', under = null;
+let id = null, clip = null, line = '', last = 'bars', under = null;
 video.onerror = () => { if (!clip) return; found.delete(id); clip = null; line = 'the video stopped'; };
 setInterval(() => { const n = D?.()?.set?.visual; if (canMix(n)) last = n; }, 500);
 

@@ -20,6 +20,7 @@ const pool = (w = my().tour) => { const l = inside(w === FAV ? FAV : w === ALL ?
 const other = (l) => { const k = l.filter((n) => n !== D().set.visual); return k[Math.random() * k.length | 0]; };
 
 function make() {
+  my().morph = false; // morph is asked for each time: a stray m left it on for good, and pictures changed without being asked
   style('visuals'); vis = new Visuals($('#canvas')); const pg = $('#pg-visuals'); host = el('div', { id: 'vis-html' }); $('#canvas').after(host); vis.host = host; vis.song = song(); vis.onmorph = () => name(); bar = $('#vis-tabs');
   const only = () => { document.body.classList.toggle('full'); fit(); }; for (const n of [$('#canvas'), host]) n.ondblclick = only; make.only = only;
   // the controls go when the mouse rests, and the picture takes their place
@@ -29,7 +30,7 @@ function make() {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key], leap = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (step) { const l = pool('group'), i = l.indexOf(D().set.visual); show(l[(i + step + l.length) % l.length]); }
     else if (leap) { const g = ordered('visuals-groups', groups()).filter((x) => inside(x).length); my().group = g[(g.indexOf(my().group) + leap + g.length) % g.length]; show(inside(my().group)[0]); }
-    else if (e.key === 'm') put('morph', !my().morph); else if (e.key === 'f') only(); else if (e.key === 'Escape') setTimeout(fit); else if (e.key === ' ' && bar.contains(document.activeElement)) toggle(); else return;
+    else if (e.key === 'm') { put('morph', !my().morph); toast(my().morph ? 'morph on: two pictures as one (m turns it off)' : 'morph off'); } else if (e.key === 'f') only(); else if (e.key === 'Escape') setTimeout(fit); else if (e.key === ' ' && bar.contains(document.activeElement)) toggle(); else return;
     e.preventDefault(); wakeBar();
   });
 }

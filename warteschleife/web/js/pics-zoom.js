@@ -25,8 +25,8 @@ float map(vec3 p){ p.xy = abs(p.xy); vec3 q = mod(p + 1., 2.) - 1.; float d = -1
 `o = vec3(.0, .0, GO * .55); d = normalize(vec3(q, 1.15)); float w = .35 * sin(GO * .13); d.yz = turn(w * .5) * d.yz; o.y = .12 * sin(GO * .21);`, { fog: '.55', c: 'tone(m * .22 + x.z * .12 + GO * .02) * (.55 + 1.1 * band(fract(m * .31)))' }), { px: 7e5 });
 
 add('mandelbox', 'through the folds of a mandelbox that opens and closes with the sound.', MARCH(`
-float map(vec3 p){ p.xy = abs(p.xy); p.z = mod(p.z + 2., 4.) - 2.; vec3 q = p; float s = 1.; trap = 9.; float k = 2.35 + .22 * sin(GO * .11) + .1 * LOW; for (int i = 0; i < 7; i++){ p = clamp(p, -1., 1.) * 2. - p; float r = dot(p, p); trap = min(trap, r); float f = clamp(1. / max(r, .25), 1., 4.); p = p * f * -k + q; s = s * f * k + 1.; } return (length(p) - 2.4) / s; }`,
-`o = vec3(.0, .0 + .1 * sin(GO * .17), GO * .3); d = normalize(vec3(q, 1.05 - .25 * HIT)); d.xy = d.xy;`, { fog: '.8', c: 'tone(sqrt(m) * .8 + GO * .04 + x.z * .1) * (.6 + band(fract(m * .4)))' }), { px: 6e5 });
+float map(vec3 p){ p.xy = abs(p.xy); p.z = mod(p.z + 2., 4.) - 2.; p *= 1.4; vec3 q = p; float s = 1.4; /* the box is about 5 wide and repeats every 4: made smaller it is whole, not cut flat */ trap = 9.; float k = 2.35 + .22 * sin(GO * .11) + .1 * LOW; for (int i = 0; i < 7; i++){ p = clamp(p, -1., 1.) * 2. - p; float r = dot(p, p); trap = min(trap, r); float f = clamp(1. / max(r, .25), 1., 4.); p = p * f * -k + q; s = s * f * k + 1.; } return (length(p) - 2.4) / s; }`,
+`o = vec3(1.9, .3 + .1 * sin(GO * .17), GO * .3); d = normalize(vec3(q, 1.05 - .25 * HIT)); d.xz = turn(.5) * d.xz;` /* the camera flies beside the boxes, not through them */, { fog: '.3', c: 'tone(sqrt(m) * .8 + GO * .04 + x.z * .1) * (.6 + band(fract(m * .4)))' }), { px: 6e5 });
 
 add('pearls', 'an apollonian lace of spheres, always one more inside the last.', MARCH(`
 float map(vec3 p){ p.xy = abs(p.xy) ; float s = 1.; trap = 9.; float k = 1.18 + .08 * sin(GO * .09) + .05 * LOW; for (int i = 0; i < 7; i++){ p = -1. + 2. * fract(.5 * p + .5); float r = dot(p, p); trap = min(trap, r); float f = k / r; p *= f; s *= f; } return .25 * abs(p.y) / s; }`,

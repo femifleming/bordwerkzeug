@@ -198,3 +198,15 @@ What was asked for, in the words it was typed.
 ## 2027-01-01: the map
 
 > the map on wartechelive needs to be fixed and make more sense as well. take inspo from https://www.zig-zag.fm/ . the wholke design needs to make more sense. i like the idea of archipelagos
+
+## 2027-01-01: visuals and rekordbox to Music
+
+> the motion should only be within the visual itself not moving the frame or window in and out
+
+> it should fill always
+
+> pixelated squares over all visuals; remove spectrogram, tunnel and particles; mandlebox needs fixing; pictures morph without being asked
+
+> going to a rekordbox playlist in wartershelif and clickign add to music make the playlist but didnt put any of the music in my library so the playlist was 0 songs.
+
+(done in 2.10.0: the beat zooms inside the picture, the frame stays put; the picture fills the page; the 3 px sparkle squares are gone from every picture; spectrogram, tunnel and particles are removed; morph starts off on every launch; the mandelbox is whole and the camera flies beside it; a song only rekordbox knows is added to Music from its file, then to the playlist. Not tried: a real send to Music.)

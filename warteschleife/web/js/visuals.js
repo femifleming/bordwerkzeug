@@ -1,12 +1,10 @@
 import { shader, kit } from './gl.js';
 // canvas visualizers. The canvas must get its size from CSS; the backing store follows it times devicePixelRatio.
-export const VISUALS = ['spectrogram', 'bars', 'tunnel', 'board', 'ridges', 'flow',
-  'alchemy', 'battery', 'ambience', 'plenoptic', 'spikes', 'particles', 'kaleidoscope'];
+export const VISUALS = ['bars', 'board', 'ridges', 'flow',
+  'alchemy', 'battery', 'ambience', 'plenoptic', 'spikes', 'kaleidoscope'];
 
 const INFO = {
-  spectrogram: 'a scrolling waterfall of pitch over time, with the live spectrum at its edge.',
   bars: 'ninety-six columns of square cells with falling peak caps and a dim reflection.',
-  tunnel: 'rectangles born in the centre carry the spectrum outwards.',
   board: 'a departure board whose flaps grow denser with the energy of each band.',
   ridges: 'the recent spectrum stacked line behind line.',
   flow: 'a field of squares that breathes with the bands and ripples on the beat.',
@@ -15,7 +13,6 @@ const INFO = {
   ambience: 'slow veils, one for each part of the spectrum, above and below the horizon.',
   plenoptic: 'every band is a ray from the centre, and older rays keep flying outwards.',
   spikes: 'a star whose points are the loudest bands.',
-  particles: 'sparks thrown up by the bass, falling the same way on both sides.',
   kaleidoscope: 'twelve mirrored sectors of the same moving shapes.',
 };
 
@@ -72,7 +69,7 @@ function canvas(w, h) {
 }
 
 /** bass to 150 Hz, low mids to 800, high mids to 4000, highs: of the 96 bands. KICKS: how fast a kick falls, the least time between two */
-const FOUR = [[0, 24], [24, 50], [50, 75], [75, 96]], KICKS = [[.16, .24], [.14, .18], [.1, .14], [.06, .09]], EXACT = new Set(['spectrogram', 'bars']);
+const FOUR = [[0, 24], [24, 50], [50, 75], [75, 96]], KICKS = [[.16, .24], [.14, .18], [.1, .14], [.06, .09]], EXACT = new Set(['bars']);
 export class Visuals {
   constructor(el) {
     this.el = el;
@@ -203,15 +200,16 @@ export class Visuals {
     if (!this.w || !this.h) return;
     this.dt = dt; this.rest = rest;
     this.ctx.imageSmoothingEnabled = false;
-    try { this.morph.on && mixes(this.name) ? this.merge(dt) : DRAW[this.name](this, this.s, this.ctx); this.lean(); }
+    try { const z = this.zoom(); if (z) this.ctx.setTransform(1 + z, 0, 0, 1 + z, -this.w * z / 2, -this.h * z / 2); this.morph.on && mixes(this.name) ? this.merge(dt) : DRAW[this.name](this, this.s, this.ctx); this.ctx.setTransform(1, 0, 0, 1, 0, 0); this.lean(); }
     catch (e) { if (this.bad !== this.name) console.error(this.name, e); this.bad = this.name; this.clear(); this.text(`${this.name}: ${e.message}`, this.w / 2, this.h / 2, DIM, 'center', 12); }
   }
 
-  /** a picture without a shader gets its size from the bass and its light from the highs here; the measuring ones stay exact */
-  lean() {
-    const st = this.el.style, on = !this.morph.on && !DRAW[this.name].error && !DRAW[this.name].enter && !EXACT.has(this.name) && !this.rest, k = this.isCalm ? .3 : 1;
-    st.scale = on ? (1 + k * (.03 * this.four[0] + .04 * this.kick[0])).toFixed(4) : ''; st.filter = on ? `brightness(${(1 + k * (.12 * this.four[3] + .3 * this.kick[3])).toFixed(3)})` : '';
-  }
+  /** a picture without a shader gets its size from the bass and its no light of its own now, inside the picture: the window
+   *  itself never moves (a CSS scale pushed the frame in and out, and a CSS filter on every frame left square tiles) */
+  leans() { return !this.morph.on && !DRAW[this.name].error && !DRAW[this.name].enter && !EXACT.has(this.name) && !this.rest; }
+  zoom() { const z = this.leans() ? (this.isCalm ? .3 : 1) * (.03 * this.four[0] + .04 * this.kick[0]) : 0; return z > .002 ? z : 0; }
+  // shortcut: no beat light any more (a fill on pictures that never clear would build up to white); add per picture if missed
+  lean() { const st = this.el.style; if (st.scale || st.filter) st.scale = st.filter = ''; }
   // f: position on the frequency axis 0..1, e: energy 0..1
   cell(f, e) { return this.table[EXACT.has(this.name) ? clamp(f * 6 | 0, 0, 5) : (clamp(f * 6 | 0, 0, 5) + (this.walk[2] * .6 + this.kick[2] | 0)) % 6][clamp(e * 31 | 0, 0, 31)]; }
   col(f, e) { return this.cell(f, e).css; }
@@ -249,56 +247,6 @@ const bassOf = v => { let n = 0; for (let i = 0; i < 16; i++) n += v.b[i] / 16; 
 const clockOf = (v, s, speed = 1) => s.time = (s.time || 0) + (v.isCalm || v.rest ? 0 : v.dt * speed * (.45 + 1.1 * v.four[1]));
 
 const DRAW = {
-  spectrogram(v, s, g) {
-    const { w, h, d } = v, small = h < 200 * d;
-    const left = 26 * d, bottom = small ? 0 : 16 * d, side = Math.round(Math.min(130 * d, w * .15));
-    const pw = Math.max(1, w - left - side - 3 * d), ph = Math.max(1, h - bottom);
-    if (!s.c) {
-      [s.c, s.g] = canvas(pw, ph);
-      s.g.fillStyle = BG; s.g.fillRect(0, 0, pw, ph);
-      [s.col, s.cg] = canvas(1, ph);
-      s.img = s.g.createImageData(1, ph);
-      s.x = 0; s.acc = 0; s.peak = new Float32Array(96);
-      v.clear();
-    }
-    s.acc += v.live ? v.dt * 60 * d : 0;
-    let n = s.acc | 0;
-    s.acc -= n;
-    if (n) {
-      const px = s.img.data;
-      for (let y = 0; y < ph; y++) {
-        const f = 1 - y / ph, c = v.cell(f, v.band(f) ** 1.5).c;
-        px[y * 4] = c[0]; px[y * 4 + 1] = c[1]; px[y * 4 + 2] = c[2]; px[y * 4 + 3] = 255;
-      }
-      // through a one-pixel canvas: writing pixels straight into the big one re-uploads all of it
-      s.cg.putImageData(s.img, 0, 0);
-      while (n--) { s.g.drawImage(s.col, s.x, 0); s.x = (s.x + 1) % pw; }
-    }
-    g.drawImage(s.c, s.x, 0, pw - s.x, ph, left, 0, pw - s.x, ph);
-    if (s.x) g.drawImage(s.c, 0, 0, s.x, ph, left + pw - s.x, 0, s.x, ph);
-    v.box(0, 0, left, h, BG); v.box(left, ph, w - left, bottom, BG); v.box(left + pw, 0, w - left - pw, ph, BG);
-    let lastY = 1e9;
-    for (const [hz, label] of FREQS) {
-      const y = ph * (1 - fpos(hz));
-      if (lastY - y < 11 * d) continue;
-      lastY = y;
-      v.box(left, y, pw, 1, HAIR); v.box(left - 3 * d, y, 3 * d, d, DIM);
-      v.text(label, left - 5 * d, y, DIM, 'right');
-    }
-    if (!small) for (let sec = 0; sec * 60 * d < pw - 30 * d; sec += 5) {
-      const x = left + pw - sec * 60 * d;
-      v.box(x - d, ph, d, 4 * d, DIM);
-      v.text(sec ? `-${sec}s` : 'now', x - 3 * d, ph + 9 * d, DIM, 'right');
-    }
-    const x0 = left + pw + 3 * d, row = ph / 96;
-    for (let i = 0; i < 96; i++) {
-      s.peak[i] = Math.max(v.b[i], s.peak[i] - v.dt * .3);
-      const y = Math.round(ph - (i + 1) * row), rh = Math.max(1, Math.round(ph - i * row) - y - (row > 3 ? d : 0));
-      v.box(x0, y, v.b[i] * side, rh, v.col(i / 96, .15 + v.b[i] * .25));
-      if (s.peak[i] > .02) v.box(x0 + s.peak[i] * (side - 2 * d), y, 2 * d, rh, INK);
-    }
-  },
-
   bars(v, s, g) {
     const { w, h, d } = v;
     if (!s.lit) {
@@ -334,46 +282,6 @@ const DRAW = {
       for (const [hz, t] of FREQS) v.text(t, x0 + fpos(hz) * cw * 96, mid + label / 2 - d, DIM, 'center');
       for (const db of [0, -12, -24, -36]) v.text(String(db), x0 + 2 * d, mid - (1 + db / 60) * rows * cw + 6 * d, DIM);
     }
-  },
-
-  tunnel(v, s, g) {
-    const { w, h, d } = v, W = Math.max(1, Math.round(w / d)), H = Math.max(1, Math.round(h / d));
-    if (!s.c) { [s.c, s.g] = canvas(W, H); s.g.fillStyle = BG; s.g.fillRect(0, 0, W, H); s.rings = []; s.wait = 0; s.n = 0; }
-    const q = s.g, cx = W / 2, cy = H / 2;
-    // r: half size as a fraction of the picture, vals: 12 band values from bass to treble
-    const ring = (r, vals, dim, odd) => {
-      const rx = r * cx, ry = r * cy, n = 24;
-      for (let k = 0; k < n; k++) {
-        const j = Math.abs(k - 11.5) | 0, e = vals[odd ? 11 - j : j], f = (odd ? 11 - j : j) / 12;
-        const t = Math.max(1, Math.round(e * e * Math.min(cy, 14 + r * cy * .22)));
-        q.fillStyle = v.col(f, (.28 + e * .72) * dim);
-        const x = Math.round(cx - rx + k * 2 * rx / n), bw = Math.max(1, Math.round(2 * rx / n) - 2);
-        const y = Math.round(cy - ry + k * 2 * ry / n), bh = Math.max(1, Math.round(2 * ry / n) - 2);
-        q.fillRect(x, Math.round(cy - ry - t), bw, t); q.fillRect(x, Math.round(cy + ry), bw, t);
-        q.fillRect(Math.round(cx - rx - t), y, t, bh); q.fillRect(Math.round(cx + rx), y, t, bh);
-      }
-    };
-    const vals = (from = 0) => Array.from({ length: 12 }, (_, i) => v.b[Math.min(95, from + i * 8 + 3)]);
-    if (v.isCalm || v.rest) {
-      q.fillStyle = BG; q.fillRect(0, 0, W, H);
-      const now = vals();
-      for (let k = 1; k <= 6; k++) ring(k * .14, now.map((e, i) => v.rest ? 0 : e * (.45 + .55 * now[(i + k * 2) % 12])), 1, k & 1);
-      s.rings = [];
-    } else {
-      const z = 1 + v.dt * 1.5;
-      q.imageSmoothingEnabled = false;
-      q.drawImage(s.c, cx - cx * z, cy - cy * z, W * z, H * z);
-      q.fillStyle = `rgba(13,13,12,${Math.min(1, v.dt * 17)})`; q.fillRect(0, 0, W, H);
-      s.wait -= v.dt;
-      if (s.wait <= 0 && v.live) {
-        s.wait = v.beat ? 30 / v.beat : .24;
-        s.rings.push({ r: .03, vals: vals(), odd: s.n++ & 1 });
-      }
-      for (const o of s.rings) { o.r *= 1 + v.dt * .85; ring(o.r, o.vals, Math.min(1, .55 + o.r), o.odd); }
-      s.rings = s.rings.filter(o => o.r < 1.25);
-      ring(.03, vals(), 1, 0);
-    }
-    g.drawImage(s.c, 0, 0, w, h);
   },
 
   board(v, s, g) {
@@ -584,20 +492,6 @@ const DRAW = {
       }
       q.fill();
     }
-    show(v, s, g);
-  },
-
-  particles(v, s, g) {
-    const bass = bassOf(v), q = trail(v, s, 1.002, .9), live = !v.isCalm && !v.rest; s.p ||= [];
-    s.slow = (s.slow || 0) + (bass - (s.slow || 0)) * Math.min(1, v.dt * 3);
-    if (live) for (let i = 0; i < 2 + (bass > s.slow + .06 ? 14 : 0); i++) {
-      const f = Math.random(), e = v.band(f); if (s.p.length < 420 && e > .12) s.p.push({ x: f * .06, y: .75, vx: f * 1.1 + Math.random() * .25, vy: -(.7 + e * 1.7) * (.6 + Math.random() * .5), f, e, n: 1 });
-    }
-    for (const p of s.p) { p.x += p.vx * v.dt; p.y += p.vy * v.dt; p.vy += 1.5 * v.dt; p.n -= v.dt * .45; } s.p = live ? s.p.filter(p => p.n > 0 && p.y < 1.1) : [];
-    both(q, () => {
-      for (const p of s.p) { q.fillStyle = v.col(p.f, .35 + p.n * .65); q.beginPath(); q.arc(p.x, p.y, .005 + p.e * .02 * p.n, 0, 7); q.fill(); }
-      for (let i = 0; i < 48; i++) { const e = v.b[i * 2]; q.fillStyle = v.col(i / 48, .25 + e * .7); q.fillRect(i / 48 * v.w / v.h, .96 - e * .22, v.w / v.h / 60, .005 + e * .22); }
-    });
     show(v, s, g);
   },
 
