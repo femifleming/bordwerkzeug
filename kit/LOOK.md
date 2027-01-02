@@ -1,8 +1,8 @@
-# The look (Luftlinie)
+# The look
 
-Every app in this suite wears the look of Luftlinie. This page is the brief; `reference/` holds the proof:
-screenshots of Luftlinie (the plug-in) and Flugschreiber (the notes app), the JUCE source of the look
-(`reference/luftlinie-Theme.h`, `reference/luftlinie-Controls.h`) and its web source (`reference/flugschreiber-app.css`).
+Every app in this suite wears the Bordwerkzeug look. This page is the brief; `reference/` holds the proof:
+screenshots of Flugschreiber (the notes app), the JUCE source of the look
+in `../umleitung/Source/ui/Theme.h` and `Controls.h`, and its web source (`reference/flugschreiber-app.css`).
 Fonts are in `fonts/` (Inter, IBM Plex Mono; both OFL).
 
 ## Ten rules

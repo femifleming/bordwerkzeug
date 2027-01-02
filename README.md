@@ -1,7 +1,7 @@
 # Bordwerkzeug
 
-The tool kit carried on board: the utilities, apart from the instruments. Every app here wears the look of
-Luftlinie (three flat fields, ink type, one orange; Inter and IBM Plex Mono); the brief is in
+The tool kit carried on board: the utilities, apart from the instruments. Every app here wears one look
+(three flat fields, ink type, one orange; Inter and IBM Plex Mono); the brief is in
 [`kit/LOOK.md`](kit/LOOK.md).
 
 | | what it is | made with |

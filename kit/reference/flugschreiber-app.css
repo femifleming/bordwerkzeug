@@ -1,4 +1,4 @@
-/* The Luftlinie look: three flat fields, ink type, one orange; a grotesk for names and a monospace for every
+/* The Bordwerkzeug look: three flat fields, ink type, one orange; a grotesk for names and a monospace for every
    number. No borders, no shadows, no rounded panels: only fields, hairlines and tags. The proofreading marks
    borrow the colours of the specimen reel (one hue per kind of problem) and sit on top of that. */
 @font-face { font-family: 'Inter'; src: url('../fonts/Inter-Regular.ttf'); font-weight: 400; }

@@ -1,5 +1,5 @@
 #pragma once
-// umleitung — the controls, in Luftlinie's manner: rows, not buttons. A label on the left (Inter), the value on the
+// umleitung — the controls, in the suite's manner: rows, not buttons. A label on the left (Inter), the value on the
 // right (Plex Mono), an orange fill under the pointer, ink while dragging; a changed value flaps into place. A value
 // slider is a row with a thin flat bar under it (drag, wheel, double-click for the default); a choice is a row that
 // opens its menu (or a line of words, the chosen one an orange block); a toggle is a row whose word changes (on / off);

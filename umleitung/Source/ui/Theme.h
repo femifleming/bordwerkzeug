@@ -1,5 +1,5 @@
 #pragma once
-// umleitung — the look (Luftlinie's): three flat fields, ink and one orange; a grotesk (Inter) for names, headlines
+// umleitung — the look (Bordwerkzeug's): three flat fields, ink and one orange; a grotesk (Inter) for names, headlines
 // and sentences, a monospace (IBM Plex Mono) for every number, unit, label and status. No borders, no shadows, no
 // rounded panels, nothing slanted: areas are told apart by their field colour and by hairlines.
 // Motion: flap-scrambled values, typewriter headlines with a block cursor, measuring overlays (dotted orange frames

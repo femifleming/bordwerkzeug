@@ -1,5 +1,5 @@
 #pragma once
-// umleitung — what every page shares: the model, the engine, the plug-ins; the look (Luftlinie's: three flat fields,
+// umleitung — what every page shares: the model, the engine, the plug-ins; the look (Bordwerkzeug's: three flat fields,
 // hairlines, Inter and IBM Plex Mono, one orange; Theme.h and Controls.h) and small helpers.
 #include "Controls.h"
 #include "../engine/Engine.h"

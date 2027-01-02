@@ -24,7 +24,7 @@ app, the same pages and the same engine; only the layer that talks to each syste
 **Manual:** [umleitung Manual.pdf](docs/umleitung%20Manual.pdf) (also attached to every release).
 
 Until 1.0.1 umleitung was part of the [faltung](https://github.com/femifleming/faltung) suite. From **1.1** it had its own repository,
-with its history. Since **1.3** it lives in the tool kit [bordwerkzeug](https://github.com/femifleming/bordwerkzeug) (history kept) and wears the look of Luftlinie: three flat fields and hairlines, Inter and IBM Plex Mono, a header strip
+with its history. Since **1.3** it lives in the tool kit [bordwerkzeug](https://github.com/femifleming/bordwerkzeug) (history kept) and wears the Bordwerkzeug look: three flat fields and hairlines, Inter and IBM Plex Mono, a header strip
 with the pages as tabs and a footer strip, rows instead of buttons, boards instead of tables, one orange for whatever is selected.
 
 ## What works where
@@ -115,7 +115,7 @@ again, run `python3 docs/make_manual.py --shots`: it takes new pictures from the
 - `packaging/`: the Windows installer (Inno Setup) and the Linux launcher entry.
 - `Source/ui`: the pages.
 - `driver/`: the AudioServerPlugIn.
-- `Source/ui/Theme.h`, `Source/ui/Controls.h`: the look (Luftlinie's): the palette, the two typefaces (`Resources/fonts`, both OFL),
+- `Source/ui/Theme.h`, `Source/ui/Controls.h`: the look (Bordwerkzeug's): the palette, the two typefaces (`Resources/fonts`, both OFL),
   the motion, the controls, and what JUCE draws itself (menus, dialogs, text fields).
 
 ## Licence
